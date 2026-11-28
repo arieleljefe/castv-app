@@ -50,6 +50,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var groupBtn: TextView
     private lateinit var searchBox: EditText
     private lateinit var statusView: TextView
+    private lateinit var statusBox: LinearLayout   // [FAV-HUECO-1] contiene la fila de botones y, a veces, el texto de estado encima
+    private lateinit var statusRowV: LinearLayout   // [FAV-HUECO-1]
+    private var statusOnTop = false   // [FAV-HUECO-1]
     private lateinit var channelList: ListView
     private lateinit var chAdapter: ChannelAdapter
     // [CANAL-MINI-1] barra de abajo con el canal que está en el TV (⏮ ⏯ ⏭ ★ ✕)
@@ -355,7 +358,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         statusRow.addView(failBtn)
         statusRow.addView(checkBtn)
         statusRow.setPadding(0, dp(6), 0, dp(2))   // [VISTA-4] "Revisar" con más aire respecto a los chips de ánimo
-        root.addView(statusRow)
+        statusRowV = statusRow   // [FAV-HUECO-1]
+        statusBox = LinearLayout(this)
+        statusBox.orientation = LinearLayout.VERTICAL
+        statusBox.addView(statusRow)
+        root.addView(statusBox)
 
         chAdapter = ChannelAdapter()
         channelList = ListView(this)
@@ -1382,6 +1389,18 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------------------------ Filtros
 
+    /**
+     * [FAV-HUECO-1] Con ★ Favs la fila lleva un botón más («▶ Reproducir») y el texto de estado se quedaba sin ancho: se partía
+     * letra por letra, la fila crecía y la lista de favoritos salía de la pantalla. Con ★ Favs el texto va en su propia línea, encima de los botones.
+     */
+    private fun placeStatus(top: Boolean) {
+        if (!::statusBox.isInitialized || statusOnTop == top) return
+        statusOnTop = top
+        (statusView.parent as? ViewGroup)?.removeView(statusView)
+        if (top) statusBox.addView(statusView, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        else statusRowV.addView(statusView, 0, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
     private fun applyFilter() {
         val toks = norm(searchBox.text.toString()).split(' ').filter { it.isNotEmpty() }
         val g = groupFilter
@@ -1437,6 +1456,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else if (favOnly && favAz) out.sortedBy { norm(splitName(it.name).first) }   // [FAV-AZ-1] por el nombre que se ve, sin acentos ni mayúsculas
             else if (favs.isEmpty()) out else out.sortedByDescending { favs.contains(it.url) }
         chAdapter.notifyDataSetChanged()
+        placeStatus(favOnly)   // [FAV-HUECO-1]
         if (favOnly) {
             statusView.text = if (favChannels.isEmpty()) "Aún no tienes favoritos: marca ★ en un canal"
                 else "${shown.size} de ${favChannels.size} favoritos (de todas las listas)" +
