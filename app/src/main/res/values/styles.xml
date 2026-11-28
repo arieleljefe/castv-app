@@ -19,6 +19,7 @@
         <item name="castvRowBg">?attr/castvBg</item>
         <item name="castvPanelBg">?attr/castvSurface</item>
         <item name="castvSheetBg">?attr/castvSurface</item>
+        <item name="castvChipBg">?attr/castvSurface2</item>
         <item name="castvPlayingOverlay">?attr/castvPlayingBg</item>
         <!-- [TEMAS-3a] formas por defecto (las de siempre); ShapeOverlay* las cambian -->
         <item name="castvRadiusThumb">10dp</item>
@@ -207,18 +208,21 @@
         <item name="castvRowBg">@color/pv_row_0</item>
         <item name="castvPanelBg">@color/pv_bar_0</item>
         <item name="castvSheetBg">@color/pv_sheet_0</item>
+        <item name="castvChipBg">@color/pv_chip_0</item>
         <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
     </style>
     <style name="PanelOverlay1">
         <item name="castvRowBg">@color/pv_row_1</item>
         <item name="castvPanelBg">@color/pv_bar_1</item>
         <item name="castvSheetBg">@color/pv_sheet_1</item>
+        <item name="castvChipBg">@color/pv_chip_1</item>
         <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
     </style>
     <style name="PanelOverlay2">
         <item name="castvRowBg">@color/pv_row_2</item>
         <item name="castvPanelBg">@color/pv_bar_2</item>
         <item name="castvSheetBg">@color/pv_sheet_2</item>
+        <item name="castvChipBg">@color/pv_chip_2</item>
         <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
     </style>
     <style name="FontOverlayCasual">

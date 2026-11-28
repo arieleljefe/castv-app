@@ -118,4 +118,7 @@
     <color name="pv_sheet_0">#F5FFFFFF</color>
     <color name="pv_sheet_1">#E6FFFFFF</color>
     <color name="pv_sheet_2">#CCFFFFFF</color>
+    <color name="pv_chip_0">#D9E6ECF2</color>
+    <color name="pv_chip_1">#A6E6ECF2</color>
+    <color name="pv_chip_2">#73E6ECF2</color>
 </resources>

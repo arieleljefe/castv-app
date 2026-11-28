@@ -53,4 +53,7 @@
     <color name="pv_sheet_0">#F5131A22</color>
     <color name="pv_sheet_1">#E6131A22</color>
     <color name="pv_sheet_2">#CC131A22</color>
+    <color name="pv_chip_0">#D91C2530</color>
+    <color name="pv_chip_1">#A61C2530</color>
+    <color name="pv_chip_2">#731C2530</color>
 </resources>
