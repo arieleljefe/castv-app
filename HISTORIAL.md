@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v625
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v626
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -275,3 +275,13 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - FONDO-PANEL-2 · 28 nov · con imagen o fondo ilustrado puesto, los chips de orden y filtros, el buscador y los botones de «Acerca de» dejan de ser sólidos y siguen la «Transparencia de paneles» (85 / 65 / 45 %); sin imagen todo igual (atributo `castvChipBg`, `PanelOverlay0/1/2` → `pv_chip_0/1/2`) · `attrs.xml`, `styles.xml`, `colors.xml` (día y noche), `bg_chip.xml`, `bg_search.xml`
 - RESPALDO-NUBE-1 · 28 nov · la copia automática de Android (Google) y el traspaso a otro teléfono ya no llevan `castv_xt.xml` (usuario y clave Xtream sin cifrar); tras cambiar de teléfono hay que volver a poner el acceso Xtream; lo demás se respalda igual y el respaldo propio de CASTV no cambia · `AndroidManifest.xml`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`
 - TAG-3.46 · 28 nov · etiqueta `v3.46` publicada e instalada: FONDO-PANEL-1 y 2, RESPALDO-NUBE-1, DIAG-2 y EDITAR-TAG-1 (Ariel: «ya está todo ready… las etiquetas están bien»; número por confirmar en Acerca de)
+- TEMAS-8a · 28 nov · selector de acento con paleta ampliada (acentos 10 a 137), código hex y barras Tono/Saturación/Brillo (elige el color más cercano) y «Tomar el color de mi imagen de fondo» · `AccentPalette.kt`, `Themes.kt`, `ThemeEditorActivity.kt`, `accent_palette.xml`
+- TEMAS-8b · 28 nov · «Desenfoque» del fondo (Ninguno/Poco/Mucho, clave `bgblur`) en Ajustes y en el editor de temas · `BgImage.kt`, `SettingsActivity.kt`, `ThemeEditorActivity.kt`
+- TEMAS-8c · 28 nov · compartir un tema de «Mis temas» como código `CASTV-TEMA:{…}` e «Importar tema…» validado (máx. 20) · `Themes.kt`, `ThemeEditorActivity.kt`
+- TEMAS-8d · 28 nov · «Tema automático por hora» (tema de día y de noche, horas de inicio; claves `auto_*`) al abrir y volver a la app · `Themes.kt`, `SettingsActivity.kt`, `MainActivity.kt`
+- TEMAS-8e · 28 nov · aviso «⚠ Se leería poco sobre el fondo» si el acento tiene menos de 3:1 de contraste · `Themes.kt`, `ThemeEditorActivity.kt`
+- TEMAS-8f · 28 nov · «Acento al azar cada día» (claves `acc_daily`, `acc_daily_day`; el tema automático no lo pisa) · `Themes.kt`, `MainActivity.kt`, `SettingsActivity.kt`
+- TEMAS-8g · 28 nov · «Mis colores»: hasta 12 acentos favoritos en el selector (clave `acc_favs`) · `Themes.kt`
+- TEMAS-8h · 28 nov · arreglo del build de 8e (`warn` se declaraba después de `refresh`) · `Themes.kt`
+- INTERFAZ-1 · 28 nov · Ajustes › Interfaz › «Color de los iconos» (texto/acento/suave) y «Tamaño de los iconos» (pequeño/normal/grande) en los menús (`icon_color`, `icon_size`) · `CastvUtils.kt`, `SettingsActivity.kt`
+- INTERFAZ-2 · 28 nov · «Barra inferior»: iconos y texto / solo iconos / solo texto (`nav_style`; con solo iconos «Cola» muestra el número) · `MainActivity.kt` (`applyNavStyle`), `CastvUtils.kt`, `SettingsActivity.kt`
