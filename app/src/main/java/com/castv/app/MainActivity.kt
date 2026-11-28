@@ -1469,10 +1469,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (multi.isNotEmpty() && singles.size >= 5) {
             multi.forEach { labels.add("💿 ${cleanQ(it)} (${counts[it]})") }
             labels.add("🗂 Sueltas: ${singles.size} álbumes de 1 pista…")
-            pickWithSearch("Álbum", labels) { which ->
+            // [ALBUM-3] al escribir en el buscador también salen los de 1 pista (van «escondidos» tras la lista y solo aparecen al filtrar)
+            pickWithSearch("Álbum", labels, hidden = singles.map { "💿 ${cleanQ(it)}" }) { which ->
                 when {
                     which == 0 -> { selectedAlbum = null; applyFilters() }
                     which <= multi.size -> { selectedAlbum = multi[which - 1]; applyFilters() }
+                    which >= labels.size -> { selectedAlbum = singles[which - labels.size]; applyFilters() }   // [ALBUM-3]
                     else -> pickWithSearch("Álbumes de 1 pista", singles.map { "💿 ${cleanQ(it)}" }) { w ->
                         selectedAlbum = singles[w]
                         applyFilters()
@@ -1492,14 +1494,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun cleanQ(s: String): String = s.replace(Regex("\\?{2,}"), " ").replace(Regex("\\s{2,}"), " ").trim().ifEmpty { s }
 
     /** [VENT-1] Lista de opciones con buscador arriba, filas de hasta 2 líneas y alto máximo de ~60 % de la pantalla.
-     *  `onPick` recibe la posición en la lista ORIGINAL (aunque se esté filtrando). */
+     *  `onPick` recibe la posición en la lista ORIGINAL (aunque se esté filtrando).
+     *  [ALBUM-3] `hidden`: filas extra que NO se ven al abrir y solo salen al escribir algo que las encuentre; `onPick` las recibe con
+     *  la posición `labels.size + n` (n = su lugar en `hidden`). */
     private fun pickWithSearch(
         title: String,
         labels: List<String>,
         compact: Boolean = false,                          // [CARPETA-2] filas más juntas
         onLong: ((Int, AlertDialog) -> Unit)? = null,      // [CARPETA-2] pulsación larga (índice original, diálogo)
+        hidden: List<String> = emptyList(),                // [ALBUM-3]
         onPick: (Int) -> Unit
     ) {
+        val all: List<String> = if (hidden.isEmpty()) labels else labels + hidden   // [ALBUM-3]
         val dp = resources.displayMetrics.density
         val box = EditText(this).apply { hint = "🔎 Buscar…"; setSingleLine(true) }
         val lv = ListView(this)
@@ -1537,9 +1543,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(e: android.text.Editable?) {
                 val q = norm(e?.toString() ?: "")
-                shown = if (q.isEmpty()) labels.indices.toList() else labels.indices.filter { norm(labels[it]).contains(q) }
+                shown = if (q.isEmpty()) labels.indices.toList() else all.indices.filter { norm(all[it]).contains(q) }   // [ALBUM-3]
                 ad.clear()
-                ad.addAll(shown.map { labels[it] })
+                ad.addAll(shown.map { all[it] })
                 ad.notifyDataSetChanged()
             }
         })
