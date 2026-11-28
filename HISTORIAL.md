@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v609
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v611
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -269,3 +269,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - FONDO-ARTE-1 · 28 nov · 7 fondos ilustrados propios dibujados con Canvas (Sakura, Neo Tokio, Shonen, Mecha, Kawaii, Samurái, Bosque), clave `bgart` · `ThemeArt.kt`, `BgImage.kt`
 - FONDO-IMG-1 · 28 nov · Ajustes › «Imagen de fondo»: imagen propia reducida a `files/bg/bg.jpg` con oscurecido 30/50/70 % (claves `bgimg`, `bgdim`); `castvRootBg` transparente con imagen · `BgImage.kt`, `Themes.kt`, `styles.xml`, `attrs.xml`, `activity_main.xml`
 - LLEVAR-TV-1 · 28 nov · con música sonando en el teléfono, el botón de salida pregunta «¿Seguir escuchando en el TV?» y la pasa desde el mismo punto (lo contrario de TRAER-1) · `MainActivity.kt`
+- FONDO-PANEL-1 · 28 nov · el fondo (imagen o ilustrado) se ve también detrás de filas, mini reproductor, barra inferior, diálogos, hoja «Más», Ajustes, «Reproduciendo» y las franjas del video; Ajustes › Interfaz › «Transparencia de paneles» (Poca/Media/Mucha, clave `bgpanel`); 5 parches `fondopan1`–`fondopan5` (revertir por parche con `git revert`) · `Themes.kt`, `BgImage.kt`, `MainActivity.kt`, `VideoPlayerActivity.kt`, `SettingsActivity.kt`, `attrs.xml`, `styles.xml`, `colors.xml`, `item_file.xml`, `item_group.xml`, `player_bar.xml`, `activity_main.xml`
