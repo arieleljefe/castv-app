@@ -491,7 +491,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         card.gravity = Gravity.CENTER_VERTICAL
         card.setPadding(dp(14), dp(12), dp(12), dp(12))
         val cardBg = GradientDrawable()
-        cardBg.setColor(Themes.color(this, R.attr.castvSurface))
+        cardBg.setColor(Themes.color(this, R.attr.castvPanelBg))   // [FONDO-PANEL-1]
         cardBg.cornerRadius = dp(16).toFloat()
         cardBg.setStroke(dp(1), lineColor)
         card.background = android.graphics.drawable.RippleDrawable(

@@ -1921,7 +1921,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(0, dp(12), 0, dp(20))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Themes.color(this@MainActivity, R.attr.castvSurface))   // [TEMAS-2]
+                setColor(Themes.color(this@MainActivity, R.attr.castvSheetBg))   // [TEMAS-2] [FONDO-PANEL-1]
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
             }
         }
