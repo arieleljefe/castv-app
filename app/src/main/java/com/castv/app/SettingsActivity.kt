@@ -241,6 +241,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
 
+        l.add(Entry("Interfaz", "Transparencia de paneles",   // [FONDO-PANEL-1]
+            Themes.panelNames[BgImage.panel(this)] + (if (BgImage.stamp(this) == 0) " · se nota con imagen o fondo ilustrado" else ""),
+            { pickPanel() }))
+
         l.add(Entry("Interfaz", "Filas compactas",   // [COMPACTO-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
             { toggleCompact() }))
@@ -726,6 +730,17 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 BgImage.setDim(this, vals[which])
                 d.dismiss()
                 recreate()
+            }
+            .show()
+    }
+
+    private fun pickPanel() {   // [FONDO-PANEL-1]
+        AlertDialog.Builder(this)
+            .setTitle("Transparencia de paneles")
+            .setSingleChoiceItems(Themes.panelNames, BgImage.panel(this)) { d, which ->
+                BgImage.setPanel(this, which)
+                d.dismiss()
+                recreate()   // MainActivity se redibuja al volver (styleKey)
             }
             .show()
     }
