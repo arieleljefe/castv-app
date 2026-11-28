@@ -442,6 +442,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         updateIncogBadge()
         updateOutputButton()
         btnOutput.setOnClickListener {
+            // [LLEVAR-TV-1] pista sonando en el teléfono: se anota antes de cambiar la salida (stopLocal reinicia el punto)
+            val carryItem = if (outPhone && localActive) playingItem?.takeIf { it.isMusic } else null
+            val carryPos = if (lastDur > 0 && lastPos >= lastDur - 5) 0 else lastPos
             outPhone = !outPhone
             getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", outPhone).apply()
             updateOutputButton()
@@ -453,6 +456,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             setStatus(if (outPhone) "📱 La música y los videos se verán en el teléfono"
                       else "📺 La música y los videos irán al TV")
             if (!outPhone) offerTvPicker()   // [TV-2]
+            if (!outPhone && carryItem != null) offerSendToTv(carryItem, carryPos)   // [LLEVAR-TV-1]
             if (outPhone && !localActive && playingItem != null && !linkOnTv && Zap.nowTitle == null) offerBringToPhone()   // [TRAER-1]
         }
 
@@ -3026,6 +3030,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 )
             }
         }
+    }
+
+    /** [LLEVAR-TV-1] Al cambiar la salida a TV con una pista sonando en el teléfono: ofrece seguir en el TV desde el mismo punto (lo contrario de TRAER-1). Solo si ya hay un TV elegido. */
+    private fun offerSendToTv(item: MediaItem, pos: Int) {
+        if (TvController.tvIp == null) return
+        AlertDialog.Builder(this)
+            .setTitle("¿Seguir escuchando en el TV?")
+            .setMessage("«${prettyTitle(item)}» sonaba en el teléfono (${fmt(pos)}). ¿Pasarla al TV desde ese punto?")
+            .setPositiveButton("Sí, pasar") { _, _ -> startPlayback(item, pos) }
+            .setNegativeButton("No", null)
+            .show()
     }
 
     /** [TRAER-1] Al cambiar la salida a Teléfono con una pista o video sonando en el TV: ofrece seguir aquí desde el mismo punto. */
