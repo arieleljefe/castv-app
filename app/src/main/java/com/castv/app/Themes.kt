@@ -260,6 +260,43 @@ object Themes {
         savedMode(a) == t.mode && a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0) == t.accent &&
             savedBg(a) == t.bg && savedShape(a) == t.shape && savedFont(a) == t.font && savedArt(a) == t.art
 
+    // ------------------------------------------------------------------ [TEMAS-8c] Compartir e importar
+    const val SHARE_PREFIX = "CASTV-TEMA:"
+
+    /** Código de un tema propio: `CASTV-TEMA:` + JSON corto (sin la imagen de fondo). */
+    fun shareCode(t: MyTheme): String = SHARE_PREFIX + org.json.JSONObject()
+        .put("n", t.name).put("m", t.mode).put("a", t.accent).put("b", t.bg)
+        .put("s", t.shape).put("f", t.font).put("r", t.art).toString()
+
+    /** Mensaje para la hoja de compartir: una línea de explicación y el código. */
+    fun shareText(t: MyTheme): String =
+        "Mi tema de CASTV «" + t.name + "» (sin imagen de fondo). Para usarlo: CASTV › Ajustes › Interfaz › Tema › " +
+            "«Importar tema…» y pega todo este mensaje.\n" + shareCode(t)
+
+    /** Lee un código de tema pegado (con o sin texto alrededor). Null si no es un tema válido: se valida todo antes de guardar. */
+    fun parseShared(text: String): MyTheme? {
+        val i = text.indexOf(SHARE_PREFIX)
+        if (i < 0) return null
+        return try {
+            val o = org.json.JSONObject(text.substring(i + SHARE_PREFIX.length).trim())
+            val mode = o.getInt("m"); val acc = o.getInt("a"); val bg = o.getInt("b")
+            val sh = o.getInt("s"); val fo = o.getInt("f"); val art = o.getInt("r")
+            if (mode !in 0..2 || acc !in names.indices || bg !in bgNames.indices ||
+                sh !in shapeNames.indices || fo !in fontNames.indices || art !in 0..ThemeArt.COUNT) return null
+            val name = o.optString("n", "").filter { !it.isISOControl() }.trim().take(24).ifEmpty { "Tema importado" }
+            MyTheme(name, mode, acc, bg, sh, fo, art)
+        } catch (e: Exception) { null }
+    }
+
+    /** Un nombre que no pise ningún tema propio: «Nombre», «Nombre (2)», «Nombre (3)»… */
+    fun uniqueName(a: Context, name: String): String {
+        val used = myThemes(a).map { it.name }.toSet()
+        if (name !in used) return name
+        var n = 2
+        while (name.take(19) + " (" + n + ")" in used) n++
+        return name.take(19) + " (" + n + ")"
+    }
+
     fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0) {
         a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
             .putInt("theme", mode).putInt("accent", accent).putInt("bgstyle", bg)

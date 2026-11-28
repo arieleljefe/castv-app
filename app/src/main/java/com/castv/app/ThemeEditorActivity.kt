@@ -248,6 +248,10 @@ class ThemeEditorActivity : AppCompatActivity() {
                 origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null))
         }
         content.addView(hscroll("packs", cards))
+        val tools = LinearLayout(this)   // [TEMAS-8c]
+        tools.orientation = LinearLayout.HORIZONTAL
+        tools.addView(chip("Importar tema…", null, false) { importTheme() })
+        content.addView(hscroll("tools", tools))
 
         // Modo
         content.addView(section("Modo"))
@@ -388,9 +392,15 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun myMenu(t: Themes.MyTheme) {
         AlertDialog.Builder(this)
             .setTitle(t.name)
-            .setItems(arrayOf("Renombrar", "Borrar", "Cancelar")) { _, w ->
+            .setItems(arrayOf("Compartir", "Renombrar", "Borrar", "Cancelar")) { _, w ->
                 when (w) {
-                    0 -> Themes.askName(this, "Nuevo nombre", t.name) { n ->
+                    0 -> {   // [TEMAS-8c]
+                        val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        i.type = "text/plain"
+                        i.putExtra(android.content.Intent.EXTRA_TEXT, Themes.shareText(t))
+                        startActivity(android.content.Intent.createChooser(i, "Compartir tema"))
+                    }
+                    1 -> Themes.askName(this, "Nuevo nombre", t.name) { n ->
                         val cur = Themes.myThemes(this)
                         val j = cur.indexOfFirst { it.name == t.name }
                         if (n.isEmpty() || j < 0) return@askName
@@ -403,7 +413,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                         if (origin == t.name) origin = n
                         render()
                     }
-                    1 -> AlertDialog.Builder(this)
+                    2 -> AlertDialog.Builder(this)
                         .setTitle("¿Borrar «" + t.name + "»?")
                         .setPositiveButton("Borrar") { _, _ ->
                             val cur = Themes.myThemes(this)
@@ -430,6 +440,39 @@ class ThemeEditorActivity : AppCompatActivity() {
                 d.dismiss()
                 render()
             }
+            .show()
+    }
+
+    /** [TEMAS-8c] Pega el código de un tema (se rellena solo si el portapapeles lo trae) y lo guarda en «Mis temas». */
+    private fun importTheme() {
+        val clip = try {
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()
+        } catch (e: Exception) { null }
+        val et = android.widget.EditText(this)
+        et.hint = "Pega aquí el mensaje con CASTV-TEMA:"
+        et.minLines = 3
+        et.setTextColor(txt)
+        et.setHintTextColor(muted)
+        if (clip != null && clip.contains(Themes.SHARE_PREFIX)) et.setText(clip)
+        val box = LinearLayout(this)
+        box.setPadding(dp(24), dp(8), dp(24), 0)
+        box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        AlertDialog.Builder(this)
+            .setTitle("Importar tema")
+            .setView(box)
+            .setPositiveButton("Importar") { _, _ ->
+                val t = Themes.parseShared(et.text.toString())
+                if (t == null) {
+                    Toast.makeText(this, "Ese código no es un tema de CASTV", Toast.LENGTH_LONG).show()
+                } else {
+                    val n = Themes.uniqueName(this, t.name)
+                    if (Themes.addMy(this, Themes.MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art), {})) {
+                        origin = n
+                        render()
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
