@@ -232,6 +232,9 @@ class ThemeEditorActivity : AppCompatActivity() {
                 "⚠ Este fondo solo se ve en modo " + (if (Themes.isLightBg(bg)) "claro" else "oscuro") + ".",
                 12f, false, 0xFFF59E0B.toInt()))
         }
+        if (ColorUtils.calculateContrast(p.accent or 0xFF000000.toInt(), p.bg or 0xFF000000.toInt()) < 3.0) {   // [TEMAS-8e]
+            info.addView(label("⚠ El acento se lee poco sobre este fondo.", 12f, false, 0xFFF59E0B.toInt()))
+        }
         top.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(top)
 

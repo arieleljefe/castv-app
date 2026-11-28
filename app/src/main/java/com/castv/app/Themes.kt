@@ -725,6 +725,9 @@ object Themes {
             pickedHolder.addView(dot(c, 30, soft, 1), LinearLayout.LayoutParams(px(30), px(30)))
             matchHolder.addView(dot(accentColor(a, matchIdx), 30, txt, 2), LinearLayout.LayoutParams(px(30), px(30)))
             prevText.text = names[matchIdx]
+            val ratio = androidx.core.graphics.ColorUtils.calculateContrast(
+                accentColor(a, matchIdx) or 0xFF000000.toInt(), color(a, R.attr.castvBg) or 0xFF000000.toInt())
+            warn.text = if (ratio < 3.0) "⚠ Se leería poco sobre el fondo del tema (contraste " + String.format("%.1f", ratio) + ":1)" else ""
             if (!fromHex) {
                 busy = true
                 hexBox.setText(String.format("#%06X", c and 0xFFFFFF))
@@ -762,6 +765,11 @@ object Themes {
                 refresh(true)
             }
         })
+
+        val warn = TextView(a)   // [TEMAS-8e] aviso de contraste
+        warn.textSize = 12f
+        warn.setTextColor(0xFFF59E0B.toInt())
+        root.addView(warn)
 
         val use = Button(a)
         use.text = "Usar este color"
