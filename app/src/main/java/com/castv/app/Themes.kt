@@ -74,6 +74,10 @@ object Themes {
         R.color.bgs_sakura_surface, R.color.bgs_tokio_surface, R.color.bgs_acero_surface, R.color.bgs_kawaii_surface
     )
 
+    // [FONDO-PANEL-1] Transparencia de los paneles cuando hay imagen o arte de fondo (clave `bgpanel`)
+    val panelNames = arrayOf("Poca (paneles casi sólidos)", "Media", "Mucha (se ve más el fondo)")
+    private val panelOverlays = intArrayOf(R.style.PanelOverlay0, R.style.PanelOverlay1, R.style.PanelOverlay2)
+
     // [TEMAS-3a] Forma y letra. 0 = la de siempre (sin estilo). Claves `shape` y `font` en `castv`.
     val shapeNames = arrayOf("Redondeada (la de siempre)", "Cuadrada", "Píldora")
     private val shapeOverlays = intArrayOf(0, R.style.ShapeOverlaySquare, R.style.ShapeOverlayPill)
@@ -139,7 +143,10 @@ object Themes {
         val fo = savedFont(a)
         if (fo != 0) a.theme.applyStyle(fontOverlays[fo], true)
         val bgImg = if (paintWindow) BgImage.windowDrawable(a) else null   // [FONDO-IMG-1]
-        if (bgImg != null) a.theme.applyStyle(R.style.BgImageOverlay, true)
+        if (bgImg != null) {
+            a.theme.applyStyle(R.style.BgImageOverlay, true)
+            a.theme.applyStyle(panelOverlays[BgImage.panel(a)], true)   // [FONDO-PANEL-1] paneles translucidos
+        }
         val b = savedBg(a)
         if (bgApplies(a, b)) {   // [TEMAS-2] Medianoche = sin cambios; en modo claro no se usa
             a.theme.applyStyle(bgOverlays[b], true)

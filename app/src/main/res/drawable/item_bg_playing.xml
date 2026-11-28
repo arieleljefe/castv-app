@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- [FONDO-PANEL-1] barra de acento a la izquierda; el resto es translucido cuando hay imagen de fondo -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
+    <item android:left="4dp">
         <shape>
-            <solid android:color="?attr/castvAccent"/>
+            <solid android:color="?attr/castvRowBg"/>
         </shape>
     </item>
     <item android:left="4dp">
         <shape>
-            <solid android:color="?attr/castvPlayingBg"/>
+            <solid android:color="?attr/castvPlayingOverlay"/>
+        </shape>
+    </item>
+    <item android:gravity="left|fill_vertical" android:width="4dp">
+        <shape>
+            <solid android:color="?attr/castvAccent"/>
         </shape>
     </item>
 </layer-list>

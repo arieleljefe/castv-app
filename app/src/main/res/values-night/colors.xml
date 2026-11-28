@@ -43,4 +43,14 @@
     <color name="accent_indigo">#818CF8</color>
     <color name="accent_indigo_soft">#33818CF8</color>
     <color name="accent_indigo_bg">#1B1B3A</color>
+    <!-- [FONDO-PANEL-1] paneles translucidos sobre la imagen (modo oscuro); poca, media y mucha transparencia -->
+    <color name="pv_row_0">#B80B0F14</color>
+    <color name="pv_row_1">#800B0F14</color>
+    <color name="pv_row_2">#4D0B0F14</color>
+    <color name="pv_bar_0">#E0131A22</color>
+    <color name="pv_bar_1">#BF131A22</color>
+    <color name="pv_bar_2">#8C131A22</color>
+    <color name="pv_sheet_0">#F5131A22</color>
+    <color name="pv_sheet_1">#E6131A22</color>
+    <color name="pv_sheet_2">#CC131A22</color>
 </resources>

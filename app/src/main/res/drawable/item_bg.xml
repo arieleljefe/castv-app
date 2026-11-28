@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- [FONDO-PANEL-1] castvRowBg = castvBg de siempre; translucido cuando hay imagen de fondo -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="?attr/castvBg"/>
+    <solid android:color="?attr/castvRowBg"/>
 </shape>

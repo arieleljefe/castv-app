@@ -46,12 +46,17 @@ object BgImage {
 
     fun setDim(c: Context, v: Int) { prefs(c).edit().putInt("bgdim", v.coerceIn(0, 90)).apply() }
 
+    /** [FONDO-PANEL-1] Transparencia de los paneles sobre la imagen o el arte: 0 = poca, 1 = media (por defecto), 2 = mucha. */
+    fun panel(c: Context): Int = prefs(c).getInt("bgpanel", 1).coerceIn(0, 2)
+
+    fun setPanel(c: Context, v: Int) { prefs(c).edit().putInt("bgpanel", v.coerceIn(0, 2)).apply() }
+
     /** Número que cambia cuando cambia la imagen o el oscurecido (0 = sin imagen); lo usa Themes.styleKey. */
     fun stamp(c: Context): Int {
         val art = artId(c)
-        if (art > 0) return art * 1000000 + dim(c) / 10 + 1   // [FONDO-ARTE-1]
+        if (art > 0) return art * 1000000 + (dim(c) / 10 + 1) * 3 + panel(c)   // [FONDO-ARTE-1] [FONDO-PANEL-1] la transparencia también cuenta
         if (!has(c)) return 0
-        return (((file(c).lastModified() / 1000L) % 10000L).toInt() + 1) * 10 + dim(c) / 10
+        return ((((file(c).lastModified() / 1000L) % 10000L).toInt() + 1) * 10 + dim(c) / 10) * 3 + panel(c)
     }
 
     /** Quita la imagen guardada. */

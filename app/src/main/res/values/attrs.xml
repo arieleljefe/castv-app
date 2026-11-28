@@ -11,6 +11,11 @@
     <attr name="castvStroke" format="color"/>
     <!-- [FONDO-IMG-1] fondo de las pantallas: = castvBg, o transparente cuando hay imagen de fondo -->
     <attr name="castvRootBg" format="color"/>
+    <!-- [FONDO-PANEL-1] paneles sobre la imagen de fondo: = los colores de siempre, o translucidos cuando hay imagen o arte -->
+    <attr name="castvRowBg" format="color"/>
+    <attr name="castvPanelBg" format="color"/>
+    <attr name="castvSheetBg" format="color"/>
+    <attr name="castvPlayingOverlay" format="color"/>
     <!-- [TEMAS-3a] radios de las esquinas (la «forma» del tema) -->
     <attr name="castvRadiusThumb" format="dimension"/>
     <attr name="castvRadiusChip" format="dimension"/>

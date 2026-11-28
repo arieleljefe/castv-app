@@ -15,6 +15,11 @@
         <item name="castvStroke">@color/vlc_stroke</item>
         <!-- [FONDO-IMG-1] -->
         <item name="castvRootBg">?attr/castvBg</item>
+        <!-- [FONDO-PANEL-1] sin imagen, los paneles son los de siempre -->
+        <item name="castvRowBg">?attr/castvBg</item>
+        <item name="castvPanelBg">?attr/castvSurface</item>
+        <item name="castvSheetBg">?attr/castvSurface</item>
+        <item name="castvPlayingOverlay">?attr/castvPlayingBg</item>
         <!-- [TEMAS-3a] formas por defecto (las de siempre); ShapeOverlay* las cambian -->
         <item name="castvRadiusThumb">10dp</item>
         <item name="castvRadiusChip">18dp</item>
@@ -196,6 +201,25 @@
     <!-- [FONDO-IMG-1] con imagen de fondo, las pantallas dejan ver la ventana -->
     <style name="BgImageOverlay">
         <item name="castvRootBg">@android:color/transparent</item>
+    </style>
+    <!-- [FONDO-PANEL-1] transparencia de los paneles con imagen de fondo: 0 = poca, 1 = media, 2 = mucha -->
+    <style name="PanelOverlay0">
+        <item name="castvRowBg">@color/pv_row_0</item>
+        <item name="castvPanelBg">@color/pv_bar_0</item>
+        <item name="castvSheetBg">@color/pv_sheet_0</item>
+        <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
+    </style>
+    <style name="PanelOverlay1">
+        <item name="castvRowBg">@color/pv_row_1</item>
+        <item name="castvPanelBg">@color/pv_bar_1</item>
+        <item name="castvSheetBg">@color/pv_sheet_1</item>
+        <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
+    </style>
+    <style name="PanelOverlay2">
+        <item name="castvRowBg">@color/pv_row_2</item>
+        <item name="castvPanelBg">@color/pv_bar_2</item>
+        <item name="castvSheetBg">@color/pv_sheet_2</item>
+        <item name="castvPlayingOverlay">?attr/castvAccentSoft</item>
     </style>
     <style name="FontOverlayCasual">
         <item name="android:fontFamily">casual</item>
