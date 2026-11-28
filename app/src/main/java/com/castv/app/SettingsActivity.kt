@@ -240,6 +240,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else "No: el tema no cambia solo",
             { autoThemeMenu() }))
 
+        l.add(Entry("Interfaz", "Acento al azar cada día",   // [TEMAS-8f]
+            if (Themes.dailyOn(this)) "Sí: un color nuevo de la paleta cada día" else "No: el acento no cambia solo",
+            { toggleDailyAccent() }))
+
         l.add(Entry("Interfaz", "Tamaño del texto", CastvTextSize.names[CastvTextSize.saved(this)],   // [TEXTO-TAM-1]
             { pickTextSize() }))
 
@@ -691,6 +695,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             .setNegativeButton("Cerrar", null)
             .show()
+    }
+
+    private fun toggleDailyAccent() {   // [TEMAS-8f]
+        Themes.setDailyOn(this, !Themes.dailyOn(this))
+        if (Themes.dailyAccentTick(this)) recreate() else render()   // MainActivity se redibuja al volver (onResume)
     }
 
     private fun autoThemePick(title: String, current: String, save: (String) -> Unit) {

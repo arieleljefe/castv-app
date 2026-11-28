@@ -335,9 +335,34 @@ object Themes {
         if (!autoOn(a)) return false
         val name = if (isDayNow(a)) autoDay(a) else autoNight(a)
         if (name.isEmpty()) return false
-        val t = lookupTheme(a, name) ?: return false
+        val base = lookupTheme(a, name) ?: return false
+        // [TEMAS-8f] con «acento al azar cada día» encendido, el tema de día o de noche no pisa el acento del día
+        val acc = if (dailyOn(a)) autoPrefs(a).getInt("accent", 0) else base.accent
+        val t = MyTheme(base.name, base.mode, acc, base.bg, base.shape, base.font, base.art)
         if (matchesMy(a, t)) return false
         applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+        return true
+    }
+
+    // ------------------------------------------------------------------ [TEMAS-8f] Acento al azar cada día
+    // Claves en `castv`: acc_daily (encendido) y acc_daily_day (año*1000 + día del año del último sorteo).
+    fun dailyOn(a: Context): Boolean = autoPrefs(a).getBoolean("acc_daily", false)
+
+    fun setDailyOn(a: Context, on: Boolean) {
+        autoPrefs(a).edit().putBoolean("acc_daily", on).putInt("acc_daily_day", 0).apply()   // 0 = sortear en cuanto se pueda
+    }
+
+    /** Si está encendido y hoy no se ha sorteado, elige un acento de la paleta legible con el modo actual. true si cambió. */
+    fun dailyAccentTick(a: Context): Boolean {
+        if (!dailyOn(a)) return false
+        val c = java.util.Calendar.getInstance()
+        val today = c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR)
+        if (autoPrefs(a).getInt("acc_daily_day", 0) == today) return false
+        // De noche leen bien los matices vivo, suave y claro; de día, vivo, profundo y apagado (nunca grises)
+        val tones = if (isNight(a)) intArrayOf(0, 1, 4) else intArrayOf(0, 2, 3)
+        val tone = tones[kotlin.random.Random.nextInt(tones.size)]
+        val idx = BASE_COUNT + tone * AccentPalette.HUES + kotlin.random.Random.nextInt(AccentPalette.HUES)
+        autoPrefs(a).edit().putInt("accent", idx).putInt("acc_daily_day", today).apply()
         return true
     }
 
