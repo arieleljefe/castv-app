@@ -1012,7 +1012,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             val hide = hiddenFolderSet()   // [CARPETAS-1] carpetas que Ariel ocultó
             hiddenSig = hide.sorted().joinToString("|")
-            val items = if (hide.isEmpty()) scanned else scanned.filter { it.folder !in hide }
+            val items = (if (hide.isEmpty()) scanned else scanned.filter { it.folder !in hide }).map { Store.applyTag(it) }   // [EDITAR-TAG-1]
             val dups = computeDups(items)
             runOnUiThread {
                 if (gen != loadGen || isFinishing) return@runOnUiThread
@@ -3370,6 +3370,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Nombre para mostrar: si el archivo se llama con un código largo (cámara, descargas) o es de WhatsApp,
      *  se muestra algo legible como "Video Camera 16 nov 2026 (8bc7)". */
     private fun prettyTitle(item: MediaItem): String {
+        if (item.title.isNotBlank()) return item.title   // [EDITAR-TAG-1]
         val base = prettyTitle(item.name)
         waNameRe.matchEntire(base)?.let { m ->
             val kind = when (m.groupValues[1].uppercase()) {
@@ -6225,6 +6226,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         actions.add { toggleFav(item) }
         labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_queue_music, "Añadir a lista…"))
         actions.add { addToListDialog(item) }
+        if (item.isMusic) {   // [EDITAR-TAG-1]
+            labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_edit, "Editar título, artista y álbum…"))
+            actions.add { editTagDialog(item) }
+        }
         selectedPlaylist?.let { pl ->
             labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_remove, "Quitar de «$pl»"))
             actions.add { Store.removeFromList(pl, item); applyFilters() }
@@ -6807,6 +6812,56 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // ------------------------------------------- Listas de reproducción
+
+    /** [EDITAR-TAG-1] Título, artista y álbum propios de una pista. Solo valen dentro de CASTV: el archivo no se toca. */
+    private fun editTagDialog(item: MediaItem) {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        fun field(hint: String, value: String): EditText {
+            val et = EditText(this)
+            et.hint = hint
+            et.setSingleLine(true)
+            et.setText(value)
+            box.addView(et)
+            return et
+        }
+        val had = Store.tagOf(item)
+        val fileTitle = prettyTitle(item.name)
+        val etT = field("Título (vacío = nombre del archivo)", prettyTitle(item))
+        val etA = field("Artista (vacío = el del archivo)", item.artist)
+        val etB = field("Álbum (vacío = el del archivo)", item.album)
+        val bld = AlertDialog.Builder(this)
+            .setTitle("Editar pista")
+            .setView(box)
+            .setPositiveButton("Guardar") { _, _ ->
+                val t = etT.text.toString().trim()
+                Store.setTag(item, if (t == fileTitle) "" else t, etA.text.toString(), etB.text.toString())
+                retagLive()
+                toast("✏️ Guardado (solo se ve en CASTV)")
+            }
+            .setNegativeButton("Cancelar", null)
+        if (had != null) {
+            bld.setNeutralButton("Restaurar original") { _, _ ->
+                Store.clearTag(item)
+                loadMedia(showingMusic, true)   // vuelve a leer los datos del archivo
+                toast("↩ Datos originales")
+            }
+        }
+        bld.show()
+    }
+
+    /** [EDITAR-TAG-1] Pasa lo recién editado a la lista, la cola y la pista que suena. */
+    private fun retagLive() {
+        allItems = allItems.map { Store.applyTag(it) }
+        playlist = playlist.map { Store.applyTag(it) }
+        for (i in queue.indices) queue[i] = Store.applyTag(queue[i])
+        playingItem = playingItem?.let { Store.applyTag(it) }
+        applyFilters()
+        updateQueueBadge()
+    }
 
     private fun promptNewList(onCreated: (String) -> Unit) {
         val et = EditText(this)

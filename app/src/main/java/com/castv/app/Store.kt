@@ -49,6 +49,7 @@ object Store {
     fun reload() {
         if (!::prefs.isInitialized) return
         favs = HashSet(prefs.getStringSet("fav", emptySet()) ?: emptySet())
+        tagCache = null   // [EDITAR-TAG-1]
         loadLists()
     }
 
@@ -98,6 +99,64 @@ object Store {
         loudPrefs.edit().putFloat("l|" + key(item), db).apply()
     }
 
+    // ------------------------------------------------- [EDITAR-TAG-1] Título, artista y álbum propios de una pista
+    // Se guardan en «castv_lib» (clave "tag|<clave de la pista>" → JSON t/a/b, como las marcas «bm|»). El archivo no se toca.
+    // Un campo vacío = dejar el original. La clave es la de siempre (tipo + nombre + duración), así que favoritos y listas no cambian.
+
+    private var tagCache: HashMap<String, Array<String>>? = null
+
+    @Synchronized
+    private fun tagMap(): HashMap<String, Array<String>> {
+        tagCache?.let { return it }
+        val m = HashMap<String, Array<String>>()
+        if (::prefs.isInitialized) {
+            for ((k, v) in prefs.all) {
+                if (!k.startsWith("tag|") || v !is String) continue
+                try {
+                    val o = JSONObject(v)
+                    m[k.substring(4)] = arrayOf(o.optString("t"), o.optString("a"), o.optString("b"))
+                } catch (e: Exception) { DebugLog.err("STORE etiquetas-leer", e) }
+            }
+        }
+        tagCache = m
+        return m
+    }
+
+    /** Lo editado de una pista de música: [título, artista, álbum] (vacío = original), o null si no se editó. */
+    fun tagOf(item: MediaItem): Array<String>? = if (item.isMusic) tagMap()[key(item)] else null
+
+    /** Aplica lo editado (si hay) a una pista. Los videos y las pistas sin editar salen igual. */
+    fun applyTag(item: MediaItem): MediaItem {
+        if (!item.isMusic || tagMap().isEmpty()) return item
+        val t = tagMap()[key(item)] ?: return item
+        return item.copy(
+            title = t[0],
+            artist = if (t[1].isNotEmpty()) t[1] else item.artist,
+            album = if (t[2].isNotEmpty()) t[2] else item.album
+        )
+    }
+
+    /** Guarda lo editado; con los tres vacíos se borra (vuelve el original en el próximo escaneo). */
+    @Synchronized
+    fun setTag(item: MediaItem, title: String, artist: String, album: String) {
+        if (!item.isMusic || !::prefs.isInitialized) return
+        val k = key(item)
+        val t = title.trim().take(200)
+        val a = artist.trim().take(200)
+        val b = album.trim().take(200)
+        try {
+            if (t.isEmpty() && a.isEmpty() && b.isEmpty()) {
+                prefs.edit().remove("tag|$k").apply()
+                tagMap().remove(k)
+            } else {
+                prefs.edit().putString("tag|$k", JSONObject().put("t", t).put("a", a).put("b", b).toString()).apply()
+                tagMap()[k] = arrayOf(t, a, b)
+            }
+        } catch (e: Exception) { DebugLog.err("STORE etiquetas-guardar", e) }
+    }
+
+    fun clearTag(item: MediaItem) = setTag(item, "", "", "")
+
     // ------------------------------------------------- [INCOG-1] Modo incógnito
 
     /** Con el modo incógnito activado no se guardan puntos de reanudación, reproducciones, historial de enlaces ni "visto". */
@@ -138,6 +197,7 @@ object Store {
         resumePrefs.edit().remove(k).apply()
         statsPrefs.edit().remove("c|$k").remove("t|$k").remove("v|$k").remove("w|$k").apply()
         if (prefs.contains("bm|$k")) prefs.edit().remove("bm|$k").apply()   // [MARCAS-1]
+        if (prefs.contains("tag|$k")) { prefs.edit().remove("tag|$k").apply(); tagCache = null }   // [EDITAR-TAG-1]
     }
 
     /** [RENOMBRAR-1] Clave que tendría [item] con otro nombre (misma regla que [key]). */

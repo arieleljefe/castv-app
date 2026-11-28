@@ -12,7 +12,8 @@ data class MediaItem(
     val folder: String = "",   // ruta relativa, p. ej. "Download/Series"
     val albumId: Long = 0,     // solo audio (carátulas en Android < 10)
     val artist: String = "",   // solo audio
-    val album: String = ""     // solo audio
+    val album: String = "",    // solo audio
+    val title: String = ""     // [EDITAR-TAG-1] título editado en CASTV (lo pone Store.applyTag); vacío = se usa el nombre del archivo
 )
 
 object MediaScanner {
