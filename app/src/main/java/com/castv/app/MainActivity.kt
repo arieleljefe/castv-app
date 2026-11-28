@@ -419,7 +419,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tvEmpty = findViewById(R.id.tvEmpty)
         tvEmptyAction = findViewById(R.id.tvEmptyAction)   // [VACIO-1]
         tvSearchChannels = findViewById(R.id.tvSearchChannels)   // [BUSCA-1]
-        tvSearchChannels.setOnClickListener { openChannelsSearch() }
+        tvSearchChannels.setOnClickListener { searchAll() }   // [BUSCA-UNIF-1] antes abría Canales directo
         btnPlay = findViewById(R.id.btnPlay)
         fab = findViewById(R.id.fabShuffle)
         window.decorView.postDelayed({ maybeWelcome() }, 900)   // [BIENVENIDA-1]
@@ -533,7 +533,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (query.isNotEmpty()) recentPop?.dismiss()   // [BUSQ-RECIENTES-1]
                 btnClearSearch.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
                 tvSearchChannels.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE   // [BUSCA-1]
-                tvSearchChannels.text = "📡 Buscar «$query» en Canales ›"
+                tvSearchChannels.text = "🔎 Buscar «$query» en todo ›"   // [BUSCA-UNIF-1]
                 applyFilters()
             }
         })
@@ -1149,6 +1149,87 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (ParentalPin.guardsChannels(this)) ParentalPin.ask(this, "PIN para abrir Canales") { open() } else open()
     }
 
+    /** [BUSCA-UNIF-1] Pasa a la otra biblioteca (Música / Videos) conservando lo escrito en el buscador. */
+    private fun switchLibraryKeepingQuery() {
+        resetFilters()
+        viewMode = ViewMode.ALL
+        groupReturn = null
+        if (showingMusic) showMovies() else showMusic()
+    }
+
+    /**
+     * [BUSCA-UNIF-1] Resultado unificado de la 🔍: cuántas coincidencias hay aquí, en la otra biblioteca (Música / Videos) y en
+     * Canales (solo en las copias ya guardadas de mis listas: no descarga nada; sin canales ocultos; con PIN de Canales no se mira).
+     * Tocar una fila lleva a ese sitio con lo escrito.
+     */
+    private fun searchAll() {
+        val q = query
+        val toks = norm(q).split(' ').filter { it.isNotEmpty() }
+        if (toks.isEmpty()) return
+        val here = if (viewMode == ViewMode.ALL) currentList.size else -1
+        val hereName = if (showingMusic) "🎵 Música" else "🎬 Videos"
+        val otherName = if (showingMusic) "🎬 Videos" else "🎵 Música"
+        val scanMusic = !showingMusic
+        val app = applicationContext
+        val guard = ParentalPin.guardsChannels(this)
+        val hiddenFolders = getSharedPreferences("castv", MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
+        val hiddenCh = Store.hiddenUrls()
+        val lists = Store.m3uLists()
+        val cache = cacheDir
+        toast("🔎 Buscando…")
+        thread {
+            val otherN = try {
+                (if (scanMusic) MediaScanner.scanMusic(app) else MediaScanner.scanVideos(app)).count { m ->
+                    val h = norm(m.name + " " + prettyTitle(m) + " " + m.artist + " " + m.album)
+                    m.folder !in hiddenFolders && toks.all { h.contains(it) }
+                }
+            } catch (e: Exception) { 0 }
+            val found = ArrayList<M3uChannel>()
+            var total = 0
+            if (!guard) {
+                val seen = HashSet<String>()
+                for (l in lists) {
+                    val f = java.io.File(cache, "m3u_" + l.url.hashCode() + ".txt")
+                    if (!f.exists()) continue
+                    val parsed = try { M3uParser.parse(f.readText()) } catch (e: Exception) { continue }
+                    for (c in parsed) {
+                        if (c.url in hiddenCh) continue
+                        val h = norm(c.name)
+                        if (toks.all { h.contains(it) } && seen.add(c.url)) {
+                            total++
+                            if (found.size < 5) found.add(c)
+                        }
+                    }
+                }
+            }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val labels = ArrayList<CharSequence>()
+                val acts = ArrayList<() -> Unit>()
+                if (here >= 0) {
+                    labels.add("$hereName (aquí): " + countLabel(here, "resultado", "resultados"))
+                    acts.add { }
+                }
+                labels.add("$otherName: " + countLabel(otherN, "resultado", "resultados") + (if (otherN > 0) " ›" else ""))
+                acts.add { if (otherN > 0) switchLibraryKeepingQuery() }
+                when {
+                    guard -> { labels.add("📡 Canales (pide el PIN) ›"); acts.add { openChannelsSearch() } }
+                    total == 0 -> { labels.add("📡 Canales: sin coincidencias en tus listas guardadas · abrir Canales ›"); acts.add { openChannelsSearch() } }
+                    else -> {
+                        labels.add("📡 Canales: " + countLabel(total, "coincidencia", "coincidencias") + " ›")
+                        acts.add { openChannelsSearch() }
+                        for (c in found) { labels.add("      · " + c.name); acts.add { openChannelsSearch() } }
+                    }
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Resultados de «$q»")
+                    .setItems(labels.toTypedArray()) { _, which -> acts.getOrNull(which)?.invoke() }
+                    .setNegativeButton("Cerrar", null)
+                    .show()
+            }
+        }
+    }
+
     /** [BUSCA-OTRA-1] Sin resultados: ofrece seguir la búsqueda en Canales o en la otra biblioteca (Música / Videos), conservando lo escrito. */
     private fun searchElsewhere() {
         val other = if (showingMusic) "🎬 Videos" else "🎵 Música"
@@ -1156,12 +1237,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setTitle("Buscar «$query»")
             .setItems(arrayOf<CharSequence>("📡 En Canales", "En $other")) { _, which ->
                 if (which == 0) openChannelsSearch()
-                else {
-                    resetFilters()
-                    viewMode = ViewMode.ALL
-                    groupReturn = null
-                    if (showingMusic) showMovies() else showMusic()
-                }
+                else switchLibraryKeepingQuery()   // [BUSCA-UNIF-1]
             }
             .setNegativeButton("Cancelar", null)
             .show()
