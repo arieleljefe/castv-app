@@ -243,7 +243,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         pendingStart = intent.getIntExtra("start", 0)
 
         val root = FrameLayout(this)
-        root.setBackgroundColor(Color.BLACK)
+        val bgImg = BgImage.windowDrawable(this)   // [FONDO-PANEL-1] las franjas libres dejan ver la imagen o el arte de fondo
+        if (bgImg != null) root.background = bgImg else root.setBackgroundColor(Color.BLACK)
         video = SizedVideoView(this)   // [UI-2c]
         // [FOCO-1] el foco de audio lo maneja esta actividad (no el VideoView), para no pelearse con su propio pedido
         if (Build.VERSION.SDK_INT >= 26) { try { video.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE) } catch (e: Exception) { } }

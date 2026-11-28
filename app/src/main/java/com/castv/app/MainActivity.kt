@@ -4019,7 +4019,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         fun applyArtTint(bmp: android.graphics.Bitmap?) {
             val dom = if (bmp != null) dominantColor(bmp) else null
             val bg = if (dom != null) androidx.core.graphics.ColorUtils.blendARGB(bgTv.data, dom, 0.30f) else bgTv.data
-            root.setBackgroundColor(bg)
+            val img = BgImage.windowDrawable(this)   // [FONDO-PANEL-1] con imagen o arte de fondo, se ve detrás del color de la carátula
+            if (img != null) {
+                root.background = android.graphics.drawable.LayerDrawable(arrayOf(img,
+                    android.graphics.drawable.ColorDrawable(androidx.core.graphics.ColorUtils.setAlphaComponent(bg, 0xB0))))
+            } else {
+                root.setBackgroundColor(bg)
+            }
             val acc = if (dom != null) readableAccent(dom, bgTv.data) else accentColor()
             for (sb in arrayOf(seek, volFull)) {
                 sb.progressTintList = ColorStateList.valueOf(acc)
