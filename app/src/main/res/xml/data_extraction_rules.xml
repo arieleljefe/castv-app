@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [RESPALDO-NUBE-1] Android 12 o más: ni la copia en la nube ni el traspaso a otro teléfono llevan el acceso Xtream -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="castv_xt.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="castv_xt.xml" />
+    </device-transfer>
+</data-extraction-rules>
