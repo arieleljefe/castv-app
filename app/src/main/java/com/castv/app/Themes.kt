@@ -297,6 +297,50 @@ object Themes {
         return name.take(19) + " (" + n + ")"
     }
 
+    // ------------------------------------------------------------------ [TEMAS-8d] Tema automático por hora
+    // Claves en `castv`: auto_on, auto_day y auto_night (nombre del tema), auto_from (inicio del día) y auto_to (inicio de la noche), en minutos.
+    private fun autoPrefs(a: Context) = a.getSharedPreferences("castv", Context.MODE_PRIVATE)
+    fun autoOn(a: Context): Boolean = autoPrefs(a).getBoolean("auto_on", false)
+    fun setAutoOn(a: Context, on: Boolean) { autoPrefs(a).edit().putBoolean("auto_on", on).apply() }
+    fun autoDay(a: Context): String = autoPrefs(a).getString("auto_day", "") ?: ""
+    fun autoNight(a: Context): String = autoPrefs(a).getString("auto_night", "") ?: ""
+    fun setAutoDay(a: Context, n: String) { autoPrefs(a).edit().putString("auto_day", n).apply() }
+    fun setAutoNight(a: Context, n: String) { autoPrefs(a).edit().putString("auto_night", n).apply() }
+    fun autoFrom(a: Context): Int = autoPrefs(a).getInt("auto_from", 7 * 60).coerceIn(0, 1439)
+    fun autoTo(a: Context): Int = autoPrefs(a).getInt("auto_to", 20 * 60).coerceIn(0, 1439)
+    fun setAutoFrom(a: Context, m: Int) { autoPrefs(a).edit().putInt("auto_from", m.coerceIn(0, 1439)).apply() }
+    fun setAutoTo(a: Context, m: Int) { autoPrefs(a).edit().putInt("auto_to", m.coerceIn(0, 1439)).apply() }
+    fun clock(m: Int): String = String.format("%02d:%02d", m / 60, m % 60)
+
+    /** Nombres que se pueden elegir: primero «Mis temas», luego los de fábrica. */
+    fun autoChoices(a: Context): List<String> = myThemes(a).map { it.name } + packs.map { it.name }
+
+    private fun lookupTheme(a: Context, name: String): MyTheme? =
+        myThemes(a).firstOrNull { it.name == name }
+            ?: packs.firstOrNull { it.name == name }?.let { MyTheme(it.name, it.mode, it.accent, it.bg, it.shape, it.font, it.art) }
+
+    fun isDayNow(a: Context): Boolean {
+        val c = java.util.Calendar.getInstance()
+        val now = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        val f = autoFrom(a)
+        val t = autoTo(a)
+        return if (f < t) now in f until t else (now >= f || now < t)
+    }
+
+    /**
+     * Si el tema automático está encendido, pone el tema de día o de noche según la hora. Devuelve true si
+     * cambió algo (quien llama vuelve a dibujar la pantalla). Se llama al abrir y al volver a la app; sin servicio ni alarma.
+     */
+    fun autoTick(a: Context): Boolean {
+        if (!autoOn(a)) return false
+        val name = if (isDayNow(a)) autoDay(a) else autoNight(a)
+        if (name.isEmpty()) return false
+        val t = lookupTheme(a, name) ?: return false
+        if (matchesMy(a, t)) return false
+        applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+        return true
+    }
+
     fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0) {
         a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
             .putInt("theme", mode).putInt("accent", accent).putInt("bgstyle", bg)

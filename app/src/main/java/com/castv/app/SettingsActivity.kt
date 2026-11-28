@@ -234,6 +234,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Interfaz", "Tema",   // [TEMAS-7] un solo lugar: modo, acento, fondo, imagen o arte, forma y letra
             "Modo, acento, fondo, imagen, forma y letra · " + Themes.packLabel(this), { openThemeEditor() }))
 
+        l.add(Entry("Interfaz", "Tema automático por hora",   // [TEMAS-8d]
+            if (Themes.autoOn(this)) "Sí: día " + Themes.autoDay(this).ifEmpty { "—" } + " (" + Themes.clock(Themes.autoFrom(this)) +
+                ") · noche " + Themes.autoNight(this).ifEmpty { "—" } + " (" + Themes.clock(Themes.autoTo(this)) + ")"
+            else "No: el tema no cambia solo",
+            { autoThemeMenu() }))
+
         l.add(Entry("Interfaz", "Tamaño del texto", CastvTextSize.names[CastvTextSize.saved(this)],   // [TEXTO-TAM-1]
             { pickTextSize() }))
 
@@ -653,6 +659,68 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 applyThemeMode(which)   // recrea las pantallas con el tema elegido
             }
             .show()
+    }
+
+    // [TEMAS-8d] Tema automático por hora: un tema de día, otro de noche y las dos horas
+    private fun autoThemeMenu() {
+        val items = arrayOf(
+            if (Themes.autoOn(this)) "Encendido ✓ (tocar para apagar)" else "Apagado (tocar para encender)",
+            "Tema de día: " + Themes.autoDay(this).ifEmpty { "sin elegir" },
+            "Tema de noche: " + Themes.autoNight(this).ifEmpty { "sin elegir" },
+            "El día empieza a las " + Themes.clock(Themes.autoFrom(this)),
+            "La noche empieza a las " + Themes.clock(Themes.autoTo(this))
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Tema automático por hora")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        if (!Themes.autoOn(this) && (Themes.autoDay(this).isEmpty() || Themes.autoNight(this).isEmpty())) {
+                            toast("Elige primero un tema de día y uno de noche")
+                            autoThemeMenu()
+                        } else {
+                            Themes.setAutoOn(this, !Themes.autoOn(this))
+                            autoThemeApplied()
+                        }
+                    }
+                    1 -> autoThemePick("Tema de día", Themes.autoDay(this)) { Themes.setAutoDay(this, it) }
+                    2 -> autoThemePick("Tema de noche", Themes.autoNight(this)) { Themes.setAutoNight(this, it) }
+                    3 -> autoThemeTime(Themes.autoFrom(this)) { Themes.setAutoFrom(this, it) }
+                    else -> autoThemeTime(Themes.autoTo(this)) { Themes.setAutoTo(this, it) }
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun autoThemePick(title: String, current: String, save: (String) -> Unit) {
+        val names = Themes.autoChoices(this).toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(names, names.indexOf(current)) { d, which ->
+                save(names[which])
+                d.dismiss()
+                autoThemeApplied()
+            }
+            .show()
+    }
+
+    private fun autoThemeTime(current: Int, save: (Int) -> Unit) {
+        android.app.TimePickerDialog(this, { _, h, m ->
+            save(h * 60 + m)
+            autoThemeApplied()
+        }, current / 60, current % 60, true).show()
+    }
+
+    /** Aplica ahora lo que toque por la hora (si cambia el tema, se redibuja) y vuelve al menú. */
+    private fun autoThemeApplied() {
+        if (Themes.autoTick(this)) {
+            applyThemeMode(savedTheme())
+            recreate()   // MainActivity se redibuja al volver (onResume)
+        } else {
+            render()
+            autoThemeMenu()
+        }
     }
 
     private fun pickPack() {   // [TEMAS-3b]
