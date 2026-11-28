@@ -83,6 +83,25 @@ object CastvNet {
 }
 
 /** [ICONOS-3] Filas de menú con «icono vectorial + texto» (el icono va dentro del texto, así se alinea y toma el color del texto). */
+/** [INTERFAZ-1] Color y tamaño de los iconos de los menús (Ajustes › Interfaz). Se guardan en `castv` › `icon_color` e `icon_size`. */
+object CastvIconStyle {
+    val colorNames = arrayOf("Del texto (como ahora)", "Del acento", "Suave (gris)")
+    val sizeNames = arrayOf("Pequeño", "Normal (como ahora)", "Grande")
+    private val factors = floatArrayOf(1.0f, 1.2f, 1.45f)
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("castv", Context.MODE_PRIVATE)
+    fun color(ctx: Context): Int = prefs(ctx).getInt("icon_color", 0).let { if (it in 0..2) it else 0 }
+    fun size(ctx: Context): Int = prefs(ctx).getInt("icon_size", 1).let { if (it in 0..2) it else 1 }
+    fun factor(ctx: Context): Float = factors[size(ctx)]
+}
+
+/** [INTERFAZ-2] Estilo de la barra inferior: 0 = iconos y texto (como siempre), 1 = solo iconos, 2 = solo texto. Se guarda en `castv` › `nav_style`. */
+object CastvNavStyle {
+    val names = arrayOf("Iconos y texto (como ahora)", "Solo iconos", "Solo texto")
+    fun saved(ctx: Context): Int =
+        ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("nav_style", 0).let { if (it in 0..2) it else 0 }
+}
+
 object CastvIcons {
     /** [ctx] debe ser el contexto del diálogo (`builder.context`) para que el icono tome el color de sus textos. */
     fun item(ctx: Context, res: Int, label: String): CharSequence {
@@ -95,8 +114,16 @@ object CastvIcons {
             ta.recycle()
             if (c != null) { color = c.defaultColor; break }
         }
+        when (CastvIconStyle.color(ctx)) {   // [INTERFAZ-1]
+            1 -> {
+                val tv = TypedValue()
+                if (ctx.theme.resolveAttribute(R.attr.castvAccent, tv, true) && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT &&
+                    tv.type <= TypedValue.TYPE_LAST_COLOR_INT) color = tv.data
+            }
+            2 -> color = (color and 0x00FFFFFF) or (0x99 shl 24)
+        }
         d.setTint(color)
-        val px = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f * 1.2f, ctx.resources.displayMetrics)).toInt()
+        val px = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f * CastvIconStyle.factor(ctx), ctx.resources.displayMetrics)).toInt()
         d.setBounds(0, 0, px, px)
         val sp = SpannableString("\u00A0 $label")
         sp.setSpan(ImageSpan(d, ImageSpan.ALIGN_BASELINE), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

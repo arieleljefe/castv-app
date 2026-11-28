@@ -247,6 +247,18 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Interfaz", "Tamaño del texto", CastvTextSize.names[CastvTextSize.saved(this)],   // [TEXTO-TAM-1]
             { pickTextSize() }))
 
+        l.add(Entry("Interfaz", "Color de los iconos",   // [INTERFAZ-1]
+            CastvIconStyle.colorNames[CastvIconStyle.color(this)] + " · en los menús de ⋮ y mantener pulsado",
+            { pickIconColor() }))
+
+        l.add(Entry("Interfaz", "Tamaño de los iconos",   // [INTERFAZ-1]
+            CastvIconStyle.sizeNames[CastvIconStyle.size(this)] + " · en los menús de ⋮ y mantener pulsado",
+            { pickIconSize() }))
+
+        l.add(Entry("Interfaz", "Barra inferior",   // [INTERFAZ-2]
+            CastvNavStyle.names[CastvNavStyle.saved(this)],
+            { pickNavStyle() }))
+
         l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
@@ -1887,6 +1899,42 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 prefs().edit().putInt("text_size", which).apply()
                 d.dismiss()
                 recreate()   // esta pantalla se redibuja con el nuevo tamaño; MainActivity lo hace al volver
+            }
+            .show()
+    }
+
+    /** [INTERFAZ-1] Color de los iconos de los menús: del texto / del acento / suave. Se nota al abrir el siguiente menú. */
+    private fun pickIconColor() {
+        AlertDialog.Builder(this)
+            .setTitle("Color de los iconos")
+            .setSingleChoiceItems(CastvIconStyle.colorNames, CastvIconStyle.color(this)) { d, which ->
+                prefs().edit().putInt("icon_color", which).apply()
+                d.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    /** [INTERFAZ-1] Tamaño de los iconos de los menús: pequeño / normal / grande. */
+    private fun pickIconSize() {
+        AlertDialog.Builder(this)
+            .setTitle("Tamaño de los iconos")
+            .setSingleChoiceItems(CastvIconStyle.sizeNames, CastvIconStyle.size(this)) { d, which ->
+                prefs().edit().putInt("icon_size", which).apply()
+                d.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    /** [INTERFAZ-2] Barra inferior: iconos y texto / solo iconos / solo texto (MainActivity lo aplica al volver). */
+    private fun pickNavStyle() {
+        AlertDialog.Builder(this)
+            .setTitle("Barra inferior")
+            .setSingleChoiceItems(CastvNavStyle.names, CastvNavStyle.saved(this)) { d, which ->
+                prefs().edit().putInt("nav_style", which).apply()
+                d.dismiss()
+                render()
             }
             .show()
     }

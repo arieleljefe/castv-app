@@ -414,6 +414,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navFolders = findViewById(R.id.navFolders)
         navQueue = findViewById(R.id.navQueue)
         navMore = findViewById(R.id.navMore)   // [UI-1]
+        applyNavStyle()   // [INTERFAZ-2]
         btnQuick = findViewById(R.id.btnQuick)
         btnExpand = findViewById(R.id.btnExpand)
         playerExpanded = findViewById(R.id.playerExpanded)
@@ -2981,6 +2982,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (CastvTextSize.saved(this) != textAtStart) { recreate(); return }   // [TEXTO-TAM-1] tamaño de texto cambiado en Ajustes
         updateIncogBadge()   // [INCOG-2]
         applySofa()   // [SOFA-1] «Botones grandes» cambiado en Ajustes
+        applyNavStyle()   // [INTERFAZ-2] estilo de la barra inferior cambiado en Ajustes
         if (::adapter.isInitialized) {   // refresca "Continuar" (y "No vistos") al volver del reproductor
             if (onlyUnseen && !showingMusic) applyFilters() else adapter.notifyDataSetChanged()
         }
@@ -4293,8 +4295,42 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
     }
 
+    /** [INTERFAZ-2] Texto de «Cola» según el estilo de la barra: con solo iconos, solo el número (o nada si está vacía). */
+    private fun queueLabel(): String =
+        if (CastvNavStyle.saved(this) == 1) (if (queue.isEmpty()) "" else "${queue.size}")
+        else if (queue.isEmpty()) "Cola" else "Cola (${queue.size})"
+
+    /** [INTERFAZ-2] Barra inferior: iconos y texto / solo iconos / solo texto (Ajustes › Interfaz › Barra inferior). */
+    private fun applyNavStyle() {
+        val style = CastvNavStyle.saved(this)
+        fun one(t: TextView, label: String, icon: Int) {
+            t.contentDescription = label
+            t.text = if (style == 1) "" else label
+            t.setCompoundDrawablesWithIntrinsicBounds(0, if (style == 2) 0 else icon, 0, 0)
+            t.textSize = if (style == 2) 13f else 11f
+        }
+        one(navVideo, "Video", R.drawable.ic_nav_video)
+        one(navAudio, "Audio", R.drawable.ic_nav_audio)
+        one(navFolders, "Canales", R.drawable.ic_nav_channels)
+        one(navQueue, "Cola", R.drawable.ic_nav_queue)
+        one(navMore, "Más", R.drawable.ic_nav_more)
+        // vuelve a teñir iconos y texto con los colores de «activo» / «apagado» (sin tocar el resto de pestañas)
+        val on = accentColor()
+        val off = col(R.color.vlc_muted)
+        fun tint(t: TextView, active: Boolean) {
+            val c = if (active) on else off
+            t.setTextColor(c)
+            t.compoundDrawableTintList = ColorStateList.valueOf(c)
+        }
+        tint(navVideo, !showingMusic)
+        tint(navAudio, showingMusic)
+        tint(navFolders, false)
+        tint(navMore, false)
+        updateQueueBadge()   // «Cola» pone su propio color
+    }
+
     private fun updateQueueBadge() {
-        navQueue.text = if (queue.isEmpty()) "Cola" else "Cola (${queue.size})"
+        navQueue.text = queueLabel()   // [INTERFAZ-2]
         val c = if (queue.isEmpty()) col(R.color.vlc_muted) else accentColor()
         navQueue.setTextColor(c)
         navQueue.compoundDrawableTintList = ColorStateList.valueOf(c)
