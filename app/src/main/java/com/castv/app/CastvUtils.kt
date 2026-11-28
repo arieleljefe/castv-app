@@ -64,7 +64,7 @@ object CastvNet {
                     val ip = s.localAddress.hostAddress
                     if (ip != null && ip != "0.0.0.0" && !ip.startsWith("127.")) return ip
                 }
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("RED ip-del-telefono", e) }
         }
         try {
             val interfaces = NetworkInterface.getNetworkInterfaces()
@@ -77,7 +77,7 @@ object CastvNet {
                     if (!addr.isLoopbackAddress && addr is Inet4Address) return addr.hostAddress
                 }
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("RED ip-interfaces", e) }
         return null
     }
 }

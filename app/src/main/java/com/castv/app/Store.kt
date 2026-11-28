@@ -206,7 +206,7 @@ object Store {
                     }
                     topPrefs.edit().putString("mp", o.toString()).apply()
                 }
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("STORE más-escuchado", e) }
         }
     }
 
@@ -334,7 +334,7 @@ object Store {
             val ed = topPrefs.edit().putString("mp", o.toString())
             if (!topPrefs.contains("mp_since")) ed.putLong("mp_since", System.currentTimeMillis())
             ed.apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE más-escuchado", e) }
     }
 
     /** Veces que se reprodujo [item] en [month] («aaaa-mm»; por defecto, este mes). Solo cuenta desde [monthSince]. */
@@ -364,7 +364,7 @@ object Store {
             val days = activeDays()
             if (t in days) return
             topPrefs.edit().putString("days", (days + t).sortedDescending().take(60).joinToString(",")).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE días", e) }
     }
 
     /** Días seguidos con actividad hasta hoy (si hoy aún no hay, se cuenta hasta ayer). */
@@ -410,7 +410,7 @@ object Store {
             val arr = JSONArray()
             for (x in l) arr.put(JSONObject().put("u", x.url).put("n", x.title).put("f", x.fav).put("t", x.t))
             prefs.edit().putString("links", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE enlaces", e) }
     }
 
     /** Favoritos primero y luego los más recientes. */
@@ -498,7 +498,7 @@ object Store {
             val arr = JSONArray()
             for (x in l) arr.put(JSONObject().put("n", x.name).put("u", x.url))
             prefs.edit().putString("m3u", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE listas-m3u", e) }
     }
 
     /** Añade la lista (si el enlace ya existía, se reemplaza el nombre). */
@@ -546,7 +546,7 @@ object Store {
                 val arr = JSONArray(raw)
                 for (i in 0 until arr.length()) seen.add(arr.getString(i))
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE catSeen-leer", e) }
         val cur = m3uLists().toMutableList()
         val have = HashSet<String>()
         for (x in cur) have.add(x.url)
@@ -564,7 +564,7 @@ object Store {
             val arr = JSONArray()
             for (u in seen) arr.put(u)
             prefs.edit().putInt("catV", version).putString("catSeen", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE catSeen-guardar", e) }
         return added
     }
 
@@ -590,7 +590,7 @@ object Store {
             val arr = JSONArray()
             for (x in s) arr.put(x)
             prefs.edit().putString("chfav", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE fav-canal", e) }
         return now
     }
 
@@ -622,7 +622,7 @@ object Store {
                 arr.put(o)
             }
             prefs.edit().putString("chfavmeta", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE fav-meta", e) }
     }
 
     /** Todos los canales favoritos (de cualquier lista) con su nombre; los viejos sin nombre salen con el servidor. */
@@ -693,7 +693,7 @@ object Store {
                 val d = o.optLong("d", 0L)
                 if (d > 0L) out[o.getString("u")] = d
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE fechas-fav-leer", e) }
         return out
     }
 
@@ -775,7 +775,7 @@ object Store {
                 val fg = o.optString("fg", "")
                 if (fg.isNotEmpty()) out[o.getString("u")] = fg
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE grupos-fav-leer", e) }
         return out
     }
 
@@ -840,7 +840,7 @@ object Store {
             val a = JSONArray()
             for (x in l) a.put(x)
             prefs.edit().putString("chfavgrporder", a.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE orden-grupos-fav", e) }
     }
 
     /** Nombres de los grupos en el orden elegido; los que aún no tienen lugar van al final, por orden alfabético. */
@@ -1047,7 +1047,7 @@ object Store {
             val arr = JSONArray()
             for (x in l.take(MAX_RECENT_CH)) arr.put(JSONObject().put("u", x.url).put("n", x.name).put("g", x.group).put("l", x.logo))
             prefs.edit().putString("chrecent", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE canales-recientes", e) }
     }
 
     // ------------------------------------------------- [TOP-CANALES-1] Canales más vistos
@@ -1082,7 +1082,7 @@ object Store {
                 for (k in drop) o.remove(k)
             }
             topPrefs.edit().putString("chtop", o.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE top-canales", e) }
     }
 
     /** Los canales más abiertos (con [min] veces o más), el más visto primero, con su número de veces. */
@@ -1143,7 +1143,7 @@ object Store {
             val arr = JSONArray()
             for (c in l) arr.put(JSONObject().put("u", c.url).put("n", c.name).put("g", c.group))
             prefs.edit().putString("chhidden", arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE ocultos", e) }
     }
 
     /** Canales ocultos, en el orden en que se ocultaron. */
@@ -1216,7 +1216,7 @@ object Store {
             val o = JSONObject()
             for ((k, v) in src) o.put(k, JSONArray().put(v[0]).put(v[1]))
             prefs.edit().putString("chhealth", o.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE salud-canales", e) }
     }
 
     /** Anota de una vez qué enlaces fallaron (+1 seguido) y cuáles respondieron bien (se borra su historial). No anota en incógnito. */
@@ -1278,7 +1278,7 @@ object Store {
                 obj.put(n, arr)
             }
             prefs.edit().putString("lists", obj.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("STORE listas-reproduccion", e) }
     }
 
     @Synchronized

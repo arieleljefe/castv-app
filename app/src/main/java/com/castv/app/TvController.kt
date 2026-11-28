@@ -201,7 +201,7 @@ object TvController {
                 if (cp.isNotEmpty()) connPath = cp
             }
             diagnoseTv(xml)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("TV leer-descripcion", e) }
     }
 
     /** [COMPAT-TV-1] Anota en el /log qué TV es, si está en la misma red que el teléfono y qué formatos dice aceptar.
@@ -455,7 +455,7 @@ $innerXml
                 val real = String(android.util.Base64.decode(tok,
                     android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING), Charsets.UTF_8)
                 MediaServer.dropLive(real)
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("TV soltar-live", e) }
         }
         val ok1 = sendSoap("SetAVTransportURI", inner)
         if (!ok1) {

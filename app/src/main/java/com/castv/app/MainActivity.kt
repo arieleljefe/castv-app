@@ -355,7 +355,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisyReceiver, nz, Context.RECEIVER_EXPORTED)
             else registerReceiver(noisyReceiver, nz)
             noisyRegistered = true
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN receptor-ruido", e) }
         mediaSession = MediaSessionCompat(this, "CASTV").apply {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() { if (!currentlyPlaying()) togglePlayPause() }
@@ -789,7 +789,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun openReminderOnPhone(url: String, ch: String) {
-        try { startActivity(Intent(this, VideoPlayerActivity::class.java).putExtra("url", url).putExtra("urlTitle", ch)) } catch (e: Exception) { }
+        try { startActivity(Intent(this, VideoPlayerActivity::class.java).putExtra("url", url).putExtra("urlTitle", ch)) } catch (e: Exception) { DebugLog.err("MAIN abrir-video", e) }
     }
 
     override fun onDestroy() {
@@ -811,7 +811,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     speed, speedTouched   // [SINPANTALLA-1]
                 )
                 handedOff = true
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("MAIN pasar-al-servicio", e) }
         }
         if (!handedOff) stopLocal()
         if (noisyRegistered) {   // [FOCO-2]
@@ -953,7 +953,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         monitoring = true
         applyPendingShortcut()   // [ATAJOS-1]
         thread { autoBackupNow() }   // [AUTORESPALDO-1]
-        thread { try { WeeklyCheck.runIfNeeded(applicationContext) } catch (e: Exception) { } }   // [REVISION-SEMANAL-1]
+        thread { try { WeeklyCheck.runIfNeeded(applicationContext) } catch (e: Exception) { DebugLog.err("MAIN revision-semanal", e) } }   // [REVISION-SEMANAL-1]
         thread { monitorLoop() }
         window.decorView.postDelayed({ warnIfPortBusy() }, 2000)
         window.decorView.postDelayed({ showWhatsNewOnce() }, 2600)   // [NOVEDADES-1]
@@ -3181,7 +3181,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 updateMiniCompact()   // [PULIDO-2b]
                 checkSleep()
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("MAIN poll", e) }
             tick++
             try { Thread.sleep(1000) } catch (e: InterruptedException) { return }
         }
@@ -3404,7 +3404,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     .setState(st, lastPos * 1000L, if (playing) 1f else 0f)
                     .build()
             )
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN sesion-estado", e) }
     }
 
     private fun refreshNotification() {
@@ -3433,7 +3433,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (cover != null) md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, cover)
             mediaSession?.setMetadata(md.build())
             mediaSession?.isActive = true
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN sesion-datos", e) }
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         fun act(action: String, req: Int) =
@@ -3467,7 +3467,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .build()
         try {
             getSystemService(NotificationManager::class.java).notify(1, n)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN aviso", e) }
     }
 
     /** [NOW-1] Notificación de un canal o enlace que está en el TV (sin carátula; solo Pausa/Reproducir). */
@@ -3488,7 +3488,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "CASTV · TV")
             mediaSession?.setMetadata(md.build())
             mediaSession?.isActive = true
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN sesion-tv", e) }
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val toggle = PendingIntent.getBroadcast(this, 2, Intent(ACT_TOGGLE).setPackage(packageName), flags)
         val open = PendingIntent.getActivity(
@@ -3525,7 +3525,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .build()
         try {
             getSystemService(NotificationManager::class.java).notify(1, n)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN aviso", e) }
     }
 
     /** Al cerrar la app, la notificación vuelve a ser la sencilla del servicio. */
@@ -3538,7 +3538,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .build()
             getSystemService(NotificationManager::class.java).notify(1, n)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN aviso", e) }
     }
 
     // ------------------------------------- Reproducción en el teléfono
@@ -4553,7 +4553,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val gapTick = object : Runnable {
         override fun run() {
             if (!gapRunning) return
-            try { gapStep() } catch (e: Exception) { }
+            try { gapStep() } catch (e: Exception) { DebugLog.err("MAIN gapless-paso", e) }
             gapHandler.postDelayed(this, 300)
         }
     }
@@ -4603,7 +4603,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val old = localPlayer ?: return
         playingItem?.let { Store.clearResume(it) }
         gapXfOld = old
-        try { step(+1) } catch (e: Exception) { }
+        try { step(+1) } catch (e: Exception) { DebugLog.err("MAIN siguiente", e) }
         gapXfOld = null
     }
 
@@ -5613,7 +5613,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     try {
                         val b = android.content.ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, dm.name) }
                         contentResolver.update(uriOf(dm), b, null, null)
-                    } catch (x: Exception) { }
+                    } catch (x: Exception) { DebugLog.err("MAIN renombrar-deshacer", x) }
                 }
                 return if (e is SecurityException) "Android no deja cambiar el nombre de este archivo (no lo creó CASTV)"
                        else "No se pudo cambiar el nombre"
@@ -6080,7 +6080,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         startIntentSenderForResult(
                             e.userAction.actionIntent.intentSender, reqDeleteOne, null, 0, 0, 0)
                         return
-                    } catch (x: Exception) { }
+                    } catch (x: Exception) { DebugLog.err("MAIN borrar-permiso", x) }
                 }
                 deleteQueue.removeAt(0)
                 failedCount++
@@ -6660,7 +6660,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val l = o.getJSONArray("l")
                 out.add(o.getString("n") to IntArray(l.length()) { j -> l.getInt(j) })
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("MAIN leer-eq", e) }
         return out
     }
 

@@ -1493,7 +1493,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             src.close()
                         }
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) { DebugLog.err("LIVE vigilante", e) }
             }
             w.isDaemon = true
             w.name = "castv-live-watch"

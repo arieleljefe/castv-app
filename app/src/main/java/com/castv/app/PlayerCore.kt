@@ -112,7 +112,7 @@ object PlayerCore {
         fun link(cur: MediaPlayer) {
             val p = player ?: return
             if (!ready || linked) return
-            try { cur.setNextMediaPlayer(p); linked = true } catch (e: Exception) { }
+            try { cur.setNextMediaPlayer(p); linked = true } catch (e: Exception) { DebugLog.err("GAPLESS enlazar", e) }
         }
 
         /** Suelta la pista preparada (y el enlace con la actual, si lo había). */
@@ -296,7 +296,7 @@ object PlayerCore {
     private val hlGapTick = object : Runnable {
         override fun run() {
             if (!headless || !hlGapRunning) return
-            try { hlGapStep() } catch (e: Exception) { }
+            try { hlGapStep() } catch (e: Exception) { DebugLog.err("HL paso-hueco", e) }
             main.postDelayed(this, 300)
         }
     }
@@ -336,7 +336,7 @@ object PlayerCore {
         val old = player ?: return
         hlCurrent?.let { Store.clearResume(it) }
         hlXfOld = old
-        try { step(+1) } catch (e: Exception) { }
+        try { step(+1) } catch (e: Exception) { DebugLog.err("HL siguiente", e) }
         hlXfOld = null
     }
 
@@ -506,7 +506,7 @@ object PlayerCore {
         cancelFade()   // [FUNDIDO-1]
         try {
             if (mp.isPlaying) mp.pause() else { pausedByFocus = false; mp.start(); applyHlSpeed(mp) }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("PLAYER play-pausa", e) }
         notifyNow()
     }
 
@@ -541,7 +541,7 @@ object PlayerCore {
                     .setSmallIcon(android.R.drawable.ic_media_play)
                     .build()
                 ctx.getSystemService(NotificationManager::class.java).notify(1, n)
-            } catch (e: Exception) { }
+            } catch (e: Exception) { DebugLog.err("PLAYER aviso", e) }
         }
     }
 
@@ -567,7 +567,7 @@ object PlayerCore {
                     return IntArray(l.length()) { j -> l.getInt(j) }
                 }
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("PLAYER leer-eq", e) }
         return null
     }
 
@@ -648,7 +648,7 @@ object PlayerCore {
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED)
             else ctx.registerReceiver(r, f)
             controlsReceiver = r
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("PLAYER receptor-controles", e) }
         try {
             val nr = object : BroadcastReceiver() {
                 override fun onReceive(c: Context?, intent: Intent?) {
@@ -660,7 +660,7 @@ object PlayerCore {
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(nr, nf, Context.RECEIVER_EXPORTED)
             else ctx.registerReceiver(nr, nf)
             noisyReceiver = nr
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("PLAYER receptor-ruido", e) }
     }
 
     private fun unregisterReceivers() {
@@ -710,6 +710,6 @@ object PlayerCore {
                 )
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(1, n)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.err("PLAYER aviso", e) }
     }
 }

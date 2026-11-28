@@ -82,12 +82,28 @@ object DebugLog {
         android.util.Log.d("CASTV", safe)
     }
 
+    // [DIAG-2] Errores que antes se tragaban en silencio: una línea «ERR dónde: Clase · mensaje».
+    // Sin repetir el mismo error en 30 s (no llena el registro) y sin el texto de JSONException (puede traer datos guardados).
+    private val errSeen = HashMap<String, Long>()
+
+    @Synchronized
+    fun err(where: String, e: Throwable) {
+        val key = where + "|" + e.javaClass.simpleName
+        val now = System.currentTimeMillis()
+        val last = errSeen[key]
+        if (last != null && now - last < 30_000L) return
+        if (errSeen.size > 200) errSeen.clear()
+        errSeen[key] = now
+        val m = if (e is org.json.JSONException) "" else (e.message ?: "").replace('\n', ' ').take(120)
+        add("ERR " + where + ": " + e.javaClass.simpleName + (if (m.isEmpty()) "" else " · " + m))
+    }
+
     @Synchronized
     fun dump(): String =
         if (lines.isEmpty()) "(sin registros todavia)\n" else lines.joinToString("\n") + "\n"
 
     @Synchronized
-    fun clear() { lines.clear() }
+    fun clear() { lines.clear(); errSeen.clear() }
 }
 
 /** Estado del servidor HTTP interno (puerto 8000). */
