@@ -761,6 +761,10 @@ object Themes {
         lateinit var satBar: SeekBar
         lateinit var valBar: SeekBar
 
+        val warn = TextView(a)   // [TEMAS-8e] aviso de contraste (se declara antes de refresh, que lo usa)
+        warn.textSize = 12f
+        warn.setTextColor(0xFFF59E0B.toInt())
+
         fun refresh(fromHex: Boolean) {
             val c = colorNow()
             matchIdx = BASE_COUNT + AccentPalette.nearest(c)
@@ -810,10 +814,7 @@ object Themes {
             }
         })
 
-        val warn = TextView(a)   // [TEMAS-8e] aviso de contraste
-        warn.textSize = 12f
-        warn.setTextColor(0xFFF59E0B.toInt())
-        root.addView(warn)
+        root.addView(warn)   // [TEMAS-8e]
 
         val use = Button(a)
         use.text = "Usar este color"
