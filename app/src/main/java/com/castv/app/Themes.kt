@@ -138,7 +138,7 @@ object Themes {
         if (sh != 0) a.theme.applyStyle(shapeOverlays[sh], true)
         val fo = savedFont(a)
         if (fo != 0) a.theme.applyStyle(fontOverlays[fo], true)
-        val bgImg = if (paintWindow) BgImage.drawable(a) else null   // [FONDO-IMG-1]
+        val bgImg = if (paintWindow) BgImage.windowDrawable(a) else null   // [FONDO-IMG-1]
         if (bgImg != null) a.theme.applyStyle(R.style.BgImageOverlay, true)
         val b = savedBg(a)
         if (bgApplies(a, b)) {   // [TEMAS-2] Medianoche = sin cambios; en modo claro no se usa
@@ -158,7 +158,8 @@ object Themes {
         val name: String, val desc: String,
         val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int,
         val pBg: Int, val pAccent: Int,
-        val kind: Int = 0   // [TEMAS-6] 0 = de fábrica, 1 = mío, 2 = fila «Guardar el tema de ahora»
+        val kind: Int = 0,   // [TEMAS-6] 0 = de fábrica, 1 = mío, 2 = fila «Guardar el tema de ahora»
+        val art: Int = 0   // [FONDO-ARTE-1] 0 = sin arte; 1 a 7 = ver ThemeArt
     )
 
     val packs = listOf(
@@ -169,20 +170,20 @@ object Themes {
         Pack("Papel", "Claro y cálido, tinta índigo y serif", 1, 9, 5, 0, 1, 0xFFF5EFE0.toInt(), 0xFF4F46E5.toInt()),
         Pack("Quisqueya", "Azul marino y rojo", 2, 5, 8, 0, 0, 0xFF0A1226.toInt(), 0xFFEF4444.toInt()),
         // [TEMAS-5] Estilo anime (solo colores, formas y letra; sin personajes ni marcas)
-        Pack("Sakura", "🌸 Claro, rosa de cerezo y esquinas de píldora", 1, 4, 9, 2, 0, 0xFFFFF1F5.toInt(), 0xFFDB2777.toInt()),
-        Pack("Neo Tokio", "🌃 Noche de ciudad, cian y letra condensada", 2, 0, 10, 1, 3, 0xFF070A1F.toInt(), 0xFF22D3EE.toInt()),
-        Pack("Shonen", "⚡ Pizarra oscura, naranja de energía y esquinas rectas", 2, 2, 2, 1, 3, 0xFF16181D.toInt(), 0xFFFB923C.toInt()),
-        Pack("Mecha", "🤖 Acero oscuro, rojo y letra de consola", 2, 5, 11, 1, 2, 0xFF101417.toInt(), 0xFFEF4444.toInt()),
-        Pack("Kawaii", "🍬 Claro lavanda, morado y letra divertida", 1, 3, 12, 2, 4, 0xFFF5F0FF.toInt(), 0xFF7C3AED.toInt()),
-        Pack("Samurái", "⚔️ Vino oscuro, rojo y serif", 2, 5, 4, 1, 1, 0xFF140A10.toInt(), 0xFFEF4444.toInt()),
-        Pack("Espíritu del bosque", "🍃 Bosque oscuro, menta y esquinas suaves", 2, 8, 3, 0, 0, 0xFF0A130F.toInt(), 0xFF2DD4BF.toInt())
+        Pack("Sakura", "🌸 Claro, rosa de cerezo y esquinas de píldora", 1, 4, 9, 2, 0, 0xFFFFF1F5.toInt(), 0xFFDB2777.toInt(), 0, art = 1),
+        Pack("Neo Tokio", "🌃 Noche de ciudad, cian y letra condensada", 2, 0, 10, 1, 3, 0xFF070A1F.toInt(), 0xFF22D3EE.toInt(), 0, art = 2),
+        Pack("Shonen", "⚡ Pizarra oscura, naranja de energía y esquinas rectas", 2, 2, 2, 1, 3, 0xFF16181D.toInt(), 0xFFFB923C.toInt(), 0, art = 3),
+        Pack("Mecha", "🤖 Acero oscuro, rojo y letra de consola", 2, 5, 11, 1, 2, 0xFF101417.toInt(), 0xFFEF4444.toInt(), 0, art = 4),
+        Pack("Kawaii", "🍬 Claro lavanda, morado y letra divertida", 1, 3, 12, 2, 4, 0xFFF5F0FF.toInt(), 0xFF7C3AED.toInt(), 0, art = 5),
+        Pack("Samurái", "⚔️ Vino oscuro, rojo y serif", 2, 5, 4, 1, 1, 0xFF140A10.toInt(), 0xFFEF4444.toInt(), 0, art = 6),
+        Pack("Espíritu del bosque", "🍃 Bosque oscuro, menta y esquinas suaves", 2, 8, 3, 0, 0, 0xFF0A130F.toInt(), 0xFF2DD4BF.toInt(), 0, art = 7)
     )
 
-    private fun savedMode(a: Context): Int = a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("theme", 2)
+    fun savedMode(a: Context): Int = a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("theme", 2)
 
     private fun matches(a: Context, p: Pack): Boolean =
         savedMode(a) == p.mode && a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0) == p.accent &&
-            savedBg(a) == p.bg && savedShape(a) == p.shape && savedFont(a) == p.font
+            savedBg(a) == p.bg && savedShape(a) == p.shape && savedFont(a) == p.font && savedArt(a) == p.art
 
     /** Nombre del tema que coincide con lo guardado, o «Personalizado» si se retocó algo a mano. */
     fun packLabel(a: Context): String =
@@ -190,7 +191,7 @@ object Themes {
             ?: myThemes(a).firstOrNull { matchesMy(a, it) }?.name
             ?: "Personalizado"
 
-    private fun typefaceOf(font: Int): Typeface = when (font) {
+    fun typefaceOf(font: Int): Typeface = when (font) {
         1 -> Typeface.SERIF
         2 -> Typeface.MONOSPACE
         3 -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
@@ -199,7 +200,7 @@ object Themes {
     }
 
     // ------------------------------------------------------------------ [TEMAS-6] Mis temas
-    class MyTheme(val name: String, val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int)
+    class MyTheme(val name: String, val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int, val art: Int = 0)
 
     private fun myPrefs(a: Context) = a.getSharedPreferences("castv_themes", Context.MODE_PRIVATE)
 
@@ -211,7 +212,8 @@ object Themes {
                 val o = arr.getJSONObject(i)
                 out.add(MyTheme(
                     o.optString("name", "Mi tema"), o.optInt("mode", 2).coerceIn(0, 2),
-                    o.optInt("accent", 0), o.optInt("bg", 0), o.optInt("shape", 0), o.optInt("font", 0)
+                    o.optInt("accent", 0), o.optInt("bg", 0), o.optInt("shape", 0), o.optInt("font", 0),
+                    o.optInt("art", 0).coerceIn(0, ThemeArt.COUNT)
                 ))
             }
         } catch (e: Exception) {
@@ -220,33 +222,74 @@ object Themes {
         return out
     }
 
-    private fun saveMyThemes(a: Context, l: List<MyTheme>) {
+    fun saveMyThemes(a: Context, l: List<MyTheme>) {
         val arr = org.json.JSONArray()
         for (t in l) {
             arr.put(org.json.JSONObject()
                 .put("name", t.name).put("mode", t.mode).put("accent", t.accent)
-                .put("bg", t.bg).put("shape", t.shape).put("font", t.font))
+                .put("bg", t.bg).put("shape", t.shape).put("font", t.font).put("art", t.art))
         }
         myPrefs(a).edit().putString("list", arr.toString()).apply()
     }
 
     private fun currentAsMy(a: Context, name: String): MyTheme = MyTheme(
         name, savedMode(a), a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0),
-        savedBg(a), savedShape(a), savedFont(a)
+        savedBg(a), savedShape(a), savedFont(a), savedArt(a)
     )
 
     private fun matchesMy(a: Context, t: MyTheme): Boolean =
         savedMode(a) == t.mode && a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0) == t.accent &&
-            savedBg(a) == t.bg && savedShape(a) == t.shape && savedFont(a) == t.font
+            savedBg(a) == t.bg && savedShape(a) == t.shape && savedFont(a) == t.font && savedArt(a) == t.art
 
-    private fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int) {
+    fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0) {
         a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
             .putInt("theme", mode).putInt("accent", accent).putInt("bgstyle", bg)
-            .putInt("shape", shape).putInt("font", font).apply()
+            .putInt("shape", shape).putInt("font", font).putInt("bgart", art.coerceIn(0, ThemeArt.COUNT)).apply()
+    }
+
+    // ------------------------------------------------------------------ [TEMAS-7] Editor de temas
+    /** Arte del tema guardado (0 = ninguno). */
+    fun savedArt(a: Context): Int = BgImage.artId(a)
+
+    /** Nombre del tema propio que coincide con lo guardado, o null. */
+    fun myMatching(a: Context): String? = myThemes(a).firstOrNull { matchesMy(a, it) }?.name
+
+    fun isLightBg(b: Int): Boolean = b in lightBgs
+
+    fun shapeRadius(shape: Int): Float = when (shape) { 1 -> 3f; 2 -> 22f; else -> 12f }
+
+    fun accentColor(a: Context, i: Int): Int = ContextCompat.getColor(a, swatches[i.coerceIn(0, swatches.size - 1)])
+
+    /** Colores que tendría la app con un modo, un acento y un fondo (para la vista previa del editor). */
+    class Preview(
+        val bg: Int, val surface: Int, val surface2: Int, val nav: Int, val stroke: Int,
+        val accent: Int, val text: Int, val muted: Int, val dark: Boolean, val fits: Boolean
+    )
+
+    fun preview(a: Activity, mode: Int, accent: Int, bg: Int): Preview {
+        val dark = when (mode) {
+            0 -> (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            1 -> false
+            else -> true
+        }
+        val cfg = Configuration(a.resources.configuration)
+        cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        val ctx = android.view.ContextThemeWrapper(a.createConfigurationContext(cfg), R.style.Theme_Castv)
+        ctx.theme.applyStyle(overlays[accent.coerceIn(0, overlays.size - 1)], true)
+        val b = bg.coerceIn(0, bgOverlays.size - 1)
+        val fits = b == 0 || bgApplies(ctx, b)
+        if (b != 0 && fits) ctx.theme.applyStyle(bgOverlays[b], true)
+        return Preview(
+            color(ctx, R.attr.castvBg), color(ctx, R.attr.castvSurface), color(ctx, R.attr.castvSurface2),
+            color(ctx, R.attr.castvNav), color(ctx, R.attr.castvStroke), color(ctx, R.attr.castvAccent),
+            ContextCompat.getColor(ctx, R.color.vlc_text), ContextCompat.getColor(ctx, R.color.vlc_muted), dark, fits
+        )
     }
 
     /** Añade o reemplaza (mismo nombre) un tema propio; máximo 20. */
-    private fun addMy(a: Activity, t: MyTheme, onSaved: () -> Unit): Boolean {
+    fun addMy(a: Activity, t: MyTheme, onSaved: () -> Unit): Boolean {
         val l = myThemes(a)
         if (l.size >= 20 && l.none { it.name == t.name }) {
             android.widget.Toast.makeText(a, "Máximo 20 temas propios: borra alguno primero", android.widget.Toast.LENGTH_LONG).show()
@@ -260,7 +303,7 @@ object Themes {
         return true
     }
 
-    private fun askName(a: Activity, title: String, initial: String, onOk: (String) -> Unit) {
+    fun askName(a: Activity, title: String, initial: String, onOk: (String) -> Unit) {
         val dp = a.resources.displayMetrics.density
         val et = android.widget.EditText(a).apply {
             setText(initial)
@@ -290,7 +333,7 @@ object Themes {
                     if (w == 0) {
                         askName(a, "Nombre de la copia", p.name + " (mío)") { n ->
                             val name = if (n.isEmpty()) p.name + " (mío)" else n
-                            addMy(a, MyTheme(name, p.mode, p.accent, p.bg, p.shape, p.font), onSaved)
+                            addMy(a, MyTheme(name, p.mode, p.accent, p.bg, p.shape, p.font, p.art), onSaved)
                             reopen()
                         }
                     } else reopen()
@@ -320,7 +363,7 @@ object Themes {
                             reopen()
                         } else {
                             val t = cur[j]
-                            cur[j] = MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font)
+                            cur[j] = MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
                             saveMyThemes(a, cur); onSaved(); reopen()
                         }
                     }
@@ -416,7 +459,7 @@ object Themes {
                         reopen()
                     }
                 } else {
-                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font)
+                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font, p.art)
                     onPicked()
                 }
             }

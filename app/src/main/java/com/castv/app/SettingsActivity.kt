@@ -231,19 +231,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun entries(): List<Entry> {
         val l = ArrayList<Entry>()
-        l.add(Entry("Interfaz", "Tema", Themes.packLabel(this), { pickPack() }))   // [TEMAS-3b]
-        l.add(Entry("Interfaz", "Modo", themeLabel(), { pickTheme() }))   // [TEMAS-3b] Sistema / Claro / Oscuro
-        l.add(Entry("Interfaz", "Color de acento", accentNames[savedAccent()], { pickAccent() }))
-        l.add(Entry("Interfaz", "Fondo",   // [TEMAS-2]
-            Themes.bgNames[Themes.savedBg(this)] + Themes.bgNote(this),
-            { pickBg() }))
+        l.add(Entry("Interfaz", "Tema",   // [TEMAS-7] un solo lugar: modo, acento, fondo, imagen o arte, forma y letra
+            "Modo, acento, fondo, imagen, forma y letra · " + Themes.packLabel(this), { openThemeEditor() }))
 
-        l.add(Entry("Interfaz", "Imagen de fondo",   // [FONDO-IMG-1]
-            if (BgImage.has(this)) "Sí: tu imagen, oscurecida ${BgImage.dim(this)} %" else "No: sin imagen",
-            { pickBgImage() }))
-
-        l.add(Entry("Interfaz", "Forma", Themes.shapeNames[Themes.savedShape(this)], { pickShape() }))   // [TEMAS-3a]
-        l.add(Entry("Interfaz", "Letra", Themes.fontNames[Themes.savedFont(this)], { pickFont() }))   // [TEMAS-3a]
         l.add(Entry("Interfaz", "Tamaño del texto", CastvTextSize.names[CastvTextSize.saved(this)],   // [TEXTO-TAM-1]
             { pickTextSize() }))
 
@@ -414,7 +404,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema, modo, color de acento, fondo, forma, letra, tamaño del texto, filas compactas, botones grandes y vibración"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, filas compactas, botones grandes y vibración"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles y puerto del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
@@ -675,6 +665,15 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Themes.pickBg(this) {
             recreate()   // esta pantalla se redibuja con el fondo; MainActivity lo hace al volver
         }
+    }
+
+    // [TEMAS-7] editor de temas
+    private val themeEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) recreate()
+    }
+
+    private fun openThemeEditor() {
+        themeEditor.launch(Intent(this, ThemeEditorActivity::class.java))
     }
 
     // [FONDO-IMG-1] imagen de fondo propia

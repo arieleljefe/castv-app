@@ -55,6 +55,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ThemeEditorActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AboutActivity"
             android:exported="false" />
 

@@ -1,0 +1,640 @@
+package com.castv.app
+
+import android.app.Activity
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+/**
+ * [TEMAS-7] Editor de temas: modo, acento, fondo, arte o imagen, forma y letra en una sola pantalla,
+ * con vista previa en vivo. Los cambios son un borrador hasta pulsar «Aplicar».
+ * [FONDO-ARTE-1] «Fondo ilustrado»: arte propio de los temas de anime o tu imagen.
+ */
+class ThemeEditorActivity : AppCompatActivity() {
+
+    // Borrador
+    private var mode = 2
+    private var accent = 0
+    private var bg = 0
+    private var shape = 0
+    private var font = 0
+    private var src = 0   // 0 = ninguno, 1 a 7 = arte del tema, 8 = mi imagen
+    private var origin: String? = null   // nombre del tema propio del que se partió
+
+    private var txt = 0
+    private var muted = 0
+    private var line = 0
+    private var surface = 0
+    private var uiAccent = 0
+
+    private lateinit var scroll: ScrollView
+    private lateinit var content: LinearLayout
+    private lateinit var bottom: LinearLayout
+    private val hsViews = HashMap<String, HorizontalScrollView>()
+    private val hsPos = HashMap<String, Int>()
+    private val previews = HashMap<String, Themes.Preview>()
+
+    private val modeNames = arrayOf("Sistema", "Claro", "Oscuro")
+    private val shapeShort = arrayOf("Redondeada", "Cuadrada", "Píldora")
+    private val artNames = arrayOf("Ninguno") + ThemeArt.names + arrayOf("Mi imagen")
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun applyNightMode(m: Int) {
+        AppCompatDelegate.setDefaultNightMode(when (m) {
+            0 -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            1 -> AppCompatDelegate.MODE_NIGHT_NO
+            else -> AppCompatDelegate.MODE_NIGHT_YES
+        })
+    }
+
+    private val pickImg = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            Toast.makeText(this, "Preparando la imagen…", Toast.LENGTH_SHORT).show()
+            val app = applicationContext
+            Thread {
+                val ok = BgImage.save(app, uri, false)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        if (ok) { src = 8; render() }
+                        else Toast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applyNightMode(Themes.savedMode(this))
+        super.onCreate(savedInstanceState)
+        Themes.apply(this)
+        setResult(Activity.RESULT_OK)   // Ajustes se redibuja al volver
+
+        txt = androidx.core.content.ContextCompat.getColor(this, R.color.vlc_text)
+        muted = androidx.core.content.ContextCompat.getColor(this, R.color.vlc_muted)
+        line = Themes.color(this, R.attr.castvStroke)
+        surface = Themes.color(this, R.attr.castvSurface)
+        uiAccent = Themes.color(this, R.attr.castvAccent)
+
+        mode = Themes.savedMode(this)
+        accent = Themes.saved(this)
+        bg = Themes.savedBg(this)
+        shape = Themes.savedShape(this)
+        font = Themes.savedFont(this)
+        src = savedSrc()
+        origin = Themes.myMatching(this)
+
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Themes.color(this, R.attr.castvRootBg))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(8), dp(8), dp(16), dp(8))
+        val back = TextView(this)
+        back.text = "←"
+        back.textSize = 26f
+        back.setTextColor(txt)
+        back.gravity = Gravity.CENTER
+        back.contentDescription = "Atrás"
+        back.setPadding(dp(12), dp(4), dp(12), dp(4))
+        back.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        header.addView(back)
+        val title = TextView(this)
+        title.text = "Tema"
+        title.textSize = 22f
+        title.setTypeface(null, android.graphics.Typeface.BOLD)
+        title.setTextColor(txt)
+        header.addView(title)
+        root.addView(header)
+
+        scroll = ScrollView(this)
+        content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        content.setPadding(dp(16), dp(4), dp(16), dp(16))
+        scroll.addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.VERTICAL
+        bottom.setPadding(dp(16), dp(8), dp(16), dp(12))
+        root.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        setContentView(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!dirty()) { finish(); return }
+                AlertDialog.Builder(this@ThemeEditorActivity)
+                    .setTitle("Cambios sin aplicar")
+                    .setItems(arrayOf("Aplicar y salir", "Salir sin aplicar", "Seguir editando")) { _, w ->
+                        when (w) {
+                            0 -> applyDraft(true)
+                            1 -> finish()
+                            else -> {}
+                        }
+                    }
+                    .show()
+            }
+        })
+        render()
+    }
+
+    // ------------------------------------------------------------------ estado
+
+    private fun savedSrc(): Int {
+        val art = BgImage.artId(this)
+        return if (art > 0) art else if (BgImage.has(this)) 8 else 0
+    }
+
+    private fun draftArt(): Int = if (src in 1..ThemeArt.COUNT) src else 0
+
+    private fun dirty(): Boolean =
+        mode != Themes.savedMode(this) || accent != Themes.saved(this) || bg != Themes.savedBg(this) ||
+            shape != Themes.savedShape(this) || font != Themes.savedFont(this) || src != savedSrc()
+
+    private fun applyDraft(thenFinish: Boolean) {
+        val before = Themes.savedMode(this)
+        Themes.applyValues(this, mode, accent, bg, shape, font, draftArt())
+        BgImage.setActive(this, src == 8)
+        applyNightMode(mode)
+        if (thenFinish) finish() else if (before == mode) recreate()
+    }
+
+    private fun loadFrom(m: Int, a: Int, b: Int, sh: Int, f: Int, art: Int, mine: String?) {
+        mode = m; accent = a; bg = b; shape = sh; font = f
+        src = if (art in 1..ThemeArt.COUNT) art else if (src == 8) 8 else 0
+        origin = mine
+        render()
+    }
+
+    private fun preview(m: Int, a: Int, b: Int): Themes.Preview {
+        val key = "$m:$a:$b"
+        return previews.getOrPut(key) { Themes.preview(this, m, a, b) }
+    }
+
+    // ------------------------------------------------------------------ dibujo
+
+    private fun render() {
+        for ((k, v) in hsViews) hsPos[k] = v.scrollX
+        hsViews.clear()
+        val sy = scroll.scrollY
+        content.removeAllViews()
+
+        // Vista previa en vivo + resumen
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.setPadding(0, dp(4), 0, dp(8))
+        val phone = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 120)
+        top.addView(phone, LinearLayout.LayoutParams(dp(120), dp(214)))
+        val info = LinearLayout(this)
+        info.orientation = LinearLayout.VERTICAL
+        info.setPadding(dp(16), 0, 0, 0)
+        val p = preview(mode, accent, bg)
+        info.addView(label(origin ?: "Tema nuevo", 18f, true))
+        val srcName = if (src == 0) "sin fondo ilustrado" else artNames[src]
+        info.addView(label(
+            modeNames[mode] + " · " + Themes.names[accent] + "\n" + Themes.bgNames[bg] + "\n" +
+                shapeShort[shape] + " · " + Themes.fontNames[font] + "\n" + srcName, 13f, false, muted))
+        if (!p.fits) {
+            info.addView(label(
+                "⚠ Este fondo solo se ve en modo " + (if (Themes.isLightBg(bg)) "claro" else "oscuro") + ".",
+                12f, false, 0xFFF59E0B.toInt()))
+        }
+        top.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(top)
+
+        // Empezar desde un tema
+        content.addView(section("Empezar desde un tema"))
+        val cards = LinearLayout(this)
+        cards.orientation = LinearLayout.HORIZONTAL
+        for (t in Themes.myThemes(this)) {
+            cards.addView(card(t.name, miniPhone(t.mode, t.accent, t.bg, t.shape, t.font, t.art, false, 70),
+                origin == t.name, { loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.name) }, { myMenu(t) }))
+        }
+        for (pk in Themes.packs) {
+            cards.addView(card(pk.name, miniPhone(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, false, 70),
+                origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null))
+        }
+        content.addView(hscroll("packs", cards))
+
+        // Modo
+        content.addView(section("Modo"))
+        val modes = LinearLayout(this)
+        modes.orientation = LinearLayout.HORIZONTAL
+        for (i in modeNames.indices) modes.addView(chip(modeNames[i], null, mode == i) { mode = i; render() })
+        content.addView(hscroll("modes", modes))
+
+        // Acento
+        content.addView(section("Color de acento"))
+        val dots = LinearLayout(this)
+        dots.orientation = LinearLayout.HORIZONTAL
+        for (i in Themes.names.indices) {
+            val d = View(this)
+            val c = Themes.accentColor(this, i)
+            d.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+                setStroke(dp(if (accent == i) 3 else 1), if (accent == i) txt else line)
+            }
+            d.contentDescription = Themes.names[i]
+            d.setOnClickListener { accent = i; render() }
+            val lp = LinearLayout.LayoutParams(dp(38), dp(38))
+            lp.setMargins(dp(4), dp(6), dp(4), dp(6))
+            dots.addView(d, lp)
+        }
+        content.addView(hscroll("accents", dots))
+
+        // Fondo
+        content.addView(section("Fondo"))
+        val bgs = LinearLayout(this)
+        bgs.orientation = LinearLayout.HORIZONTAL
+        for (i in Themes.bgNames.indices) {
+            bgs.addView(card(Themes.bgNames[i], miniPhone(mode, accent, i, shape, font, 0, false, 56), bg == i, { bg = i; render() }, null, 64))
+        }
+        content.addView(hscroll("bgs", bgs))
+
+        // Fondo ilustrado
+        content.addView(section("Fondo ilustrado"))
+        val arts = LinearLayout(this)
+        arts.orientation = LinearLayout.HORIZONTAL
+        for (i in 0..8) {
+            val view: View = if (i == 8 && !BgImage.hasFile(this)) placeholder("＋") else miniPhone(mode, accent, bg, shape, font, if (i in 1..7) i else 0, i == 8, 56)
+            arts.addView(card(artNames[i], view, src == i, {
+                if (i == 8 && !BgImage.hasFile(this)) pickImg.launch(arrayOf("image/*")) else { src = i; render() }
+            }, null, 64))
+        }
+        content.addView(hscroll("arts", arts))
+        val artRow = LinearLayout(this)
+        artRow.orientation = LinearLayout.HORIZONTAL
+        if (src != 0) artRow.addView(chip("Oscurecer: " + BgImage.dim(this) + " %", null, false) { dimMenu() })
+        if (BgImage.hasFile(this)) {
+            artRow.addView(chip("Cambiar imagen…", null, false) { pickImg.launch(arrayOf("image/*")) })
+            artRow.addView(chip("Borrar imagen", null, false) {
+                BgImage.clear(this)
+                if (src == 8) src = 0
+                render()
+            })
+        }
+        if (artRow.childCount > 0) content.addView(hscroll("artrow", artRow))
+        content.addView(label("El arte lo dibuja la app, sin personajes ni marcas. La imagen es la que tú elijas.", 12f, false, muted))
+
+        // Forma
+        content.addView(section("Forma"))
+        val shapes = LinearLayout(this)
+        shapes.orientation = LinearLayout.HORIZONTAL
+        for (i in shapeShort.indices) shapes.addView(chip(shapeShort[i], null, shape == i) { shape = i; render() })
+        content.addView(hscroll("shapes", shapes))
+
+        // Letra
+        content.addView(section("Letra"))
+        val fonts = LinearLayout(this)
+        fonts.orientation = LinearLayout.HORIZONTAL
+        for (i in Themes.fontNames.indices) fonts.addView(chip(Themes.fontNames[i], Themes.typefaceOf(i), font == i) { font = i; render() })
+        content.addView(hscroll("fonts", fonts))
+
+        buildBottom()
+        scroll.post { scroll.scrollTo(0, sy) }
+    }
+
+    private fun sameAs(pk: Themes.Pack): Boolean =
+        pk.mode == mode && pk.accent == accent && pk.bg == bg && pk.shape == shape && pk.font == font && pk.art == draftArt()
+
+    private fun buildBottom() {
+        bottom.removeAllViews()
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(button("Aplicar", true) { applyDraft(false) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
+        row.addView(button("Guardar como mi tema", false) { saveAs() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(6) })
+        bottom.addView(row)
+        val o = origin
+        if (o != null && Themes.myThemes(this).any { it.name == o }) {
+            bottom.addView(button("Actualizar «$o»", false) { updateOrigin(o) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(8) })
+        }
+    }
+
+    private fun saveAs() {
+        val n0 = "Mi tema " + (Themes.myThemes(this).size + 1)
+        Themes.askName(this, "Nombre de tu tema", n0) { n ->
+            val name = if (n.isEmpty()) n0 else n
+            if (Themes.addMy(this, Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt()), {})) {
+                origin = name
+                render()
+            }
+        }
+    }
+
+    private fun updateOrigin(name: String) {
+        val l = Themes.myThemes(this)
+        val i = l.indexOfFirst { it.name == name }
+        if (i < 0) return
+        l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt())
+        Themes.saveMyThemes(this, l)
+        Toast.makeText(this, "✓ Actualizado: $name", Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun myMenu(t: Themes.MyTheme) {
+        AlertDialog.Builder(this)
+            .setTitle(t.name)
+            .setItems(arrayOf("Renombrar", "Borrar", "Cancelar")) { _, w ->
+                when (w) {
+                    0 -> Themes.askName(this, "Nuevo nombre", t.name) { n ->
+                        val cur = Themes.myThemes(this)
+                        val j = cur.indexOfFirst { it.name == t.name }
+                        if (n.isEmpty() || j < 0) return@askName
+                        if (n != t.name && cur.any { it.name == n }) {
+                            Toast.makeText(this, "Ya hay un tema con ese nombre", Toast.LENGTH_SHORT).show()
+                            return@askName
+                        }
+                        cur[j] = Themes.MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+                        Themes.saveMyThemes(this, cur)
+                        if (origin == t.name) origin = n
+                        render()
+                    }
+                    1 -> AlertDialog.Builder(this)
+                        .setTitle("¿Borrar «" + t.name + "»?")
+                        .setPositiveButton("Borrar") { _, _ ->
+                            val cur = Themes.myThemes(this)
+                            cur.removeAll { it.name == t.name }
+                            Themes.saveMyThemes(this, cur)
+                            if (origin == t.name) origin = null
+                            render()
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                    else -> {}
+                }
+            }
+            .show()
+    }
+
+    private fun dimMenu() {
+        val vals = intArrayOf(30, 50, 70)
+        val names = arrayOf("Poco · 30 %", "Medio · 50 %", "Mucho · 70 %")
+        AlertDialog.Builder(this)
+            .setTitle("Oscurecer el fondo ilustrado")
+            .setSingleChoiceItems(names, vals.indexOf(BgImage.dim(this))) { d, which ->
+                BgImage.setDim(this, vals[which])
+                d.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    // ------------------------------------------------------------------ piezas
+
+    private fun label(t: String, size: Float, bold: Boolean, color: Int = txt): TextView {
+        val tv = TextView(this)
+        tv.text = t
+        tv.textSize = size
+        tv.setTextColor(color)
+        if (bold) tv.setTypeface(null, android.graphics.Typeface.BOLD)
+        tv.setPadding(0, dp(2), 0, dp(2))
+        return tv
+    }
+
+    private fun section(t: String): TextView {
+        val tv = label(t, 14f, true, uiAccent)
+        tv.setPadding(0, dp(16), 0, dp(4))
+        return tv
+    }
+
+    private fun hscroll(key: String, inner: View): HorizontalScrollView {
+        val hs = HorizontalScrollView(this)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.addView(inner)
+        hsViews[key] = hs
+        val x = hsPos[key] ?: 0
+        hs.post { hs.scrollTo(x, 0) }
+        return hs
+    }
+
+    private fun chip(text: String, tf: android.graphics.Typeface?, selected: Boolean, onClick: () -> Unit): TextView {
+        val tv = TextView(this)
+        tv.text = if (selected) "$text  ✓" else text
+        tv.textSize = 14f
+        if (tf != null) tv.typeface = tf
+        tv.setTextColor(txt)
+        tv.setPadding(dp(14), dp(8), dp(14), dp(8))
+        tv.background = GradientDrawable().apply {
+            cornerRadius = dp(18).toFloat()
+            setColor(if (selected) ColorUtils.setAlphaComponent(uiAccent, 60) else surface)
+            setStroke(dp(if (selected) 2 else 1), if (selected) uiAccent else line)
+        }
+        tv.setOnClickListener { onClick() }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, dp(4), dp(8), dp(4))
+        tv.layoutParams = lp
+        return tv
+    }
+
+    private fun button(text: String, primary: Boolean, onClick: () -> Unit): TextView {
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 15f
+        tv.setTypeface(null, android.graphics.Typeface.BOLD)
+        tv.gravity = Gravity.CENTER
+        tv.setTextColor(if (primary) onColor(uiAccent) else txt)
+        tv.background = GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            if (primary) setColor(uiAccent) else { setColor(surface); setStroke(dp(1), line) }
+        }
+        tv.setOnClickListener { onClick() }
+        return tv
+    }
+
+    private fun onColor(c: Int): Int = if (ColorUtils.calculateLuminance(c) > 0.5) Color.BLACK else Color.WHITE
+
+    private fun placeholder(sign: String): View {
+        val tv = TextView(this)
+        tv.text = sign
+        tv.textSize = 22f
+        tv.gravity = Gravity.CENTER
+        tv.setTextColor(muted)
+        tv.background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1), line)
+        }
+        return tv
+    }
+
+    /** Tarjeta con vista previa y nombre; [wDp] es el ancho de la vista previa (alto = ancho × 1,78). */
+    private fun card(name: String, view: View, selected: Boolean, onClick: () -> Unit, onLong: (() -> Unit)?, wDp: Int = 78): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(4), dp(4), dp(4), dp(4))
+        box.background = GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            if (selected) { setColor(ColorUtils.setAlphaComponent(uiAccent, 40)); setStroke(dp(2), uiAccent) }
+        }
+        val pw = if (wDp == 78) 70 else wDp - 8
+        box.addView(view, LinearLayout.LayoutParams(dp(pw), dp((pw * 1.78f).toInt())))
+        val tv = TextView(this)
+        tv.text = name
+        tv.textSize = 11f
+        tv.maxLines = 2
+        tv.gravity = Gravity.CENTER
+        tv.setTextColor(if (selected) txt else muted)
+        tv.setPadding(0, dp(3), 0, 0)
+        box.addView(tv, LinearLayout.LayoutParams(dp(pw), ViewGroup.LayoutParams.WRAP_CONTENT))
+        box.setOnClickListener { onClick() }
+        if (onLong != null) box.setOnLongClickListener { onLong(); true }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, dp(2), dp(8), dp(2))
+        box.layoutParams = lp
+        return box
+    }
+
+    /** Mini teléfono: fondo (color, arte o imagen), barra, tres filas, botón, reproductor y barra de abajo. */
+    private fun miniPhone(m: Int, a: Int, b: Int, sh: Int, f: Int, art: Int, img: Boolean, wDp: Int): View {
+        val p = preview(m, a, b)
+        val k = wDp / 120f
+        val d = resources.displayMetrics.density
+        fun px(v: Float): Int = (v * k * d).toInt().coerceAtLeast(1)
+        fun size(tv: TextView, v: Float) { tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, v * k) }
+        val tf = Themes.typefaceOf(f)
+        val r = Themes.shapeRadius(sh)
+
+        val frame = FrameLayout(this)
+        frame.background = GradientDrawable().apply {
+            setColor(p.bg)
+            cornerRadius = px(10f).toFloat()
+            setStroke(px(1.5f), p.stroke)
+        }
+        frame.clipToOutline = true
+        val layer: android.graphics.drawable.Drawable? = when {
+            art in 1..ThemeArt.COUNT -> BgImage.artDrawable(this, art, p.dark)
+            img -> BgImage.drawable(this, p.dark)
+            else -> null
+        }
+        if (layer != null) {
+            val v = View(this)
+            v.background = layer
+            frame.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val bar = TextView(this)
+        bar.text = "CASTV"
+        size(bar, 8f)
+        bar.typeface = tf
+        bar.setTextColor(p.accent)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(px(7f), 0, 0, 0)
+        bar.setBackgroundColor(p.nav)
+        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(20f)))
+
+        for (i in 0 until 3) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(px(4f), px(3f), px(4f), px(3f))
+            row.background = GradientDrawable().apply { setColor(p.surface); cornerRadius = px(r * 0.45f).toFloat() }
+            val th = View(this)
+            th.background = GradientDrawable().apply { setColor(p.surface2); cornerRadius = px(r * 0.35f).toFloat() }
+            row.addView(th, LinearLayout.LayoutParams(px(16f), px(16f)))
+            val tx = LinearLayout(this)
+            tx.orientation = LinearLayout.VERTICAL
+            tx.setPadding(px(4f), 0, 0, 0)
+            val b1 = View(this)
+            b1.setBackgroundColor(ColorUtils.setAlphaComponent(p.text, 200))
+            tx.addView(b1, LinearLayout.LayoutParams(px(38f - i * 6f), px(3f)))
+            val b2 = View(this)
+            b2.setBackgroundColor(ColorUtils.setAlphaComponent(p.muted, 200))
+            val l2 = LinearLayout.LayoutParams(px(26f), px(2.5f))
+            l2.topMargin = px(3f)
+            tx.addView(b2, l2)
+            row.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (i == 0) {
+                val dotv = View(this)
+                dotv.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(p.accent) }
+                row.addView(dotv, LinearLayout.LayoutParams(px(7f), px(7f)))
+            }
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.setMargins(px(5f), px(4f), px(5f), 0)
+            col.addView(row, lp)
+        }
+
+        val btn = TextView(this)
+        btn.text = "Aa  ▶"
+        size(btn, 9f)
+        btn.typeface = tf
+        btn.gravity = Gravity.CENTER
+        btn.setTextColor(onColor(p.accent))
+        btn.background = GradientDrawable().apply { setColor(p.accent); cornerRadius = px(r * 0.6f).toFloat() }
+        val blp = LinearLayout.LayoutParams(px(52f), px(17f))
+        blp.setMargins(px(7f), px(8f), 0, 0)
+        col.addView(btn, blp)
+
+        val spacer = View(this)
+        col.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
+
+        val player = LinearLayout(this)
+        player.orientation = LinearLayout.HORIZONTAL
+        player.gravity = Gravity.CENTER_VERTICAL
+        player.setPadding(px(5f), 0, px(5f), 0)
+        player.background = GradientDrawable().apply { setColor(p.surface2); cornerRadius = px(r * 0.4f).toFloat() }
+        val pb = View(this)
+        pb.setBackgroundColor(ColorUtils.setAlphaComponent(p.text, 200))
+        player.addView(pb, LinearLayout.LayoutParams(0, px(3f), 1f))
+        val pd = View(this)
+        pd.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(p.accent) }
+        val plp = LinearLayout.LayoutParams(px(10f), px(10f))
+        plp.leftMargin = px(5f)
+        player.addView(pd, plp)
+        val pl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(20f))
+        pl.setMargins(px(5f), 0, px(5f), px(4f))
+        col.addView(player, pl)
+
+        val nav = LinearLayout(this)
+        nav.orientation = LinearLayout.HORIZONTAL
+        nav.gravity = Gravity.CENTER
+        nav.setBackgroundColor(p.nav)
+        for (i in 0 until 4) {
+            val nd = View(this)
+            nd.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (i == 0) p.accent else p.muted) }
+            val nlp = LinearLayout.LayoutParams(px(6f), px(6f))
+            nlp.setMargins(px(7f), 0, px(7f), 0)
+            nav.addView(nd, nlp)
+        }
+        col.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(20f)))
+
+        frame.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        return frame
+    }
+}
