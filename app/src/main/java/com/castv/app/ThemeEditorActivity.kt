@@ -317,6 +317,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val artRow = LinearLayout(this)
         artRow.orientation = LinearLayout.HORIZONTAL
         if (src != 0) artRow.addView(chip("Oscurecer: " + BgImage.dim(this) + " %", null, false) { dimMenu() })
+        if (src == 8) artRow.addView(chip("Desenfoque: " + BgImage.blurNames[BgImage.blur(this)], null, false) { blurMenu() })   // [TEMAS-8b]
         if (BgImage.hasFile(this)) {
             artRow.addView(chip("Cambiar imagen…", null, false) { pickImg.launch(arrayOf("image/*")) })
             artRow.addView(chip("Borrar imagen", null, false) {
@@ -426,6 +427,17 @@ class ThemeEditorActivity : AppCompatActivity() {
             .setTitle("Oscurecer el fondo ilustrado")
             .setSingleChoiceItems(names, vals.indexOf(BgImage.dim(this))) { d, which ->
                 BgImage.setDim(this, vals[which])
+                d.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    private fun blurMenu() {   // [TEMAS-8b]
+        AlertDialog.Builder(this)
+            .setTitle("Desenfoque de la imagen")
+            .setSingleChoiceItems(BgImage.blurNames, BgImage.blur(this)) { d, which ->
+                BgImage.setBlur(this, which)
                 d.dismiss()
                 render()
             }

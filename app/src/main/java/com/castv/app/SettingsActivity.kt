@@ -703,19 +703,26 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun pickBgImage() {   // [FONDO-IMG-1]
         val has = BgImage.has(this)
         val items = ArrayList<String>()
-        items.add("Elegir imagen…")
+        val acts = ArrayList<() -> Unit>()
+        items.add("Elegir imagen…"); acts.add { pickBgImg.launch(arrayOf("image/*")) }
         if (has) {
-            items.add("Oscurecer: ${BgImage.dim(this)} %")
-            items.add("Quitar la imagen")
+            items.add("Oscurecer: ${BgImage.dim(this)} %"); acts.add { pickBgDim() }
+            items.add("Desenfoque: ${BgImage.blurNames[BgImage.blur(this)]}"); acts.add { pickBgBlur() }   // [TEMAS-8b]
+            items.add("Quitar la imagen"); acts.add { BgImage.clear(this); recreate() }
         }
         AlertDialog.Builder(this)
             .setTitle("Imagen de fondo")
-            .setItems(items.toTypedArray()) { _, which ->
-                when (which) {
-                    0 -> pickBgImg.launch(arrayOf("image/*"))
-                    1 -> pickBgDim()
-                    else -> { BgImage.clear(this); recreate() }
-                }
+            .setItems(items.toTypedArray()) { _, which -> acts[which]() }
+            .show()
+    }
+
+    private fun pickBgBlur() {   // [TEMAS-8b]
+        AlertDialog.Builder(this)
+            .setTitle("Desenfoque de la imagen")
+            .setSingleChoiceItems(BgImage.blurNames, BgImage.blur(this)) { d, which ->
+                BgImage.setBlur(this, which)
+                d.dismiss()
+                recreate()   // MainActivity se redibuja al volver (styleKey)
             }
             .show()
     }

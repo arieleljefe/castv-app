@@ -46,6 +46,13 @@ object BgImage {
 
     fun setDim(c: Context, v: Int) { prefs(c).edit().putInt("bgdim", v.coerceIn(0, 90)).apply() }
 
+    /** [TEMAS-8b] Desenfoque de la imagen de fondo: 0 = ninguno (por defecto), 1 = poco, 2 = mucho. Clave `bgblur`; no toca el archivo guardado. */
+    val blurNames = arrayOf("Ninguno", "Poco", "Mucho")
+
+    fun blur(c: Context): Int = prefs(c).getInt("bgblur", 0).coerceIn(0, 2)
+
+    fun setBlur(c: Context, v: Int) { prefs(c).edit().putInt("bgblur", v.coerceIn(0, 2)).apply() }
+
     /** [FONDO-PANEL-1] Transparencia de los paneles sobre la imagen o el arte: 0 = poca, 1 = media (por defecto), 2 = mucha. */
     fun panel(c: Context): Int = prefs(c).getInt("bgpanel", 1).coerceIn(0, 2)
 
@@ -56,7 +63,7 @@ object BgImage {
         val art = artId(c)
         if (art > 0) return art * 1000000 + (dim(c) / 10 + 1) * 3 + panel(c)   // [FONDO-ARTE-1] [FONDO-PANEL-1] la transparencia también cuenta
         if (!has(c)) return 0
-        return ((((file(c).lastModified() / 1000L) % 10000L).toInt() + 1) * 10 + dim(c) / 10) * 3 + panel(c)
+        return (((((file(c).lastModified() / 1000L) % 10000L).toInt() + 1) * 10 + dim(c) / 10) * 3 + panel(c)) * 3 + blur(c)   // [TEMAS-8b] el desenfoque también cuenta
     }
 
     /** Quita la imagen guardada. */
@@ -139,10 +146,12 @@ object BgImage {
         if (!hasFile(c)) return null
         return try {
             val f = file(c)
-            val key = f.lastModified().toString() + ":" + f.length()
+            val lvl = blur(c)   // [TEMAS-8b]
+            val key = f.lastModified().toString() + ":" + f.length() + ":" + lvl
             var bmp = if (key == cacheKey) cacheBmp else null
             if (bmp == null) {
-                bmp = BitmapFactory.decodeFile(f.path) ?: return null
+                val raw = BitmapFactory.decodeFile(f.path) ?: return null
+                bmp = if (lvl > 0) blurred(raw, lvl) else raw
                 cacheBmp = bmp
                 cacheKey = key
             }
@@ -151,6 +160,44 @@ object BgImage {
             null
         } catch (e: OutOfMemoryError) {
             null
+        }
+    }
+
+    /**
+     * [TEMAS-8b] Desenfoque sin depender de la versión de Android: la imagen se reduce mucho, se
+     * suaviza con dos pasadas de «caja» y CropDrawable la estira al pintar (con filtro). Poco = 1/10, Mucho = 1/24.
+     */
+    private fun blurred(src: Bitmap, level: Int): Bitmap {
+        val f = if (level == 1) 10 else 24
+        val w = (src.width / f).coerceAtLeast(8)
+        val h = (src.height / f).coerceAtLeast(8)
+        val small = Bitmap.createScaledBitmap(src, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(2) { boxBlur(px, w, h, 2) }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
+    }
+
+    private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+        val tmp = IntArray(px.size)
+        val n = 2 * r + 1
+        for (y in 0 until h) for (x in 0 until w) {
+            var sr = 0; var sg = 0; var sb = 0
+            for (k in -r..r) {
+                val p = px[y * w + (x + k).coerceIn(0, w - 1)]
+                sr += (p shr 16) and 255; sg += (p shr 8) and 255; sb += p and 255
+            }
+            tmp[y * w + x] = (0xFF shl 24) or ((sr / n) shl 16) or ((sg / n) shl 8) or (sb / n)
+        }
+        for (y in 0 until h) for (x in 0 until w) {
+            var sr = 0; var sg = 0; var sb = 0
+            for (k in -r..r) {
+                val p = tmp[(y + k).coerceIn(0, h - 1) * w + x]
+                sr += (p shr 16) and 255; sg += (p shr 8) and 255; sb += p and 255
+            }
+            px[y * w + x] = (0xFF shl 24) or ((sr / n) shl 16) or ((sg / n) shl 8) or (sb / n)
         }
     }
 
