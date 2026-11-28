@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v608
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v609
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -262,3 +262,10 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - VOLUMEN-2 · 28 nov · Más › «🔊 Volumen extra» gana «Parejo (cada pista)»: mide cada pista una vez (`LoudMeter`, ~20 s, RMS) y la deja a −16 dBFS (baja con `setVolume` hasta −18 dB, sube con `LoudnessEnhancer` hasta +6 dB); nivel guardado en `castv_loud` · `LoudMeter.kt`, `Store.kt`, `PlayerCore.kt`, `MainActivity.kt`
 - VOCAB-5 · 28 nov · `VOCABULARIO.md` anota «Lista M3U» y «Listas de reproducción» (cierra el pendiente de LISTA-NOMBRE-1) · `VOCABULARIO.md`
 - TAG-3.45 · 28 nov · etiqueta `v3.45` publicada (commit `bda0b6b`) e instalada; builds de `main` y de la etiqueta en verde; la app muestra 3.45
+- TEMAS-4 · 28 nov · Ajustes › Interfaz › «Miniaturas anchas» (clave `rowwide`): en Videos, miniatura 16:9 y botón ＋ «Agregar a una lista» · `RowStyle.kt`, `MainActivity.kt`, `item_file.xml`, `item_group.xml`, `M3uActivity.kt`
+- TEMAS-5 · 28 nov · 7 temas de anime sin personajes ni marcas (Sakura, Neo Tokio, Shonen, Mecha, Kawaii, Samurái, Espíritu del bosque), fondos Sakura, Tokio, Acero y Kawaii y letra «Divertida» · `Themes.kt`, `colors.xml`, `styles.xml`
+- TEMAS-6 · 28 nov · «Mis temas»: guardar el tema de ahora con nombre (máx. 20), renombrar, actualizar, borrar y copiar uno de fábrica (clave `list` en `castv_themes`) · `Themes.kt`, `SettingsActivity.kt`
+- TEMAS-7 · 28 nov · editor de temas (`ThemeEditorActivity`) con vista previa en vivo, borrador hasta «Aplicar», guardar como mi tema · `ThemeEditorActivity.kt`, `Themes.kt`, `SettingsActivity.kt`, manifest
+- FONDO-ARTE-1 · 28 nov · 7 fondos ilustrados propios dibujados con Canvas (Sakura, Neo Tokio, Shonen, Mecha, Kawaii, Samurái, Bosque), clave `bgart` · `ThemeArt.kt`, `BgImage.kt`
+- FONDO-IMG-1 · 28 nov · Ajustes › «Imagen de fondo»: imagen propia reducida a `files/bg/bg.jpg` con oscurecido 30/50/70 % (claves `bgimg`, `bgdim`); `castvRootBg` transparente con imagen · `BgImage.kt`, `Themes.kt`, `styles.xml`, `attrs.xml`, `activity_main.xml`
+- LLEVAR-TV-1 · 28 nov · con música sonando en el teléfono, el botón de salida pregunta «¿Seguir escuchando en el TV?» y la pasa desde el mismo punto (lo contrario de TRAER-1) · `MainActivity.kt`
