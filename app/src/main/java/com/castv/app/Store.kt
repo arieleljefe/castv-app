@@ -27,6 +27,7 @@ object Store {
     private lateinit var statsPrefs: SharedPreferences
     private lateinit var badPrefs: SharedPreferences   // [ATOMIC-1] copias de texto ilegible
     private lateinit var topPrefs: SharedPreferences   // [TOP-CANALES-1] veces que se abrió cada canal (fuera de respaldos)
+    private lateinit var loudPrefs: SharedPreferences  // [VOLUMEN-2] nivel medido de cada pista (fuera de respaldos: se puede volver a medir)
     private var favs: MutableSet<String> = HashSet()
     private var lists: LinkedHashMap<String, MutableList<String>> = LinkedHashMap()
 
@@ -38,6 +39,7 @@ object Store {
         statsPrefs = app.getSharedPreferences("castv_stats", Context.MODE_PRIVATE)
         badPrefs = app.getSharedPreferences("castv_bad", Context.MODE_PRIVATE)
         topPrefs = app.getSharedPreferences("castv_top", Context.MODE_PRIVATE)
+        loudPrefs = app.getSharedPreferences("castv_loud", Context.MODE_PRIVATE)
         favs = HashSet(prefs.getStringSet("fav", emptySet()) ?: emptySet())
         loadLists()
     }
@@ -80,6 +82,20 @@ object Store {
         val now = if (favs.contains(k)) { favs.remove(k); false } else { favs.add(k); true }
         prefs.edit().putStringSet("fav", HashSet(favs)).apply()
         return now
+    }
+
+    // ------------------------------------------------- [VOLUMEN-2] Nivel medido de cada pista
+    // Archivo propio "castv_loud" (clave "l|<clave de la pista>" → dBFS). No entra en respaldos: si falta, se vuelve a medir.
+
+    fun loudDb(item: MediaItem): Float? {
+        if (!::loudPrefs.isInitialized) return null
+        val k = "l|" + key(item)
+        return if (loudPrefs.contains(k)) loudPrefs.getFloat(k, 0f) else null
+    }
+
+    fun setLoudDb(item: MediaItem, db: Float) {
+        if (!::loudPrefs.isInitialized) return
+        loudPrefs.edit().putFloat("l|" + key(item), db).apply()
     }
 
     // ------------------------------------------------- [INCOG-1] Modo incógnito

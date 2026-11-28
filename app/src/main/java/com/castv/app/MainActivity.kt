@@ -900,6 +900,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         speed = s.speed; speedTouched = s.speedTouched   // [SINPANTALLA-1]
         val item = s.current
         playingItem = item
+        parejoApply(item)   // [VOLUMEN-2]
         Zap.nowTitle = null; linkOnTv = false; linkDurSec = 0
         manualStop = false
         wasPlaying = true
@@ -914,6 +915,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         mp.setOnPreparedListener { p ->
             if (localPlayer === p) {
                 localPrepared = true
+                if (parejoOn()) applyLocalVolume()   // [VOLUMEN-2]
                 p.start()
                 attachEffects(p)
                 applySpeed()
@@ -932,7 +934,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             true
         }
-        if (localPrepared) { attachEffects(mp); applySpeed(); gapStart() }   // [GAPLESS-1]
+        if (localPrepared) { if (parejoOn()) applyLocalVolume(); attachEffects(mp); applySpeed(); gapStart() }   // [GAPLESS-1] [VOLUMEN-2]
         lastNotifKey = ""
         refreshNotification()
     }
@@ -3573,7 +3575,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun applyLocalVolume() {
-        val v = if (muted) 0f else 1f
+        val v = if (muted) 0f else parejoVol   // [VOLUMEN-2]
         try { localPlayer?.setVolume(v, v) } catch (e: Exception) { }
     }
 
@@ -3581,6 +3583,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun startLocal(item: MediaItem, resumeAt: Int) {
         val xo = gapXfOld.takeIf { it != null && it === localPlayer }   // [GAPLESS-1] viene de un fundido
         gapXfOld = null
+        val prevPv = parejoVol   // [VOLUMEN-2] con el que sonaba la pista anterior (para el fundido)
+        parejoApply(item)
         val pre = if (resumeAt == 0) nextTrack.take(item, localPlayer) else { nextTrack.discard(localPlayer); null }   // [GAPLESS-1]
         stopLocal(if (pre != null) xo else null)
         // Si el TV estaba reproduciendo algo, se detiene: ahora suena en el teléfono
@@ -3609,7 +3613,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 attachEffects(pre)
                 applySpeed()
                 wasPlaying = true
-                if (xo != null) PlayerCore.startXfade(xo, pre, PlayerCore.xfadeSec(this) * 1000L) { if (muted) 0f else 1f }
+                if (xo != null) PlayerCore.startXfade(xo, pre, PlayerCore.xfadeSec(this) * 1000L, prevPv) { if (muted) 0f else parejoVol }   // [VOLUMEN-2]
                 setStatus("✅ Reproduciendo en el teléfono")
                 gapStart()
                 return
@@ -6376,7 +6380,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 try { Thread.sleep(1000) } catch (e: InterruptedException) { return@thread }
                 if (gen != fadeGen) return@thread
                 val f = 1f - i / fadeSecs.toFloat()
-                if (phone) runOnUiThread { if (gen == fadeGen) try { localPlayer?.setVolume(f, f) } catch (e: Exception) { } }
+                if (phone) runOnUiThread { if (gen == fadeGen) try { localPlayer?.setVolume(f * parejoVol, f * parejoVol) } catch (e: Exception) { } }   // [VOLUMEN-2]
                 else TvController.setVolume((tvVol * f).toInt())
             }
             if (gen != fadeGen) return@thread
@@ -6482,19 +6486,68 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    // [VOLUMEN-1] Volumen extra de la música del teléfono: 0 / +3 / +6 / +9 dB (LoudnessEnhancer). Sube TODAS las pistas por igual;
-    // no es una normalización pista por pista. Un toque pasa al siguiente nivel; vive en las preferencias `castv` (entra en el respaldo).
-    private val gainSteps = intArrayOf(0, 300, 600, 900)
+    // [VOLUMEN-1] Volumen extra de la música del teléfono: 0 / +3 / +6 / +9 dB (LoudnessEnhancer). Sube TODAS las pistas por igual.
+    // [VOLUMEN-2] Quinto nivel «Parejo» (-1): cada pista se mide una vez (LoudMeter) y se deja al mismo nivel: las fuertes se bajan
+    // (setVolume) y las flojas se suben hasta +6 dB (LoudnessEnhancer). Un toque pasa al siguiente nivel; vive en las preferencias `castv`.
+    private val GAIN_PAREJO = -1
+    private val gainSteps = intArrayOf(0, 300, 600, 900, GAIN_PAREJO)
     private fun musicGain(): Int = getSharedPreferences("castv", MODE_PRIVATE).getInt("music_gain", 0)
-    private fun gainLabel(): String = if (musicGain() <= 0) "Apagado" else "+${musicGain() / 100} dB"
+    private fun gainLabel(): String = when {
+        musicGain() == GAIN_PAREJO -> "Parejo (cada pista)"
+        musicGain() <= 0 -> "Apagado"
+        else -> "+${musicGain() / 100} dB"
+    }
+
+    private var parejoVol = 1f        // [VOLUMEN-2] volumen (0–1) de la pista que suena en el teléfono
+    private var parejoBoost = 0       // [VOLUMEN-2] refuerzo (milibelios) de la pista que suena
+    private var parejoUri: String? = null
+
+    private fun parejoOn(): Boolean = musicGain() == GAIN_PAREJO
+
+    /** [VOLUMEN-2] Deja listo el volumen de [item] según su nivel medido. Sin medir aún: suena normal y se mide en segundo plano (~1 s). */
+    private fun parejoApply(item: MediaItem) {
+        parejoUri = item.uriString
+        parejoVol = 1f
+        parejoBoost = 0
+        if (!parejoOn() || !item.isMusic) return
+        val db = Store.loudDb(item)
+        if (db != null) {
+            val c = LoudMeter.compensation(db)
+            parejoVol = c.vol
+            parejoBoost = c.boostMb
+            return
+        }
+        val uri = item.uriString
+        val app = applicationContext
+        thread {
+            val m = LoudMeter.measureDb(app, uri)
+            if (m != null) {
+                Store.setLoudDb(item, m)
+                runOnUiThread {
+                    if (!isFinishing && parejoOn() && parejoUri == uri) {
+                        parejoApply(item)
+                        if (localActive && localPrepared) {
+                            applyLocalVolume()
+                            localPlayer?.let { attachEffects(it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private fun cycleGain() {
         val i = gainSteps.indexOf(musicGain()).let { if (it < 0) 0 else it }
         val next = gainSteps[(i + 1) % gainSteps.size]
         getSharedPreferences("castv", MODE_PRIVATE).edit().putInt("music_gain", next).apply()
-        if (localActive && localPrepared) localPlayer?.let { attachEffects(it) }
-        toast(if (next == 0) "🔊 Volumen extra apagado"
-              else "🔊 Volumen extra: +${next / 100} dB (música del teléfono). Si se oye distorsionado, baja un nivel")
+        val cur = playingItem
+        if (cur != null) parejoApply(cur) else { parejoVol = 1f; parejoBoost = 0 }   // [VOLUMEN-2]
+        if (localActive && localPrepared) { applyLocalVolume(); localPlayer?.let { attachEffects(it) } }
+        toast(when {
+            next == GAIN_PAREJO -> "🔊 Volumen parejo: cada pista se mide una vez y se iguala (música del teléfono)"
+            next == 0 -> "🔊 Volumen extra apagado"
+            else -> "🔊 Volumen extra: +${next / 100} dB (música del teléfono). Si se oye distorsionado, baja un nivel"
+        })
     }
 
     private fun releaseEffects() {
@@ -6543,7 +6596,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             bassBoost = null
         }
         try {   // [VOLUMEN-1]
-            val g = musicGain()
+            val g = if (parejoOn()) parejoBoost else musicGain()   // [VOLUMEN-2]
             if (g > 0) {
                 val le = LoudnessEnhancer(mp.audioSessionId)
                 le.setTargetGain(g)

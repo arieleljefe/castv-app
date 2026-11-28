@@ -172,7 +172,8 @@ object PlayerCore {
 
     /** Sube el volumen de [inP] y baja el de [outP] durante [ms]; al final suelta [outP]. [inVol] = volumen final de [inP]. */
     private class Xfade(
-        val h: Handler, val outP: MediaPlayer, val inP: MediaPlayer, val ms: Long, val inVol: () -> Float
+        val h: Handler, val outP: MediaPlayer, val inP: MediaPlayer, val ms: Long, val inVol: () -> Float,
+        val outVol: Float = 1f   // [VOLUMEN-2] volumen con el que sonaba la que baja (con «Volumen parejo» puede ser menor que 1)
     ) : Runnable {
         private val t0 = SystemClock.elapsedRealtime()
         private var done = false
@@ -181,7 +182,7 @@ object PlayerCore {
             if (done) return
             val f = ((SystemClock.elapsedRealtime() - t0).toFloat() / ms).coerceIn(0f, 1f)
             val vin = inVol()
-            try { outP.setVolume(1f - f, 1f - f) } catch (e: Exception) { }
+            try { outP.setVolume(outVol * (1f - f), outVol * (1f - f)) } catch (e: Exception) { }
             try { inP.setVolume(f * vin, f * vin) } catch (e: Exception) { }
             if (f >= 1f) end() else h.postDelayed(this, 100)
         }
@@ -200,9 +201,9 @@ object PlayerCore {
     @Volatile private var xfader: Xfade? = null
 
     /** Empieza un fundido: [inP] (ya sonando con volumen 0) sube y [outP] baja; [outP] se libera al terminar. */
-    fun startXfade(outP: MediaPlayer, inP: MediaPlayer, ms: Long, inVol: () -> Float) {
+    fun startXfade(outP: MediaPlayer, inP: MediaPlayer, ms: Long, outVol: Float = 1f, inVol: () -> Float) {   // [VOLUMEN-2] outVol
         cancelXfade()
-        val x = Xfade(main, outP, inP, ms, inVol)
+        val x = Xfade(main, outP, inP, ms, inVol, outVol)
         xfader = x
         x.begin()
     }
@@ -254,10 +255,22 @@ object PlayerCore {
         override fun run() {
             if (!headless || !fading) return
             fadeStep++
-            val f = (1f - fadeStep / 10f).coerceAtLeast(0f)
+            val f = (1f - fadeStep / 10f).coerceAtLeast(0f) * hlTrackVol(hlCurrent)   // [VOLUMEN-2]
             try { player?.setVolume(f, f) } catch (e: Exception) { }
             if (fadeStep >= 10) { fading = false; stopHeadless() } else main.postDelayed(this, 1000)
         }
+    }
+
+    /**
+     * [VOLUMEN-2] Volumen de una pista con «Volumen parejo» (música › ⋮ › Volumen extra): 1 si está apagado o si la pista aún
+     * no se midió. Sin pantalla solo se atenúa (lo que se mide y se sube lo hace la pantalla); la medición vive en Store.
+     */
+    private fun hlTrackVol(item: MediaItem?): Float {
+        val ctx = appCtx ?: return 1f
+        if (item == null || !item.isMusic) return 1f
+        if (ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("music_gain", 0) != -1) return 1f
+        val db = Store.loudDb(item) ?: return 1f
+        return LoudMeter.compensation(db).vol
     }
 
     private fun startFade() {
@@ -274,7 +287,8 @@ object PlayerCore {
         if (!fading) return
         fading = false
         main.removeCallbacks(fadeRunnable)
-        try { player?.setVolume(1f, 1f) } catch (e: Exception) { }
+        val v = hlTrackVol(hlCurrent)   // [VOLUMEN-2]
+        try { player?.setVolume(v, v) } catch (e: Exception) { }
     }
 
     // ------------------------------------------------------------ [GAPLESS-1] Sin pausa y fundido (modo sin pantalla)
@@ -382,6 +396,8 @@ object PlayerCore {
         mp.setOnPreparedListener { p ->
             if (headless && player === p) {
                 prepared = true
+                val tv = hlTrackVol(hlCurrent)   // [VOLUMEN-2]
+                try { p.setVolume(tv, tv) } catch (e: Exception) { }
                 try { p.start() } catch (e: Exception) { }
                 attachHlEffects(p)   // [SINPANTALLA-1]
                 applyHlSpeed(p)
@@ -429,6 +445,7 @@ object PlayerCore {
         val xo = hlXfOld   // [GAPLESS-1] si viene de un fundido, el que baja se queda sonando hasta terminar
         hlXfOld = null
         val old = player
+        val prevItem = hlCurrent   // [VOLUMEN-2]
         val pre = hlNext.take(item, old)   // [GAPLESS-1] la pista siguiente ya preparada, si es esta
         player = null   // los avisos del reproductor anterior ya no cuentan
         releaseHlEffects()   // [SINPANTALLA-1]
@@ -446,11 +463,12 @@ object PlayerCore {
                 bindListeners(pre)
                 prepared = true
                 val crossing = xo != null && old === xo
-                if (crossing) pre.setVolume(0f, 0f) else pre.setVolume(1f, 1f)
+                val itemVol = hlTrackVol(item)   // [VOLUMEN-2]
+                if (crossing) pre.setVolume(0f, 0f) else pre.setVolume(itemVol, itemVol)
                 if (!pre.isPlaying) pre.start()
                 attachHlEffects(pre)
                 applyHlSpeed(pre)
-                if (crossing && xo != null) startXfade(xo, pre, xfadeSec(ctx) * 1000L) { 1f }
+                if (crossing && xo != null) startXfade(xo, pre, xfadeSec(ctx) * 1000L, hlTrackVol(prevItem)) { itemVol }
                 notifyNow()
                 startHlGap()
                 return
