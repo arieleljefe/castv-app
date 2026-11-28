@@ -344,6 +344,25 @@ object Themes {
         return true
     }
 
+    // ------------------------------------------------------------------ [TEMAS-8g] Mis colores (hasta 12 acentos favoritos)
+    // Clave `acc_favs` en `castv`: números de acento separados por comas.
+    fun favAccents(a: Context): List<Int> =
+        (autoPrefs(a).getString("acc_favs", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
+            .filter { it in names.indices }.distinct()
+
+    private fun saveFavAccents(a: Context, l: List<Int>) { autoPrefs(a).edit().putString("acc_favs", l.joinToString(",")).apply() }
+
+    /** false si ya estaba o si ya hay 12. */
+    fun addFavAccent(a: Context, i: Int): Boolean {
+        val l = favAccents(a).toMutableList()
+        if (i in l || l.size >= 12) return false
+        l.add(i)
+        saveFavAccents(a, l)
+        return true
+    }
+
+    fun removeFavAccent(a: Context, i: Int) { saveFavAccents(a, favAccents(a).filter { it != i }) }
+
     // ------------------------------------------------------------------ [TEMAS-8f] Acento al azar cada día
     // Claves en `castv`: acc_daily (encendido) y acc_daily_day (año*1000 + día del año del último sorteo).
     fun dailyOn(a: Context): Boolean = autoPrefs(a).getBoolean("acc_daily", false)
@@ -801,6 +820,17 @@ object Themes {
         use.setOnClickListener { finish(matchIdx) }
         root.addView(use)
 
+        val favBtn = Button(a)   // [TEMAS-8g]
+        favBtn.text = "★ Guardar este color en Mis colores"
+        favBtn.setOnClickListener {
+            if (addFavAccent(a, matchIdx)) {
+                Toast.makeText(a, "Guardado en Mis colores", Toast.LENGTH_SHORT).show()
+                dialog?.dismiss()
+                pickIndex(a, cur, onChosen)
+            } else Toast.makeText(a, "Ya está guardado o ya tienes 12", Toast.LENGTH_SHORT).show()
+        }
+        root.addView(favBtn)
+
         if (BgImage.hasFile(a)) {
             val fromImg = Button(a)
             fromImg.text = "Tomar el color de mi imagen de fondo"
@@ -814,14 +844,21 @@ object Themes {
         refresh(false)
 
         // --- Filas de colores
-        fun row(title: String, from: Int, count: Int) {
+        fun reopen() { dialog?.dismiss(); pickIndex(a, cur, onChosen) }
+        fun rowOf(title: String, list: List<Int>, removable: Boolean) {
             root.addView(label(title))
             val inner = LinearLayout(a)
             inner.orientation = LinearLayout.HORIZONTAL
-            for (i in from until from + count) {
+            for (i in list) {
                 val d = dot(accentColor(a, i), 36, if (i == cur) txt else soft, if (i == cur) 3 else 1)
                 d.contentDescription = names[i]
                 d.setOnClickListener { finish(i) }
+                if (removable) d.setOnLongClickListener {   // [TEMAS-8g]
+                    removeFavAccent(a, i)
+                    Toast.makeText(a, "Quitado de Mis colores", Toast.LENGTH_SHORT).show()
+                    reopen()
+                    true
+                }
                 val lp = LinearLayout.LayoutParams(px(38), px(38))
                 lp.setMargins(px(4), px(4), px(4), px(4))
                 inner.addView(d, lp)
@@ -831,6 +868,9 @@ object Themes {
             hs.addView(inner)
             root.addView(hs)
         }
+        fun row(title: String, from: Int, count: Int) = rowOf(title, (from until from + count).toList(), false)
+        val favs = favAccents(a)
+        if (favs.isNotEmpty()) rowOf("Mis colores (mantén pulsado para quitar)", favs, true)
         row("Los de siempre", 0, BASE_COUNT)
         for (t in 0 until AccentPalette.TONES) row(AccentPalette.toneTitles[t], BASE_COUNT + t * AccentPalette.HUES, AccentPalette.HUES)
         row("Grises", BASE_COUNT + AccentPalette.HUES * AccentPalette.TONES, 8)
