@@ -260,7 +260,10 @@ class ThemeEditorActivity : AppCompatActivity() {
         content.addView(section("Color de acento"))
         val dots = LinearLayout(this)
         dots.orientation = LinearLayout.HORIZONTAL
-        for (i in Themes.names.indices) {
+        val shown = ArrayList<Int>()   // [TEMAS-8a] los 10 de siempre + el elegido si es de la paleta ampliada
+        for (i in 0 until Themes.BASE_COUNT) shown.add(i)
+        if (accent >= Themes.BASE_COUNT) shown.add(accent)
+        for (i in shown) {
             val d = View(this)
             val c = Themes.accentColor(this, i)
             d.background = GradientDrawable().apply {
@@ -274,6 +277,21 @@ class ThemeEditorActivity : AppCompatActivity() {
             lp.setMargins(dp(4), dp(6), dp(4), dp(6))
             dots.addView(d, lp)
         }
+        val more = TextView(this)   // [TEMAS-8a] «＋»: paleta ampliada, código hex y color de la imagen
+        more.text = "＋"
+        more.textSize = 20f
+        more.gravity = Gravity.CENTER
+        more.setTextColor(txt)
+        more.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), line)
+        }
+        more.contentDescription = "Más colores"
+        more.setOnClickListener { Themes.pickIndex(this, accent) { n -> accent = n; render() } }
+        val mlp = LinearLayout.LayoutParams(dp(38), dp(38))
+        mlp.setMargins(dp(4), dp(6), dp(4), dp(6))
+        dots.addView(more, mlp)
         content.addView(hscroll("accents", dots))
 
         // Fondo

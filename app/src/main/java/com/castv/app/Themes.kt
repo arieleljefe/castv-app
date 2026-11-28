@@ -9,7 +9,16 @@ import android.view.Gravity
 import android.view.View
 import android.util.TypedValue
 import android.view.ViewGroup
+import android.graphics.Color
 import android.graphics.Typeface
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Toast
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -26,10 +35,13 @@ import androidx.core.content.ContextCompat
  * colores de fondo con los atributos castvBg, castvSurface, castvSurface2, castvNav y castvStroke.
  */
 object Themes {
-    val names = arrayOf(
+    /** [TEMAS-8a] Los 10 acentos de siempre (0 a 9); del 10 al 137 sigue [AccentPalette]. */
+    const val BASE_COUNT = 10
+
+    val names: Array<String> = arrayOf(
         "Cian", "Verde", "Naranja", "Morado",
         "Rosa", "Rojo Quisqueya", "Azul", "Dorado", "Menta", "Índigo"
-    )
+    ) + AccentPalette.names
 
     private val overlays = intArrayOf(
         R.style.AccentOverlayCyan, R.style.AccentOverlayGreen,
@@ -37,7 +49,7 @@ object Themes {
         R.style.AccentOverlayPink, R.style.AccentOverlayRed,
         R.style.AccentOverlayBlue, R.style.AccentOverlayGold,
         R.style.AccentOverlayMint, R.style.AccentOverlayIndigo
-    )
+    ) + AccentPalette.styles
 
     private val swatches = intArrayOf(
         R.color.accent_cyan, R.color.accent_green,
@@ -45,7 +57,7 @@ object Themes {
         R.color.accent_pink, R.color.accent_red,
         R.color.accent_blue, R.color.accent_gold,
         R.color.accent_mint, R.color.accent_indigo
-    )
+    ) + AccentPalette.colors
 
     val bgNames = arrayOf(
         "Medianoche", "AMOLED (negro)", "Pizarra", "Bosque", "Vino",
@@ -533,33 +545,188 @@ object Themes {
 
     /** Diálogo con una bolita de color por opción; al elegir guarda y llama a [onPicked]. */
     fun pick(a: Activity, onPicked: () -> Unit) {
-        val cur = saved(a)
+        pickIndex(a, saved(a)) { which ->
+            a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("accent", which).apply()
+            onPicked()
+        }
+    }
+
+    /**
+     * [TEMAS-8a] Selector de acento: los 10 de siempre, la paleta ampliada por matices, y un cuadro para
+     * escribir el código hex o mover tono, saturación y brillo (elige el color más cercano de la paleta),
+     * más un botón para tomar el color de la imagen de fondo. Devuelve el número del acento (0 a 137).
+     */
+    fun pickIndex(a: Activity, current: Int, onChosen: (Int) -> Unit) {
         val dp = a.resources.displayMetrics.density
-        val adapter = object : ArrayAdapter<String>(a, 0, names) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val tv = (convertView as? TextView) ?: TextView(a)
-                val dot = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ContextCompat.getColor(a, swatches[position]))
-                    setSize((28 * dp).toInt(), (28 * dp).toInt())
-                }
-                tv.text = if (position == cur) names[position] + "  ✓" else names[position]
-                tv.textSize = 16f
-                tv.setTextColor(ContextCompat.getColor(a, R.color.vlc_text))
-                tv.gravity = Gravity.CENTER_VERTICAL
-                tv.compoundDrawablePadding = (16 * dp).toInt()
-                tv.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null)
-                tv.setPadding((24 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
-                return tv
+        fun px(v: Int): Int = (v * dp).toInt()
+        val txt = ContextCompat.getColor(a, R.color.vlc_text)
+        val muted = ContextCompat.getColor(a, R.color.vlc_muted)
+        val soft = (muted and 0x00FFFFFF) or 0x55000000
+        val cur = current.coerceIn(0, names.size - 1)
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accentColor(a, cur), hsv)
+        var busy = false
+        var dialog: AlertDialog? = null
+        var matchIdx = cur
+
+        val root = LinearLayout(a)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(px(20), px(8), px(20), px(8))
+
+        fun label(t: String): TextView {
+            val v = TextView(a)
+            v.text = t
+            v.textSize = 13f
+            v.setTextColor(muted)
+            v.setPadding(0, px(12), 0, px(4))
+            return v
+        }
+        fun dot(color: Int, size: Int, stroke: Int, width: Int): View {
+            val v = View(a)
+            v.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke(px(width), stroke)
+            }
+            return v
+        }
+        fun finish(i: Int) { dialog?.dismiss(); onChosen(i) }
+
+        // --- Por código o a mano
+        root.addView(label("Por código o a mano (queda el color más cercano de la paleta)"))
+        val hexBox = EditText(a)
+        hexBox.hint = "#RRGGBB"
+        hexBox.setSingleLine(true)
+        hexBox.setTextColor(txt)
+        hexBox.setHintTextColor(muted)
+        root.addView(hexBox)
+
+        val prevRow = LinearLayout(a)
+        prevRow.orientation = LinearLayout.HORIZONTAL
+        prevRow.gravity = Gravity.CENTER_VERTICAL
+        prevRow.setPadding(0, px(8), 0, px(4))
+        val pickedHolder = LinearLayout(a)
+        val matchHolder = LinearLayout(a)
+        val prevText = TextView(a)
+        prevText.textSize = 14f
+        prevText.setTextColor(txt)
+        prevText.setPadding(px(10), 0, 0, 0)
+        prevRow.addView(pickedHolder)
+        prevRow.addView(TextView(a).apply { text = "  →  "; setTextColor(muted) })
+        prevRow.addView(matchHolder)
+        prevRow.addView(prevText)
+        root.addView(prevRow)
+
+        fun bar(title: String, max: Int, start: Int, onChange: (Int) -> Unit): SeekBar {
+            root.addView(label(title))
+            val sb = SeekBar(a)
+            sb.max = max
+            sb.progress = start
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser && !busy) onChange(p) }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+            root.addView(sb)
+            return sb
+        }
+
+        fun colorNow(): Int = Color.HSVToColor(hsv)
+        lateinit var hueBar: SeekBar
+        lateinit var satBar: SeekBar
+        lateinit var valBar: SeekBar
+
+        fun refresh(fromHex: Boolean) {
+            val c = colorNow()
+            matchIdx = BASE_COUNT + AccentPalette.nearest(c)
+            pickedHolder.removeAllViews()
+            matchHolder.removeAllViews()
+            pickedHolder.addView(dot(c, 30, soft, 1), LinearLayout.LayoutParams(px(30), px(30)))
+            matchHolder.addView(dot(accentColor(a, matchIdx), 30, txt, 2), LinearLayout.LayoutParams(px(30), px(30)))
+            prevText.text = names[matchIdx]
+            if (!fromHex) {
+                busy = true
+                hexBox.setText(String.format("#%06X", c and 0xFFFFFF))
+                busy = false
             }
         }
-        AlertDialog.Builder(a)
-            .setTitle("Color de acento")
-            .setAdapter(adapter) { d, which ->
-                a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("accent", which).apply()
-                d.dismiss()
-                onPicked()
+        fun setFrom(color: Int) {
+            Color.colorToHSV(color, hsv)
+            busy = true
+            hueBar.progress = hsv[0].toInt().coerceIn(0, 359)
+            satBar.progress = (hsv[1] * 100).toInt()
+            valBar.progress = (hsv[2] * 100).toInt()
+            busy = false
+            refresh(false)
+        }
+
+        hueBar = bar("Tono", 359, hsv[0].toInt().coerceIn(0, 359)) { hsv[0] = it.toFloat(); refresh(false) }
+        satBar = bar("Saturación", 100, (hsv[1] * 100).toInt()) { hsv[1] = it / 100f; refresh(false) }
+        valBar = bar("Brillo", 100, (hsv[2] * 100).toInt()) { hsv[2] = it / 100f; refresh(false) }
+
+        hexBox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: Editable?) {
+                if (busy) return
+                val t = (e?.toString() ?: "").trim().removePrefix("#")
+                if (t.length != 6) return
+                val v = t.toIntOrNull(16) ?: return
+                Color.colorToHSV(0xFF000000.toInt() or v, hsv)
+                busy = true
+                hueBar.progress = hsv[0].toInt().coerceIn(0, 359)
+                satBar.progress = (hsv[1] * 100).toInt()
+                valBar.progress = (hsv[2] * 100).toInt()
+                busy = false
+                refresh(true)
             }
+        })
+
+        val use = Button(a)
+        use.text = "Usar este color"
+        use.setOnClickListener { finish(matchIdx) }
+        root.addView(use)
+
+        if (BgImage.hasFile(a)) {
+            val fromImg = Button(a)
+            fromImg.text = "Tomar el color de mi imagen de fondo"
+            fromImg.setOnClickListener {
+                val d = AccentPalette.fromBackground(a)
+                if (d == null) Toast.makeText(a, "La imagen casi no tiene color", Toast.LENGTH_SHORT).show()
+                else setFrom(d)
+            }
+            root.addView(fromImg)
+        }
+        refresh(false)
+
+        // --- Filas de colores
+        fun row(title: String, from: Int, count: Int) {
+            root.addView(label(title))
+            val inner = LinearLayout(a)
+            inner.orientation = LinearLayout.HORIZONTAL
+            for (i in from until from + count) {
+                val d = dot(accentColor(a, i), 36, if (i == cur) txt else soft, if (i == cur) 3 else 1)
+                d.contentDescription = names[i]
+                d.setOnClickListener { finish(i) }
+                val lp = LinearLayout.LayoutParams(px(38), px(38))
+                lp.setMargins(px(4), px(4), px(4), px(4))
+                inner.addView(d, lp)
+            }
+            val hs = HorizontalScrollView(a)
+            hs.isHorizontalScrollBarEnabled = false
+            hs.addView(inner)
+            root.addView(hs)
+        }
+        row("Los de siempre", 0, BASE_COUNT)
+        for (t in 0 until AccentPalette.TONES) row(AccentPalette.toneTitles[t], BASE_COUNT + t * AccentPalette.HUES, AccentPalette.HUES)
+        row("Grises", BASE_COUNT + AccentPalette.HUES * AccentPalette.TONES, 8)
+
+        val sv = ScrollView(a)
+        sv.addView(root)
+        dialog = AlertDialog.Builder(a)
+            .setTitle("Color de acento")
+            .setView(sv)
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 }
