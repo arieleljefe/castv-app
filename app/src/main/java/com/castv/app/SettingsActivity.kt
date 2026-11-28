@@ -237,6 +237,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Interfaz", "Tamaño del texto", CastvTextSize.names[CastvTextSize.saved(this)],   // [TEXTO-TAM-1]
             { pickTextSize() }))
 
+        l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
+            if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
+            { toggleWide() }))
+
         l.add(Entry("Interfaz", "Filas compactas",   // [COMPACTO-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
             { toggleCompact() }))
@@ -404,7 +408,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, filas compactas, botones grandes y vibración"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, botones grandes y vibración"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles y puerto del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
@@ -1791,6 +1795,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun hapticOn(): Boolean = prefs().getBoolean("haptic", true)   // [VIBRA-1]
 
     /** [COMPACTO-1] Filas más bajas en Pistas, Videos y Canales (MainActivity y Canales lo leen al volver). */
+    private fun toggleWide() {   // [TEMAS-4]
+        val now = !RowStyle.wide(this)
+        prefs().edit().putBoolean("rowwide", now).apply()
+        toast(if (now) "🎞 Miniaturas anchas" else "▫ Miniaturas cuadradas")
+        render()
+    }
+
     private fun toggleCompact() {
         val now = !CastvCompact.on(this)
         prefs().edit().putBoolean("compact", now).apply()

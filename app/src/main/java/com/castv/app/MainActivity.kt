@@ -6983,22 +6983,29 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             action.visibility = View.VISIBLE
             v.findViewById<View>(R.id.itemRow).setBackgroundResource(
                 if (isPlaying || sel) R.drawable.item_bg_playing else R.drawable.item_bg)
-            applyCompactRow(v, CastvCompact.on(this@MainActivity))   // [COMPACTO-1]
+            val wide = RowStyle.wide(this@MainActivity) && !item.isMusic   // [TEMAS-4]
+            applyCompactRow(v, CastvCompact.on(this@MainActivity), wide)   // [COMPACTO-1]
+            v.findViewById<TextView>(R.id.itemAdd).apply {   // [TEMAS-4] ＋ = agregar a una lista
+                visibility = if (wide && !selecting) View.VISIBLE else View.GONE
+                setOnClickListener { addToListDialog(item) }
+            }
+            v.findViewById<TextView>(R.id.itemName).maxLines = if (wide) 1 else 2
             return v
         }
     }
 
     /** [COMPACTO-1] Fila de Pistas/Videos normal o compacta. Se pone en cada fila porque ListView reutiliza las vistas (y va después del fondo, que podría reiniciar el relleno). */
-    private fun applyCompactRow(v: View, compact: Boolean) {
+    private fun applyCompactRow(v: View, compact: Boolean, wide: Boolean = false) {
         fun dp(x: Int) = (x * resources.displayMetrics.density).toInt()
         val row = v.findViewById<View>(R.id.itemRow)
         row.minimumHeight = dp(if (compact) 50 else 68)
         row.setPadding(dp(16), dp(if (compact) 3 else 8), dp(4), dp(if (compact) 3 else 8))
         val box = v.findViewById<View>(R.id.itemThumbBox)
         val side = dp(if (compact) 40 else 52)
+        val sideW = if (wide) side * 16 / 9 else side   // [TEMAS-4] miniatura ancha 16:9
         val lp = box.layoutParams
-        if (lp.width != side || lp.height != side) {
-            lp.width = side
+        if (lp.width != sideW || lp.height != side) {
+            lp.width = sideW
             lp.height = side
             box.layoutParams = lp
         }

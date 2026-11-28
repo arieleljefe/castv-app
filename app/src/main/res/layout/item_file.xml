@@ -81,6 +81,19 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/itemAdd"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Agregar a una lista"
+            android:focusable="false"
+            android:gravity="center"
+            android:text="＋"
+            android:textColor="?attr/castvAccent"
+            android:textSize="24sp"
+            android:visibility="gone" />
+
         <ImageView
             android:id="@+id/itemMore"
             android:layout_width="44dp"
