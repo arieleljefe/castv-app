@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v618
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v619
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -274,3 +274,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - EDITAR-TAG-1 · 28 nov · ⋮ de una pista de música › «Editar título, artista y álbum…» con «Guardar» y «Restaurar original»; lo editado vive dentro de CASTV (`castv_lib`, clave `tag|<clave de la pista>`), no toca el archivo ni pide permisos, y se ve en filas, cola, búsqueda, filtro de artistas y álbumes; `MediaItem` gana `title` · `MediaScanner.kt`, `Store.kt` (`applyTag`, `setTag`, `tagOf`), `MainActivity.kt` (`editTagDialog`, `retagLive`)
 - FONDO-PANEL-2 · 28 nov · con imagen o fondo ilustrado puesto, los chips de orden y filtros, el buscador y los botones de «Acerca de» dejan de ser sólidos y siguen la «Transparencia de paneles» (85 / 65 / 45 %); sin imagen todo igual (atributo `castvChipBg`, `PanelOverlay0/1/2` → `pv_chip_0/1/2`) · `attrs.xml`, `styles.xml`, `colors.xml` (día y noche), `bg_chip.xml`, `bg_search.xml`
 - RESPALDO-NUBE-1 · 28 nov · la copia automática de Android (Google) y el traspaso a otro teléfono ya no llevan `castv_xt.xml` (usuario y clave Xtream sin cifrar); tras cambiar de teléfono hay que volver a poner el acceso Xtream; lo demás se respalda igual y el respaldo propio de CASTV no cambia · `AndroidManifest.xml`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`
+- TAG-3.46 · 28 nov · etiqueta `v3.46` publicada e instalada: FONDO-PANEL-1 y 2, RESPALDO-NUBE-1, DIAG-2 y EDITAR-TAG-1 (Ariel: «ya está todo ready… las etiquetas están bien»; número por confirmar en Acerca de)
