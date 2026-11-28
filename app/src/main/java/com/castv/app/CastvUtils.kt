@@ -115,11 +115,7 @@ object CastvIcons {
             if (c != null) { color = c.defaultColor; break }
         }
         when (CastvIconStyle.color(ctx)) {   // [INTERFAZ-1]
-            1 -> {
-                val tv = TypedValue()
-                if (ctx.theme.resolveAttribute(R.attr.castvAccent, tv, true) && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT &&
-                    tv.type <= TypedValue.TYPE_LAST_COLOR_INT) color = tv.data
-            }
+            1 -> color = Themes.accentNow(ctx)   // [TEMAS-8a-2]
             2 -> color = (color and 0x00FFFFFF) or (0x99 shl 24)
         }
         d.setTint(color)

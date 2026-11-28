@@ -34,9 +34,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun accent(): Int {
-        val tv = TypedValue()
-        theme.resolveAttribute(R.attr.castvAccent, tv, true)
-        return tv.data
+        return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

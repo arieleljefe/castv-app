@@ -109,7 +109,7 @@ object Themes {
     }
 
     /** Un solo número con forma y letra, para que MainActivity sepa si cambiaron en Ajustes. */
-    fun styleKey(a: Context): Int = BgImage.stamp(a) * 100 + savedShape(a) * 10 + savedFont(a)   // [FONDO-IMG-1] la imagen también cuenta
+    fun styleKey(a: Context): Int = (BgImage.stamp(a) * 100 + savedShape(a) * 10 + savedFont(a)) xor exactHex(a)   // [FONDO-IMG-1] la imagen también cuenta; [TEMAS-8a-2] el hex exacto también
 
     /** [TEMAS-3b] ¿Este fondo se pinta con el modo actual? (Papel en claro; los demás en oscuro; 0 = el de siempre.) */
     fun bgApplies(c: Context, b: Int): Boolean =
@@ -137,6 +137,21 @@ object Themes {
         val v = a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("bgstyle", 0)
         return if (v in bgNames.indices) v else 0
     }
+
+    // ---------------------------------------------------------------- [TEMAS-8a-2] Acento exacto (hex)
+    // El tema solo puede traer los colores de la paleta compilada; el hex exacto se guarda aparte (clave `accent_hex` en
+    // `castv`, 0 = ninguno) y lo leen todas las pantallas que pintan por código con [accentNow]. El número de acento
+    // (`accent`) sigue guardando el color MÁS CERCANO, que es el que ven los dibujos y layouts XML.
+    fun exactHex(a: Context): Int = a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent_hex", 0)
+
+    /** Acento que se pinta ahora: el hex exacto si hay uno, si no el del tema. */
+    fun accentNow(c: Context): Int {
+        val h = exactHex(c)
+        return if (h != 0) h or 0xFF000000.toInt() else color(c, R.attr.castvAccent)
+    }
+
+    private var exactMode = false   // pickIndex ofrece «Usar este color exacto» solo cuando lo abre [pick]
+    private var lastExact = 0       // lo deja el botón «exacto» justo antes de cerrar el selector
 
     /** Acento guardado (un valor fuera de rango vuelve al Cian). */
     fun saved(a: Activity): Int {
@@ -381,13 +396,13 @@ object Themes {
         val tones = if (isNight(a)) intArrayOf(0, 1, 4) else intArrayOf(0, 2, 3)
         val tone = tones[kotlin.random.Random.nextInt(tones.size)]
         val idx = BASE_COUNT + tone * AccentPalette.HUES + kotlin.random.Random.nextInt(AccentPalette.HUES)
-        autoPrefs(a).edit().putInt("accent", idx).putInt("acc_daily_day", today).apply()
+        autoPrefs(a).edit().putInt("accent", idx).remove("accent_hex").putInt("acc_daily_day", today).apply()   // [TEMAS-8a-2] el sorteo manda
         return true
     }
 
     fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0) {
         a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
-            .putInt("theme", mode).putInt("accent", accent).putInt("bgstyle", bg)
+            .putInt("theme", mode).putInt("accent", accent).remove("accent_hex").putInt("bgstyle", bg)   // [TEMAS-8a-2] un tema usa el acento de la paleta
             .putInt("shape", shape).putInt("font", font).putInt("bgart", art.coerceIn(0, ThemeArt.COUNT)).apply()
     }
 
@@ -670,8 +685,12 @@ object Themes {
 
     /** Diálogo con una bolita de color por opción; al elegir guarda y llama a [onPicked]. */
     fun pick(a: Activity, onPicked: () -> Unit) {
+        exactMode = true   // [TEMAS-8a-2]
         pickIndex(a, saved(a)) { which ->
-            a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("accent", which).apply()
+            val e = a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("accent", which)
+            if (lastExact != 0) e.putInt("accent_hex", lastExact) else e.remove("accent_hex")
+            lastExact = 0
+            e.apply()
             onPicked()
         }
     }
@@ -682,6 +701,9 @@ object Themes {
      * más un botón para tomar el color de la imagen de fondo. Devuelve el número del acento (0 a 137).
      */
     fun pickIndex(a: Activity, current: Int, onChosen: (Int) -> Unit) {
+        val allowExact = exactMode   // [TEMAS-8a-2]
+        exactMode = false
+        lastExact = 0
         val dp = a.resources.displayMetrics.density
         fun px(v: Int): Int = (v * dp).toInt()
         val txt = ContextCompat.getColor(a, R.color.vlc_text)
@@ -718,7 +740,7 @@ object Themes {
         fun finish(i: Int) { dialog?.dismiss(); onChosen(i) }
 
         // --- Por código o a mano
-        root.addView(label("Por código o a mano (queda el color más cercano de la paleta)"))
+        root.addView(label(if (allowExact) "Por código o a mano (puedes usar el color exacto)" else "Por código o a mano (queda el color más cercano de la paleta)"))
         val hexBox = EditText(a)
         hexBox.hint = "#RRGGBB"
         hexBox.setSingleLine(true)
@@ -821,13 +843,25 @@ object Themes {
         use.setOnClickListener { finish(matchIdx) }
         root.addView(use)
 
+        if (allowExact) {   // [TEMAS-8a-2]
+            val exactBtn = Button(a)
+            exactBtn.text = "Usar este color exacto"
+            exactBtn.setOnClickListener { lastExact = colorNow() or 0xFF000000.toInt(); finish(matchIdx) }
+            root.addView(exactBtn)
+            val note = TextView(a)
+            note.textSize = 11f
+            note.setTextColor(muted)
+            note.text = "Exacto: se ve igual en Canales, Ajustes, reproductor de video, pestañas y menús. Algunos detalles de la pantalla principal (raya del mini reproductor, botón ▶, subrayado de pestañas) usan el color de la paleta más parecido."
+            root.addView(note)
+        }
+
         val favBtn = Button(a)   // [TEMAS-8g]
         favBtn.text = "★ Guardar este color en Mis colores"
         favBtn.setOnClickListener {
             if (addFavAccent(a, matchIdx)) {
                 Toast.makeText(a, "Guardado en Mis colores", Toast.LENGTH_SHORT).show()
                 dialog?.dismiss()
-                pickIndex(a, cur, onChosen)
+                exactMode = allowExact; pickIndex(a, cur, onChosen)
             } else Toast.makeText(a, "Ya está guardado o ya tienes 12", Toast.LENGTH_SHORT).show()
         }
         root.addView(favBtn)
@@ -845,7 +879,7 @@ object Themes {
         refresh(false)
 
         // --- Filas de colores
-        fun reopen() { dialog?.dismiss(); pickIndex(a, cur, onChosen) }
+        fun reopen() { dialog?.dismiss(); exactMode = allowExact; pickIndex(a, cur, onChosen) }
         fun rowOf(title: String, list: List<Int>, removable: Boolean) {
             root.addView(label(title))
             val inner = LinearLayout(a)

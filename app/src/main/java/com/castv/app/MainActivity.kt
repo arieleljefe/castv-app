@@ -285,9 +285,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun col(id: Int): Int = ContextCompat.getColor(this, id)
 
     private fun accentColor(): Int {
-        val tv = android.util.TypedValue()
-        theme.resolveAttribute(R.attr.castvAccent, tv, true)
-        return tv.data
+        return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay
     }
 
     /** Color de acento guardado (0 a 9, ver Themes.names). */
@@ -415,6 +413,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navQueue = findViewById(R.id.navQueue)
         navMore = findViewById(R.id.navMore)   // [UI-1]
         applyNavStyle()   // [INTERFAZ-2]
+        paintExactAccent()   // [TEMAS-8a-2]
         btnQuick = findViewById(R.id.btnQuick)
         btnExpand = findViewById(R.id.btnExpand)
         playerExpanded = findViewById(R.id.playerExpanded)
@@ -4293,6 +4292,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Store.toggleFav(item)
         updateNowFav()
         if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
+    }
+
+    /** [TEMAS-8a-2] Con un hex exacto elegido, pinta con él los textos y barras de progreso de esta pantalla que el XML ata al acento del tema. */
+    private fun paintExactAccent() {
+        if (Themes.exactHex(this) == 0) return
+        val c = accentColor()
+        for (id in intArrayOf(R.id.tvVersion, R.id.tvSearchChannels, R.id.tvFilter, R.id.tvEmptyAction)) {
+            findViewById<TextView>(id)?.setTextColor(c)
+        }
+        for (id in intArrayOf(R.id.seekBar, R.id.volSeek)) {
+            val pb = findViewById<View>(id) as? android.widget.ProgressBar ?: continue
+            pb.progressTintList = ColorStateList.valueOf(c)
+            (pb as? android.widget.SeekBar)?.thumbTintList = ColorStateList.valueOf(c)
+        }
     }
 
     /** [INTERFAZ-2] Texto de «Cola» según el estilo de la barra: con solo iconos, solo el número (o nada si está vacía). */

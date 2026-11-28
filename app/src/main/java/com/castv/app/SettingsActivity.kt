@@ -65,9 +65,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     private fun accent(): Int {
-        val tv = TypedValue()
-        theme.resolveAttribute(R.attr.castvAccent, tv, true)
-        return tv.data
+        return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay
     }
 
     /** Tema guardado: 0 = Sistema, 1 = Claro, 2 = Oscuro (por defecto Oscuro, igual que MainActivity). */

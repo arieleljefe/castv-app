@@ -146,9 +146,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         diacritics.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
 
     private fun accent(): Int {
-        val tv = TypedValue()
-        theme.resolveAttribute(R.attr.castvAccent, tv, true)
-        return tv.data
+        return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay
     }
 
     /** [ICONOS-2] Pone «icono + texto» en un botón (el icono va dentro del texto, así se centra con él). [tint] por defecto = color del texto. */
