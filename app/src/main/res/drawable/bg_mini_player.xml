@@ -6,7 +6,7 @@
             <solid android:color="?attr/castvPanelBg"/>
         </shape>
     </item>
-    <item android:gravity="top" android:height="2dp">
+    <item android:id="@+id/castvAccentLayer" android:gravity="top" android:height="2dp">
         <shape>
             <solid android:color="?attr/castvAccent"/>
         </shape>

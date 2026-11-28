@@ -1655,7 +1655,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nav(navAudio, showingMusic)
         nav(navFolders, false)   // [UI-5] ahora es "Canales"; el filtro de carpeta lo avisa tvFilter
         fun tab(t: TextView, active: Boolean) {
-            t.setBackgroundResource(if (active) R.drawable.tab_active else R.drawable.tab_off)
+            if (active) Themes.setBg(t, R.drawable.tab_active) else t.setBackgroundResource(R.drawable.tab_off)   // [TEMAS-8j]
             t.setTextColor(if (active) on else off)
         }
         tabAll.text = if (showingMusic) "PISTAS" else "VIDEOS"
@@ -3938,7 +3938,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         row1.addView(txtBtn("−10") { findViewById<View>(R.id.btnBack10).performClick() })
         row1.addView(imgBtn(R.drawable.ic_prev, "Anterior", 52) { findViewById<View>(R.id.btnPrev).performClick() })
         val play = ImageButton(this).apply {
-            setBackgroundResource(R.drawable.ctrl_play)
+            Themes.setBg(this, R.drawable.ctrl_play)   // [TEMAS-8j]
             contentDescription = "Reproducir o pausar"
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -4305,6 +4305,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val pb = findViewById<View>(id) as? android.widget.ProgressBar ?: continue
             pb.progressTintList = ColorStateList.valueOf(c)
             (pb as? android.widget.SeekBar)?.thumbTintList = ColorStateList.valueOf(c)
+        }
+        // [TEMAS-8j] raya del mini reproductor y botón ▶ del mini: dibujos XML con la capa `castvAccentLayer`
+        findViewById<View>(R.id.btnQuick)?.let { q ->
+            Themes.tintBackground(q, c)
+            var p = q.parent
+            while (p is View) {
+                if (Themes.tintBackground(p, c)) break
+                p = p.parent
+            }
         }
     }
 
@@ -7246,7 +7255,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 action.setTextColor(if (saved >= 10) accentColor() else col(R.color.vlc_muted))
             }
             action.visibility = View.VISIBLE
-            v.findViewById<View>(R.id.itemRow).setBackgroundResource(
+            Themes.setBg(v.findViewById<View>(R.id.itemRow),   // [TEMAS-8j]
                 if (isPlaying || sel) R.drawable.item_bg_playing else R.drawable.item_bg)
             val wide = RowStyle.wide(this@MainActivity) && !item.isMusic   // [TEMAS-4]
             applyCompactRow(v, CastvCompact.on(this@MainActivity), wide)   // [COMPACTO-1]

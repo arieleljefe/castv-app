@@ -277,6 +277,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (hapticOn()) "Sí: vibración suave en ▶, ⏮ ⏭ y ★ (si el teléfono tiene activada la vibración al tocar)"
             else "No", { toggleHaptic() }))
 
+        l.add(Entry("Interfaz", "Restablecer apariencia",   // [TEMAS-8j]
+            "Vuelve al aspecto de fábrica (tema, color, fondo, forma, letra, iconos, tamaños). Tus temas guardados se quedan",
+            { confirmResetLook() }))
+
         l.add(Entry("Subtítulos", "Tamaño", subSizeNames[stSize()],
             { pickSub("Tamaño", subSizeNames, stSize(), "style_size") }))
         l.add(Entry("Subtítulos", "Negrita", if (stBold()) "Sí" else "No", { toggleSubBold() }))
@@ -1938,6 +1942,30 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun hapticOn(): Boolean = prefs().getBoolean("haptic", true)   // [VIBRA-1]
+
+    /**
+     * [TEMAS-8j] Restablecer apariencia: borra las claves de aspecto de `castv` (vuelven a su valor de fábrica) y quita la imagen de fondo.
+     * No toca «Mis temas», «Mis colores», las horas del tema automático (solo lo apaga) ni nada que no sea aspecto.
+     */
+    private fun confirmResetLook() {
+        AlertDialog.Builder(this)
+            .setTitle("Restablecer apariencia")
+            .setMessage("Vuelven al aspecto de fábrica: tema, color de acento, fondo, imagen, forma, letra, tamaño del texto, iconos, barra inferior, miniaturas, filas compactas y botones grandes. Tus temas y colores guardados no se borran.")
+            .setPositiveButton("Restablecer") { _, _ ->
+                val e = prefs().edit()
+                for (k in arrayOf("theme", "accent", "accent_hex", "bgstyle", "shape", "font", "bgart",
+                    "text_size", "icon_color", "icon_size", "nav_style", "rowwide", "compact", "sofa",
+                    "auto_on", "acc_daily", "acc_daily_day", "bgpanel")) e.remove(k)
+                e.apply()
+                if (BgImage.has(this)) BgImage.clear(this)
+                CastvWidget.repaint(applicationContext)
+                toast("🎨 Apariencia restablecida")
+                applyThemeMode(2)   // el modo de fábrica es Oscuro; si cambia, Android recrea las pantallas
+                recreate()   // esta pantalla se redibuja; MainActivity lo hace al volver (styleKey)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
 
     /** [COMPACTO-1] Filas más bajas en Pistas, Videos y Canales (MainActivity y Canales lo leen al volver). */
     private fun toggleWide() {   // [TEMAS-4]

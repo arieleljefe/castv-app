@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="?attr/castvAccent"/>
-</shape>
+<!-- [TEMAS-8j] capa con id para poder pintarla con el acento exacto (hex) por código -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/castvAccentLayer">
+        <shape android:shape="oval">
+            <solid android:color="?attr/castvAccent"/>
+        </shape>
+    </item>
+</layer-list>

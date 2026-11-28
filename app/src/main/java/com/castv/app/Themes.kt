@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.util.TypedValue
@@ -148,6 +150,35 @@ object Themes {
     fun accentNow(c: Context): Int {
         val h = exactHex(c)
         return if (h != 0) h or 0xFF000000.toInt() else color(c, R.attr.castvAccent)
+    }
+
+    /**
+     * [TEMAS-8j] Pinta con el color exacto la capa `castvAccentLayer` de un dibujo XML (raya del mini reproductor,
+     * barra de la pista que suena, subrayado de pestañas, botón ▶ redondo). Devuelve true si había esa capa.
+     * Toca solo una copia propia del dibujo (`mutate`), no la de los demás.
+     */
+    fun tintAccentLayer(d: Drawable?, color: Int): Boolean {
+        val layers = d?.mutate() as? LayerDrawable ?: return false
+        val g = layers.findDrawableByLayerId(R.id.castvAccentLayer) as? GradientDrawable ?: return false
+        g.setColor(color)
+        return true
+    }
+
+    /** [TEMAS-8j] Pone un fondo de la paleta; con un hex exacto elegido, su capa de acento va con ese color. */
+    fun setBg(v: View, res: Int) {
+        if (exactHex(v.context) == 0) { v.setBackgroundResource(res); return }
+        val d = ContextCompat.getDrawable(v.context, res)
+        if (d == null) { v.setBackgroundResource(res); return }
+        tintAccentLayer(d, accentNow(v.context))
+        v.background = d
+    }
+
+    /** [TEMAS-8j] Pinta con el hex exacto el fondo ya puesto de una vista (si tiene la capa de acento). */
+    fun tintBackground(v: View, color: Int): Boolean {
+        val bg = v.background ?: return false
+        if (!tintAccentLayer(bg, color)) return false
+        v.background = bg
+        return true
     }
 
     private var exactMode = false   // pickIndex ofrece «Usar este color exacto» solo cuando lo abre [pick]
