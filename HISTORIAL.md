@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v607
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v608
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -257,3 +257,8 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - TEMAS-3a · 28 nov · Ajustes › Interfaz › «Forma» (Redondeada · Cuadrada · Píldora) y «Letra» (Normal · Serif · Monoespaciada · Condensada): radios de `bg_chip/search/dialog/thumb` pasan a atributos `castvRadius*` y la letra a `android:fontFamily`; claves `shape` y `font`; `MainActivity` se recrea al volver (`styleAtStart`) · `Themes.kt`, `SettingsActivity.kt`, `MainActivity.kt`, `attrs.xml`, `styles.xml`, 4 drawables `bg_*`
 - TEMAS-3b · 28 nov · «Tema» pasa a galería de 6 temas con vista previa (CASTV, Cine, Neón, Cassette, Papel, Quisqueya; cada uno guarda modo + acento + fondo + forma + letra; «Personalizado» si se retoca); el Sistema/Claro/Oscuro pasa a la fila «Modo»; «Fondo oscuro» pasa a «Fondo» con 4 fondos nuevos (Papel para modo claro, Neón, Cassette, Quisqueya) · `Themes.kt`, `SettingsActivity.kt`, `MainActivity.kt`, `colors.xml`, `styles.xml`
 - TAG-3.43 · 28 nov · etiqueta `v3.43` publicada e instalada: TEMAS-3a y TEMAS-3b (número por confirmar en Acerca de)
+- BUSCA-UNIF-1 · 28 nov · al escribir en la 🔍 de Música o Videos, la fila «🔎 Buscar «x» en todo ›» abre «Resultados»: cuántos hay aquí, en la otra biblioteca (tocar cambia de biblioteca y conserva lo escrito) y en Canales (solo copias ya guardadas de mis listas, sin ocultos; con PIN no se mira) · `MainActivity.kt`
+- ALBUM-3 · 28 nov · el buscador del diálogo «Álbum» también encuentra los álbumes de 1 pista de «🗂 Sueltas» (`pickWithSearch` gana `hidden`) · `MainActivity.kt`
+- VOLUMEN-2 · 28 nov · Más › «🔊 Volumen extra» gana «Parejo (cada pista)»: mide cada pista una vez (`LoudMeter`, ~20 s, RMS) y la deja a −16 dBFS (baja con `setVolume` hasta −18 dB, sube con `LoudnessEnhancer` hasta +6 dB); nivel guardado en `castv_loud` · `LoudMeter.kt`, `Store.kt`, `PlayerCore.kt`, `MainActivity.kt`
+- VOCAB-5 · 28 nov · `VOCABULARIO.md` anota «Lista M3U» y «Listas de reproducción» (cierra el pendiente de LISTA-NOMBRE-1) · `VOCABULARIO.md`
+- TAG-3.45 · 28 nov · etiqueta `v3.45` publicada (commit `bda0b6b`) e instalada; builds de `main` y de la etiqueta en verde; la app muestra 3.45
