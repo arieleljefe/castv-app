@@ -4309,10 +4309,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [TEMAS-8j] raya del mini reproductor y botón ▶ del mini: dibujos XML con la capa `castvAccentLayer`
         findViewById<View>(R.id.btnQuick)?.let { q ->
             Themes.tintBackground(q, c)
-            var p = q.parent
+            var p: android.view.ViewParent? = q.parent
             while (p is View) {
-                if (Themes.tintBackground(p, c)) break
-                p = p.parent
+                val pv: View = p   // [TEMAS-8k] sin esto `p.parent` era ambiguo (View.parent y ViewParent.getParent)
+                if (Themes.tintBackground(pv, c)) break
+                p = pv.parent
             }
         }
     }
