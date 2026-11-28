@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- [FONDO-PANEL-1] fondo del mini reproductor translucido con imagen de fondo; la línea de acento va encima -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape>
-            <solid android:color="?attr/castvAccent"/>
-        </shape>
-    </item>
     <item android:top="2dp">
         <shape>
-            <solid android:color="?attr/castvSurface"/>
+            <solid android:color="?attr/castvPanelBg"/>
+        </shape>
+    </item>
+    <item android:gravity="top" android:height="2dp">
+        <shape>
+            <solid android:color="?attr/castvAccent"/>
         </shape>
     </item>
 </layer-list>
