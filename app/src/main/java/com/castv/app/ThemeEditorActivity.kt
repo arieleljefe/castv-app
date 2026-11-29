@@ -671,7 +671,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                     Toast.makeText(this, "Ese código no es un tema de CASTV", Toast.LENGTH_LONG).show()
                 } else {
                     val n = Themes.uniqueName(this, t.name)
-                    if (Themes.addMy(this, t.withName(n), {})   // [EDITOR-2]) {
+                    if (Themes.addMy(this, t.withName(n), {})) {   // [EDITOR-2]
                         origin = n
                         render()
                     }
