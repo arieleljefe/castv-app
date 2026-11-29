@@ -1,38 +1,58 @@
 # CASTV
 
-Reproductor para Android que **envía tus videos y música al TV por la red Wi-Fi** (DLNA/UPnP). Elige un archivo en el teléfono, y suena o se ve en la tele, con controles en el teléfono, en la notificación y en la pantalla de bloqueo.
+Reproductor para Android que **envía tus videos, tu música y tus canales en vivo al TV por la red Wi-Fi** (DLNA/UPnP). Elige algo en el teléfono y suena o se ve en la tele, con controles en el teléfono, en la notificación, en la pantalla de bloqueo y en un widget de inicio. También reproduce todo en el propio teléfono.
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: versión **2.1**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: versión **3.48**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
 ## Qué hace
 
-- Escanea los **videos** y la **música** del teléfono.
-- Busca el TV automáticamente en la red (SSDP) y permite **elegir TV** si hay varios aparatos.
-- Reproduce en el TV con **pausa, avance, retroceso (±10 s), barra de progreso y volumen**.
-- Pestañas **Videos, Favoritos y Continuar** (retoma donde te quedaste).
-- Vistas por **Carpetas**, **Artista** y **Álbum**, y orden configurable.
-- **Cola de reproducción**, **listas propias**, aleatorio y repetir.
-- **Temporizador de apagado**, **velocidad de reproducción** y **ecualizador** (en el teléfono).
-- Controles en la **notificación** y en la **pantalla de bloqueo**, con carátula.
-- **Salida a elegir: TV o teléfono**, para música y para video. En el teléfono, los videos se ven a pantalla completa, pasan solos al siguiente, recuerdan el punto donde los dejaste y muestran **subtítulos** (`.srt` / `.vtt`). Desde ahí puedes mandar el video al TV con el botón 📺.
-- **Borrar música y videos** desde la app (uno por uno o varios a la vez con pulsación larga). En Android 11 o superior se puede mandar a la **papelera** de Android o borrar para siempre.
-- **Tema** claro, oscuro o del sistema, y **color de acento** a elegir.
-- Servidor interno y **registro de depuración** que se puede leer desde Termux.
+### Música y video
+- Escanea los **videos** y la **música** del teléfono; vistas por **carpetas**, **artista** y **álbum**, con orden configurable y buscador.
+- **Salida a elegir: TV o teléfono**. Si cambias de salida a mitad de algo, la app pregunta si quieres seguir desde el mismo segundo.
+- En el TV: **pausa, avance, retroceso (±10 s), barra de progreso y volumen** (también con los botones de volumen del teléfono).
+- **Continuar** donde te quedaste, **Ver más tarde**, favoritos, **cola de reproducción**, **listas propias**, aleatorio y repetir.
+- Reproductor de video propio en el teléfono: pantalla completa, **gestos** (deslizar para adelantar, doble toque, zoom), **subtítulos** `.srt` / `.vtt` con estilo y retraso (y los puede generar con IA, en el propio teléfono), **velocidad** de 0.5× a 2×, repetir tramo A-B, **capítulos** de MKV/MP4, volumen extra y bloqueo de pantalla.
+- **Temporizador de apagado** con fundido de volumen, **ecualizador**, **volumen extra** y volumen parejo entre pistas.
+- Letras `.lrc` sincronizadas, carátula grande y pantalla completa «Reproduciendo» con los colores de la carátula.
+- **Editar título, artista y álbum** de una pista, **eliminar** música y videos desde la app (en Android 11 o superior, a la papelera de Android o para siempre) y detectar **duplicados**.
+- Controles en la **notificación**, en la **pantalla de bloqueo**, en un **widget** de inicio y en atajos al mantener pulsado el icono de la app.
+
+### Canales en vivo (listas M3U)
+- Abre **listas M3U** por enlace o archivo, con un **catálogo** de listas públicas ya incluido (iptv-org) y regiones.
+- Listas **Xtream** con usuario y clave, y listas que llegan desde otro dispositivo por **código QR**.
+- **Favoritos** con grupos propios, notas, orden a mano, importar y exportar `.m3u`, y accesos directos en la pantalla de inicio.
+- **Guía de programación** (XMLTV): qué dan ahora y después, y avisos para un programa a su hora.
+- Buscador en todas tus listas, dictado por voz, chips de ánimo (Relajarme, Cine y series, Deportes, etc.).
+- Los canales en vivo se **recuperan solos** si el origen se corta, y la app busca **otra fuente** del mismo canal si uno falla.
+- ⏮ ⏭ cambian de canal, en el TV y en el teléfono.
+
+### Taller
+Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, dividir, unir, reducir el peso, quitar el audio, convertir a MP3** y descargar un enlace como MP3. Muestra el peso de cada proyecto, permite renombrar, compartir varios a la vez y eliminar.
+
+### Apariencia
+- **Temas** de fábrica (CASTV, Cine, Neón, Cassette, Papel, Quisqueya y siete de anime), **«Mis temas»** con editor, compartir e importar por código.
+- **Color de acento** a elegir, incluido un **hex exacto**, con aviso si se lee poco; fondos oscuros, ilustrados o una **imagen propia** con desenfoque.
+- **Tema automático por hora**, formas, tamaño de texto, filas compactas, iconos y barra inferior configurables.
+
+### Datos y seguridad
+- **Respaldo** completo en JSON (manual y automático diario), enviable a otro teléfono por QR. El respaldo no lleva claves en claro.
+- **Bloqueo con PIN** para los canales en vivo, **modo incógnito** y **registro de diagnóstico** (`/log`) que oculta claves.
+- **Actualizaciones desde la app:** Ajustes › Actualizaciones descarga el último Release y comprueba su firma.
 
 ## Requisitos
 
-| Qué | Detalle |
-|---|---|
-| Teléfono | Android 7.0 o superior (minSdk 24) |
-| TV | Con DLNA / UPnP (AVTransport) activado |
-| Red | Teléfono y TV en la **misma red Wi-Fi** |
+| Qué                 | Detalle                                                            |
+| ------------------- | ------------------------------------------------------------------ |
+| Teléfono            | Android 7.0 o superior (minSdk 24)                                 |
+| TV                  | Con DLNA / UPnP (AVTransport) activado                             |
+| Red                 | Teléfono y TV en la **misma red Wi-Fi**                            |
 | Formatos para el TV | **mp3** para música y **mp4 (video H.264 + audio AAC)** para video |
 
-Los demás formatos (`.opus`, `.m4a`, `.mkv`, `.flac`, etc.) muchos TV no los leen. La app los **salta** cuando envía al TV; puedes convertirlos (ver más abajo).
+Los demás formatos (`.opus`, `.m4a`, `.mkv`, `.flac`, etc.) muchos TV no los leen. La app los **salta** cuando envía al TV; puedes convertirlos (ver más abajo) o usar el Taller. Los canales en vivo se preparan solos para el TV.
 
 ---
 
@@ -41,28 +61,30 @@ Los demás formatos (`.opus`, `.m4a`, `.mkv`, `.flac`, etc.) muchos TV no los le
 ### Opción A: descargar desde Releases (la más fácil)
 
 1. En este repositorio entra a **Releases** (columna derecha, o la pestaña "Releases").
-2. Descarga el archivo `CASTV-….apk` de la versión más reciente.
+2. Descarga el archivo `CASTV-v….apk` de la versión más reciente.
 3. Ábrelo en el teléfono. Si Android lo pide, permite **instalar apps de origen desconocido** para tu navegador o gestor de archivos.
 4. Abre CASTV y acepta los permisos de **archivos/multimedia** y **notificaciones**.
 
-### Opción B: descargar el último build de Actions
+Una vez instalada, la app te avisa cuando hay una versión nueva y se actualiza desde **Ajustes › Actualizaciones**. Instala siempre desde Releases (firmados): un APK de otra fuente puede estar firmado distinto y no dejará actualizar encima.
 
-1. Entra a **Actions** y abre el último run con check verde.
-2. Al final de la página, en **Artifacts**, descarga `castv-apk`.
-3. Descomprime el zip y abre `app-debug.apk` en el teléfono.
+### Opción B: probar el último build de `main`
+
+Cada subida a `main` publica un Release `build-<número>` marcado como **Pre-release** con su APK. Úsalo solo para probar lo más nuevo; la app no los ofrece como actualización.
 
 ---
 
 ## Usar la app
 
 1. Conecta el teléfono y el TV a la misma Wi-Fi y enciende el TV (si solo vas a usar el teléfono, no hace falta el TV).
-2. Abre CASTV: busca el TV sola. Si hay varios aparatos, usa **⋮ → Elegir TV**.
-3. Toca un video o canción: aparece "Reproduciendo en el TV".
-4. Controla con la barra inferior, la notificación o la pantalla de bloqueo.
-5. Para ver o escuchar en el propio teléfono, toca el icono de salida (TV / teléfono) de la parte superior.
-6. Para borrar: mantén pulsada una fila, marca las que quieras y toca **🗑 Borrar** (o usa ⋮ → Eliminar en una fila).
+2. Pasa la salida a **TV**: la app busca los TV de tu Wi-Fi. Si hay uno, lo usa; si hay varios, eliges.
+3. Toca un video, una canción o un canal: aparece "Reproduciendo en el TV".
+4. Controla con la barra inferior, la notificación, la pantalla de bloqueo o el widget.
+5. Para ver o escuchar en el propio teléfono, toca el icono de salida (TV / teléfono).
+6. Para eliminar: mantén pulsada una fila, marca las que quieras y toca **Eliminar** (o usa ⋮ en una fila).
 
 Mantén la app abierta o en segundo plano mientras reproduces: el teléfono funciona como servidor del archivo.
+
+Al abrir la app por primera vez sale una guía de 3 pantallas; después la encuentras en **Más › Guía de inicio**.
 
 ---
 
@@ -71,10 +93,12 @@ Mantén la app abierta o en segundo plano mientras reproduces: el teléfono func
 ### Opción 1: con GitHub Actions (la más fácil, sin PC)
 
 1. Haz un **fork** de este repositorio, o sube el código a uno tuyo.
-2. Cada vez que subes cambios a la rama `main`, el workflow `.github/workflows/build.yml` compila el APK solo.
-3. Descarga el resultado en **Actions → último run → Artifacts → castv-apk**.
+2. Cada vez que subes cambios a la rama `main`, el workflow `.github/workflows/build.yml` pasa las pruebas automáticas y compila el APK.
+3. Descarga el resultado en **Releases** (Pre-release `build-<número>`), o en **Actions → último run**.
 
 También puedes lanzar la compilación a mano desde **Actions → Build CASTV APK → Run workflow**.
+
+> El APK firmado de los Releases `v*` usa la clave del autor, guardada en GitHub Secrets. Si haces un fork, tus builds saldrán con tu propia clave (o sin firmar).
 
 ### Opción 2: Android Studio (PC)
 
@@ -87,14 +111,14 @@ También puedes lanzar la compilación a mano desde **Actions → Build CASTV AP
 
 Requiere **JDK 17** y el **Android SDK** (plataforma 34) con `ANDROID_HOME` configurado.
 
-```bash
+```
 git clone https://github.com/arieleljefe/castv-app.git
 cd castv-app
 chmod +x gradlew
 ./gradlew assembleDebug
 ```
 
-El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Para correr las pruebas: `./gradlew testDebugUnitTest`.
 
 ### Versiones del proyecto
 
@@ -106,49 +130,47 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Subir tus cambios desde Termux (flujo del autor)
 
-```bash
+```
 cd ~/castv-nuevo/castv-fresh
 git add -A
 git commit -m "Descripción del cambio"
 git push origin main
 ```
 
-Al subir a `main`, GitHub compila el APK nuevo automáticamente.
+Al subir a `main`, GitHub pasa las pruebas y compila el APK nuevo automáticamente.
 
 ### Publicar una versión (Release)
 
-Al subir una **etiqueta** que empiece con `v`, GitHub compila el APK y lo publica solo en **Releases**:
+Al subir una **etiqueta** que empiece con `v`, GitHub compila el APK firmado y lo publica solo en **Releases**:
 
-```bash
-git tag -a v2.1-estable -m "Versión estable 2.1"
-git push origin v2.1-estable
+```
+git tag v3.49
+git push origin v3.49
 ```
 
-(Cambia el nombre de la etiqueta en cada versión nueva, por ejemplo `v2.2`.)
+(Usa un número nuevo en cada versión. La app solo ve como actualización las etiquetas que empiezan con `v`.)
 
 ---
 
 ## Cómo funciona por dentro
 
 1. **Descubrimiento:** la app manda un mensaje SSDP `M-SEARCH` y lee la descripción UPnP del TV para obtener la ruta de control de `AVTransport`.
-2. **Servidor:** levanta un servidor HTTP propio en el **puerto 8000** que sirve `/video/ID.mp4` y `/audio/ID.mp3`, con soporte de `Range` (206) y `HEAD`.
+2. **Servidor:** levanta un servidor HTTP propio en un **puerto libre entre 8000 y 8010** que sirve los archivos con soporte de `Range` (206) y `HEAD`, y los canales en vivo como un flujo continuo.
 3. **Envío:** manda al TV las órdenes SOAP `Stop`, `SetAVTransportURI` y `Play` con la URL del servidor del teléfono.
 4. **Control:** consulta posición y estado del TV (`GetPositionInfo`, `GetTransportInfo`) y envía `Pause`, `Play`, `Seek` y volumen (`RenderingControl`).
 
-### Estructura del código
+El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.md). Los términos que usa la app en pantalla están en [`VOCABULARIO.md`](VOCABULARIO.md).
 
-| Archivo | Para qué sirve |
-|---|---|
-| `MainActivity.kt` | Interfaz, listas, cola, controles, temporizador, ecualizador |
-| `VideoPlayerActivity.kt` | Reproductor de video a pantalla completa en el teléfono, con subtítulos |
-| `TvController.kt` | Búsqueda del TV y órdenes UPnP/SOAP |
-| `MediaServer.kt` | Servidor HTTP que entrega los archivos al TV |
-| `MediaScanner.kt` | Lee videos y música del teléfono; tipo MIME por extensión |
-| `CastvService.kt` | Servicio en primer plano, notificación y pantalla de bloqueo |
-| `Store.kt` | Favoritos, historial, listas y ajustes guardados |
-| `Thumbs.kt` | Miniaturas y carátulas |
-| `DebugLog.kt` | Registro de depuración en memoria |
-| `castv_app.py` | Script antiguo en Python (ver aviso abajo) |
+### Documentos del proyecto
+
+| Archivo                   | Qué es                                                   |
+| ------------------------- | -------------------------------------------------------- |
+| `CHANGELOG.md`            | Estado actual y reglas de trabajo                        |
+| `HISTORIAL.md`            | Lo ya probado y confirmado, una línea por cambio         |
+| `CHANGELOG_ARCHIVO.md` y `CHANGELOG_REFERENCIA.md` | Notas antiguas y de consulta |
+| `MAPA.md`                 | Arquitectura del código                                  |
+| `VOCABULARIO.md`          | Términos de la app                                       |
+| `castv_app.py`            | Script antiguo en Python (ver aviso abajo)               |
 
 ---
 
@@ -156,44 +178,56 @@ git push origin v2.1-estable
 
 ### El TV dice "Archivo no compatible"
 
-1. **Puerto 8000 ocupado.** Si algo más usa ese puerto (por ejemplo el script `castv_app.py` en Termux), el TV le pide el archivo a ese programa y no a la app. Compruébalo:
-   ```bash
+1. **Puerto ocupado.** Si algo más usa ese puerto (por ejemplo el script `castv_app.py` en Termux), el TV le pide el archivo a ese programa y no a la app. Compruébalo:
+
+   ```
    curl -i http://127.0.0.1:8000/log
    ```
+
    Si la respuesta dice `Server: SimpleHTTP ... Python`, no es la app. Ciérralo con `pkill -f castv_app.py` y reinicia CASTV (Ajustes → Apps → CASTV → Forzar detención).
+
 2. **Formato.** Para el TV usa mp3 o mp4 (H.264 + AAC). Comprueba un archivo:
-   ```bash
+
+   ```
    ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "archivo.mp4"
    ```
-3. Audios de WhatsApp (`.opus`, `.m4a`): conviértelos a mp3.
-   ```bash
+
+3. Audios de WhatsApp (`.opus`, `.m4a`): conviértelos a mp3 (o usa el **Taller**).
+
+   ```
    ffmpeg -i "audio.opus" -c:a libmp3lame -q:a 2 "audio.mp3"
    ```
+
    Video H.265 a H.264:
-   ```bash
+
+   ```
    ffmpeg -i "entrada.mp4" -c:v libx264 -c:a aac "salida.mp4"
    ```
 
 ### "Error al enviar al TV"
 
 - Comprueba que teléfono y TV están en la misma red y el TV está encendido.
-- Prueba **⋮ → Elegir TV**.
-- Mira el registro (siguiente sección).
+- Vuelve a pasar la salida a TV para que busque de nuevo.
+- Genera el **informe de diagnóstico** (Más › Informe de diagnóstico) o mira el registro (siguiente sección).
+
+### Un canal en vivo se corta
+
+La app reintenta sola y busca otra fuente del mismo canal. Si pasa seguido, mantén pulsado el canal › **Buscar otra fuente**, o pon **Calidad en TV** en Baja (Ajustes › Emisión al TV).
 
 ### Ver el registro de depuración
 
-Con la app abierta, desde Termux:
+Con la app abierta, desde Termux (cambia `8000` si la app usa otro puerto de 8000 a 8010):
 
-```bash
+```
 curl -s http://127.0.0.1:8000/log                # ver todo
 curl -s "http://127.0.0.1:8000/log?clear"        # limpiar
 ```
 
-Muestra cada orden enviada al TV con su respuesta, la URL del archivo y cada petición que el TV le hace al teléfono.
+Muestra cada orden enviada al TV con su respuesta, la URL del archivo y cada petición que el TV le hace al teléfono. Las claves y los tokens salen ocultos.
 
 ### El build de GitHub Actions falla
 
-Descarga los logs del run fallido y busca líneas que empiecen con `e: file://`: indican el archivo y la línea del error de Kotlin.
+Descarga los logs del run fallido y busca líneas que empiecen con `e: file://`: indican el archivo y la línea del error de Kotlin. Si falla una prueba automática, el build se detiene antes de crear el APK.
 
 ---
 
@@ -205,8 +239,8 @@ Es la primera versión del proyecto, hecha en Python para Termux. **No la ejecut
 
 ## Contribuir
 
-Los *issues* y *pull requests* son bienvenidos. Si reportas un problema, incluye el modelo del TV, la versión de Android y la salida de `curl -s http://127.0.0.1:8000/log`.
+Los *issues* y *pull requests* son bienvenidos. Si reportas un problema, incluye el modelo del TV, la versión de Android, la versión de CASTV (Acerca de) y el informe de diagnóstico de la app (Más › Informe de diagnóstico).
 
 ## Licencia
 
-Aún no se ha definido una licencia. Si quieres que otros puedan reutilizar el código, añade un archivo `LICENSE` (por ejemplo MIT) al repositorio.
+Todos los derechos reservados © Ariel De Jesus Bueno. El código está a la vista, pero no se concede permiso para copiarlo, modificarlo ni redistribuirlo sin autorización del autor. Si más adelante quieres que otros puedan reutilizarlo, añade un archivo `LICENSE` (por ejemplo MIT) y cambia esta sección.
