@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v654
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v656
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -310,3 +310,7 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - DESLIZAR-1 · 29 nov · en la lista, deslizar una fila a la derecha la añade a la cola y a la izquierda la marca o desmarca favorita; Más › «Deslizar filas» (clave `rowswipe`, encendido por defecto) · `MainActivity.kt`, `RowStyle.kt`
 - BARRAS-1 · 29 nov · barras animadas (simuladas, sin micrófono) en el panel expandido del reproductor mientras suena algo · `EqBars.kt`, `player_bar.xml`, `MainActivity.kt`
 - PODA-1 · 29 nov · el `CHANGELOG` baja de 148 KB a 33 KB: los bullets del 24 al 28 nov pasan sin cambios a `CHANGELOG_ARCHIVO.md` · `CHANGELOG.md`, `CHANGELOG_ARCHIVO.md`
+- TEMA-VISTA-2 · 29 nov · en el editor de temas, tocar la vista previa grande o la mini fija abre un diálogo con la vista previa casi a pantalla completa; mini fija de 72 a 88 dp, pista «Toca la vista previa para verla en grande» y textos del resumen un punto mayores · `ThemeEditorActivity.kt` (`showBigPreview`)
+- README-2 · 29 nov · `README.md`: versiones del proyecto (ZXing 3.5.3, Media3 1.3.1, Whisper y LAME 3.100, CMake 3.22.1, `arm64-v8a`) y estado de versión · `README.md`
+- FONDOS-1 · 29 nov · Ajustes › Interfaz › «Mis fondos»: galería de hasta 30 imágenes propias en `files/bg/gal/` (fuera de respaldos); «Añadir…» elige varias; un toque la pone de fondo (copia a `bg.jpg`, apaga el arte); mantener pulsada la quita; «Cambio diario» pone una al azar distinta cada día (claves `bggal_daily`, `bggal_day`, `bggal_cur`); Ariel: «todo funciona bien» · `BgImage.kt`, `SettingsActivity.kt`, `MainActivity.kt`
+- TAG-3.52 · 29 nov · etiqueta `v3.52` publicada e instalada; incluye TEMA-VISTA-2, README-2 y FONDOS-1 (la `v3.51` salió antes de FONDOS-1)
