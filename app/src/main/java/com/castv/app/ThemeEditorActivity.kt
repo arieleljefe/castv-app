@@ -64,7 +64,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private val previews = HashMap<String, Themes.Preview>()
 
     private val modeNames = arrayOf("Sistema", "Claro", "Oscuro")
-    private val shapeShort = arrayOf("Redondeada", "Cuadrada", "Píldora")
+    private val shapeShort = arrayOf("Redondeada", "Cuadrada", "Píldora", "Suave", "Muy redondeada", "Recta", "Mixta")   // [EDITOR-3]
     private val artNames = arrayOf("Ninguno") + ThemeArt.names + arrayOf("Mi imagen")
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

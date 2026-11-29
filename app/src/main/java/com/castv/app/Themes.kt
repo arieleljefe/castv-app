@@ -93,8 +93,12 @@ object Themes {
     private val panelOverlays = intArrayOf(R.style.PanelOverlay0, R.style.PanelOverlay1, R.style.PanelOverlay2)
 
     // [TEMAS-3a] Forma y letra. 0 = la de siempre (sin estilo). Claves `shape` y `font` en `castv`.
-    val shapeNames = arrayOf("Redondeada (la de siempre)", "Cuadrada", "Píldora")
-    private val shapeOverlays = intArrayOf(0, R.style.ShapeOverlaySquare, R.style.ShapeOverlayPill)
+    // [EDITOR-3] 4 formas más al final (los índices 0 a 2 no cambian: los temas y códigos de antes siguen valiendo)
+    val shapeNames = arrayOf("Redondeada (la de siempre)", "Cuadrada", "Píldora", "Suave", "Muy redondeada", "Recta", "Mixta")
+    private val shapeOverlays = intArrayOf(
+        0, R.style.ShapeOverlaySquare, R.style.ShapeOverlayPill,
+        R.style.ShapeOverlaySoft, R.style.ShapeOverlayRound, R.style.ShapeOverlayFlat, R.style.ShapeOverlayMixed
+    )
     val fontNames = arrayOf("Normal", "Serif", "Monoespaciada", "Condensada", "Divertida")
     private val fontOverlays = intArrayOf(
         0, R.style.FontOverlaySerif, R.style.FontOverlayMono, R.style.FontOverlayCondensed, R.style.FontOverlayCasual
@@ -476,7 +480,8 @@ object Themes {
 
     fun isLightBg(b: Int): Boolean = b in lightBgs
 
-    fun shapeRadius(shape: Int): Float = when (shape) { 1 -> 3f; 2 -> 22f; else -> 12f }
+    private val shapeRadii = floatArrayOf(12f, 3f, 22f, 8f, 17f, 0f, 10f)   // [EDITOR-3] radio de la vista previa de cada forma
+    fun shapeRadius(shape: Int): Float = shapeRadii.getOrElse(shape) { 12f }
 
     fun accentColor(a: Context, i: Int): Int = ContextCompat.getColor(a, swatches[i.coerceIn(0, swatches.size - 1)])
 
@@ -634,7 +639,7 @@ object Themes {
                     setTextColor(fg)
                     background = GradientDrawable().apply {
                         setColor(if (p.kind == 2) 0 else p.pBg)
-                        cornerRadius = (when (p.shape) { 1 -> 3f; 2 -> 22f; else -> 12f }) * dp
+                        cornerRadius = shapeRadius(p.shape) * dp   // [EDITOR-3]
                         setStroke((2 * dp).toInt(), fg)
                     }
                     layoutParams = LinearLayout.LayoutParams((64 * dp).toInt(), (44 * dp).toInt())

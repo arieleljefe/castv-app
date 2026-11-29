@@ -131,6 +131,31 @@
         <item name="castvRadiusSearch">50dp</item>
         <item name="castvRadiusDialog">32dp</item>
     </style>
+    <!-- [EDITOR-3] Formas nuevas: Suave, Muy redondeada, Recta y Mixta (chips en píldora, miniaturas casi rectas) -->
+    <style name="ShapeOverlaySoft">
+        <item name="castvRadiusThumb">6dp</item>
+        <item name="castvRadiusChip">12dp</item>
+        <item name="castvRadiusSearch">14dp</item>
+        <item name="castvRadiusDialog">12dp</item>
+    </style>
+    <style name="ShapeOverlayRound">
+        <item name="castvRadiusThumb">16dp</item>
+        <item name="castvRadiusChip">26dp</item>
+        <item name="castvRadiusSearch">30dp</item>
+        <item name="castvRadiusDialog">28dp</item>
+    </style>
+    <style name="ShapeOverlayFlat">
+        <item name="castvRadiusThumb">0dp</item>
+        <item name="castvRadiusChip">0dp</item>
+        <item name="castvRadiusSearch">0dp</item>
+        <item name="castvRadiusDialog">0dp</item>
+    </style>
+    <style name="ShapeOverlayMixed">
+        <item name="castvRadiusThumb">2dp</item>
+        <item name="castvRadiusChip">50dp</item>
+        <item name="castvRadiusSearch">50dp</item>
+        <item name="castvRadiusDialog">8dp</item>
+    </style>
     <!-- [TEMAS-3a] Letra: familias que ya trae Android (Normal = sin estilo) -->
     <style name="FontOverlaySerif">
         <item name="android:fontFamily">serif</item>
