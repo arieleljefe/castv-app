@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v631
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v633
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -285,3 +285,8 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - TEMAS-8h · 28 nov · arreglo del build de 8e (`warn` se declaraba después de `refresh`) · `Themes.kt`
 - INTERFAZ-1 · 28 nov · Ajustes › Interfaz › «Color de los iconos» (texto/acento/suave) y «Tamaño de los iconos» (pequeño/normal/grande) en los menús (`icon_color`, `icon_size`) · `CastvUtils.kt`, `SettingsActivity.kt`
 - INTERFAZ-2 · 28 nov · «Barra inferior»: iconos y texto / solo iconos / solo texto (`nav_style`; con solo iconos «Cola» muestra el número) · `MainActivity.kt` (`applyNavStyle`), `CastvUtils.kt`, `SettingsActivity.kt`
+- TEMAS-8i · 28 nov · hex exacto del acento: botón «Usar este color exacto» (`accent_hex`, `Themes.exactHex`/`accentNow`); Canales, Ajustes, reproductor, pestañas y barra inferior pintan el hex exacto · `Themes.kt`, `MainActivity.kt`, `M3uActivity.kt`, `SettingsActivity.kt`, `VideoPlayerActivity.kt`
+- TEMAS-8j · 28 nov · dibujos XML con hex exacto (capa `castvAccentLayer`: pestañas, fila que suena, ▶ del reproductor, raya del mini) + Ajustes › Interfaz › «Restablecer apariencia» · `Themes.kt`, `MainActivity.kt`, `SettingsActivity.kt`, drawables
+- TEMAS-8k · 28 nov · arreglo del build de 8j (`MainActivity.kt:4315`, ambigüedad en `p = p.parent`; ahora `val pv: View = p`) · `MainActivity.kt`
+- FAV-HUECO-1 · 28 nov · ★ Favs: el texto de estado pasa a su propia línea sobre los botones (`placeStatus`), la lista ya no queda fuera de pantalla · `M3uActivity.kt`
+- TAG-3.48 · 28 nov · etiqueta `v3.48` publicada e instalada (TEMAS-8i, 8j, 8k y FAV-HUECO-1; la `v3.47` ya existía); Ariel: «probé todo y todo funciona bien»
