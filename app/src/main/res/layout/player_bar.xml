@@ -124,6 +124,14 @@
         android:scaleType="fitCenter"
         android:visibility="gone" />
 
+    <!-- [BARRAS-1] barras que se mueven mientras suena algo (simuladas, sin permisos) -->
+    <com.castv.app.EqBars
+        android:id="@+id/eqBars"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginBottom="6dp"
+        android:contentDescription="@null" />
+
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content">

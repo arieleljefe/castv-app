@@ -1756,7 +1756,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         size(R.id.btnBack10, 56, 40); size(R.id.btnFwd10, 56, 40); size(R.id.btnMute, 40, 40)
     }
 
+    /** [BARRAS-1] Barras animadas del panel expandido (solo se mueven con el panel abierto y algo sonando). */
+    private val eqBars: EqBars by lazy { findViewById<EqBars>(R.id.eqBars) }
+
     private fun setPlayerExpanded(expanded: Boolean) {
+        if (expanded) eqBars.color = accentColor()   // [BARRAS-1]
         // [ANIM-1b] el panel se despliega deslizando y la flecha gira; con «Quitar animaciones» de Android es inmediato
         CastvMotion.slide(playerExpanded, expanded)
         CastvMotion.rotate(btnExpand, if (expanded) 180f else 0f)
@@ -2697,6 +2701,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (lastQuickPlaying == playing) return
         lastQuickPlaying = playing
         runOnUiThread {
+            eqBars.color = accentColor()   // [BARRAS-1]
+            eqBars.playing = playing
             btnQuick.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_w)
             btnPlay.setImageResource(if (playing) R.drawable.ic_pause_dark else R.drawable.ic_play)
         }
