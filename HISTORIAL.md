@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v640
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v642
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -298,3 +298,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - TEMA-VISTA-1 · 29 nov · en el editor de temas, al bajar aparece fija arriba una mini vista previa que se actualiza con cada cambio · `ThemeEditorActivity.kt`
 - TEMA-IMPORTAR-2 · 29 nov · «Importar tema…» con botón «Pegar» para cuando el `CASTV-TEMA:` se copia con el diálogo ya abierto · `ThemeEditorActivity.kt`
 - README-1 · 29 nov · `README.md` nuevo en GitHub (estado 3.48, funciones por bloques, instalar desde Releases y desde Ajustes › Actualizaciones, puerto 8000–8010, licencia igual que Acerca de); Ariel: «ya probé todo y subió todo» · `README.md`
+- VOZ-BIBLIOTECA-1 · 29 nov · botón 🎤 en el buscador de la 🔍 principal: abre el dictado de Android (como VOZ-1 en Canales, sin permisos propios, `reqVoice = 4720`) y filtra Pistas, Videos y demás con lo dicho; sin dictado avisa · `activity_main.xml`, `MainActivity.kt`
+- OPT-BUILD-1 · 29 nov · Release con `minifyEnabled true` y `shrinkResources true` (R8 solo quita lo que sobra de las librerías; `com.castv.app` y los métodos `native` se conservan enteros por el JNI de Whisper); build en verde y probado por Ariel; para volver atrás, `git revert` del commit «OPT-BUILD-1» · `app/build.gradle`, `app/castv-rules.pro`
