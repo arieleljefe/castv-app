@@ -49,6 +49,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private lateinit var pinned: LinearLayout   // [TEMA-VISTA-1] mini vista previa fija
     private lateinit var content: LinearLayout
     private lateinit var bottom: LinearLayout
+    private var pinFrom = 0   // [VISTA-GRANDE-1] a partir de este scroll (px) la grande ya no se ve y sale la mini fija
     private val hsViews = HashMap<String, HorizontalScrollView>()
     private val hsPos = HashMap<String, Int>()
     private val previews = HashMap<String, Themes.Preview>()
@@ -156,7 +157,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         scroll.viewTreeObserver.addOnScrollChangedListener {   // [TEMA-VISTA-1]
             val y = scroll.scrollY
-            if (y > dp(240)) pinned.visibility = View.VISIBLE else if (y < dp(200)) pinned.visibility = View.GONE
+            if (y > pinFrom) pinned.visibility = View.VISIBLE else if (y < pinFrom - dp(40)) pinned.visibility = View.GONE
         }
 
         bottom = LinearLayout(this)
@@ -229,8 +230,12 @@ class ThemeEditorActivity : AppCompatActivity() {
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(0, dp(4), 0, dp(8))
-        val phone = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 120)
-        top.addView(phone, LinearLayout.LayoutParams(dp(120), dp(214)))
+        // [VISTA-GRANDE-1] la vista previa principal ocupa ~48 % del ancho de la pantalla (150 a 230 dp), proporción de teléfono
+        val bigW = (resources.configuration.screenWidthDp * 0.48f).toInt().coerceIn(150, 230)
+        val bigH = (bigW * 1.78f).toInt()
+        pinFrom = dp(bigH + 12)
+        val phone = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, bigW)
+        top.addView(phone, LinearLayout.LayoutParams(dp(bigW), dp(bigH)))
         val info = LinearLayout(this)
         info.orientation = LinearLayout.VERTICAL
         info.setPadding(dp(16), 0, 0, 0)
@@ -253,8 +258,8 @@ class ThemeEditorActivity : AppCompatActivity() {
 
         // [TEMA-VISTA-1] la misma vista previa en pequeño, fija arriba cuando se baja por la lista
         pinned.removeAllViews()
-        pinned.addView(miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 56),
-            LinearLayout.LayoutParams(dp(56), dp((56 * 1.78f).toInt())))
+        pinned.addView(miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 72),   // [VISTA-GRANDE-1] 56 → 72
+            LinearLayout.LayoutParams(dp(72), dp((72 * 1.78f).toInt())))
         val pinInfo = LinearLayout(this)
         pinInfo.orientation = LinearLayout.VERTICAL
         pinInfo.setPadding(dp(12), 0, 0, 0)
@@ -267,12 +272,12 @@ class ThemeEditorActivity : AppCompatActivity() {
         val cards = LinearLayout(this)
         cards.orientation = LinearLayout.HORIZONTAL
         for (t in Themes.myThemes(this)) {
-            cards.addView(card(t.name, miniPhone(t.mode, t.accent, t.bg, t.shape, t.font, t.art, false, 70),
-                origin == t.name, { loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.name) }, { myMenu(t) }))
+            cards.addView(card(t.name, miniPhone(t.mode, t.accent, t.bg, t.shape, t.font, t.art, false, 84),   // [VISTA-GRANDE-1] 70 → 84
+                origin == t.name, { loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.name) }, { myMenu(t) }, 92))
         }
         for (pk in Themes.packs) {
-            cards.addView(card(pk.name, miniPhone(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, false, 70),
-                origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null))
+            cards.addView(card(pk.name, miniPhone(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, false, 84),
+                origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null, 92))
         }
         content.addView(hscroll("packs", cards))
         val tools = LinearLayout(this)   // [TEMAS-8c]
@@ -330,7 +335,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val bgs = LinearLayout(this)
         bgs.orientation = LinearLayout.HORIZONTAL
         for (i in Themes.bgNames.indices) {
-            bgs.addView(card(Themes.bgNames[i], miniPhone(mode, accent, i, shape, font, 0, false, 56), bg == i, { bg = i; render() }, null, 64))
+            bgs.addView(card(Themes.bgNames[i], miniPhone(mode, accent, i, shape, font, 0, false, 76), bg == i, { bg = i; render() }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
         }
         content.addView(hscroll("bgs", bgs))
 
@@ -339,10 +344,10 @@ class ThemeEditorActivity : AppCompatActivity() {
         val arts = LinearLayout(this)
         arts.orientation = LinearLayout.HORIZONTAL
         for (i in 0..8) {
-            val view: View = if (i == 8 && !BgImage.hasFile(this)) placeholder("＋") else miniPhone(mode, accent, bg, shape, font, if (i in 1..7) i else 0, i == 8, 56)
+            val view: View = if (i == 8 && !BgImage.hasFile(this)) placeholder("＋") else miniPhone(mode, accent, bg, shape, font, if (i in 1..7) i else 0, i == 8, 76)
             arts.addView(card(artNames[i], view, src == i, {
                 if (i == 8 && !BgImage.hasFile(this)) pickImg.launch(arrayOf("image/*")) else { src = i; render() }
-            }, null, 64))
+            }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
         }
         content.addView(hscroll("arts", arts))
         val artRow = LinearLayout(this)
