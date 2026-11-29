@@ -235,16 +235,19 @@ class ThemeEditorActivity : AppCompatActivity() {
         val bigH = (bigW * 1.78f).toInt()
         pinFrom = dp(bigH + 12)
         val phone = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, bigW)
+        phone.contentDescription = "Vista previa del tema. Toca para verla en grande"   // [TEMA-VISTA-2]
+        phone.setOnClickListener { showBigPreview() }   // [TEMA-VISTA-2]
         top.addView(phone, LinearLayout.LayoutParams(dp(bigW), dp(bigH)))
         val info = LinearLayout(this)
         info.orientation = LinearLayout.VERTICAL
         info.setPadding(dp(16), 0, 0, 0)
         val p = preview(mode, accent, bg)
-        info.addView(label(origin ?: "Tema nuevo", 18f, true))
+        info.addView(label(origin ?: "Tema nuevo", 20f, true))   // [TEMA-VISTA-2] 18 → 20
         val srcName = if (src == 0) "sin fondo ilustrado" else artNames[src]
         info.addView(label(
             modeNames[mode] + " · " + Themes.names[accent] + "\n" + Themes.bgNames[bg] + "\n" +
-                shapeShort[shape] + " · " + Themes.fontNames[font] + "\n" + srcName, 13f, false, muted))
+                shapeShort[shape] + " · " + Themes.fontNames[font] + "\n" + srcName, 14f, false, muted))   // [TEMA-VISTA-2] 13 → 14
+        info.addView(label("Toca la vista previa para verla en grande", 11f, false, muted))   // [TEMA-VISTA-2]
         if (!p.fits) {
             info.addView(label(
                 "⚠ Este fondo solo se ve en modo " + (if (Themes.isLightBg(bg)) "claro" else "oscuro") + ".",
@@ -258,13 +261,15 @@ class ThemeEditorActivity : AppCompatActivity() {
 
         // [TEMA-VISTA-1] la misma vista previa en pequeño, fija arriba cuando se baja por la lista
         pinned.removeAllViews()
-        pinned.addView(miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 72),   // [VISTA-GRANDE-1] 56 → 72
-            LinearLayout.LayoutParams(dp(72), dp((72 * 1.78f).toInt())))
+        val pinPhone = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 88)   // [TEMA-VISTA-2] 72 → 88
+        pinPhone.contentDescription = "Vista previa del tema. Toca para verla en grande"
+        pinPhone.setOnClickListener { showBigPreview() }
+        pinned.addView(pinPhone, LinearLayout.LayoutParams(dp(88), dp((88 * 1.78f).toInt())))
         val pinInfo = LinearLayout(this)
         pinInfo.orientation = LinearLayout.VERTICAL
         pinInfo.setPadding(dp(12), 0, 0, 0)
-        pinInfo.addView(label(origin ?: "Tema nuevo", 14f, true))
-        pinInfo.addView(label(modeNames[mode] + " · " + Themes.names[accent] + " · " + Themes.bgNames[bg], 12f, false, muted))
+        pinInfo.addView(label(origin ?: "Tema nuevo", 15f, true))   // [TEMA-VISTA-2] 14 → 15
+        pinInfo.addView(label(modeNames[mode] + " · " + Themes.names[accent] + " · " + Themes.bgNames[bg], 13f, false, muted))   // [TEMA-VISTA-2] 12 → 13
         pinned.addView(pinInfo, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         // Empezar desde un tema
@@ -633,6 +638,21 @@ class ThemeEditorActivity : AppCompatActivity() {
         lp.setMargins(0, dp(2), dp(8), dp(2))
         box.layoutParams = lp
         return box
+    }
+
+    /** [TEMA-VISTA-2] La vista previa casi a pantalla completa en un diálogo; tocarla o «Cerrar» lo cierra. */
+    private fun showBigPreview() {
+        val cfg = resources.configuration
+        val wDp = minOf(cfg.screenWidthDp - 48, ((cfg.screenHeightDp - 190) / 1.78f).toInt()).coerceAtLeast(160)
+        val hDp = (wDp * 1.78f).toInt()
+        val holder = FrameLayout(this)
+        holder.setPadding(dp(16), dp(16), dp(16), dp(8))
+        val big = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, wDp)
+        holder.addView(big, FrameLayout.LayoutParams(dp(wDp), dp(hDp), Gravity.CENTER_HORIZONTAL))
+        val dlg = AlertDialog.Builder(this).setView(holder).setPositiveButton("Cerrar", null).create()
+        holder.setOnClickListener { dlg.dismiss() }
+        big.setOnClickListener { dlg.dismiss() }
+        dlg.show()
     }
 
     /** Mini teléfono: fondo (color, arte o imagen), barra, tres filas, botón, reproductor y barra de abajo. */
