@@ -46,6 +46,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private var uiAccent = 0
 
     private lateinit var scroll: ScrollView
+    private lateinit var pinned: LinearLayout   // [TEMA-VISTA-1] mini vista previa fija
     private lateinit var content: LinearLayout
     private lateinit var bottom: LinearLayout
     private val hsViews = HashMap<String, HorizontalScrollView>()
@@ -139,12 +140,24 @@ class ThemeEditorActivity : AppCompatActivity() {
         header.addView(title)
         root.addView(header)
 
+        // [TEMA-VISTA-1] mini vista previa fija: aparece al bajar, cuando la grande ya no se ve
+        pinned = LinearLayout(this)
+        pinned.orientation = LinearLayout.HORIZONTAL
+        pinned.gravity = Gravity.CENTER_VERTICAL
+        pinned.setPadding(dp(16), dp(2), dp(16), dp(2))
+        pinned.visibility = View.GONE
+        root.addView(pinned)
+
         scroll = ScrollView(this)
         content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
         content.setPadding(dp(16), dp(4), dp(16), dp(16))
         scroll.addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        scroll.viewTreeObserver.addOnScrollChangedListener {   // [TEMA-VISTA-1]
+            val y = scroll.scrollY
+            if (y > dp(240)) pinned.visibility = View.VISIBLE else if (y < dp(200)) pinned.visibility = View.GONE
+        }
 
         bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.VERTICAL
@@ -237,6 +250,17 @@ class ThemeEditorActivity : AppCompatActivity() {
         }
         top.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(top)
+
+        // [TEMA-VISTA-1] la misma vista previa en pequeño, fija arriba cuando se baja por la lista
+        pinned.removeAllViews()
+        pinned.addView(miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, 56),
+            LinearLayout.LayoutParams(dp(56), dp((56 * 1.78f).toInt())))
+        val pinInfo = LinearLayout(this)
+        pinInfo.orientation = LinearLayout.VERTICAL
+        pinInfo.setPadding(dp(12), 0, 0, 0)
+        pinInfo.addView(label(origin ?: "Tema nuevo", 14f, true))
+        pinInfo.addView(label(modeNames[mode] + " · " + Themes.names[accent] + " · " + Themes.bgNames[bg], 12f, false, muted))
+        pinned.addView(pinInfo, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         // Empezar desde un tema
         content.addView(section("Empezar desde un tema"))
