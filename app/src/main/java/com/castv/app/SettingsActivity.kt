@@ -676,33 +676,74 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // [TEMAS-8d] Tema automático por hora: un tema de día, otro de noche y las dos horas
+    // [TEMA-HORA-2] pantalla con interruptor arriba y cuatro filas: tema de día, tema de noche y la hora en que empieza cada uno
     private fun autoThemeMenu() {
-        val items = arrayOf(
-            if (Themes.autoOn(this)) "✅ Automático: encendido (tocar para apagar)" else "⭕ Automático: apagado (tocar para encender)",   // [TEMA-HORA-1]
-            "☀️ Tema de día: " + Themes.autoDay(this).ifEmpty { "sin elegir" },
-            "🌙 Tema de noche: " + Themes.autoNight(this).ifEmpty { "sin elegir" },
-            "🕖 El día empieza a las " + Themes.clock(Themes.autoFrom(this)),
-            "🕗 La noche empieza a las " + Themes.clock(Themes.autoTo(this))
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Tema automático por hora")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> {
-                        if (!Themes.autoOn(this) && (Themes.autoDay(this).isEmpty() || Themes.autoNight(this).isEmpty())) {
-                            toast("Elige primero un tema de día y uno de noche")
-                            autoThemeMenu()
-                        } else {
-                            Themes.setAutoOn(this, !Themes.autoOn(this))
-                            autoThemeApplied()
-                        }
-                    }
-                    1 -> autoThemePick("Tema de día", Themes.autoDay(this)) { Themes.setAutoDay(this, it) }
-                    2 -> autoThemePick("Tema de noche", Themes.autoNight(this)) { Themes.setAutoNight(this, it) }
-                    3 -> autoThemeTime(Themes.autoFrom(this)) { Themes.setAutoFrom(this, it) }
-                    else -> autoThemeTime(Themes.autoTo(this)) { Themes.setAutoTo(this, it) }
-                }
+        var dlg: AlertDialog? = null
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(24), dp(8), dp(24), dp(8))
+
+        val sw = androidx.appcompat.widget.SwitchCompat(this)
+        sw.text = "Cambiar el tema según la hora"
+        sw.textSize = 16f
+        sw.setTextColor(txtColor)
+        sw.isChecked = Themes.autoOn(this)
+        sw.setPadding(0, dp(12), 0, dp(12))
+        sw.setOnClickListener {
+            val on = sw.isChecked
+            if (on && (Themes.autoDay(this).isEmpty() || Themes.autoNight(this).isEmpty())) {
+                sw.isChecked = false
+                toast("Elige primero un tema de día y uno de noche")
+            } else {
+                Themes.setAutoOn(this, on)
+                dlg?.dismiss()
+                autoThemeApplied()
             }
+        }
+        box.addView(sw)
+
+        fun row(title: String, value: String, go: () -> Unit) {
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.VERTICAL
+            r.setPadding(0, dp(10), 0, dp(10))
+            r.isClickable = true
+            r.setOnClickListener { dlg?.dismiss(); go() }
+            val t1 = TextView(this)
+            t1.text = title
+            t1.textSize = 13f
+            t1.setTextColor(mutedColor)
+            val t2 = TextView(this)
+            t2.text = value
+            t2.textSize = 16f
+            t2.setTextColor(txtColor)
+            r.addView(t1)
+            r.addView(t2)
+            box.addView(r)
+        }
+        row("☀️ Tema de día", Themes.autoDay(this).ifEmpty { "sin elegir" }) {
+            autoThemePick("Tema de día", Themes.autoDay(this)) { Themes.setAutoDay(this, it) }
+        }
+        row("🌙 Tema de noche", Themes.autoNight(this).ifEmpty { "sin elegir" }) {
+            autoThemePick("Tema de noche", Themes.autoNight(this)) { Themes.setAutoNight(this, it) }
+        }
+        row("🕖 El día empieza a las", Themes.clock(Themes.autoFrom(this))) {
+            autoThemeTime(Themes.autoFrom(this)) { Themes.setAutoFrom(this, it) }
+        }
+        row("🕗 La noche empieza a las", Themes.clock(Themes.autoTo(this))) {
+            autoThemeTime(Themes.autoTo(this)) { Themes.setAutoTo(this, it) }
+        }
+        val note = TextView(this)
+        note.text = "El cambio se hace al abrir la app o volver a ella."
+        note.textSize = 12f
+        note.setTextColor(mutedColor)
+        note.setPadding(0, dp(12), 0, 0)
+        box.addView(note)
+
+        val sv = ScrollView(this)
+        sv.addView(box)
+        dlg = AlertDialog.Builder(this)
+            .setTitle("Tema automático por hora")
+            .setView(sv)
             .setNegativeButton("Cerrar", null)
             .show()
     }
