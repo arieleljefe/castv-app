@@ -329,6 +329,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     override fun onCreate(savedInstanceState: Bundle?) {
         Themes.autoTick(this)   // [TEMAS-8d] tema de día o de noche según la hora
         Themes.dailyAccentTick(this)   // [TEMAS-8f] acento al azar una vez al día
+        BgImage.galleryDailyTick(this)   // [FONDOS-1] fondo al azar una vez al día
         applyThemeMode(savedTheme())
         super.onCreate(savedInstanceState)
         Themes.apply(this)   // [TEMAS-1]
@@ -3174,6 +3175,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         super.onResume()
         val autoChanged = Themes.autoTick(this)   // [TEMAS-8d]
         val dailyChanged = Themes.dailyAccentTick(this)   // [TEMAS-8f]
+        BgImage.galleryDailyTick(this)   // [FONDOS-1] si cambia, styleKey lo detecta más abajo y la pantalla se redibuja
         if (autoChanged || dailyChanged) { applyThemeMode(savedTheme()); recreate(); return }
         if (savedAccent() != accentAtStart) { recreate(); return }   // [UI-1b] color cambiado en Ajustes
         if (Themes.savedBg(this) != bgAtStart) { recreate(); return }   // [TEMAS-2] fondo cambiado en Ajustes

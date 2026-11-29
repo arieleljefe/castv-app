@@ -265,6 +265,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             Themes.panelNames[BgImage.panel(this)] + (if (BgImage.stamp(this) == 0) " · se nota con imagen o fondo ilustrado" else ""),
             { pickPanel() }))
 
+        l.add(Entry("Interfaz", "Mis fondos",   // [FONDOS-1]
+            BgImage.gallery(this).size.let { n -> if (n == 0) "Guarda varias imágenes y elige una" else "$n imágenes" + (if (BgImage.galleryDaily(this)) " · cambia cada día" else "") },
+            { showGallery() }))
+
         l.add(Entry("Interfaz", "Filas compactas",   // [COMPACTO-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
             { toggleCompact() }))
@@ -841,6 +845,83 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("Imagen de fondo")
             .setItems(items.toTypedArray()) { _, which -> acts[which]() }
+            .show()
+    }
+
+
+    // [FONDOS-1] Mis fondos: galería de varias imágenes
+    private var galDialog: AlertDialog? = null
+
+    private val pickGalImgs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (!uris.isNullOrEmpty()) {
+            toast("Preparando las imágenes…")
+            val app = applicationContext
+            Thread {
+                var ok = 0
+                for (u in uris) { if (BgImage.addToGallery(app, u)) ok++ }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        toast(if (ok == uris.size) "Añadidas: $ok" else "Añadidas: $ok de ${uris.size} (máximo ${BgImage.GAL_MAX} o no se pudo leer alguna)")
+                        render()
+                        showGallery()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    private fun showGallery() {
+        galDialog?.dismiss()
+        val files = BgImage.gallery(this)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(dp(12), dp(8), dp(12), dp(4))
+        val hint = TextView(this)
+        hint.text = if (files.isEmpty()) "Aún no hay imágenes. Toca «Añadir» y elige varias." else "Toca una para usarla de fondo. Mantén pulsada para quitarla."
+        hint.setPadding(0, 0, 0, dp(8))
+        root.addView(hint)
+        val cols = 3
+        val side = (resources.displayMetrics.widthPixels - dp(24 + 48)) / cols
+        var row: LinearLayout? = null
+        files.forEachIndexed { i, f ->
+            if (i % cols == 0) {
+                row = LinearLayout(this)
+                row!!.orientation = LinearLayout.HORIZONTAL
+                root.addView(row)
+            }
+            val iv = android.widget.ImageView(this)
+            iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            val lp = LinearLayout.LayoutParams(side, side * 4 / 3)
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2))
+            iv.layoutParams = lp
+            val bmp = BgImage.galleryThumb(f)
+            if (bmp != null) iv.setImageBitmap(bmp) else iv.setBackgroundColor(Color.DKGRAY)
+            iv.setOnClickListener {
+                galDialog?.dismiss()
+                if (BgImage.useGallery(this, f)) recreate() else toast("No pude usar esa imagen")   // MainActivity se redibuja al volver (styleKey)
+            }
+            iv.setOnLongClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Quitar esta imagen")
+                    .setMessage("Se quita de Mis fondos (el fondo que ya está puesto no cambia).")
+                    .setPositiveButton("Quitar") { _, _ -> BgImage.removeFromGallery(this, f); render(); showGallery() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+                true
+            }
+            row!!.addView(iv)
+        }
+        val sv = ScrollView(this)
+        sv.addView(root)
+        galDialog = AlertDialog.Builder(this)
+            .setTitle("Mis fondos")
+            .setView(sv)
+            .setPositiveButton("Añadir…") { _, _ -> pickGalImgs.launch(arrayOf("image/*")) }
+            .setNeutralButton(if (BgImage.galleryDaily(this)) "Cambio diario: Sí" else "Cambio diario: No") { _, _ ->
+                BgImage.setGalleryDaily(this, !BgImage.galleryDaily(this))
+                if (BgImage.galleryDailyTick(this)) recreate() else { render(); showGallery() }
+            }
+            .setNegativeButton("Cerrar", null)
             .show()
     }
 

@@ -75,7 +75,7 @@ object BgImage {
     }
 
     /** Copia la imagen elegida (con su giro EXIF) a la carpeta propia. Llamar fuera del hilo principal. */
-    fun save(c: Context, uri: Uri, activate: Boolean = true): Boolean {
+    fun save(c: Context, uri: Uri, activate: Boolean = true, dest: File? = null): Boolean {   // [FONDOS-1] dest: guardar en la galería sin tocar el fondo activo
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -110,6 +110,12 @@ object BgImage {
             dir.mkdirs()
             val tmp = File(dir, "bg.tmp")
             tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            if (dest != null) {   // [FONDOS-1]
+                dest.parentFile?.mkdirs()
+                if (dest.exists()) dest.delete()
+                if (!tmp.renameTo(dest)) { tmp.delete(); return false }
+                return true
+            }
             val dst = file(c)
             if (dst.exists()) dst.delete()
             if (!tmp.renameTo(dst)) { tmp.delete(); return false }
@@ -121,6 +127,83 @@ object BgImage {
             false
         } catch (e: OutOfMemoryError) {
             false
+        }
+    }
+
+
+    // ------------------------------------------------------------------ [FONDOS-1] Mis fondos
+    // Varias imágenes guardadas en files/bg/gal/ (fuera de los respaldos). Elegir una la copia a bg.jpg y la activa.
+    // Claves en `castv`: bggal_daily (cambio al azar cada día), bggal_day (año*1000 + día del último sorteo), bggal_cur (nombre del archivo en uso).
+    const val GAL_MAX = 30
+
+    private fun galDir(c: Context) = File(File(c.filesDir, "bg"), "gal")
+
+    /** Archivos de la galería, el más nuevo primero. */
+    fun gallery(c: Context): List<File> =
+        (galDir(c).listFiles { f -> f.isFile && f.name.startsWith("g_") && f.name.endsWith(".jpg") } ?: emptyArray<File>())
+            .sortedByDescending { it.name }
+
+    /** Añade una imagen a la galería (reducida igual que el fondo). Llamar fuera del hilo principal. */
+    fun addToGallery(c: Context, uri: Uri): Boolean {
+        if (gallery(c).size >= GAL_MAX) return false
+        val name = "g_" + System.currentTimeMillis() + "_" + kotlin.random.Random.nextInt(1000, 9999) + ".jpg"
+        return save(c, uri, false, File(galDir(c), name))
+    }
+
+    fun removeFromGallery(c: Context, f: File) {
+        try { f.delete() } catch (e: Exception) { }
+    }
+
+    /** Pone una imagen de la galería como fondo activo (copia a bg.jpg, apaga el arte del tema). */
+    fun useGallery(c: Context, f: File): Boolean {
+        return try {
+            if (!f.isFile) return false
+            val dir = File(c.filesDir, "bg")
+            dir.mkdirs()
+            val tmp = File(dir, "bg.tmp")
+            f.copyTo(tmp, true)
+            val dst = file(c)
+            if (dst.exists()) dst.delete()
+            if (!tmp.renameTo(dst)) { tmp.delete(); return false }
+            prefs(c).edit().putBoolean("bgimg", true).putInt("bgart", 0).putString("bggal_cur", f.name).apply()
+            cacheKey = ""
+            cacheBmp = null
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun galleryDaily(c: Context): Boolean = prefs(c).getBoolean("bggal_daily", false)
+
+    fun setGalleryDaily(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("bggal_daily", on).putInt("bggal_day", 0).apply()   // 0 = sortear en cuanto se pueda
+    }
+
+    /** Si está encendido y hoy no se ha sorteado, pone otra imagen de la galería (distinta de la actual si hay 2 o más). true si cambió. */
+    fun galleryDailyTick(c: Context): Boolean {
+        if (!galleryDaily(c)) return false
+        val list = gallery(c)
+        if (list.isEmpty()) return false
+        val cal = java.util.Calendar.getInstance()
+        val today = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+        if (prefs(c).getInt("bggal_day", 0) == today) return false
+        val cur = prefs(c).getString("bggal_cur", "") ?: ""
+        val pool = if (list.size > 1) list.filter { it.name != cur } else list
+        val pick = pool[kotlin.random.Random.nextInt(pool.size)]
+        prefs(c).edit().putInt("bggal_day", today).apply()
+        return useGallery(c, pick)
+    }
+
+    /** Miniatura pequeña de una imagen de la galería (para la cuadrícula). */
+    fun galleryThumb(f: File): Bitmap? {
+        return try {
+            val o = BitmapFactory.Options().apply { inSampleSize = 6 }
+            BitmapFactory.decodeFile(f.path, o)
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
         }
     }
 
