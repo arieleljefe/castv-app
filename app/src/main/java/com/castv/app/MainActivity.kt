@@ -476,9 +476,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tabWork.setOnClickListener { groupReturn = null; resetFilters(); workTool = null; workLastScan = 0L; viewMode = ViewMode.WORKSHOP; applyFilters() }   // [TALLER-1]
         fab.setOnClickListener { shuffleAndPlay() }
         tvFilter.setOnClickListener { clearFilters() }
+        setupAlphaIndex()   // [INDICE-AZ-1]
         listFiles.setOnScrollListener(object : AbsListView.OnScrollListener {
             override fun onScrollStateChanged(view: AbsListView?, scrollState: Int) {
                 setFabShown(scrollState == AbsListView.OnScrollListener.SCROLL_STATE_IDLE && !groupsShown)
+                alphaScrollState(scrollState)   // [INDICE-AZ-1]
             }
             override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {}
         })
@@ -2510,6 +2512,93 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun sectionLetter(name: String): String {
         val c = norm(name).firstOrNull { !it.isWhitespace() } ?: return "#"
         return if (c in 'a'..'z') c.uppercaseChar().toString() else "#"
+    }
+
+    // ------------------------------------------- [INDICE-AZ-1] Índice A–Z al desplazar
+    // Al mover la lista de Pistas o Videos ordenada por nombre (40 o más archivos) sale una tira de letras en el borde derecho;
+    // tocarla o arrastrarla salta a esa letra y un recuadro grande muestra cuál es. Se esconde sola 1,5 s después de parar.
+
+    private var alphaIdx: AlphaIndex? = null
+    private var alphaBubble: TextView? = null
+    private var alphaFor: List<MediaItem>? = null
+    private var alphaLetters: List<String> = emptyList()
+    private var alphaFirst: IntArray = IntArray(0)
+    private val alphaHide = Runnable { alphaIdx?.visibility = View.GONE }
+
+    private fun alphaWanted(): Boolean =
+        !groupsShown && workTool == null && (sortMode == Sort.NAME_ASC || sortMode == Sort.NAME_DESC) && currentList.size >= 40
+
+    /** Letras que hay en la lista de ahora (en su orden) y la primera posición de cada una. */
+    private fun alphaPrepare() {
+        if (alphaFor === currentList) return
+        val ls = ArrayList<String>()
+        val first = ArrayList<Int>()
+        var last = ""
+        for (i in currentList.indices) {
+            val l = sectionLetter(currentList[i].name)
+            if (l != last) {
+                last = l
+                if (l !in ls) { ls.add(l); first.add(i) }
+            }
+        }
+        alphaFor = currentList
+        alphaLetters = ls
+        alphaFirst = first.toIntArray()
+    }
+
+    private fun setupAlphaIndex() {
+        val frame = listFiles.parent as? FrameLayout ?: return
+        val d = resources.displayMetrics.density
+        val idx = AlphaIndex(this)
+        idx.visibility = View.GONE
+        idx.textColor = col(R.color.vlc_muted)
+        val lp = FrameLayout.LayoutParams((22 * d).toInt(), ViewGroup.LayoutParams.MATCH_PARENT)
+        lp.gravity = android.view.Gravity.END
+        lp.topMargin = (8 * d).toInt()
+        lp.bottomMargin = (84 * d).toInt()
+        frame.addView(idx, lp)
+        val bubble = TextView(this)
+        bubble.textSize = 34f
+        bubble.setTypeface(null, android.graphics.Typeface.BOLD)
+        bubble.gravity = android.view.Gravity.CENTER
+        bubble.setTextColor(android.graphics.Color.WHITE)
+        bubble.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 16 * d
+            setColor(0xCC000000.toInt())
+        }
+        bubble.visibility = View.GONE
+        val blp = FrameLayout.LayoutParams((76 * d).toInt(), (76 * d).toInt())
+        blp.gravity = android.view.Gravity.CENTER
+        frame.addView(bubble, blp)
+        idx.onPick = { i, letter ->
+            idx.removeCallbacks(alphaHide)
+            val pos = alphaFirst.getOrNull(i)
+            if (pos != null) listFiles.setSelectionFromTop(pos + listFiles.headerViewsCount, 0)
+            bubble.text = letter
+            bubble.visibility = View.VISIBLE
+        }
+        idx.onRelease = {
+            bubble.visibility = View.GONE
+            idx.removeCallbacks(alphaHide)
+            idx.postDelayed(alphaHide, 1500)
+        }
+        alphaIdx = idx
+        alphaBubble = bubble
+    }
+
+    private fun alphaScrollState(state: Int) {
+        val idx = alphaIdx ?: return
+        if (state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE && alphaWanted()) {
+            alphaPrepare()
+            idx.letters = alphaLetters
+            idx.accent = accentColor()
+            idx.textColor = col(R.color.vlc_muted)
+            idx.removeCallbacks(alphaHide)
+            idx.visibility = View.VISIBLE
+        } else if (idx.visibility == View.VISIBLE && alphaBubble?.visibility != View.VISIBLE) {
+            idx.removeCallbacks(alphaHide)
+            idx.postDelayed(alphaHide, 1500)
+        }
     }
 
     private fun updateQuickIcon(playing: Boolean) {
