@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v639
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v640
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -290,3 +290,11 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - TEMAS-8k · 28 nov · arreglo del build de 8j (`MainActivity.kt:4315`, ambigüedad en `p = p.parent`; ahora `val pv: View = p`) · `MainActivity.kt`
 - FAV-HUECO-1 · 28 nov · ★ Favs: el texto de estado pasa a su propia línea sobre los botones (`placeStatus`), la lista ya no queda fuera de pantalla · `M3uActivity.kt`
 - TAG-3.48 · 28 nov · etiqueta `v3.48` publicada e instalada (TEMAS-8i, 8j, 8k y FAV-HUECO-1; la `v3.47` ya existía); Ariel: «probé todo y todo funciona bien»
+- FILTRO-TALLER-1 · 29 nov · elegir artista, álbum, carpeta o lista desde Más estando en Taller sale al listado (PISTAS) con el filtro puesto, en vez de dejar el chip sin efecto · `MainActivity.kt` (`applyFilters`)
+- VACIO-2 · 29 nov · con Continuar o Favoritos más un filtro y sin resultados dice «Con estos filtros no hay nada» y ofrece «Quitar filtros» · `MainActivity.kt` (`updateEmptyState`)
+- AJUSTES-POCAS-1 · 29 nov · en Ajustes, «Audio» (Ecualizador) pasa a Reproducción y «Almacenamiento» (Eliminado) a Biblioteca; las dos secciones sueltas desaparecen de la portada · `SettingsActivity.kt`
+- TEMA-HORA-1 · 29 nov · el diálogo «Tema automático por hora» usa ✅/⭕, ☀️, 🌙, 🕖 y 🕗 para leerse mejor (versión sencilla; la pantalla con interruptor queda ⬜) · `SettingsActivity.kt`
+- AUDIO-PISTA-1 · 29 nov · ⋯ › Herramientas › «Pista de audio (N)…» solo si el video trae 2 o más pistas; lista con idioma (✓ en la actual) y cambia al instante con `MediaPlayer.selectTrack`; solo teléfono · `VideoPlayerActivity.kt`
+- TEMA-VISTA-1 · 29 nov · en el editor de temas, al bajar aparece fija arriba una mini vista previa que se actualiza con cada cambio · `ThemeEditorActivity.kt`
+- TEMA-IMPORTAR-2 · 29 nov · «Importar tema…» con botón «Pegar» para cuando el `CASTV-TEMA:` se copia con el diálogo ya abierto · `ThemeEditorActivity.kt`
+- README-1 · 29 nov · `README.md` nuevo en GitHub (estado 3.48, funciones por bloques, instalar desde Releases y desde Ajustes › Actualizaciones, puerto 8000–8010, licencia igual que Acerca de); Ariel: «ya probé todo y subió todo» · `README.md`
