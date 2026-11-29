@@ -193,6 +193,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         onBackPressedDispatcher.addCallback(this, sectionBack)   // [AJUSTES-3]
         openSection = savedInstanceState?.getString("section")   // se conserva al cambiar color o tema
         render()
+        if (savedInstanceState == null) intent.getStringExtra("q")?.let { search.setText(it) }   // [EDITOR-1] el editor de temas abre Ajustes ya filtrado
 
         // [PARENTAL-1] con PIN activo, Ajustes solo se abre con el PIN
         unlocked = savedInstanceState?.getBoolean("unlocked") ?: false

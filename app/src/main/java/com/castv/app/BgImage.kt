@@ -155,7 +155,7 @@ object BgImage {
     }
 
     /** Pone una imagen de la galería como fondo activo (copia a bg.jpg, apaga el arte del tema). */
-    fun useGallery(c: Context, f: File): Boolean {
+    fun useGallery(c: Context, f: File, activate: Boolean = true): Boolean {   // [FONDOS-2] activate=false: solo prepara la imagen (borrador del editor de temas)
         return try {
             if (!f.isFile) return false
             val dir = File(c.filesDir, "bg")
@@ -165,7 +165,9 @@ object BgImage {
             val dst = file(c)
             if (dst.exists()) dst.delete()
             if (!tmp.renameTo(dst)) { tmp.delete(); return false }
-            prefs(c).edit().putBoolean("bgimg", true).putInt("bgart", 0).putString("bggal_cur", f.name).apply()
+            val ed = prefs(c).edit().putString("bggal_cur", f.name)
+            if (activate) ed.putBoolean("bgimg", true).putInt("bgart", 0)
+            ed.apply()
             cacheKey = ""
             cacheBmp = null
             true

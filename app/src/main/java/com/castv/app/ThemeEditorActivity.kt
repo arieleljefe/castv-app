@@ -1,6 +1,7 @@
 package com.castv.app
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -48,6 +49,10 @@ class ThemeEditorActivity : AppCompatActivity() {
     private lateinit var scroll: ScrollView
     private lateinit var pinned: LinearLayout   // [TEMA-VISTA-1] mini vista previa fija
     private lateinit var content: LinearLayout
+    private lateinit var tabsBar: LinearLayout   // [EDITOR-1] pestañas fijas
+    private var tab = 0   // [EDITOR-1] 0 Inicio · 1 Colores · 2 Fondo · 3 Forma y letra
+    private val closed = HashSet<String>()   // [EDITOR-1] secciones plegadas
+    private val tabNames = arrayOf("Inicio", "Colores", "Fondo", "Forma y letra")
     private lateinit var bottom: LinearLayout
     private var pinFrom = 0   // [VISTA-GRANDE-1] a partir de este scroll (px) la grande ya no se ve y sale la mini fija
     private val hsViews = HashMap<String, HorizontalScrollView>()
@@ -148,6 +153,11 @@ class ThemeEditorActivity : AppCompatActivity() {
         pinned.setPadding(dp(16), dp(2), dp(16), dp(2))
         pinned.visibility = View.GONE
         root.addView(pinned)
+
+        tabsBar = LinearLayout(this)   // [EDITOR-1]
+        tabsBar.orientation = LinearLayout.HORIZONTAL
+        tabsBar.setPadding(dp(12), dp(2), dp(12), dp(2))
+        root.addView(tabsBar)
 
         scroll = ScrollView(this)
         content = LinearLayout(this)
@@ -272,120 +282,241 @@ class ThemeEditorActivity : AppCompatActivity() {
         pinInfo.addView(label(modeNames[mode] + " · " + Themes.names[accent] + " · " + Themes.bgNames[bg], 13f, false, muted))   // [TEMA-VISTA-2] 12 → 13
         pinned.addView(pinInfo, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        // Empezar desde un tema
-        content.addView(section("Empezar desde un tema"))
-        val cards = LinearLayout(this)
-        cards.orientation = LinearLayout.HORIZONTAL
-        for (t in Themes.myThemes(this)) {
-            cards.addView(card(t.name, miniPhone(t.mode, t.accent, t.bg, t.shape, t.font, t.art, false, 84),   // [VISTA-GRANDE-1] 70 → 84
-                origin == t.name, { loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.name) }, { myMenu(t) }, 92))
-        }
-        for (pk in Themes.packs) {
-            cards.addView(card(pk.name, miniPhone(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, false, 84),
-                origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null, 92))
-        }
-        content.addView(hscroll("packs", cards))
-        val tools = LinearLayout(this)   // [TEMAS-8c]
-        tools.orientation = LinearLayout.HORIZONTAL
-        tools.addView(chip("Importar tema…", null, false) { importTheme() })
-        content.addView(hscroll("tools", tools))
-
-        // Modo
-        content.addView(section("Modo"))
-        val modes = LinearLayout(this)
-        modes.orientation = LinearLayout.HORIZONTAL
-        for (i in modeNames.indices) modes.addView(chip(modeNames[i], null, mode == i) { mode = i; render() })
-        content.addView(hscroll("modes", modes))
-
-        // Acento
-        content.addView(section("Color de acento"))
-        val dots = LinearLayout(this)
-        dots.orientation = LinearLayout.HORIZONTAL
-        val shown = ArrayList<Int>()   // [TEMAS-8a] los 10 de siempre + el elegido si es de la paleta ampliada
-        for (i in 0 until Themes.BASE_COUNT) shown.add(i)
-        if (accent >= Themes.BASE_COUNT) shown.add(accent)
-        for (i in shown) {
-            val d = View(this)
-            val c = Themes.accentColor(this, i)
-            d.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c)
-                setStroke(dp(if (accent == i) 3 else 1), if (accent == i) txt else line)
+        // [EDITOR-1] pestañas Inicio · Colores · Fondo · Forma y letra; cada sección se pliega y muestra su resumen
+        drawTabs()
+        when (tab) {
+            0 -> fold("packs", "Empezar desde un tema", origin ?: "Tema nuevo") {
+                val cards = LinearLayout(this)
+                cards.orientation = LinearLayout.HORIZONTAL
+                for (t in Themes.myThemes(this)) {
+                    cards.addView(card(t.name, miniPhone(t.mode, t.accent, t.bg, t.shape, t.font, t.art, false, 84),   // [VISTA-GRANDE-1] 70 → 84
+                        origin == t.name, { loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.name) }, { myMenu(t) }, 92))
+                }
+                for (pk in Themes.packs) {
+                    cards.addView(card(pk.name, miniPhone(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, false, 84),
+                        origin == null && sameAs(pk), { loadFrom(pk.mode, pk.accent, pk.bg, pk.shape, pk.font, pk.art, null) }, null, 92))
+                }
+                content.addView(hscroll("packs", cards))
+                val tools = LinearLayout(this)   // [TEMAS-8c]
+                tools.orientation = LinearLayout.HORIZONTAL
+                tools.addView(chip("Importar tema…", null, false) { importTheme() })
+                content.addView(hscroll("tools", tools))
             }
-            d.contentDescription = Themes.names[i]
-            d.setOnClickListener { accent = i; render() }
-            val lp = LinearLayout.LayoutParams(dp(38), dp(38))
-            lp.setMargins(dp(4), dp(6), dp(4), dp(6))
-            dots.addView(d, lp)
+            1 -> {
+                fold("modes", "Modo", modeNames[mode]) {
+                    val modes = LinearLayout(this)
+                    modes.orientation = LinearLayout.HORIZONTAL
+                    for (i in modeNames.indices) modes.addView(chip(modeNames[i], null, mode == i) { mode = i; render() })
+                    content.addView(hscroll("modes", modes))
+                }
+                fold("accent", "Color de acento", Themes.names[accent]) {
+                    val dots = LinearLayout(this)
+                    dots.orientation = LinearLayout.HORIZONTAL
+                    val shown = ArrayList<Int>()   // [TEMAS-8a] los 10 de siempre + el elegido si es de la paleta ampliada
+                    for (i in 0 until Themes.BASE_COUNT) shown.add(i)
+                    if (accent >= Themes.BASE_COUNT) shown.add(accent)
+                    for (i in shown) {
+                        val d = View(this)
+                        val c = Themes.accentColor(this, i)
+                        d.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(c)
+                            setStroke(dp(if (accent == i) 3 else 1), if (accent == i) txt else line)
+                        }
+                        d.contentDescription = Themes.names[i]
+                        d.setOnClickListener { accent = i; render() }
+                        val lp = LinearLayout.LayoutParams(dp(38), dp(38))
+                        lp.setMargins(dp(4), dp(6), dp(4), dp(6))
+                        dots.addView(d, lp)
+                    }
+                    val more = TextView(this)   // [TEMAS-8a] «＋»: paleta ampliada, código hex y color de la imagen
+                    more.text = "＋"
+                    more.textSize = 20f
+                    more.gravity = Gravity.CENTER
+                    more.setTextColor(txt)
+                    more.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(1), line)
+                    }
+                    more.contentDescription = "Más colores"
+                    more.setOnClickListener { Themes.pickIndex(this, accent) { n -> accent = n; render() } }
+                    val mlp = LinearLayout.LayoutParams(dp(38), dp(38))
+                    mlp.setMargins(dp(4), dp(6), dp(4), dp(6))
+                    dots.addView(more, mlp)
+                    content.addView(hscroll("accents", dots))
+                }
+            }
+            2 -> {
+                fold("bgs", "Fondo", Themes.bgNames[bg]) {
+                    val bgs = LinearLayout(this)
+                    bgs.orientation = LinearLayout.HORIZONTAL
+                    for (i in Themes.bgNames.indices) {
+                        bgs.addView(card(Themes.bgNames[i], miniPhone(mode, accent, i, shape, font, 0, false, 76), bg == i, { bg = i; render() }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
+                    }
+                    content.addView(hscroll("bgs", bgs))
+                }
+                fold("arts", "Fondo ilustrado", if (src == 0) "ninguno" else artNames[src]) {
+                    val arts = LinearLayout(this)
+                    arts.orientation = LinearLayout.HORIZONTAL
+                    for (i in 0..8) {
+                        val view: View = if (i == 8 && !BgImage.hasFile(this)) placeholder("＋") else miniPhone(mode, accent, bg, shape, font, if (i in 1..7) i else 0, i == 8, 76)
+                        arts.addView(card(artNames[i], view, src == i, {
+                            if (i == 8 && !BgImage.hasFile(this)) changeImage() else { src = i; render() }   // [FONDOS-2]
+                        }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
+                    }
+                    content.addView(hscroll("arts", arts))
+                    val artRow = LinearLayout(this)
+                    artRow.orientation = LinearLayout.HORIZONTAL
+                    if (src != 0) artRow.addView(chip("Oscurecer: " + BgImage.dim(this) + " %", null, false) { dimMenu() })
+                    if (src == 8) artRow.addView(chip("Desenfoque: " + BgImage.blurNames[BgImage.blur(this)], null, false) { blurMenu() })   // [TEMAS-8b]
+                    if (BgImage.hasFile(this) || BgImage.gallery(this).isNotEmpty()) {
+                        artRow.addView(chip("Cambiar imagen…", null, false) { changeImage() })   // [FONDOS-2]
+                    }
+                    if (BgImage.hasFile(this)) {
+                        artRow.addView(chip("Borrar imagen", null, false) {
+                            BgImage.clear(this)
+                            if (src == 8) src = 0
+                            render()
+                        })
+                    }
+                    if (artRow.childCount > 0) content.addView(hscroll("artrow", artRow))
+                    content.addView(label("El arte lo dibuja la app, sin personajes ni marcas. La imagen es la que tú elijas (también de Mis fondos).", 12f, false, muted))
+                }
+            }
+            else -> {
+                fold("shapes", "Forma", shapeShort[shape]) {
+                    val shapes = LinearLayout(this)
+                    shapes.orientation = LinearLayout.HORIZONTAL
+                    for (i in shapeShort.indices) shapes.addView(chip(shapeShort[i], null, shape == i) { shape = i; render() })
+                    content.addView(hscroll("shapes", shapes))
+                }
+                fold("fonts", "Letra", Themes.fontNames[font]) {
+                    val fonts = LinearLayout(this)
+                    fonts.orientation = LinearLayout.HORIZONTAL
+                    for (i in Themes.fontNames.indices) fonts.addView(chip(Themes.fontNames[i], Themes.typefaceOf(i), font == i) { font = i; render() })
+                    content.addView(hscroll("fonts", fonts))
+                }
+                // [EDITOR-1] ajustes de aspecto que valen para toda la app (no se guardan dentro del tema): atajos a Ajustes ya filtrados
+                fold("more", "Más personalización", "toda la app") {
+                    content.addView(label("Estos ajustes no cambian con el tema: valen siempre. Tócalos para abrirlos en Ajustes.", 12f, false, muted))
+                    val r1 = LinearLayout(this)
+                    r1.orientation = LinearLayout.HORIZONTAL
+                    r1.addView(chip("Tamaño del texto", null, false) { openSettings("Tamaño del texto") })
+                    r1.addView(chip("Iconos", null, false) { openSettings("iconos") })
+                    r1.addView(chip("Barra inferior", null, false) { openSettings("Barra inferior") })
+                    content.addView(hscroll("more1", r1))
+                    val r2 = LinearLayout(this)
+                    r2.orientation = LinearLayout.HORIZONTAL
+                    r2.addView(chip("Paneles", null, false) { openSettings("Transparencia") })
+                    r2.addView(chip("Filas compactas", null, false) { openSettings("Filas compactas") })
+                    r2.addView(chip("Miniaturas anchas", null, false) { openSettings("Miniaturas anchas") })
+                    content.addView(hscroll("more2", r2))
+                    val r3 = LinearLayout(this)
+                    r3.orientation = LinearLayout.HORIZONTAL
+                    r3.addView(chip("Mis fondos", null, false) { openSettings("Mis fondos") })
+                    r3.addView(chip("Tema por hora", null, false) { openSettings("Tema automático") })
+                    r3.addView(chip("Acento diario", null, false) { openSettings("Acento al azar") })
+                    content.addView(hscroll("more3", r3))
+                }
+            }
         }
-        val more = TextView(this)   // [TEMAS-8a] «＋»: paleta ampliada, código hex y color de la imagen
-        more.text = "＋"
-        more.textSize = 20f
-        more.gravity = Gravity.CENTER
-        more.setTextColor(txt)
-        more.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(1), line)
-        }
-        more.contentDescription = "Más colores"
-        more.setOnClickListener { Themes.pickIndex(this, accent) { n -> accent = n; render() } }
-        val mlp = LinearLayout.LayoutParams(dp(38), dp(38))
-        mlp.setMargins(dp(4), dp(6), dp(4), dp(6))
-        dots.addView(more, mlp)
-        content.addView(hscroll("accents", dots))
-
-        // Fondo
-        content.addView(section("Fondo"))
-        val bgs = LinearLayout(this)
-        bgs.orientation = LinearLayout.HORIZONTAL
-        for (i in Themes.bgNames.indices) {
-            bgs.addView(card(Themes.bgNames[i], miniPhone(mode, accent, i, shape, font, 0, false, 76), bg == i, { bg = i; render() }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
-        }
-        content.addView(hscroll("bgs", bgs))
-
-        // Fondo ilustrado
-        content.addView(section("Fondo ilustrado"))
-        val arts = LinearLayout(this)
-        arts.orientation = LinearLayout.HORIZONTAL
-        for (i in 0..8) {
-            val view: View = if (i == 8 && !BgImage.hasFile(this)) placeholder("＋") else miniPhone(mode, accent, bg, shape, font, if (i in 1..7) i else 0, i == 8, 76)
-            arts.addView(card(artNames[i], view, src == i, {
-                if (i == 8 && !BgImage.hasFile(this)) pickImg.launch(arrayOf("image/*")) else { src = i; render() }
-            }, null, 84))   // [VISTA-GRANDE-1] 56 → 76
-        }
-        content.addView(hscroll("arts", arts))
-        val artRow = LinearLayout(this)
-        artRow.orientation = LinearLayout.HORIZONTAL
-        if (src != 0) artRow.addView(chip("Oscurecer: " + BgImage.dim(this) + " %", null, false) { dimMenu() })
-        if (src == 8) artRow.addView(chip("Desenfoque: " + BgImage.blurNames[BgImage.blur(this)], null, false) { blurMenu() })   // [TEMAS-8b]
-        if (BgImage.hasFile(this)) {
-            artRow.addView(chip("Cambiar imagen…", null, false) { pickImg.launch(arrayOf("image/*")) })
-            artRow.addView(chip("Borrar imagen", null, false) {
-                BgImage.clear(this)
-                if (src == 8) src = 0
-                render()
-            })
-        }
-        if (artRow.childCount > 0) content.addView(hscroll("artrow", artRow))
-        content.addView(label("El arte lo dibuja la app, sin personajes ni marcas. La imagen es la que tú elijas.", 12f, false, muted))
-
-        // Forma
-        content.addView(section("Forma"))
-        val shapes = LinearLayout(this)
-        shapes.orientation = LinearLayout.HORIZONTAL
-        for (i in shapeShort.indices) shapes.addView(chip(shapeShort[i], null, shape == i) { shape = i; render() })
-        content.addView(hscroll("shapes", shapes))
-
-        // Letra
-        content.addView(section("Letra"))
-        val fonts = LinearLayout(this)
-        fonts.orientation = LinearLayout.HORIZONTAL
-        for (i in Themes.fontNames.indices) fonts.addView(chip(Themes.fontNames[i], Themes.typefaceOf(i), font == i) { font = i; render() })
-        content.addView(hscroll("fonts", fonts))
 
         buildBottom()
         scroll.post { scroll.scrollTo(0, sy) }
+    }
+
+    // ------------------------------------------------------------------ [EDITOR-1] pestañas, secciones plegables, atajos
+
+    private fun drawTabs() {
+        tabsBar.removeAllViews()
+        val weights = floatArrayOf(0.8f, 1f, 0.8f, 1.35f)
+        for (i in tabNames.indices) {
+            val sel = tab == i
+            val tv = TextView(this)
+            tv.text = tabNames[i]
+            tv.textSize = 13f
+            tv.isSingleLine = true
+            tv.gravity = Gravity.CENTER
+            tv.setTextColor(if (sel) uiAccent else muted)
+            tv.setTypeface(null, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            tv.setPadding(dp(4), dp(10), dp(4), dp(10))
+            tv.background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(if (sel) ColorUtils.setAlphaComponent(uiAccent, 40) else Color.TRANSPARENT)
+            }
+            tv.setOnClickListener { if (tab != i) { tab = i; scroll.scrollTo(0, 0); render() } }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weights[i])
+            lp.setMargins(dp(2), 0, dp(2), 0)
+            tabsBar.addView(tv, lp)
+        }
+    }
+
+    /** Sección con título, resumen de una línea y flecha ▾/▸; un toque la pliega o la abre. */
+    private fun fold(key: String, title: String, summary: String, body: () -> Unit) {
+        val open = !closed.contains(key)
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(0, dp(14), 0, dp(4))
+        head.addView(label(title, 14f, true, uiAccent))
+        val s = label("  ·  " + summary, 13f, false, muted)
+        s.isSingleLine = true
+        s.ellipsize = android.text.TextUtils.TruncateAt.END
+        head.addView(s, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(label(if (open) "▾" else "▸", 16f, false, muted))
+        head.contentDescription = title + ", " + summary + (if (open) ". Toca para plegar" else ". Toca para abrir")
+        head.setOnClickListener { if (open) closed.add(key) else closed.remove(key); render() }
+        content.addView(head)
+        if (open) body()
+    }
+
+    private fun openSettings(q: String) {
+        startActivity(Intent(this, SettingsActivity::class.java).putExtra("q", q))
+    }
+
+    // [FONDOS-2] «Mi imagen» puede salir de Mis fondos (galería de Ajustes) o de otra imagen del teléfono
+    private fun changeImage() {
+        val gal = BgImage.gallery(this)
+        if (gal.isEmpty()) { pickImg.launch(arrayOf("image/*")); return }
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(dp(12), dp(8), dp(12), dp(4))
+        val hint = label("Toca una imagen de Mis fondos para usarla en este tema.", 13f, false, muted)
+        hint.setPadding(0, 0, 0, dp(8))
+        root.addView(hint)
+        val cols = 3
+        val side = (resources.displayMetrics.widthPixels - dp(24 + 48)) / cols
+        var row: LinearLayout? = null
+        var dlg: AlertDialog? = null
+        gal.forEachIndexed { i, f ->
+            if (i % cols == 0) {
+                row = LinearLayout(this)
+                row!!.orientation = LinearLayout.HORIZONTAL
+                root.addView(row)
+            }
+            val iv = android.widget.ImageView(this)
+            iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            val lp = LinearLayout.LayoutParams(side, side * 4 / 3)
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2))
+            iv.layoutParams = lp
+            val bmp = BgImage.galleryThumb(f)
+            if (bmp != null) iv.setImageBitmap(bmp) else iv.setBackgroundColor(Color.DKGRAY)
+            iv.setOnClickListener {
+                dlg?.dismiss()
+                if (BgImage.useGallery(this, f, false)) { src = 8; render() }
+                else Toast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
+            }
+            row!!.addView(iv)
+        }
+        val sv = ScrollView(this)
+        sv.addView(root)
+        dlg = AlertDialog.Builder(this)
+            .setTitle("Mis fondos")
+            .setView(sv)
+            .setPositiveButton("Otra imagen…") { _, _ -> pickImg.launch(arrayOf("image/*")) }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     private fun sameAs(pk: Themes.Pack): Boolean =
