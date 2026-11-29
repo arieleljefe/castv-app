@@ -4,7 +4,7 @@ Reproductor para Android que **envía tus videos, tu música y tus canales en vi
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: versión **3.51**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: versión **3.52**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
@@ -35,7 +35,7 @@ Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, divi
 
 ### Apariencia
 - **Temas** de fábrica (CASTV, Cine, Neón, Cassette, Papel, Quisqueya y siete de anime), **«Mis temas»** con editor, compartir e importar por código.
-- **Color de acento** a elegir, incluido un **hex exacto**, con aviso si se lee poco; fondos oscuros, ilustrados o una **imagen propia** con desenfoque.
+- **Color de acento** a elegir, incluido un **hex exacto**, con aviso si se lee poco; fondos oscuros, ilustrados o una **imagen propia** con desenfoque; «Mis fondos» guarda varias imágenes y puede cambiar de fondo cada día.
 - **Tema automático por hora**, formas, tamaño de texto, filas compactas, iconos y barra inferior configurables.
 
 ### Datos y seguridad
