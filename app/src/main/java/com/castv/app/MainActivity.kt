@@ -683,6 +683,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             true
         }
+        setupRowSwipe()   // [DESLIZAR-1]
 
         updateRepeatButton()
         updateTabs()
@@ -1822,6 +1823,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 19, 11, "🕵️‍♂️ Modo incógnito: " + (if (Store.incognito) "Activado" else "Desactivado"))   // [INCOG-1]
         if (!showingMusic) menu.add(0, 20, 11, "👁 No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos"))   // [NOVISTOS-1]
         if (!showingMusic) menu.add(0, 29, 11, "Videos en cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada"))   // [VIDEO-GRID-1]
+        menu.add(0, 30, 11, "Deslizar filas (cola · favorito): " + (if (RowStyle.swipe(this)) "Activado" else "Apagado"))   // [DESLIZAR-1]
         menu.add(0, 21, 11, "Lo más visto")   // [TOP-1]
         menu.add(0, 26, 11, "Tu resumen")   // [RESUMEN-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
@@ -1912,6 +1914,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast(if (on) "▦ Videos en cuadrícula" else "☰ Videos en lista")
                 if (!showingMusic) applyFilters()
             }
+            30 -> {   // [DESLIZAR-1]
+                val on = !RowStyle.swipe(this)
+                RowStyle.setSwipe(this, on)
+                toast(if (on) "↔ Deslizar filas activado: → cola · ← favorito" else "↔ Deslizar filas apagado")
+            }
             20 -> {   // [NOVISTOS-1]
                 if (showingMusic) toast("«No vistos» solo sirve en videos")
                 else { onlyUnseen = !onlyUnseen; applyFilters() }
@@ -1935,7 +1942,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val groups = ArrayList<Pair<String, List<Int>>>()
         groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3))
-        groups.add("Biblioteca" to listOf(1, 2, 4, 5, 6, 20, 29, 21, 26, 22, 23))   // [VIDEO-GRID-1] 29
+        groups.add("Biblioteca" to listOf(1, 2, 4, 5, 6, 20, 29, 30, 21, 26, 22, 23))   // [VIDEO-GRID-1] 29 · [DESLIZAR-1] 30
         groups.add("Reproductor" to listOf(7, 8, 9))
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
@@ -1997,6 +2004,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     27 -> R.drawable.ic_vp_info   // [BIENVENIDA-1]
                     28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
                     29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
+                    30 -> R.drawable.ic_mn_queue_add   // [DESLIZAR-1]
                     26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
                     22 -> R.drawable.ic_vp_star   // [TABS-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]
@@ -2595,6 +2603,79 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         alphaIdx = idx
         alphaBubble = bubble
+    }
+
+    // ------------------------------------------- [DESLIZAR-1] Deslizar una fila para actuar
+    // En la lista de Pistas o Videos (no en la cuadrícula): deslizar una fila → a la derecha la añade a la cola, ← a la izquierda
+    // la marca o desmarca como favorita. Hay que pasar de 96 dp y el gesto tiene que ser claramente horizontal; la fila acompaña
+    // al dedo y vuelve sola. Se apaga en Más › «Deslizar filas». No actúa al marcar varios ni con una herramienta del Taller.
+
+    private fun setupRowSwipe() {
+        val d = resources.displayMetrics.density
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val need = 96 * d
+        var downX = 0f
+        var downY = 0f
+        var pos = -1
+        var swiping = false
+        var passed = false
+        var row: View? = null
+        listFiles.setOnTouchListener(View.OnTouchListener { _, ev ->
+            var handled = false
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x
+                    downY = ev.y
+                    swiping = false
+                    passed = false
+                    row = null
+                    pos = if (RowStyle.swipe(this) && !groupsShown && !adapter.grid && !selecting && workTool == null)
+                        listFiles.pointToPosition(ev.x.toInt(), ev.y.toInt()) else -1
+                }
+                android.view.MotionEvent.ACTION_MOVE -> if (pos >= 0) {
+                    val dx = ev.x - downX
+                    val dy = ev.y - downY
+                    if (!swiping && kotlin.math.abs(dx) > slop * 2 && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f) {
+                        swiping = true
+                        val c = android.view.MotionEvent.obtain(ev)
+                        c.action = android.view.MotionEvent.ACTION_CANCEL
+                        listFiles.onTouchEvent(c)   // la lista suelta el toque para que no cuente como clic
+                        c.recycle()
+                        listFiles.parent?.requestDisallowInterceptTouchEvent(true)
+                        row = listFiles.getChildAt(pos - listFiles.firstVisiblePosition)
+                    }
+                    if (swiping) {
+                        row?.translationX = dx * 0.5f
+                        val over = kotlin.math.abs(dx) > need
+                        if (over && !passed) haptic(listFiles)
+                        passed = over
+                        handled = true
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> if (swiping) {
+                    val dx = ev.x - downX
+                    row?.animate()?.translationX(0f)?.setDuration(150)?.start()
+                    if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && kotlin.math.abs(dx) > need) {
+                        val item = currentList.getOrNull(pos - listFiles.headerViewsCount)
+                        if (item != null) {
+                            if (dx > 0) {
+                                queue.add(item)
+                                updateQueueBadge()
+                                toast("➕ En cola: ${prettyTitle(item)}")
+                            } else {
+                                toggleFav(item)
+                                toast(if (Store.isFav(item)) "★ Favorito: ${prettyTitle(item)}" else "☆ Quitado de favoritos")
+                            }
+                        }
+                    }
+                    swiping = false
+                    pos = -1
+                    row = null
+                    handled = true
+                }
+            }
+            handled
+        })
     }
 
     private fun alphaScrollState(state: Int) {
@@ -7430,6 +7511,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             val v = convertView ?: LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_file, parent, false)
+            v.translationX = 0f   // [DESLIZAR-1] una fila reciclada no queda corrida
             val item = items[position]
             val isPlaying = item.id == playingId && item.isMusic == playingMusic
             val sel = selecting && item.id in selectedIds

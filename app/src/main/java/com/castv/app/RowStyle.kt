@@ -12,4 +12,11 @@ object RowStyle {
     fun setGrid(c: Context, on: Boolean) {
         c.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putBoolean("videogrid", on).apply()
     }
+
+    /** [DESLIZAR-1] Deslizar una fila: → añade a la cola, ← favorito (encendido por defecto; clave `rowswipe`). */
+    fun swipe(c: Context): Boolean = c.getSharedPreferences("castv", Context.MODE_PRIVATE).getBoolean("rowswipe", true)
+
+    fun setSwipe(c: Context, on: Boolean) {
+        c.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putBoolean("rowswipe", on).apply()
+    }
 }
