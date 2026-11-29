@@ -678,11 +678,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // [TEMAS-8d] Tema automático por hora: un tema de día, otro de noche y las dos horas
     private fun autoThemeMenu() {
         val items = arrayOf(
-            if (Themes.autoOn(this)) "Encendido ✓ (tocar para apagar)" else "Apagado (tocar para encender)",
-            "Tema de día: " + Themes.autoDay(this).ifEmpty { "sin elegir" },
-            "Tema de noche: " + Themes.autoNight(this).ifEmpty { "sin elegir" },
-            "El día empieza a las " + Themes.clock(Themes.autoFrom(this)),
-            "La noche empieza a las " + Themes.clock(Themes.autoTo(this))
+            if (Themes.autoOn(this)) "✅ Automático: encendido (tocar para apagar)" else "⭕ Automático: apagado (tocar para encender)",   // [TEMA-HORA-1]
+            "☀️ Tema de día: " + Themes.autoDay(this).ifEmpty { "sin elegir" },
+            "🌙 Tema de noche: " + Themes.autoNight(this).ifEmpty { "sin elegir" },
+            "🕖 El día empieza a las " + Themes.clock(Themes.autoFrom(this)),
+            "🕗 La noche empieza a las " + Themes.clock(Themes.autoTo(this))
         )
         AlertDialog.Builder(this)
             .setTitle("Tema automático por hora")
