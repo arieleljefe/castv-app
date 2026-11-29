@@ -1079,7 +1079,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun naturalCompare(a: String, b: String): Int = CastvText.naturalCompare(a, b)
 
     private fun applyFilters() {
-        if (viewMode == ViewMode.WORKSHOP) { showWorkshop(); return }   // [TALLER-1]
+        if (viewMode == ViewMode.WORKSHOP) {   // [TALLER-1]
+            // [FILTRO-TALLER-1] un filtro de la biblioteca (artista, álbum, carpeta, lista, no vistos) no se aplica al Taller: sale al listado con el filtro puesto
+            if (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null || onlyUnseen) {
+                viewMode = ViewMode.ALL
+                workTool = null
+            } else { showWorkshop(); return }
+        }
         // [TABS-1] con un filtro elegido (artista, carpeta, lista…) se sale de las pestañas de grupos
         if (inGroups() && groupReturn == null &&
             (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null || onlyUnseen)) {
