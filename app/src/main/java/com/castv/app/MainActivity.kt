@@ -549,6 +549,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             } else false
         }
         btnClearSearch.setOnClickListener { etSearch.setText("") }
+        findViewById<View>(R.id.btnVoiceSearch).setOnClickListener { startVoiceSearch() }   // [VOZ-BIBLIOTECA-1]
         // [BUSQ-RECIENTES-1] Al tocar el buscador vacío salen las últimas búsquedas
         etSearch.setOnClickListener { showRecentSearches() }
         etSearch.setOnFocusChangeListener { _, has -> if (has) etSearch.post { showRecentSearches() } }
@@ -4501,6 +4502,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqBackupIn = 4717    // [Respaldo JSON] importar
     private val reqSettings = 4718    // [UI-1b] pantalla Ajustes
     private val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
+    private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
+
+    /** [VOZ-BIBLIOTECA-1] Abre el dictado de Android (igual que VOZ-1 en Canales, sin permisos propios) y pone lo dicho en el buscador. */
+    @Suppress("DEPRECATION")
+    private fun startVoiceSearch() {
+        recentPop?.dismiss()
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Di el nombre de la canción o el video")
+        }
+        try { startActivityForResult(i, reqVoice) } catch (e: Exception) { toast("Este teléfono no tiene dictado por voz") }
+    }
     private var lrcPending: MediaItem? = null   // [LRC-1] canción a la que va el archivo que se está eligiendo
     private var lrcRev = 0                      // [LRC-1] sube al guardar o quitar una letra: «Reproduciendo» la vuelve a leer
     private var lrcShowNext = false             // [LRC-1] al guardar una letra, mostrarla enseguida
@@ -6173,6 +6186,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
+            reqVoice -> {   // [VOZ-BIBLIOTECA-1]
+                val said = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+                if (resultCode == RESULT_OK && !said.isNullOrEmpty()) {
+                    etSearch.setText(said)
+                    etSearch.setSelection(etSearch.text.length)
+                }
+            }
             reqDelete -> {
                 if (resultCode == RESULT_OK) deletedItems.addAll(pendingDelete)
                 pendingDelete = emptyList()
