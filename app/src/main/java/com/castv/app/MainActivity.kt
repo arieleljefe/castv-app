@@ -1267,6 +1267,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val msg = when {
             !hasMediaPermission() -> "Falta el permiso para leer tus archivos.\nActívalo en Ajustes › Apps › CASTV › Permisos."
             allItems.isEmpty() -> if (showingMusic) "No se encontró música en el teléfono." else "No se encontraron videos en el teléfono."
+            (viewMode == ViewMode.FAVS || viewMode == ViewMode.RESUME) &&
+                (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null) ->
+                "Con estos filtros no hay nada.\nQuita alguno para ver más."   // [VACIO-2]
             viewMode == ViewMode.FAVS -> "Aún no hay favoritos.\nToca ⋮ en un archivo y elige ☆."
             viewMode == ViewMode.RESUME -> "Nada por continuar todavía.\nLo que veas o escuches aparecerá aquí."   // [VACIO-1]
             onlyUnseen && !showingMusic -> "Ya viste todos los videos.\nToca el filtro de arriba para quitarlo."   // [NOVISTOS-1]
@@ -1280,6 +1283,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [VACIO-1] un botón con la salida más útil de cada caso
         if (hasMediaPermission() && allItems.isNotEmpty()) {
             when {
+                (viewMode == ViewMode.FAVS || viewMode == ViewMode.RESUME) &&
+                    (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null) ->
+                    setEmptyAction("Quitar filtros") { clearFilters() }   // [VACIO-2]
                 viewMode == ViewMode.FAVS -> setEmptyAction("Ver todos") { viewMode = ViewMode.ALL; applyFilters() }
                 viewMode == ViewMode.RESUME -> setEmptyAction("📡 Abrir Canales") { runMenuAction(16) }
                 onlyUnseen && !showingMusic -> tvEmptyAction.visibility = View.GONE
