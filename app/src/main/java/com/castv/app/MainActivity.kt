@@ -665,6 +665,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (!groupAdapter.grid) groupAdapter.rows.getOrNull(idx)?.let { openGroup(it) }   // [ALBUMES-2] en la cuadrícula toca cada tarjeta
                 return@setOnItemClickListener
             }
+            if (adapter.grid) return@setOnItemClickListener   // [VIDEO-GRID-1] cada tarjeta atiende su toque
             if (idx in currentList.indices) {
                 if (workTool != null && !selecting) { workPicked(currentList[idx]); return@setOnItemClickListener }   // [TALLER-1]
                 if (selecting) toggleSelect(currentList[idx]) else playFromList(idx)
@@ -676,6 +677,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 groupAdapter.rows.getOrNull(idx)?.let { if (it.kind == 2) openPlaylistMenu(it.key) else if (it.kind == 5) workProjectMenu(it.key) }   // [TALLER-1]
                 return@setOnItemLongClickListener true
             }
+            if (adapter.grid) return@setOnItemLongClickListener true   // [VIDEO-GRID-1]
             if (idx in currentList.indices) {
                 if (selecting) toggleSelect(currentList[idx]) else startSelection(currentList[idx])
             }
@@ -1654,6 +1656,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun refreshList() {
+        adapter.grid = RowStyle.grid(this) && !showingMusic   // [VIDEO-GRID-1]
         adapter.items = currentList
         adapter.notifyDataSetChanged()
     }
@@ -1818,6 +1821,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 18, 11, "📁 Carpetas…")   // [UI-5]
         menu.add(0, 19, 11, "🕵️‍♂️ Modo incógnito: " + (if (Store.incognito) "Activado" else "Desactivado"))   // [INCOG-1]
         if (!showingMusic) menu.add(0, 20, 11, "👁 No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos"))   // [NOVISTOS-1]
+        if (!showingMusic) menu.add(0, 29, 11, "Videos en cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada"))   // [VIDEO-GRID-1]
         menu.add(0, 21, 11, "Lo más visto")   // [TOP-1]
         menu.add(0, 26, 11, "Tu resumen")   // [RESUMEN-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
@@ -1902,6 +1906,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             24 -> showDiagReport()   // [DIAG-1]
             27 -> showWelcome(0)   // [BIENVENIDA-1]
             28 -> cycleGain()   // [VOLUMEN-1]
+            29 -> {   // [VIDEO-GRID-1]
+                val on = !RowStyle.grid(this)
+                RowStyle.setGrid(this, on)
+                toast(if (on) "▦ Videos en cuadrícula" else "☰ Videos en lista")
+                if (!showingMusic) applyFilters()
+            }
             20 -> {   // [NOVISTOS-1]
                 if (showingMusic) toast("«No vistos» solo sirve en videos")
                 else { onlyUnseen = !onlyUnseen; applyFilters() }
@@ -1925,7 +1935,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val groups = ArrayList<Pair<String, List<Int>>>()
         groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3))
-        groups.add("Biblioteca" to listOf(1, 2, 4, 5, 6, 20, 21, 26, 22, 23))
+        groups.add("Biblioteca" to listOf(1, 2, 4, 5, 6, 20, 29, 21, 26, 22, 23))   // [VIDEO-GRID-1] 29
         groups.add("Reproductor" to listOf(7, 8, 9))
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
@@ -1986,6 +1996,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     24 -> R.drawable.ic_vp_info   // [ICONOS-MAS-1] Informe de diagnóstico
                     27 -> R.drawable.ic_vp_info   // [BIENVENIDA-1]
                     28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
+                    29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
                     26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
                     22 -> R.drawable.ic_vp_star   // [TABS-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]
@@ -2573,7 +2584,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         idx.onPick = { i, letter ->
             idx.removeCallbacks(alphaHide)
             val pos = alphaFirst.getOrNull(i)
-            if (pos != null) listFiles.setSelectionFromTop(pos + listFiles.headerViewsCount, 0)
+            if (pos != null) listFiles.setSelectionFromTop((if (adapter.grid) pos / 2 else pos) + listFiles.headerViewsCount, 0)   // [VIDEO-GRID-1] en la cuadrícula, 2 videos por fila
             bubble.text = letter
             bubble.visibility = View.VISIBLE
         }
@@ -7321,11 +7332,102 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         var playingMusic: Boolean = false
         var playingLocal: Boolean = false
 
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = items[position].id
+        var grid = false   // [VIDEO-GRID-1] dos tarjetas por fila (solo Videos)
+
+        override fun getCount() = if (grid) (items.size + 1) / 2 else items.size
+        override fun getItem(position: Int): Any = if (grid) position else items[position]
+        override fun getItemId(position: Int) = if (grid) position.toLong() else items[position].id
+        override fun getViewTypeCount() = 2
+        override fun getItemViewType(position: Int) = if (grid) 1 else 0
+
+        /** [VIDEO-GRID-1] Una tarjeta de la cuadrícula ([idx] = lugar en la lista; [item] nulo = hueco al final). */
+        private fun bindVideoCard(card: View, item: MediaItem?, idx: Int, boxId: Int, titleId: Int, subId: Int, thumbId: Int, moreId: Int) {
+            if (item == null) {
+                card.visibility = View.INVISIBLE
+                card.setOnClickListener(null)
+                card.setOnLongClickListener(null)
+                card.isClickable = false
+                return
+            }
+            card.visibility = View.VISIBLE
+            val isPlaying = item.id == playingId && item.isMusic == playingMusic
+            val sel = selecting && item.id in selectedIds
+            Themes.setBg(card, if (isPlaying || sel) R.drawable.item_bg_playing else R.drawable.item_bg)
+            val box = card.findViewById<View>(boxId)
+            val m = resources.displayMetrics
+            val cardW = m.widthPixels / 2f - 16 * m.density   // mitad de la pantalla menos márgenes y relleno
+            val h = (cardW * 9f / 16f).toInt()
+            val lp = box.layoutParams
+            if (lp.height != h) { lp.height = h; box.layoutParams = lp }
+            card.findViewById<TextView>(titleId).apply {
+                text = (if (sel) "✓ " else "") + prettyTitle(item)
+                if (Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
+            }
+            val saved = Store.resumeAt(item)
+            val parts = ArrayList<String>()
+            if (Store.isFav(item)) parts.add("★")
+            if (isPlaying) parts.add(if (playingLocal) "▶ Teléfono" else "▶ TV")
+            else {
+                if (saved >= 10 && item.durationSec > 0) parts.add("⏩ ${fmt(saved)} / ${fmt(item.durationSec)}")
+                else if (item.durationSec > 0) parts.add(fmt(item.durationSec))
+                if (Store.isSeen(item)) parts.add("✓ visto")
+            }
+            card.findViewById<TextView>(subId).apply {
+                text = parts.joinToString("  ·  ")
+                setTextColor(if (isPlaying || saved >= 10) accentColor() else col(R.color.vlc_muted))
+            }
+            val thumb = card.findViewById<ImageView>(thumbId)
+            val tkey = Thumbs.key(item)
+            thumb.tag = tkey
+            val big = Thumbs.cachedBig(item)
+            val first = big ?: Thumbs.cached(item)
+            if (first != null) {
+                thumb.setImageBitmap(first)
+                thumb.visibility = View.VISIBLE
+            } else {
+                thumb.setImageDrawable(null)
+                thumb.visibility = View.GONE
+            }
+            if (big == null && !Thumbs.isKnownMissing(item)) {
+                Thumbs.loadBig(this@MainActivity, item) { bmp ->
+                    if (thumb.tag != tkey) return@loadBig
+                    val show = bmp ?: Thumbs.cached(item)
+                    if (show != null) {
+                        thumb.setImageBitmap(show)
+                        thumb.visibility = View.VISIBLE
+                    }
+                }
+            }
+            val more = card.findViewById<ImageView>(moreId)
+            more.setColorFilter(android.graphics.Color.WHITE)
+            more.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x66000000)
+            }
+            more.setOnClickListener { showItemMenu(item) }
+            card.setOnClickListener {
+                if (idx !in currentList.indices) return@setOnClickListener
+                if (workTool != null && !selecting) { workPicked(currentList[idx]); return@setOnClickListener }
+                if (selecting) toggleSelect(currentList[idx]) else playFromList(idx)
+            }
+            card.setOnLongClickListener {
+                if (idx in currentList.indices) {
+                    if (selecting) toggleSelect(currentList[idx]) else startSelection(currentList[idx])
+                }
+                true
+            }
+        }
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            if (grid) {   // [VIDEO-GRID-1]
+                val gv = convertView ?: LayoutInflater.from(parent.context)
+                    .inflate(R.layout.item_video_grid, parent, false)
+                bindVideoCard(gv.findViewById<View>(R.id.vcardA), items.getOrNull(position * 2), position * 2,
+                    R.id.vBoxA, R.id.vTitleA, R.id.vSubA, R.id.vThumbA, R.id.vMoreA)
+                bindVideoCard(gv.findViewById<View>(R.id.vcardB), items.getOrNull(position * 2 + 1), position * 2 + 1,
+                    R.id.vBoxB, R.id.vTitleB, R.id.vSubB, R.id.vThumbB, R.id.vMoreB)
+                return gv
+            }
             val v = convertView ?: LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_file, parent, false)
             val item = items[position]

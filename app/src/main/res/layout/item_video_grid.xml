@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [VIDEO-GRID-1] Videos en cuadrícula: dos tarjetas por fila (miniatura 16:9, título y una línea de estado) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+
+    <LinearLayout
+        android:id="@+id/vcardA"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <FrameLayout
+            android:id="@+id/vBoxA"
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:background="@drawable/bg_thumb"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/vIconA"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="28dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_nav_video"
+                android:tint="@color/vlc_muted" />
+
+            <ImageView
+                android:id="@+id/vThumbA"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/vMoreA"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="top|end"
+                android:contentDescription="Opciones"
+                android:focusable="false"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_more_vert" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/vTitleA"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/vlc_text"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/vSubA"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/vlc_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/vcardB"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <FrameLayout
+            android:id="@+id/vBoxB"
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:background="@drawable/bg_thumb"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/vIconB"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:padding="28dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_nav_video"
+                android:tint="@color/vlc_muted" />
+
+            <ImageView
+                android:id="@+id/vThumbB"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/vMoreB"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="top|end"
+                android:contentDescription="Opciones"
+                android:focusable="false"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_more_vert" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/vTitleB"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/vlc_text"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/vSubB"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/vlc_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>
