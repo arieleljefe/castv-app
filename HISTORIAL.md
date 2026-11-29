@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v651
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v653
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -300,3 +300,13 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - README-1 · 29 nov · `README.md` nuevo en GitHub (estado 3.48, funciones por bloques, instalar desde Releases y desde Ajustes › Actualizaciones, puerto 8000–8010, licencia igual que Acerca de); Ariel: «ya probé todo y subió todo» · `README.md`
 - VOZ-BIBLIOTECA-1 · 29 nov · botón 🎤 en el buscador de la 🔍 principal: abre el dictado de Android (como VOZ-1 en Canales, sin permisos propios, `reqVoice = 4720`) y filtra Pistas, Videos y demás con lo dicho; sin dictado avisa · `activity_main.xml`, `MainActivity.kt`
 - OPT-BUILD-1 · 29 nov · Release con `minifyEnabled true` y `shrinkResources true` (R8 solo quita lo que sobra de las librerías; `com.castv.app` y los métodos `native` se conservan enteros por el JNI de Whisper); build en verde y probado por Ariel; para volver atrás, `git revert` del commit «OPT-BUILD-1» · `app/build.gradle`, `app/castv-rules.pro`
+- TAG-3.49 · 29 nov · etiqueta `v3.49` publicada (`CASTV-v3.49.apk`); incluye TEMA-HORA-2 y NOTIF-FIN-1
+- TAG-3.50 · 29 nov · etiqueta `v3.50` publicada (`CASTV-v3.50.apk`), build de la etiqueta y de `main` en verde; incluye VISTA-GRANDE-1 y el lote INTERFAZ-3; Ariel: «Ya funciona todo ✅»
+- TEMA-HORA-2 · 29 nov · Ajustes › Interfaz › «Tema automático por hora» pasa a pantalla con interruptor «Cambiar el tema según la hora» y cuatro filas (tema de día, tema de noche, hora en que empieza el día, hora en que empieza la noche), cada una con su valor; sin los dos temas el interruptor avisa · `SettingsActivity.kt` (`autoThemeMenu()`)
+- NOTIF-FIN-1 · 29 nov · la notificación de Dividir/Cortar/Reducir/MP3/descargas ya termina con «Abrir» y «Abrir ubicación»: avance como máximo cada 600 ms, `done()` cancela el aviso de avance antes del final y el de avance caduca a los 5 min · `LinkJobNotifier.kt`
+- VISTA-GRANDE-1 · 29 nov · en el editor de temas la vista previa principal ocupa ~48 % del ancho, la mini fija (TEMA-VISTA-1) mide 72 dp y sale cuando la grande deja de verse, y las miniaturas de Empezar/Fondo/Fondo ilustrado son mayores · `ThemeEditorActivity.kt`
+- INDICE-AZ-1 · 29 nov · en Pistas/Videos ordenados por nombre (40 o más archivos) sale una tira de letras A–Z al desplazar; tocarla o arrastrarla salta a la letra con recuadro grande · `AlphaIndex.kt`, `MainActivity.kt`
+- VIDEO-GRID-1 · 29 nov · Más › «Videos en cuadrícula» (clave `videogrid`, apagada por defecto): 2 tarjetas por fila con miniatura 16:9, título, estado y ⋮; tocar reproduce y mantener marca varios · `item_video_grid.xml`, `RowStyle.kt`, `MainActivity.kt`
+- DESLIZAR-1 · 29 nov · en la lista, deslizar una fila a la derecha la añade a la cola y a la izquierda la marca o desmarca favorita; Más › «Deslizar filas» (clave `rowswipe`, encendido por defecto) · `MainActivity.kt`, `RowStyle.kt`
+- BARRAS-1 · 29 nov · barras animadas (simuladas, sin micrófono) en el panel expandido del reproductor mientras suena algo · `EqBars.kt`, `player_bar.xml`, `MainActivity.kt`
+- PODA-1 · 29 nov · el `CHANGELOG` baja de 148 KB a 33 KB: los bullets del 24 al 28 nov pasan sin cambios a `CHANGELOG_ARCHIVO.md` · `CHANGELOG.md`, `CHANGELOG_ARCHIVO.md`
