@@ -265,7 +265,16 @@ object Themes {
     }
 
     // ------------------------------------------------------------------ [TEMAS-6] Mis temas
-    class MyTheme(val name: String, val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int, val art: Int = 0)
+    class MyTheme(
+        val name: String, val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int, val art: Int = 0,
+        // [EDITOR-2] ajustes que el tema puede llevar dentro; -1 = «no cambia» (se queda lo que haya en Ajustes)
+        val txtSize: Int = -1, val iconColor: Int = -1, val iconSize: Int = -1
+    ) {
+        fun withName(n: String) = MyTheme(n, mode, accent, bg, shape, font, art, txtSize, iconColor, iconSize)
+    }
+
+    /** [EDITOR-2] Un valor de texto/iconos válido (0 hasta n-1) o -1. */
+    fun okExtra(v: Int, n: Int): Int = if (v in 0 until n) v else -1
 
     private fun myPrefs(a: Context) = a.getSharedPreferences("castv_themes", Context.MODE_PRIVATE)
 
@@ -278,7 +287,10 @@ object Themes {
                 out.add(MyTheme(
                     o.optString("name", "Mi tema"), o.optInt("mode", 2).coerceIn(0, 2),
                     o.optInt("accent", 0), o.optInt("bg", 0), o.optInt("shape", 0), o.optInt("font", 0),
-                    o.optInt("art", 0).coerceIn(0, ThemeArt.COUNT)
+                    o.optInt("art", 0).coerceIn(0, ThemeArt.COUNT),
+                    okExtra(o.optInt("ts", -1), CastvTextSize.names.size),   // [EDITOR-2]
+                    okExtra(o.optInt("ic", -1), CastvIconStyle.colorNames.size),
+                    okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size)
                 ))
             }
         } catch (e: Exception) {
@@ -290,9 +302,13 @@ object Themes {
     fun saveMyThemes(a: Context, l: List<MyTheme>) {
         val arr = org.json.JSONArray()
         for (t in l) {
-            arr.put(org.json.JSONObject()
+            val jo = org.json.JSONObject()
                 .put("name", t.name).put("mode", t.mode).put("accent", t.accent)
-                .put("bg", t.bg).put("shape", t.shape).put("font", t.font).put("art", t.art))
+                .put("bg", t.bg).put("shape", t.shape).put("font", t.font).put("art", t.art)
+            if (t.txtSize >= 0) jo.put("ts", t.txtSize)   // [EDITOR-2]
+            if (t.iconColor >= 0) jo.put("ic", t.iconColor)
+            if (t.iconSize >= 0) jo.put("is", t.iconSize)
+            arr.put(jo)
         }
         myPrefs(a).edit().putString("list", arr.toString()).apply()
     }
@@ -310,9 +326,15 @@ object Themes {
     const val SHARE_PREFIX = "CASTV-TEMA:"
 
     /** Código de un tema propio: `CASTV-TEMA:` + JSON corto (sin la imagen de fondo). */
-    fun shareCode(t: MyTheme): String = SHARE_PREFIX + org.json.JSONObject()
-        .put("n", t.name).put("m", t.mode).put("a", t.accent).put("b", t.bg)
-        .put("s", t.shape).put("f", t.font).put("r", t.art).toString()
+    fun shareCode(t: MyTheme): String {
+        val jo = org.json.JSONObject()
+            .put("n", t.name).put("m", t.mode).put("a", t.accent).put("b", t.bg)
+            .put("s", t.shape).put("f", t.font).put("r", t.art)
+        if (t.txtSize >= 0) jo.put("ts", t.txtSize)   // [EDITOR-2] los temas de antes siguen importándose igual
+        if (t.iconColor >= 0) jo.put("ic", t.iconColor)
+        if (t.iconSize >= 0) jo.put("is", t.iconSize)
+        return SHARE_PREFIX + jo.toString()
+    }
 
     /** Mensaje para la hoja de compartir: una línea de explicación y el código. */
     fun shareText(t: MyTheme): String =
@@ -330,7 +352,10 @@ object Themes {
             if (mode !in 0..2 || acc !in names.indices || bg !in bgNames.indices ||
                 sh !in shapeNames.indices || fo !in fontNames.indices || art !in 0..ThemeArt.COUNT) return null
             val name = o.optString("n", "").filter { !it.isISOControl() }.trim().take(24).ifEmpty { "Tema importado" }
-            MyTheme(name, mode, acc, bg, sh, fo, art)
+            MyTheme(name, mode, acc, bg, sh, fo, art,
+                okExtra(o.optInt("ts", -1), CastvTextSize.names.size),   // [EDITOR-2]
+                okExtra(o.optInt("ic", -1), CastvIconStyle.colorNames.size),
+                okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size))
         } catch (e: Exception) { null }
     }
 
@@ -384,9 +409,9 @@ object Themes {
         val base = lookupTheme(a, name) ?: return false
         // [TEMAS-8f] con «acento al azar cada día» encendido, el tema de día o de noche no pisa el acento del día
         val acc = if (dailyOn(a)) autoPrefs(a).getInt("accent", 0) else base.accent
-        val t = MyTheme(base.name, base.mode, acc, base.bg, base.shape, base.font, base.art)
+        val t = MyTheme(base.name, base.mode, acc, base.bg, base.shape, base.font, base.art, base.txtSize, base.iconColor, base.iconSize)
         if (matchesMy(a, t)) return false
-        applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+        applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.txtSize, t.iconColor, t.iconSize)   // [EDITOR-2]
         return true
     }
 
@@ -431,10 +456,15 @@ object Themes {
         return true
     }
 
-    fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0) {
-        a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
+    fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0,
+                    txtSize: Int = -1, iconColor: Int = -1, iconSize: Int = -1) {   // [EDITOR-2] -1 = no tocar el ajuste
+        val ed = a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
             .putInt("theme", mode).putInt("accent", accent).remove("accent_hex").putInt("bgstyle", bg)   // [TEMAS-8a-2] un tema usa el acento de la paleta
-            .putInt("shape", shape).putInt("font", font).putInt("bgart", art.coerceIn(0, ThemeArt.COUNT)).apply()
+            .putInt("shape", shape).putInt("font", font).putInt("bgart", art.coerceIn(0, ThemeArt.COUNT))
+        if (txtSize >= 0) ed.putInt("text_size", okExtra(txtSize, CastvTextSize.names.size).coerceAtLeast(0))
+        if (iconColor >= 0) ed.putInt("icon_color", okExtra(iconColor, CastvIconStyle.colorNames.size).coerceAtLeast(0))
+        if (iconSize >= 0) ed.putInt("icon_size", okExtra(iconSize, CastvIconStyle.sizeNames.size).coerceAtLeast(0))
+        ed.apply()
     }
 
     // ------------------------------------------------------------------ [TEMAS-7] Editor de temas
@@ -649,7 +679,8 @@ object Themes {
                         reopen()
                     }
                 } else {
-                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font, p.art)
+                    val my = if (p.kind == 1) myThemes(a).firstOrNull { it.name == p.name } else null   // [EDITOR-2] un tema propio lleva texto e iconos
+                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font, p.art, my?.txtSize ?: -1, my?.iconColor ?: -1, my?.iconSize ?: -1)
                     onPicked()
                 }
             }

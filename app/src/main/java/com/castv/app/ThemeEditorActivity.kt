@@ -39,6 +39,10 @@ class ThemeEditorActivity : AppCompatActivity() {
     private var font = 0
     private var src = 0   // 0 = ninguno, 1 a 7 = arte del tema, 8 = mi imagen
     private var origin: String? = null   // nombre del tema propio del que se partió
+    private var txtSz = -1   // [EDITOR-2] tamaño del texto del tema (-1 = no cambia)
+    private var icCol = -1   // [EDITOR-2] color de los iconos del tema (-1 = no cambia)
+    private var icSz = -1    // [EDITOR-2] tamaño de los iconos del tema (-1 = no cambia)
+    private var extrasTouched = false   // [EDITOR-2] se tocó alguno de los tres
 
     private var txt = 0
     private var muted = 0
@@ -108,6 +112,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         font = Themes.savedFont(this)
         src = savedSrc()
         origin = Themes.myMatching(this)
+        Themes.myThemes(this).firstOrNull { it.name == origin }?.let { txtSz = it.txtSize; icCol = it.iconColor; icSz = it.iconSize }   // [EDITOR-2]
 
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -205,11 +210,11 @@ class ThemeEditorActivity : AppCompatActivity() {
 
     private fun dirty(): Boolean =
         mode != Themes.savedMode(this) || accent != Themes.saved(this) || bg != Themes.savedBg(this) ||
-            shape != Themes.savedShape(this) || font != Themes.savedFont(this) || src != savedSrc()
+            shape != Themes.savedShape(this) || font != Themes.savedFont(this) || src != savedSrc() || extrasTouched   // [EDITOR-2]
 
     private fun applyDraft(thenFinish: Boolean) {
         val before = Themes.savedMode(this)
-        Themes.applyValues(this, mode, accent, bg, shape, font, draftArt())
+        Themes.applyValues(this, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz)   // [EDITOR-2]
         BgImage.setActive(this, src == 8)
         applyNightMode(mode)
         if (thenFinish) finish() else if (before == mode) recreate()
@@ -219,6 +224,9 @@ class ThemeEditorActivity : AppCompatActivity() {
         mode = m; accent = a; bg = b; shape = sh; font = f
         src = if (art in 1..ThemeArt.COUNT) art else if (src == 8) 8 else 0
         origin = mine
+        val my = Themes.myThemes(this).firstOrNull { it.name == mine }   // [EDITOR-2] un tema propio trae su texto e iconos
+        txtSz = my?.txtSize ?: -1; icCol = my?.iconColor ?: -1; icSz = my?.iconSize ?: -1
+        extrasTouched = false
         render()
     }
 
@@ -397,6 +405,16 @@ class ThemeEditorActivity : AppCompatActivity() {
                     for (i in Themes.fontNames.indices) fonts.addView(chip(Themes.fontNames[i], Themes.typefaceOf(i), font == i) { font = i; render() })
                     content.addView(hscroll("fonts", fonts))
                 }
+                // [EDITOR-2] texto e iconos DENTRO del tema: «No cambia» deja lo que haya en Ajustes
+                fold("extras", "Texto e iconos del tema", extrasSummary()) {
+                    content.addView(label("Si eliges un valor, el tema lo pone al aplicarse y viaja al guardarlo, compartirlo o usarlo en el tema automático.", 12f, false, muted))
+                    content.addView(label("Tamaño del texto", 13f, true))
+                    content.addView(hscroll("xt", extraRow(CastvTextSize.names.map { it.toString() }, txtSz) { txtSz = it }))
+                    content.addView(label("Color de los iconos", 13f, true))
+                    content.addView(hscroll("xc", extraRow(CastvIconStyle.colorNames.map { it.toString() }, icCol) { icCol = it }))
+                    content.addView(label("Tamaño de los iconos", 13f, true))
+                    content.addView(hscroll("xs", extraRow(CastvIconStyle.sizeNames.map { it.toString() }, icSz) { icSz = it }))
+                }
                 // [EDITOR-1] ajustes de aspecto que valen para toda la app (no se guardan dentro del tema): atajos a Ajustes ya filtrados
                 fold("more", "Más personalización", "toda la app") {
                     content.addView(label("Estos ajustes no cambian con el tema: valen siempre. Tócalos para abrirlos en Ajustes.", 12f, false, muted))
@@ -471,6 +489,24 @@ class ThemeEditorActivity : AppCompatActivity() {
         if (open) body()
     }
 
+    // [EDITOR-2]
+    private fun extrasSummary(): String {
+        if (txtSz < 0 && icCol < 0 && icSz < 0) return "no cambian"
+        val parts = ArrayList<String>()
+        if (txtSz >= 0) parts.add("texto " + CastvTextSize.names[txtSz.coerceIn(0, CastvTextSize.names.size - 1)].lowercase())
+        if (icCol >= 0) parts.add("iconos " + CastvIconStyle.colorNames[icCol.coerceIn(0, CastvIconStyle.colorNames.size - 1)].lowercase())
+        if (icSz >= 0) parts.add("de " + CastvIconStyle.sizeNames[icSz.coerceIn(0, CastvIconStyle.sizeNames.size - 1)].lowercase())
+        return parts.joinToString(", ")
+    }
+
+    private fun extraRow(names: List<String>, cur: Int, set: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.addView(chip("No cambia", null, cur < 0) { set(-1); extrasTouched = true; render() })
+        for (i in names.indices) row.addView(chip(names[i], null, cur == i) { set(i); extrasTouched = true; render() })
+        return row
+    }
+
     private fun openSettings(q: String) {
         startActivity(Intent(this, SettingsActivity::class.java).putExtra("q", q))
     }
@@ -540,7 +576,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val n0 = "Mi tema " + (Themes.myThemes(this).size + 1)
         Themes.askName(this, "Nombre de tu tema", n0) { n ->
             val name = if (n.isEmpty()) n0 else n
-            if (Themes.addMy(this, Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt()), {})) {
+            if (Themes.addMy(this, Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz), {})) {
                 origin = name
                 render()
             }
@@ -551,7 +587,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val l = Themes.myThemes(this)
         val i = l.indexOfFirst { it.name == name }
         if (i < 0) return
-        l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt())
+        l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz)
         Themes.saveMyThemes(this, l)
         Toast.makeText(this, "✓ Actualizado: $name", Toast.LENGTH_SHORT).show()
         render()
@@ -576,7 +612,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                             Toast.makeText(this, "Ya hay un tema con ese nombre", Toast.LENGTH_SHORT).show()
                             return@askName
                         }
-                        cur[j] = Themes.MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+                        cur[j] = t.withName(n)   // [EDITOR-2] conserva texto e iconos
                         Themes.saveMyThemes(this, cur)
                         if (origin == t.name) origin = n
                         render()
@@ -635,7 +671,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                     Toast.makeText(this, "Ese código no es un tema de CASTV", Toast.LENGTH_LONG).show()
                 } else {
                     val n = Themes.uniqueName(this, t.name)
-                    if (Themes.addMy(this, Themes.MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art), {})) {
+                    if (Themes.addMy(this, t.withName(n), {})   // [EDITOR-2]) {
                         origin = n
                         render()
                     }
