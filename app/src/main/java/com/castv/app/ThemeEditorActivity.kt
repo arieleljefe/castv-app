@@ -484,9 +484,10 @@ class ThemeEditorActivity : AppCompatActivity() {
         val box = LinearLayout(this)
         box.setPadding(dp(24), dp(8), dp(24), 0)
         box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
+        val dlg = AlertDialog.Builder(this)
             .setTitle("Importar tema")
             .setView(box)
+            .setNeutralButton("Pegar", null)   // [TEMA-IMPORTAR-2] se engancha abajo para que no cierre el diálogo
             .setPositiveButton("Importar") { _, _ ->
                 val t = Themes.parseShared(et.text.toString())
                 if (t == null) {
@@ -500,7 +501,17 @@ class ThemeEditorActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton("Cancelar", null)
-            .show()
+            .create()
+        dlg.setOnShowListener {   // [TEMA-IMPORTAR-2] botón «Pegar»: trae lo que haya en el portapapeles
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                val c2 = try {
+                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()
+                } catch (e: Exception) { null }
+                if (c2.isNullOrBlank()) Toast.makeText(this, "No hay nada para pegar", Toast.LENGTH_SHORT).show()
+                else et.setText(c2)
+            }
+        }
+        dlg.show()
     }
 
     private fun blurMenu() {   // [TEMAS-8b]
