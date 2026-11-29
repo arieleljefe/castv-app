@@ -43,6 +43,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private var icCol = -1   // [EDITOR-2] color de los iconos del tema (-1 = no cambia)
     private var icSz = -1    // [EDITOR-2] tamaño de los iconos del tema (-1 = no cambia)
     private var extrasTouched = false   // [EDITOR-2] se tocó alguno de los tres
+    private var hex = 0   // [TEMAS-9] acento exacto del borrador (0 = el de la paleta)
 
     private var txt = 0
     private var muted = 0
@@ -113,6 +114,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         src = savedSrc()
         origin = Themes.myMatching(this)
         Themes.myThemes(this).firstOrNull { it.name == origin }?.let { txtSz = it.txtSize; icCol = it.iconColor; icSz = it.iconSize }   // [EDITOR-2]
+        hex = Themes.exactHex(this)   // [TEMAS-9] el borrador parte del acento exacto que haya ahora
 
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -210,11 +212,11 @@ class ThemeEditorActivity : AppCompatActivity() {
 
     private fun dirty(): Boolean =
         mode != Themes.savedMode(this) || accent != Themes.saved(this) || bg != Themes.savedBg(this) ||
-            shape != Themes.savedShape(this) || font != Themes.savedFont(this) || src != savedSrc() || extrasTouched   // [EDITOR-2]
+            shape != Themes.savedShape(this) || font != Themes.savedFont(this) || src != savedSrc() || extrasTouched || hex != Themes.exactHex(this)   // [EDITOR-2] [TEMAS-9]
 
     private fun applyDraft(thenFinish: Boolean) {
         val before = Themes.savedMode(this)
-        Themes.applyValues(this, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz)   // [EDITOR-2]
+        Themes.applyValues(this, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz, hex)   // [EDITOR-2] [TEMAS-9]
         BgImage.setActive(this, src == 8)
         applyNightMode(mode)
         if (thenFinish) finish() else if (before == mode) recreate()
@@ -226,6 +228,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         origin = mine
         val my = Themes.myThemes(this).firstOrNull { it.name == mine }   // [EDITOR-2] un tema propio trae su texto e iconos
         txtSz = my?.txtSize ?: -1; icCol = my?.iconColor ?: -1; icSz = my?.iconSize ?: -1
+        hex = my?.hex ?: 0   // [TEMAS-9]
         extrasTouched = false
         render()
     }
@@ -317,7 +320,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                     for (i in modeNames.indices) modes.addView(chip(modeNames[i], null, mode == i) { mode = i; render() })
                     content.addView(hscroll("modes", modes))
                 }
-                fold("accent", "Color de acento", Themes.names[accent]) {
+                fold("accent", "Color de acento", if (hex != 0) String.format("#%06X", hex and 0xFFFFFF) else Themes.names[accent]) {   // [TEMAS-9] muestra el hex exacto
                     val dots = LinearLayout(this)
                     dots.orientation = LinearLayout.HORIZONTAL
                     val shown = ArrayList<Int>()   // [TEMAS-8a] los 10 de siempre + el elegido si es de la paleta ampliada
@@ -332,7 +335,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                             setStroke(dp(if (accent == i) 3 else 1), if (accent == i) txt else line)
                         }
                         d.contentDescription = Themes.names[i]
-                        d.setOnClickListener { accent = i; render() }
+                        d.setOnClickListener { accent = i; hex = 0; render() }   // [TEMAS-9]
                         val lp = LinearLayout.LayoutParams(dp(38), dp(38))
                         lp.setMargins(dp(4), dp(6), dp(4), dp(6))
                         dots.addView(d, lp)
@@ -348,7 +351,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                         setStroke(dp(1), line)
                     }
                     more.contentDescription = "Más colores"
-                    more.setOnClickListener { Themes.pickIndex(this, accent) { n -> accent = n; render() } }
+                    more.setOnClickListener { Themes.pickIndex(this, accent) { n -> accent = n; hex = 0; render() } }
                     val mlp = LinearLayout.LayoutParams(dp(38), dp(38))
                     mlp.setMargins(dp(4), dp(6), dp(4), dp(6))
                     dots.addView(more, mlp)
@@ -556,7 +559,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     }
 
     private fun sameAs(pk: Themes.Pack): Boolean =
-        pk.mode == mode && pk.accent == accent && pk.bg == bg && pk.shape == shape && pk.font == font && pk.art == draftArt()
+        pk.mode == mode && pk.accent == accent && pk.bg == bg && pk.shape == shape && pk.font == font && pk.art == draftArt() && hex == 0
 
     private fun buildBottom() {
         bottom.removeAllViews()
@@ -576,7 +579,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val n0 = "Mi tema " + (Themes.myThemes(this).size + 1)
         Themes.askName(this, "Nombre de tu tema", n0) { n ->
             val name = if (n.isEmpty()) n0 else n
-            if (Themes.addMy(this, Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz), {})) {
+            if (Themes.addMy(this, Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz, hex), {})) {
                 origin = name
                 render()
             }
@@ -587,7 +590,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val l = Themes.myThemes(this)
         val i = l.indexOfFirst { it.name == name }
         if (i < 0) return
-        l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz)
+        l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz, hex)
         Themes.saveMyThemes(this, l)
         Toast.makeText(this, "✓ Actualizado: $name", Toast.LENGTH_SHORT).show()
         render()

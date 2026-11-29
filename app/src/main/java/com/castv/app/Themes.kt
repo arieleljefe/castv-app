@@ -272,13 +272,18 @@ object Themes {
     class MyTheme(
         val name: String, val mode: Int, val accent: Int, val bg: Int, val shape: Int, val font: Int, val art: Int = 0,
         // [EDITOR-2] ajustes que el tema puede llevar dentro; -1 = «no cambia» (se queda lo que haya en Ajustes)
-        val txtSize: Int = -1, val iconColor: Int = -1, val iconSize: Int = -1
+        val txtSize: Int = -1, val iconColor: Int = -1, val iconSize: Int = -1,
+        // [TEMAS-9] acento exacto (ARGB); 0 = ninguno, se queda el color de la paleta
+        val hex: Int = 0
     ) {
-        fun withName(n: String) = MyTheme(n, mode, accent, bg, shape, font, art, txtSize, iconColor, iconSize)
+        fun withName(n: String) = MyTheme(n, mode, accent, bg, shape, font, art, txtSize, iconColor, iconSize, hex)
     }
 
     /** [EDITOR-2] Un valor de texto/iconos válido (0 hasta n-1) o -1. */
     fun okExtra(v: Int, n: Int): Int = if (v in 0 until n) v else -1
+
+    /** [TEMAS-9] Un acento exacto válido (con opacidad total) o 0. */
+    fun okHex(v: Int): Int = if (v == 0) 0 else v or 0xFF000000.toInt()
 
     private fun myPrefs(a: Context) = a.getSharedPreferences("castv_themes", Context.MODE_PRIVATE)
 
@@ -294,7 +299,8 @@ object Themes {
                     o.optInt("art", 0).coerceIn(0, ThemeArt.COUNT),
                     okExtra(o.optInt("ts", -1), CastvTextSize.names.size),   // [EDITOR-2]
                     okExtra(o.optInt("ic", -1), CastvIconStyle.colorNames.size),
-                    okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size)
+                    okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size),
+                    okHex(o.optInt("hx", 0))   // [TEMAS-9]
                 ))
             }
         } catch (e: Exception) {
@@ -312,19 +318,27 @@ object Themes {
             if (t.txtSize >= 0) jo.put("ts", t.txtSize)   // [EDITOR-2]
             if (t.iconColor >= 0) jo.put("ic", t.iconColor)
             if (t.iconSize >= 0) jo.put("is", t.iconSize)
+            if (t.hex != 0) jo.put("hx", t.hex)   // [TEMAS-9]
             arr.put(jo)
         }
         myPrefs(a).edit().putString("list", arr.toString()).apply()
     }
 
-    private fun currentAsMy(a: Context, name: String): MyTheme = MyTheme(
-        name, savedMode(a), a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0),
-        savedBg(a), savedShape(a), savedFont(a), savedArt(a)
-    )
+    private fun currentAsMy(a: Context, name: String): MyTheme {
+        val sp = a.getSharedPreferences("castv", Context.MODE_PRIVATE)
+        // [TEMAS-9] el tema de ahora lleva también texto, iconos y acento exacto (-1 = nunca se tocó)
+        fun extra(k: String, n: Int): Int = if (sp.contains(k)) okExtra(sp.getInt(k, -1), n) else -1
+        return MyTheme(
+            name, savedMode(a), sp.getInt("accent", 0), savedBg(a), savedShape(a), savedFont(a), savedArt(a),
+            extra("text_size", CastvTextSize.names.size), extra("icon_color", CastvIconStyle.colorNames.size),
+            extra("icon_size", CastvIconStyle.sizeNames.size), exactHex(a)
+        )
+    }
 
     private fun matchesMy(a: Context, t: MyTheme): Boolean =
         savedMode(a) == t.mode && a.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("accent", 0) == t.accent &&
-            savedBg(a) == t.bg && savedShape(a) == t.shape && savedFont(a) == t.font && savedArt(a) == t.art
+            savedBg(a) == t.bg && savedShape(a) == t.shape && savedFont(a) == t.font && savedArt(a) == t.art &&
+            exactHex(a) == t.hex   // [TEMAS-9]
 
     // ------------------------------------------------------------------ [TEMAS-8c] Compartir e importar
     const val SHARE_PREFIX = "CASTV-TEMA:"
@@ -337,6 +351,7 @@ object Themes {
         if (t.txtSize >= 0) jo.put("ts", t.txtSize)   // [EDITOR-2] los temas de antes siguen importándose igual
         if (t.iconColor >= 0) jo.put("ic", t.iconColor)
         if (t.iconSize >= 0) jo.put("is", t.iconSize)
+        if (t.hex != 0) jo.put("hx", t.hex)   // [TEMAS-9]
         return SHARE_PREFIX + jo.toString()
     }
 
@@ -359,7 +374,8 @@ object Themes {
             MyTheme(name, mode, acc, bg, sh, fo, art,
                 okExtra(o.optInt("ts", -1), CastvTextSize.names.size),   // [EDITOR-2]
                 okExtra(o.optInt("ic", -1), CastvIconStyle.colorNames.size),
-                okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size))
+                okExtra(o.optInt("is", -1), CastvIconStyle.sizeNames.size),
+                okHex(o.optInt("hx", 0)))   // [TEMAS-9]
         } catch (e: Exception) { null }
     }
 
@@ -413,9 +429,10 @@ object Themes {
         val base = lookupTheme(a, name) ?: return false
         // [TEMAS-8f] con «acento al azar cada día» encendido, el tema de día o de noche no pisa el acento del día
         val acc = if (dailyOn(a)) autoPrefs(a).getInt("accent", 0) else base.accent
-        val t = MyTheme(base.name, base.mode, acc, base.bg, base.shape, base.font, base.art, base.txtSize, base.iconColor, base.iconSize)
+        val t = MyTheme(base.name, base.mode, acc, base.bg, base.shape, base.font, base.art, base.txtSize, base.iconColor, base.iconSize,
+            if (dailyOn(a)) 0 else base.hex)   // [TEMAS-9] con el acento diario encendido no hay hex
         if (matchesMy(a, t)) return false
-        applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.txtSize, t.iconColor, t.iconSize)   // [EDITOR-2]
+        applyValues(a, t.mode, t.accent, t.bg, t.shape, t.font, t.art, t.txtSize, t.iconColor, t.iconSize, t.hex)   // [EDITOR-2] [TEMAS-9]
         return true
     }
 
@@ -461,10 +478,11 @@ object Themes {
     }
 
     fun applyValues(a: Context, mode: Int, accent: Int, bg: Int, shape: Int, font: Int, art: Int = 0,
-                    txtSize: Int = -1, iconColor: Int = -1, iconSize: Int = -1) {   // [EDITOR-2] -1 = no tocar el ajuste
+                    txtSize: Int = -1, iconColor: Int = -1, iconSize: Int = -1, hex: Int = 0) {   // [EDITOR-2] -1 = no tocar el ajuste; [TEMAS-9] hex 0 = sin acento exacto
         val ed = a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
             .putInt("theme", mode).putInt("accent", accent).remove("accent_hex").putInt("bgstyle", bg)   // [TEMAS-8a-2] un tema usa el acento de la paleta
             .putInt("shape", shape).putInt("font", font).putInt("bgart", art.coerceIn(0, ThemeArt.COUNT))
+        if (hex != 0) ed.putInt("accent_hex", okHex(hex))   // [TEMAS-9] va después del remove de arriba
         if (txtSize >= 0) ed.putInt("text_size", okExtra(txtSize, CastvTextSize.names.size).coerceAtLeast(0))
         if (iconColor >= 0) ed.putInt("icon_color", okExtra(iconColor, CastvIconStyle.colorNames.size).coerceAtLeast(0))
         if (iconSize >= 0) ed.putInt("icon_size", okExtra(iconSize, CastvIconStyle.sizeNames.size).coerceAtLeast(0))
@@ -588,7 +606,7 @@ object Themes {
                             reopen()
                         } else {
                             val t = cur[j]
-                            cur[j] = MyTheme(n, t.mode, t.accent, t.bg, t.shape, t.font, t.art)
+                            cur[j] = t.withName(n)   // [TEMAS-9] conserva texto, iconos y acento exacto
                             saveMyThemes(a, cur); onSaved(); reopen()
                         }
                     }
@@ -685,7 +703,7 @@ object Themes {
                     }
                 } else {
                     val my = if (p.kind == 1) myThemes(a).firstOrNull { it.name == p.name } else null   // [EDITOR-2] un tema propio lleva texto e iconos
-                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font, p.art, my?.txtSize ?: -1, my?.iconColor ?: -1, my?.iconSize ?: -1)
+                    applyValues(a, p.mode, p.accent, p.bg, p.shape, p.font, p.art, my?.txtSize ?: -1, my?.iconColor ?: -1, my?.iconSize ?: -1, my?.hex ?: 0)
                     onPicked()
                 }
             }
