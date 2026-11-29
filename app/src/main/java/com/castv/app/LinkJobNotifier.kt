@@ -37,8 +37,16 @@ object LinkJobNotifier {
         }
     }
 
+    /** [NOTIF-FIN-1] Hora (reloj de arranque) de la última notificación de avance enviada; 0 = ninguna. */
+    @Volatile private var lastPostMs = 0L
+
     /** [pct] -1 = sin porcentaje (barra indeterminada). */
     fun progress(ctx: Context, title: String, text: String, pct: Int) {
+        // [NOTIF-FIN-1] Android descarta las notificaciones de una app que pasan de ~5 por segundo; dividir sin recodificar
+        // cambia de % decenas de veces por segundo y el aviso final («Terminado») se perdía. Máximo una cada 600 ms.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastPostMs != 0L && now - lastPostMs < 600L) return
+        lastPostMs = now
         try {
             ensureChannel(ctx)
             val cancelPi = PendingIntent.getBroadcast(
@@ -49,6 +57,7 @@ object LinkJobNotifier {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setOngoing(true)
+                .setTimeoutAfter(5 * 60 * 1000L)   // [NOTIF-FIN-1] red de seguridad: si el trabajo muere, el aviso no queda para siempre
                 .setOnlyAlertOnce(true)
                 .setProgress(100, pct.coerceAtLeast(0), pct < 0)
                 .addAction(0, "Cancelar", cancelPi)
@@ -61,7 +70,11 @@ object LinkJobNotifier {
      *  sin él, abre la app. [CARPETA-1] [folder] = true sin [uri] (varios archivos): solo «Abrir ubicación». */
     fun done(ctx: Context, title: String, text: String, uri: Uri?, folder: Boolean = false) {
         if (title.contains("Guardado")) Workshop.record(ctx, title.substringBefore(' '), text, uri)   // [TALLER-1b]
+        lastPostMs = 0L   // [NOTIF-FIN-1] el aviso final nunca se retiene
         try {
+            // [NOTIF-FIN-1] quitar antes el aviso de avance: cancelar no tiene límite de ritmo, así que, pase lo que pase
+            // con el aviso final, el «Cancelar» y la barra no se quedan colgados
+            NotificationManagerCompat.from(ctx).cancel(ID)
             ensureChannel(ctx)
             val tap: Intent? = if (uri != null) {
                 val mime = try { ctx.contentResolver.getType(uri) } catch (e: Exception) { null } ?: "*/*"
@@ -87,6 +100,7 @@ object LinkJobNotifier {
     }
 
     fun clear(ctx: Context) {
+        lastPostMs = 0L   // [NOTIF-FIN-1]
         try { NotificationManagerCompat.from(ctx).cancel(ID) } catch (e: Exception) { }
     }
 }
