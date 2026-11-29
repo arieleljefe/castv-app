@@ -1886,7 +1886,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_pip, "Ventana flotante (PiP)"),
             CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Marcadores (" + nMarks + ")…"),   // [MARCAS-1]
             CastvIcons.item(ic, R.drawable.ic_vp_speed, "Velocidad: " + speedText()))   // [SPEED-1]
-        val labels = if (chapters.isNotEmpty()) baseLabels + CastvIcons.item(ic, R.drawable.ic_vp_list, "Capítulos (" + chapters.size + ")…") else baseLabels   // [CAPITULOS-1]
+        val withChap = if (chapters.isNotEmpty()) baseLabels + CastvIcons.item(ic, R.drawable.ic_vp_list, "Capítulos (" + chapters.size + ")…") else baseLabels   // [CAPITULOS-1]
+        val nAudio = audioTrackIdx().size   // [AUDIO-PISTA-1] solo si el video trae 2 o más pistas de audio
+        val labels = if (nAudio >= 2) withChap + CastvIcons.item(ic, R.drawable.ic_vp_volume, "Pista de audio (" + nAudio + ")…") else withChap
         b
             .setTitle("Herramientas · " + abText())
             .setItems(labels) { _, which ->
@@ -1900,9 +1902,46 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     6 -> if (!enterPip()) toast("Este teléfono no permite la ventana flotante")
                     7 -> showMarks()   // [MARCAS-1]
                     8 -> showSpeedDialog()   // [SPEED-1]
-                    9 -> showChapters()   // [CAPITULOS-1]
+                    9 -> if (chapters.isNotEmpty()) showChapters() else showAudioTracks()   // [CAPITULOS-1] [AUDIO-PISTA-1]
+                    10 -> showAudioTracks()   // [AUDIO-PISTA-1]
                 }
             }
+            .show()
+    }
+
+    // [AUDIO-PISTA-1] Pista de audio del video (idioma): posiciones, dentro de trackInfo, de las pistas de audio.
+    private fun audioTrackIdx(): List<Int> {
+        val mp = mpRef ?: return emptyList()
+        return try {
+            val ti = mp.trackInfo
+            ti.indices.filter { ti[it].trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    private fun showAudioTracks() {
+        val mp = mpRef ?: return
+        val idx = audioTrackIdx()
+        if (idx.size < 2) { toast("Este video no trae otras pistas de audio"); return }
+        val ti = try { mp.trackInfo } catch (e: Exception) { return }
+        val cur = try { mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) } catch (e: Exception) { -1 }
+        val names = Array(idx.size) { n ->
+            val code = try { ti[idx[n]].language ?: "" } catch (e: Exception) { "" }
+            val lang = if (code.isBlank() || code == "und") "" else
+                Locale(code).getDisplayLanguage(Locale("es")).let { if (it.isBlank() || it == code) code.uppercase() else it }
+            if (lang.isEmpty()) "Pista de audio " + (n + 1) else lang.replaceFirstChar { it.uppercase() } + " (" + (n + 1) + ")"
+        }
+        val labels = Array<CharSequence>(idx.size) { n -> (if (idx[n] == cur) "✓ " else "") + names[n] }
+        AlertDialog.Builder(this)
+            .setTitle("🔊 Pista de audio")
+            .setItems(labels) { _, which ->
+                try {
+                    mp.selectTrack(idx[which])
+                    toast("🔊 " + names[which])
+                } catch (e: Exception) {
+                    toast("Este teléfono no permite cambiar la pista de este video")
+                }
+            }
+            .setNegativeButton("Cerrar", null)
             .show()
     }
 
