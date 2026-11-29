@@ -354,7 +354,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (xfadeIdx() == 0) "Apagado"
             else xfadeLabels[xfadeIdx()] + ": una canción baja mientras la otra sube (tiene prioridad sobre «Sin pausa»)", { pickXfade() }))
 
-        l.add(Entry("Audio", "Ecualizador (teléfono)",
+        l.add(Entry("Reproducción", "Ecualizador (teléfono)",   // [AJUSTES-POCAS-1] antes en «Audio»
             "Graves reforzados: ${if (bassOn) "Sí" else "No"}. Pon una pista en el teléfono antes de abrirlo",
             { sendAction("equalizer") }))
 
@@ -398,7 +398,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (hidden == 0) "Ninguno" else "$hidden ocultos (tocar para mostrarlos todos)", onHidden))
 
         if (Build.VERSION.SDK_INT >= 30) {
-            l.add(Entry("Almacenamiento", "Eliminado",
+            l.add(Entry("Biblioteca", "Eliminado",   // [AJUSTES-POCAS-1] antes en «Almacenamiento»
                 if (useTrash()) "A la papelera de Android" else "Permanente (no se puede deshacer)",
                 { toggleTrash() }))
         }
@@ -440,13 +440,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles y puerto del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
-        "Biblioteca" -> "Re-escanear y carpetas ocultas"
-        "Reproducción" -> "Sin pausa y fundido entre canciones"
-        "Audio" -> "Ecualizador"
+        "Biblioteca" -> "Re-escanear, carpetas ocultas y eliminado (papelera o permanente)"
+        "Reproducción" -> "Sin pausa, fundido entre canciones y ecualizador"
         "Control parental" -> "PIN de bloqueo"
         "Emisión al TV" -> "Salida al abrir, calidad en TV, TV detectada e IP del teléfono"
         "Historial" -> "Enlaces, búsquedas, puntos guardados y canales ocultos"
-        "Almacenamiento" -> "Eliminado: papelera o permanente"
         "Avanzado" -> "Registro de la app y pruebas"
         "Actualizaciones" -> "Buscar versiones nuevas, instalarlas y avisos"
         "Respaldo" -> "Exportar o importar"
@@ -500,11 +498,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Video" -> R.drawable.ic_nav_video
         "Biblioteca" -> R.drawable.ic_mas_folder
         "Reproducción" -> R.drawable.ic_vp_play
-        "Audio" -> R.drawable.ic_mas_eq
         "Control parental" -> R.drawable.ic_vp_lock
         "Emisión al TV" -> R.drawable.ic_tv
         "Historial" -> R.drawable.ic_mn_history
-        "Almacenamiento" -> R.drawable.ic_mn_archive
         "Avanzado" -> R.drawable.ic_vp_build
         "Actualizaciones" -> R.drawable.ic_mn_download
         "Respaldo" -> R.drawable.ic_mn_upload
