@@ -58,7 +58,11 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // [OPT-BUILD-1] R8 quita código de librerías que no se usa y shrinkResources los recursos sobrantes;
+            // el código propio se conserva entero (ver castv-rules.pro). Para volver atrás: ambos en false.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'castv-rules.pro'
             signingConfig System.getenv("CASTV_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
         }
     }
