@@ -4,7 +4,7 @@ Reproductor para Android que **envía tus videos, tu música y tus canales en vi
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: versión **3.48**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: versión **3.51**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
@@ -125,6 +125,8 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Para correr las pru
 - Android Gradle Plugin 8.2.0, Kotlin 1.9.22, Gradle 8.5
 - compileSdk / targetSdk 34, minSdk 24
 - Dependencias: AndroidX (core, appcompat, media, constraintlayout), Material Components y [NanoHTTPD](https://github.com/NanoHttpd/nanohttpd) 2.3.1
+- También: [ZXing](https://github.com/zxing/zxing) 3.5.3 (código QR) y AndroidX Media3 1.3.1 (`transformer`, `effect` y `common`; recodificar y reducir videos)
+- Código nativo en C++17 (CMake 3.22.1): Whisper (subtítulos con IA) y LAME 3.100 (convertir un video a MP3). El APK solo incluye `arm64-v8a` (teléfonos Android de 64 bits)
 
 ---
 
