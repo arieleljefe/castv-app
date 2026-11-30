@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v665
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v667
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -314,3 +314,15 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - README-2 · 29 nov · `README.md`: versiones del proyecto (ZXing 3.5.3, Media3 1.3.1, Whisper y LAME 3.100, CMake 3.22.1, `arm64-v8a`) y estado de versión · `README.md`
 - FONDOS-1 · 29 nov · Ajustes › Interfaz › «Mis fondos»: galería de hasta 30 imágenes propias en `files/bg/gal/` (fuera de respaldos); «Añadir…» elige varias; un toque la pone de fondo (copia a `bg.jpg`, apaga el arte); mantener pulsada la quita; «Cambio diario» pone una al azar distinta cada día (claves `bggal_daily`, `bggal_day`, `bggal_cur`); Ariel: «todo funciona bien» · `BgImage.kt`, `SettingsActivity.kt`, `MainActivity.kt`
 - TAG-3.52 · 29 nov · etiqueta `v3.52` publicada e instalada; incluye TEMA-VISTA-2, README-2 y FONDOS-1 (la `v3.51` salió antes de FONDOS-1)
+- PIE-2 · 30 nov · se quita el pie de redes de Listas, Taller y Favoritos (sigue en Acerca de) · `MainActivity.kt`
+- VERSION-2 · 30 nov · la cabecera ya no muestra el número de versión (sigue en Acerca de) · `activity_main.xml`
+- UNIR-2 · 30 nov · aviso antes de unir audios si alguno no es .m4a (selector del Taller y Unir por selección) · `MainActivity.kt`
+- ICONOS-2 · 30 nov · icono propio por opción de Ajustes › Interfaz y botón «Quitar lista» en Canales · `SettingsActivity.kt`, `M3uActivity.kt`
+- BOTONES-2 · 30 nov · botones superiores del video (🔄 ⋯ 📺 ☆) con fondo oscuro, borde fino y ~44 dp · `VideoPlayerActivity.kt`
+- MINIBARRA-2 · 30 nov · el mini reproductor se oculta mientras no hay nada cargado y aparece solo al recibir un título · `activity_main.xml`, `MainActivity.kt`
+- CABECERA-2 · 30 nov · barra superior y pestañas con `castvRowBg` (siguen la «Transparencia de paneles» sobre imagen o fondo ilustrado) · `activity_main.xml`
+- README-3 · 30 nov · `README.md`: versión 3.52 y «Mis fondos» · `README.md`
+- EDITOR-1 + FONDOS-2 · 30 nov · editor de temas en 4 pestañas, secciones plegables con resumen, atajos a ajustes y «Mis fondos» al elegir imagen · `ThemeEditorActivity.kt`, `BgImage.kt`, `SettingsActivity.kt`
+- EDITOR-2 · 30 nov · un tema propio guarda tamaño de texto, color y tamaño de iconos (también en el código `CASTV-TEMA`) · `Themes.kt`, `ThemeEditorActivity.kt`
+- EDITOR-3 · 30 nov · 4 formas de esquina nuevas (Suave, Muy redondeada, Recta, Mixta) · `styles.xml`, `Themes.kt`, `ThemeEditorActivity.kt`
+- TEMAS-9 · 30 nov · `castv_themes` en respaldo y copia diaria; hex exacto en temas propios (`hx`); «Guardar/Actualizar el tema de ahora» y renombrar conservan texto, iconos y hex · `Backup.kt`, `Themes.kt`, `ThemeEditorActivity.kt`
