@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -47,6 +48,7 @@ import kotlin.concurrent.thread
  * M4A/AAC (Media3 Transformer, mismo método que «Reducir peso») o WAV (PCM sin pérdida). Se hacen en cola, uno tras otro,
  * con avance «2 de 5», cancelar y aviso final; cada resultado queda en Descargas con « (convertido)» en el nombre y el
  * Taller lo reconoce. El original no se toca. No guarda ni escribe en el /log nombres ni enlaces (R9).
+ * [CONV-3] Solo en MP3 y WAV: «Mono» mezcla izquierdo y derecho, y «Volumen parejo» hace una pasada previa que mide el pico y sube o baja todo el audio hasta el 95 % del máximo (tope +18 dB), sin distorsionar.
  * Usa el mismo candado que el resto (Mp3Converter.running) para no mezclarse con otras conversiones o descargas.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -58,6 +60,8 @@ object AudioConvert {
     const val MAX_FILES = 30
     const val SUFFIX = " (convertido)"
     private const val TITLE = "🔄 Convertir"
+    private const val PEAK_FAIL = -1
+    private const val PEAK_CANCEL = -2
 
     private val kbpsList = intArrayOf(128, 192, 256, 320)
     private val resList = intArrayOf(0, 1080, 720, 480, 360)   // [CONV-2] 0 = tamaño original
@@ -73,6 +77,8 @@ object AudioConvert {
         val kbps: Int,
         val resH: Int,
         val qual: Int,
+        val mono: Boolean,
+        val level: Boolean,
         val dlg: AlertDialog?
     ) {
         var idx = 0
@@ -160,6 +166,19 @@ object AudioConvert {
         videoBox.addView(qualPair.first, LinearLayout.LayoutParams(match, wrap))
         box.addView(videoBox, LinearLayout.LayoutParams(match, wrap))
 
+        // [CONV-3] canales y volumen, solo para MP3 y WAV (los formatos cuyo audio procesa la app)
+        val audioBox = LinearLayout(act)
+        audioBox.orientation = LinearLayout.VERTICAL
+        val cbMono = CheckBox(act)
+        cbMono.text = "Mono (mezcla izquierdo y derecho)"
+        cbMono.textSize = 16f
+        val cbLevel = CheckBox(act)
+        cbLevel.text = "Volumen parejo: sube o baja hasta el máximo sin distorsionar (tarda el doble)"
+        cbLevel.textSize = 16f
+        audioBox.addView(cbMono, LinearLayout.LayoutParams(match, wrap))
+        audioBox.addView(cbLevel, LinearLayout.LayoutParams(match, wrap))
+        box.addView(audioBox, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
+
         val note = TextView(act)
         note.textSize = 13f
         note.setPadding(0, dp(8), 0, 0)
@@ -170,6 +189,7 @@ object AudioConvert {
             val f = fmtNow()
             kbpsRow.visibility = if (f == FMT_MP3) android.view.View.VISIBLE else android.view.View.GONE
             videoBox.visibility = if (f == FMT_MP4) android.view.View.VISIBLE else android.view.View.GONE
+            audioBox.visibility = if (f == FMT_MP3 || f == FMT_WAV) android.view.View.VISIBLE else android.view.View.GONE
             note.text = when (f) {
                 FMT_MP3 -> "Se guarda como .mp3. Si el original tiene menos calidad, no mejora."
                 FMT_M4A -> "Se guarda como .m4a (AAC). Si el original ya es AAC, suele copiarse sin recodificar."
@@ -196,13 +216,14 @@ object AudioConvert {
             val ql = qualPair.second.selectedItemPosition.coerceIn(0, 2)
             dlg.dismiss()
             onStart()
-            start(act, items, f, k, rh, ql)
+            val withAudioOpts = f == FMT_MP3 || f == FMT_WAV
+            start(act, items, f, k, rh, ql, cbMono.isChecked && withAudioOpts, cbLevel.isChecked && withAudioOpts)
         }
     }
 
     // ------------------------------------------------------------ Cola
 
-    private fun start(act: Activity, items: List<Pair<Uri, String>>, fmt: Int, kbps: Int, resH: Int, qual: Int) {
+    private fun start(act: Activity, items: List<Pair<Uri, String>>, fmt: Int, kbps: Int, resH: Int, qual: Int, mono: Boolean, level: Boolean) {
         if (busy() || !running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -227,7 +248,7 @@ object AudioConvert {
             LinkJobNotifier.progress(app, TITLE, "Preparando… 1 de $n", -1)
             Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
-        step(Q(act, app, items, fmt, kbps, resH, qual, dlg))
+        step(Q(act, app, items, fmt, kbps, resH, qual, mono, level, dlg))
     }
 
     /** Avance de la cola: [pct] -1 = sin porcentaje. Se puede llamar desde cualquier hilo. */
@@ -260,10 +281,21 @@ object AudioConvert {
         }
         thread {
             val r = try {
-                if (q.fmt == FMT_MP3) {
-                    Mp3Converter.convert(q.app, uri, name, { p -> report(q, p) }, { isCancelled() }, suffix = SUFFIX, kbps = q.kbps)
+                var gain = 1f
+                var stop = false
+                if (q.level) {   // [CONV-3] primera pasada: mide el pico (la mitad del avance)
+                    val pk = measurePeak(q.app, uri, { p -> report(q, p / 2) }, { isCancelled() })
+                    if (pk == PEAK_CANCEL) stop = true else if (pk > 0) gain = gainFor(pk)
+                }
+                fun prog(p: Int) {
+                    if (q.level) report(q, 50 + p / 2) else report(q, p)
+                }
+                if (stop) {
+                    Mp3Converter.Result(false, "Cancelado", cancelled = true)
+                } else if (q.fmt == FMT_MP3) {
+                    Mp3Converter.convert(q.app, uri, name, { p -> prog(p) }, { isCancelled() }, suffix = SUFFIX, kbps = q.kbps, forceMono = q.mono, gain = gain)
                 } else {
-                    toWav(q.app, uri, name, { p -> report(q, p) }, { isCancelled() })
+                    toWav(q.app, uri, name, { p -> prog(p) }, { isCancelled() }, q.mono, gain)
                 }
             } catch (e: Throwable) {
                 Mp3Converter.Result(false, "Error: " + e.javaClass.simpleName)
@@ -535,8 +567,117 @@ object AudioConvert {
         return x.toShort()
     }
 
+    /** [CONV-3] Aplica la ganancia a una muestra de 16 bits sin pasarse del máximo. */
+    private fun amp(v: Short, g: Float): Short {
+        var x = (v.toInt() * g).toInt()
+        if (x > 32767) x = 32767 else if (x < -32768) x = -32768
+        return x.toShort()
+    }
+
+    /** [CONV-3] Ganancia para llevar el [peak] (0 a 32768) al 95 % del máximo; tope 8 veces (+18 dB); casi igual o casi silencio = sin cambio. */
+    private fun gainFor(peak: Int): Float {
+        if (peak < 64) return 1f
+        val g = (0.95f * 32767f / peak.toFloat()).coerceAtMost(8f)
+        return if (g > 0.97f && g < 1.03f) 1f else g
+    }
+
+    /** [CONV-3] Pasada previa de «Volumen parejo»: decodifica todo el audio y devuelve el pico más alto (0 a 32768); PEAK_FAIL si no se pudo, PEAK_CANCEL si se canceló. Se hace en un hilo y no guarda nada. */
+    private fun measurePeak(ctx: Context, src: Uri, onProgress: (Int) -> Unit, cancelled: () -> Boolean): Int {
+        val ex = MediaExtractor()
+        var codec: MediaCodec? = null
+        try {
+            ex.setDataSource(ctx, src, null)
+            var track = -1
+            var fmt: MediaFormat? = null
+            for (i in 0 until ex.trackCount) {
+                val f = ex.getTrackFormat(i)
+                val m = f.getString(MediaFormat.KEY_MIME) ?: continue
+                if (m.startsWith("audio/")) { track = i; fmt = f; break }
+            }
+            if (track < 0 || fmt == null) return PEAK_FAIL
+            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return PEAK_FAIL
+            ex.selectTrack(track)
+            val totalUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L
+            val dec = try {
+                MediaCodec.createDecoderByType(mime)
+            } catch (e: Exception) {
+                return PEAK_FAIL
+            }
+            codec = dec
+            dec.configure(fmt, null, null, 0)
+            dec.start()
+
+            var pcmFloat = false
+            var peak = 0
+            val info = MediaCodec.BufferInfo()
+            var inDone = false
+            var outDone = false
+            var idle = 0
+            var lastPct = -1
+            while (!outDone) {
+                if (cancelled()) return PEAK_CANCEL
+                if (!inDone) {
+                    val ii = dec.dequeueInputBuffer(10000)
+                    if (ii >= 0) {
+                        val ib = dec.getInputBuffer(ii)
+                        val n = if (ib != null) ex.readSampleData(ib, 0) else -1
+                        if (n < 0) {
+                            dec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inDone = true
+                        } else {
+                            val t = ex.sampleTime
+                            dec.queueInputBuffer(ii, 0, n, if (t < 0) 0 else t, 0)
+                            if (totalUs > 0L && t >= 0) {
+                                val pct = ((t * 100L) / totalUs).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) { lastPct = pct; onProgress(pct) }
+                            }
+                            ex.advance()
+                        }
+                    }
+                }
+                val oi = dec.dequeueOutputBuffer(info, 10000)
+                if (oi >= 0) {
+                    idle = 0
+                    val ob = dec.getOutputBuffer(oi)
+                    if (ob != null && info.size > 0) {
+                        ob.position(info.offset)
+                        ob.limit(info.offset + info.size)
+                        ob.order(ByteOrder.LITTLE_ENDIAN)
+                        if (pcmFloat) {
+                            while (ob.remaining() >= 4) {
+                                val v = Math.abs(toS16(ob.getFloat()).toInt())
+                                if (v > peak) peak = v
+                            }
+                        } else {
+                            while (ob.remaining() >= 2) {
+                                val v = Math.abs(ob.getShort().toInt())
+                                if (v > peak) peak = v
+                            }
+                        }
+                    }
+                    dec.releaseOutputBuffer(oi, false)
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true
+                } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val nf = dec.outputFormat
+                    pcmFloat = nf.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                        nf.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+                } else if (oi == MediaCodec.INFO_TRY_AGAIN_LATER && inDone) {
+                    idle++
+                    if (idle > 500) return PEAK_FAIL
+                }
+            }
+            return peak
+        } catch (e: Throwable) {
+            return PEAK_FAIL
+        } finally {
+            try { codec?.stop() } catch (e: Exception) { }
+            try { codec?.release() } catch (e: Exception) { }
+            try { ex.release() } catch (e: Exception) { }
+        }
+    }
+
     /** Se hace en un hilo. La cabecera WAV necesita el tamaño final, por eso se escribe primero en un temporal de la caché. */
-    private fun toWav(ctx: Context, src: Uri, name: String, onProgress: (Int) -> Unit, cancelled: () -> Boolean): Mp3Converter.Result {
+    private fun toWav(ctx: Context, src: Uri, name: String, onProgress: (Int) -> Unit, cancelled: () -> Boolean, forceMono: Boolean = false, gain: Float = 1f): Mp3Converter.Result {
         if (!Mp3Converter.running.compareAndSet(false, true)) return Mp3Converter.Result(false, "Ya hay una conversión en curso")
         val title = Mp3Converter.cleanTitle(name) + SUFFIX
         val ex = MediaExtractor()
@@ -585,7 +726,7 @@ object AudioConvert {
             val buf = ByteArray(1 shl 16)
             var bl = 0
             var dataLen = 0L
-            var outCh = if (ch >= 2) 2 else 1
+            var outCh = if (ch >= 2 && !forceMono) 2 else 1
 
             val info = MediaCodec.BufferInfo()
             var inDone = false
@@ -629,6 +770,15 @@ object AudioConvert {
                                 val v = if (pcmFloat) toS16(ob.getFloat()) else ob.getShort()
                                 if (c == 0) l = v else if (c == 1) r = v
                             }
+                            if (forceMono && ch >= 2) {
+                                val mix = ((l.toInt() + r.toInt()) / 2).toShort()
+                                l = mix
+                                r = mix
+                            }
+                            if (gain != 1f) {
+                                l = amp(l, gain)
+                                r = amp(r, gain)
+                            }
                             val samples = if (outCh == 2) 2 else 1
                             if (bl + 4 > buf.size) { raf.write(buf, 0, bl); bl = 0 }
                             buf[bl++] = (l.toInt() and 0xFF).toByte()
@@ -648,7 +798,7 @@ object AudioConvert {
                     if (nf.containsKey(MediaFormat.KEY_SAMPLE_RATE)) hz = nf.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     if (nf.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) ch = nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     if (ch < 1) ch = 1
-                    outCh = if (ch >= 2) 2 else 1
+                    outCh = if (ch >= 2 && !forceMono) 2 else 1
                     pcmFloat = nf.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                         nf.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
                 } else if (oi == MediaCodec.INFO_TRY_AGAIN_LATER && inDone) {

@@ -42,6 +42,13 @@ object Mp3Converter {
         return x.toShort()
     }
 
+    /** [CONV-3] Aplica la ganancia a una muestra de 16 bits sin pasarse del máximo. */
+    private fun amp(v: Short, g: Float): Short {
+        var x = (v.toInt() * g).toInt()
+        if (x > 32767) x = 32767 else if (x < -32768) x = -32768
+        return x.toShort()
+    }
+
     /** Une decodificador y LAME: recibe cuadros (izq, der) y escribe el MP3 por bloques. */
     private class Enc(val h: Long, val out: OutputStream) {
         private val pcm = ShortArray(CHUNK * 2)
@@ -167,7 +174,9 @@ object Mp3Converter {
         endUs: Long = -1L,       // [CORTAR-1a] fin del tramo en microsegundos (<= 0 = hasta el final)
         suffix: String = "",     // [CORTAR-1a] se agrega al nombre y al título ID3, p. ej. « (corte)»
         dest: Int = DEST_DOWNLOADS,   // [TONO-1] Descargas, Tonos de llamada, Notificaciones o Alarmas
-        kbps: Int = 0   // [CONV-1] calidad del MP3 (0 = la de siempre: 192 estéreo, 128 mono)
+        kbps: Int = 0,   // [CONV-1] calidad del MP3 (0 = la de siempre: 192 estéreo, 128 mono)
+        forceMono: Boolean = false,   // [CONV-3] true = mezcla izquierdo y derecho en un solo canal
+        gain: Float = 1f   // [CONV-3] multiplica el volumen (1 = sin cambio); lo calcula el convertidor
     ): Result {
         if (!running.compareAndSet(false, true)) return Result(false, "Ya hay una conversión en curso")
         val title = cleanTitle(videoName) + suffix
@@ -250,7 +259,7 @@ object Mp3Converter {
                         ob.order(ByteOrder.LITTLE_ENDIAN)
                         var e = enc
                         if (e == null) {
-                            val mono = ch == 1
+                            val mono = ch == 1 || forceMono
                             val h = LameEncoder.nInit(srcHz, mono, if (kbps > 0) kbps else if (mono) 128 else 192, title)   // [CONV-1]
                             if (h == 0L) return Result(false, "No se pudo iniciar el codificador MP3")
                             e = Enc(h, s.stream)
@@ -267,6 +276,15 @@ object Mp3Converter {
                                 if (c == 0) l = v else if (c == 1) r = v
                             }
                             if (ch == 1) r = l
+                            if (forceMono && ch >= 2) {   // [CONV-3]
+                                val mix = ((l.toInt() + r.toInt()) / 2).toShort()
+                                l = mix
+                                r = mix
+                            }
+                            if (gain != 1f) {   // [CONV-3]
+                                l = amp(l, gain)
+                                r = amp(r, gain)
+                            }
                             if (startUs > 0L || endUs > 0L) {   // [CORTAR-1a] recorta cuadro por cuadro al tramo pedido
                                 val ft = pts + (fi * 1000000L) / srcHz
                                 fi++
