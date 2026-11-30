@@ -30,7 +30,8 @@ object Workshop {
         " (unido)" to "🔗 Unido",
         " (reducido)" to "📉 Reducido",
         " (sin audio)" to "🔇 Sin audio",
-        " (convertido)" to "🔄 Convertido"   // [CONV-1]
+        " (convertido)" to "🔄 Convertido",   // [CONV-1]
+        " (editado)" to "🎬 Editado"   // [VED-1]
     )
     private val partRe = Regex(" \\(parte (\\d+) de (\\d+)\\)")
 

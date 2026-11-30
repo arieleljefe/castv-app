@@ -4984,7 +4984,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [TALLER-1] Taller: todo lo que crea o altera archivos, en un solo lugar
 
-    private var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono)
+    private var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono, 8 editar video)
     private var workProjects: List<Workshop.Project> = emptyList()
     private var workScanning = false
 
@@ -5087,6 +5087,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         5 -> "🔇 Quitar audio"
         6 -> "🎵 Convertir a MP3"
         7 -> "🔔 Tono"
+        8 -> "🎬 Editar video"   // [VED-1]
         else -> "Taller"
     }
 
@@ -5105,7 +5106,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.grid = false
         val q = norm(query).trim()
         val rows = ArrayList<GroupRow>()
-        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, quitar audio, convertir, MP3 y tonos"
+        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, editar video, convertir, MP3 y tonos"
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
         if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "🧹 Limpiar antiguos",
@@ -5300,8 +5301,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "🔔 Tono / notificación / alarma",   // [VENT-1]
                 "🔄 Convertidor: MP3 · M4A · WAV · MP4",   // [CONV-1][CONV-2]
                 "🖼 Editor de imágenes",   // [IMG-1]
+                "🎬 Editor de video: recortar · girar · velocidad",   // [VED-1]
                 "🌐 Enlace → MP3 / descargar")) { _, which ->
-                if (which == 9) askLinkToMp3() else if (which == 8) workImagePick() else if (which == 7) workConvertPick() else workStart(which + 1)
+                if (which == 10) askLinkToMp3() else if (which == 9) workStart(8) else if (which == 8) workImagePick() else if (which == 7) workConvertPick() else workStart(which + 1)
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -5314,7 +5316,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupReturn = null
         resetFilters()
         viewMode = ViewMode.ALL
-        val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6
+        val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8   // [VED-1]
         when {
             needVideo && showingMusic -> showMovies()
             tool == 7 && !showingMusic -> showMusic()
@@ -5326,7 +5328,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Se tocó un archivo con una herramienta elegida en el Taller. */
     private fun workPicked(item: MediaItem) {
         val tool = workTool ?: return
-        if (item.isMusic && (tool == 2 || tool == 4 || tool == 5 || tool == 6)) {
+        if (item.isMusic && (tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8)) {
             toast("Esta herramienta es para videos")
             return
         }
@@ -5354,6 +5356,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             2 -> VideoSplit.show(this, uri, item.name)
             4 -> VideoReduce.show(this, uri, item.name)
             5 -> VideoMute.show(this, uri, item.name)
+            8 -> VideoEdit.show(this, uri, item.name)   // [VED-1]
             6 -> bulkMp3(listOf(item))
             7 -> {
                 toast("En «Guardar en:» elige Tonos de llamada, Notificaciones o Alarmas")
@@ -5825,7 +5828,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [TALLER-2] «Usar con otra herramienta»: el mismo archivo (la 1.ª parte, si hay varias) sin volver a buscarlo. */
     private fun workReuse(p: Workshop.Project) {
         val item = p.parts[0]
-        val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6)
+        val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8)   // [VED-1]
         AlertDialog.Builder(this)
             .setTitle(p.base)
             .setItems(Array<CharSequence>(tools.size) { workToolLabel(tools[it]) }) { _, which ->
@@ -6087,13 +6090,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } else {   // [CORTAR-1b] un video: audio a MP3 o el tramo de video en .mp4
             AlertDialog.Builder(this)
                 .setTitle("✂️ Cortar")
-                .setItems(arrayOf<CharSequence>("🎵 Solo el audio → MP3", "🎬 El video → MP4 (sin recodificar)", "📦 Dividir por tamaño (partes de X MB)", "📉 Reducir peso (recodifica a X MB)", "🔇 Quitar el audio (copia sin sonido)")) { _, which ->
+                .setItems(arrayOf<CharSequence>("🎵 Solo el audio → MP3", "🎬 El video → MP4 (sin recodificar)", "📦 Dividir por tamaño (partes de X MB)", "📉 Reducir peso (recodifica a X MB)", "🔇 Quitar el audio (copia sin sonido)", "🎬 Editar: recortar · girar · velocidad")) { _, which ->
                     if (which == 2) {   // [DIVIDIR-1]
                         VideoSplit.show(this, uri, item.name)
                     } else if (which == 3) {   // [REDUCIR-1]
                         VideoReduce.show(this, uri, item.name)
                     } else if (which == 4) {   // [QUITAR-AUDIO-1]
                         VideoMute.show(this, uri, item.name)
+                    } else if (which == 5) {   // [VED-1]
+                        VideoEdit.show(this, uri, item.name)
                     } else {
                         CutAudio.pauseHook = { pauseAll() }   // [CORTAR-2]
                         CutAudio.show(this, uri, item.name, durMs, which == 1, pos)

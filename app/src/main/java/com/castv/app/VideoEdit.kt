@@ -1,0 +1,449 @@
+package com.castv.app
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.SpeedChangeEffect
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import java.io.File
+import java.io.FileInputStream
+import kotlin.concurrent.thread
+
+/**
+ * [VED-1] Editor de video: recortar un tramo (inicio y fin), girar y voltear, y cambiar la velocidad (0.5× a 2×).
+ * Recodifica (H.264 + AAC) con Media3 Transformer, igual que REDUCIR-1: trabaja en un archivo temporal de la caché y al
+ * terminar lo copia a Descargas como «… (editado).mp4» (el Taller lo reconoce por el nombre). El original no se toca.
+ * La vista previa es un fotograma del inicio del tramo con el giro y el volteo aplicados (no reproduce el video).
+ * Mismo candado (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. No guarda ni escribe en el /log el nombre del archivo (R9).
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+object VideoEdit {
+    private const val MIN_SPAN_MS = 500L
+    private val SPEEDS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+    @Volatile private var cancelFlag = false
+
+    private fun fmt(ms: Long): String {
+        val t = ms / 100L                       // décimas
+        val m = t / 600L
+        val s = (t % 600L) / 10L
+        val d = t % 10L
+        return m.toString() + ":" + (if (s < 10) "0" else "") + s + "." + d
+    }
+
+    private fun speedLabel(v: Float): String = (if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()) + "×"
+
+    /** Fotograma cercano a [us], ya con el giro del archivo aplicado; null si no se puede leer. */
+    private fun frameAt(ctx: Context, uri: Uri, us: Long, m: VideoReduce.Meta): Bitmap? {
+        val mr = MediaMetadataRetriever()
+        return try {
+            mr.setDataSource(ctx, uri)
+            val k = 480.0 / maxOf(m.w, m.h).toDouble()
+            val dw = maxOf(2, (m.w * k).toInt())
+            val dh = maxOf(2, (m.h * k).toInt())
+            if (Build.VERSION.SDK_INT >= 27) mr.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, dw, dh)
+            else mr.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } catch (e: Throwable) {
+            null
+        } finally {
+            try { mr.release() } catch (e: Exception) { }
+        }
+    }
+
+    // ------------------------------------------------------------ Pantalla
+
+    fun show(act: Activity, uri: Uri, name: String) {
+        if (act.isFinishing || act.isDestroyed) return
+        if (Mp3Converter.running.get() || LinkDownload.running.get()) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val m = VideoReduce.meta(act.applicationContext, uri)
+        if (m == null) {
+            Toast.makeText(act.applicationContext, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val app = act.applicationContext
+        val dens = act.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+
+        // Estado de la edición
+        val n = (m.durMs / 100L).toInt().coerceAtLeast(1)    // posiciones en décimas de segundo
+        var rot = 0            // giro en el sentido del reloj: 0, 90, 180, 270
+        var flipH = false
+        var flipV = false
+        var speed = 1f
+
+        val box = LinearLayout(act)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+
+        // Vista previa cuadrada: el fotograma cabe entero aunque se gire
+        val side = dp(220)
+        val holder = FrameLayout(act)
+        val img = ImageView(act)
+        img.scaleType = ImageView.ScaleType.FIT_CENTER
+        holder.addView(img, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
+        box.addView(holder, LinearLayout.LayoutParams(match, side + dp(8)))
+
+        val startLb = TextView(act)
+        startLb.textSize = 14f
+        val startBar = SeekBar(act)
+        startBar.max = n
+        startBar.progress = 0
+        val endLb = TextView(act)
+        endLb.textSize = 14f
+        val endBar = SeekBar(act)
+        endBar.max = n
+        endBar.progress = n
+        box.addView(startLb, LinearLayout.LayoutParams(match, wrap))
+        box.addView(startBar, LinearLayout.LayoutParams(match, wrap))
+        box.addView(endLb, LinearLayout.LayoutParams(match, wrap))
+        box.addView(endBar, LinearLayout.LayoutParams(match, wrap))
+
+        // Giro y volteo
+        val rotRow = LinearLayout(act)
+        rotRow.orientation = LinearLayout.HORIZONTAL
+        val bRot = Button(act)
+        bRot.text = "↻ Girar"
+        val bFh = Button(act)
+        bFh.text = "↔ Voltear"
+        val bFv = Button(act)
+        bFv.text = "↕ Voltear"
+        val bReset = Button(act)
+        bReset.text = "Quitar"
+        for (b in arrayOf(bRot, bFh, bFv, bReset)) {
+            b.textSize = 12f
+            b.isAllCaps = false
+            b.setPadding(dp(4), 0, dp(4), 0)
+            rotRow.addView(b, LinearLayout.LayoutParams(0, wrap, 1f))
+        }
+        box.addView(rotRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+
+        // Velocidad
+        val spLb = TextView(act)
+        spLb.text = "Velocidad"
+        spLb.textSize = 14f
+        box.addView(spLb, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+        val spRow = LinearLayout(act)
+        spRow.orientation = LinearLayout.HORIZONTAL
+        val spBtns = ArrayList<Button>()
+        for (v in SPEEDS) {
+            val b = Button(act)
+            b.text = speedLabel(v)
+            b.textSize = 12f
+            b.isAllCaps = false
+            b.setPadding(dp(2), 0, dp(2), 0)
+            spBtns.add(b)
+            spRow.addView(b, LinearLayout.LayoutParams(0, wrap, 1f))
+        }
+        box.addView(spRow, LinearLayout.LayoutParams(match, wrap))
+
+        val res = TextView(act)
+        res.textSize = 14f
+        box.addView(res, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+
+        fun startMs(): Long = startBar.progress * 100L
+        fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
+        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f
+
+        fun refresh() {
+            startLb.text = "Inicio: " + fmt(startMs())
+            endLb.text = "Fin: " + fmt(endMs()) + "   (dura " + fmt(endMs() - startMs()) + ")"
+            img.rotation = rot.toFloat()
+            img.scaleX = if (flipH) -1f else 1f
+            img.scaleY = if (flipV) -1f else 1f
+            for (i in spBtns.indices) spBtns[i].alpha = if (SPEEDS[i] == speed) 1f else 0.5f
+            val out = ((endMs() - startMs()) / speed).toLong()
+            val parts = ArrayList<String>()
+            if (startMs() > 0L || endMs() < m.durMs - 100L) parts.add("recortado")
+            if (rot != 0) parts.add("girado $rot°")
+            if (flipH) parts.add("volteado ↔")
+            if (flipV) parts.add("volteado ↕")
+            if (speed != 1f) parts.add("a " + speedLabel(speed))
+            res.text = if (!changed()) "Elige el tramo, el giro o la velocidad. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
+            else "Quedará de " + fmt(out) + " · " + parts.joinToString(", ") + ". Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad."
+        }
+
+        // Fotograma de vista previa (con un pequeño retraso para no pedirlo en cada movimiento)
+        val main = Handler(Looper.getMainLooper())
+        var gen = 0
+        var preview: Runnable? = null
+        fun loadFrame() {
+            preview?.let { main.removeCallbacks(it) }
+            val at = startMs() * 1000L
+            val r = Runnable {
+                val my = ++gen
+                thread {
+                    val bmp = frameAt(app, uri, at, m)
+                    main.post { if (my == gen && bmp != null && !act.isFinishing && !act.isDestroyed) img.setImageBitmap(bmp) }
+                }
+            }
+            preview = r
+            main.postDelayed(r, 250)
+        }
+
+        startBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val maxStart = ((endMs() - MIN_SPAN_MS) / 100L).toInt().coerceAtLeast(0)
+                if (p > maxStart) startBar.progress = maxStart
+                refresh()
+                loadFrame()
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) { }
+            override fun onStopTrackingTouch(s: SeekBar?) { }
+        })
+        endBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val minEnd = ((startMs() + MIN_SPAN_MS + 99L) / 100L).toInt().coerceAtMost(n)
+                if (p < minEnd) endBar.progress = minEnd
+                refresh()
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) { }
+            override fun onStopTrackingTouch(s: SeekBar?) { }
+        })
+        bRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
+        bFh.setOnClickListener { flipH = !flipH; refresh() }
+        bFv.setOnClickListener { flipV = !flipV; refresh() }
+        bReset.setOnClickListener { rot = 0; flipH = false; flipV = false; speed = 1f; refresh() }
+        for (i in spBtns.indices) spBtns[i].setOnClickListener { speed = SPEEDS[i]; refresh() }
+
+        refresh()
+        loadFrame()
+
+        val scroll = ScrollView(act)
+        scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
+        val dlg = AlertDialog.Builder(act)
+            .setTitle("🎬 Editar video")
+            .setView(scroll)
+            .setPositiveButton("Guardar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.setOnDismissListener { gen++; preview?.let { main.removeCallbacks(it) } }
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (!changed()) {
+                Toast.makeText(app, "No cambiaste nada: elige un tramo, un giro o una velocidad", Toast.LENGTH_SHORT).show()
+            } else {
+                val s = startMs()
+                val e = endMs()
+                val r = rot
+                val fh = flipH
+                val fv = flipV
+                val sp = speed
+                dlg.dismiss()
+                start(act, uri, name, m, s, e, r, fh, fv, sp)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Trabajo
+
+    private fun finish(app: Context, act: Activity, dlg: AlertDialog?, ok: Boolean, cancelled: Boolean, message: String, savedAs: String, uri: Uri?) {
+        Mp3Converter.running.set(false)
+        if (dlg != null) { try { dlg.dismiss() } catch (e: Exception) { } }
+        val front = !act.isFinishing && !act.isDestroyed &&
+            ((act as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
+                ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
+        if (cancelled) {
+            if (dlg == null) LinkJobNotifier.clear(app)
+            Toast.makeText(app, "Edición cancelada", Toast.LENGTH_LONG).show()
+        } else if (ok) {
+            if (dlg != null || front) {
+                if (dlg == null) LinkJobNotifier.clear(app)
+                SavedFile.offer(act, "🎬", savedAs, uri)
+            } else {
+                LinkJobNotifier.done(app, "🎬 Guardado en Descargas", savedAs, uri)
+            }
+        } else {
+            if (dlg == null) LinkJobNotifier.done(app, "🎬 No se pudo editar", message, null)
+            Toast.makeText(app, "No se pudo editar: $message", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Copia el temporal a Descargas (en un hilo) y avisa en el principal. */
+    private fun saveTemp(app: Context, act: Activity, dlg: AlertDialog?, tmp: File, name: String) {
+        thread {
+            var sink: Mp3Converter.Sink? = null
+            var ok = false
+            var savedAs = ""
+            var uri: Uri? = null
+            var msg = "No se pudo guardar en Descargas"
+            try {
+                val s = Mp3Converter.openSink(app, Mp3Converter.cleanTitle(name) + " (editado).mp4", "video/mp4")
+                sink = s
+                FileInputStream(tmp).use { input ->
+                    val b = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = input.read(b)
+                        if (n < 0) break
+                        s.stream.write(b, 0, n)
+                    }
+                }
+                s.stream.flush()
+                savedAs = s.commit()
+                uri = s.savedUri()
+                ok = true
+            } catch (e: Throwable) {
+                msg = "No se pudo guardar en Descargas (¿falta espacio?)"
+                try { sink?.abort() } catch (x: Exception) { }
+            } finally {
+                try { tmp.delete() } catch (e: Exception) { }
+            }
+            Handler(Looper.getMainLooper()).post { finish(app, act, dlg, ok, false, msg, savedAs, uri) }
+        }
+    }
+
+    private fun start(act: Activity, uri: Uri, name: String, m: VideoReduce.Meta, startMs: Long, endMs: Long,
+                      rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float) {
+        if (!Mp3Converter.running.compareAndSet(false, true)) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val app = act.applicationContext
+        val title = "🎬 Editar video"
+        cancelFlag = false
+        LinkJobNotifier.cancel = false
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+            .setTitle(title)
+            .setMessage("Preparando… No cierres esta pantalla.")
+            .setCancelable(false)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        if (dlg != null) {
+            dlg.show()
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                cancelFlag = true
+                dlg.setMessage("Cancelando…")
+            }
+        } else {
+            LinkJobNotifier.progress(app, title, "Preparando…", -1)
+            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+        }
+        val tmp = File(app.cacheDir, "castv_editar.mp4")
+        try { tmp.delete() } catch (e: Exception) { }
+        val main = Handler(Looper.getMainLooper())
+        try {
+            // Efectos de video, en este orden: volteo, giro y velocidad
+            val videoEffects = ArrayList<Effect>()
+            if (flipH || flipV) {
+                videoEffects.add(ScaleAndRotateTransformation.Builder()
+                    .setScale(if (flipH) -1f else 1f, if (flipV) -1f else 1f)
+                    .build())
+            }
+            if (rotCw != 0) {   // Media3 gira en sentido contrario al reloj
+                videoEffects.add(ScaleAndRotateTransformation.Builder()
+                    .setRotationDegrees(((360 - rotCw) % 360).toFloat())
+                    .build())
+            }
+            val audioEffects = ArrayList<AudioProcessor>()
+            if (speed != 1f) {
+                videoEffects.add(SpeedChangeEffect.create(speed))
+                val sonic = SonicAudioProcessor()
+                sonic.setSpeed(speed)
+                sonic.setPitch(1f)
+                audioEffects.add(sonic)
+            }
+            val clip = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(endMs)
+                .build()
+            val item = MediaItem.Builder().setUri(uri).setClippingConfiguration(clip).build()
+            val edited = EditedMediaItem.Builder(item)
+                .setEffects(Effects(audioEffects, videoEffects))
+                .build()
+            // Calidad parecida a la original (entre 1 y 12 Mbps)
+            val srcBps = m.sizeBytes * 8L * 1000L / maxOf(1L, m.durMs)
+            val vBps = (srcBps * 9L / 10L).coerceIn(1_000_000L, 12_000_000L)
+            val encoder = DefaultEncoderFactory.Builder(app)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(vBps.toInt()).build())
+                .setEnableFallback(true)
+                .build()
+            var finished = false
+            lateinit var transformer: Transformer
+            val poll = object : Runnable {
+                override fun run() {
+                    if (finished) return
+                    if (cancelFlag || LinkJobNotifier.cancel) {
+                        finished = true
+                        try { transformer.cancel() } catch (e: Exception) { }
+                        try { tmp.delete() } catch (e: Exception) { }
+                        finish(app, act, dlg, false, true, "Cancelado", "", null)
+                        return
+                    }
+                    val holder = ProgressHolder()
+                    val st = try { transformer.getProgress(holder) } catch (e: Exception) { Transformer.PROGRESS_STATE_NOT_STARTED }
+                    if (st == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        val text = "Editando… ${holder.progress} %"
+                        if (dlg == null) LinkJobNotifier.progress(app, title, text, holder.progress)
+                        else if (!act.isFinishing && !act.isDestroyed) dlg.setMessage(text)
+                    }
+                    main.postDelayed(this, 500)
+                }
+            }
+            transformer = Transformer.Builder(app)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(encoder)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (finished) return
+                        finished = true
+                        main.removeCallbacks(poll)
+                        if (dlg == null) LinkJobNotifier.progress(app, title, "Guardando en Descargas…", -1)
+                        else if (!act.isFinishing && !act.isDestroyed) dlg.setMessage("Guardando en Descargas…")
+                        saveTemp(app, act, dlg, tmp, name)
+                    }
+
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        if (finished) return
+                        finished = true
+                        main.removeCallbacks(poll)
+                        try { tmp.delete() } catch (e: Exception) { }
+                        finish(app, act, dlg, false, false, "formato no compatible o error del codificador (${exportException.errorCodeName})", "", null)
+                    }
+                })
+                .build()
+            transformer.start(edited, tmp.absolutePath)
+            main.postDelayed(poll, 500)
+        } catch (e: Throwable) {
+            try { tmp.delete() } catch (x: Exception) { }
+            finish(app, act, dlg, false, false, "Error: " + e.javaClass.simpleName, "", null)
+        }
+    }
+}
