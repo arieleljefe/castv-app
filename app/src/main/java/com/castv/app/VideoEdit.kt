@@ -373,7 +373,7 @@ object VideoEdit {
             }
             val audioEffects = ArrayList<AudioProcessor>()
             if (speed != 1f) {
-                videoEffects.add(SpeedChangeEffect.create(speed))
+                videoEffects.add(SpeedChangeEffect(speed))
                 val sonic = SonicAudioProcessor()
                 sonic.setSpeed(speed)
                 sonic.setPitch(1f)
