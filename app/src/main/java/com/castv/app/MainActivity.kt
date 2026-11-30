@@ -4721,6 +4721,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqSettings = 4718    // [UI-1b] pantalla Ajustes
     private val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
     private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
+    private val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
 
     /** [VOZ-BIBLIOTECA-1] Abre el dictado de Android (igual que VOZ-1 en Canales, sin permisos propios) y pone lo dicho en el buscador. */
     @Suppress("DEPRECATION")
@@ -5298,8 +5299,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "🎵 Convertir un video a MP3",
                 "🔔 Tono / notificación / alarma",   // [VENT-1]
                 "🔄 Convertidor: MP3 · M4A · WAV · MP4",   // [CONV-1][CONV-2]
+                "🖼 Editor de imágenes",   // [IMG-1]
                 "🌐 Enlace → MP3 / descargar")) { _, which ->
-                if (which == 8) askLinkToMp3() else if (which == 7) workConvertPick() else workStart(which + 1)
+                if (which == 9) askLinkToMp3() else if (which == 8) workImagePick() else if (which == 7) workConvertPick() else workStart(which + 1)
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -5489,6 +5491,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
+        }
+    }
+
+    /** [IMG-1] Abre el selector de archivos de Android para elegir la foto; el resultado llega a onActivityResult. */
+    @Suppress("DEPRECATION")
+    private fun workImagePick() {
+        if (ImageEdit.running) { toast("Ya se está guardando una imagen"); return }
+        try {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*")
+            startActivityForResult(i, reqImage)
+        } catch (e: Exception) {
+            toast("No se pudo abrir el selector de archivos")
         }
     }
 
@@ -6496,6 +6512,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     etSearch.setText(said)
                     etSearch.setSelection(etSearch.text.length)
                 }
+            }
+            reqImage -> {   // [IMG-1]
+                val u = data?.data
+                if (resultCode == RESULT_OK && u != null) ImageEdit.open(this, u)
             }
             reqDelete -> {
                 if (resultCode == RESULT_OK) deletedItems.addAll(pendingDelete)

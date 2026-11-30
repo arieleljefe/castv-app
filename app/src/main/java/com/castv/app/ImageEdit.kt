@@ -1,0 +1,553 @@
+package com.castv.app
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import kotlin.concurrent.thread
+
+/**
+ * [IMG-1] Editor de imágenes del Taller: recortar (libre o por proporción), girar y voltear, brillo, contraste,
+ * saturación y texto arrastrable. La foto se elige con el selector de archivos de Android (sin permisos nuevos),
+ * se trabaja en memoria (lado mayor de 2560 px como máximo) y el resultado se guarda como «nombre (editado)»
+ * en Descargas. El original nunca se toca. Sin enlaces ni nombres en el /log (R9).
+ */
+object ImageEdit {
+    private const val MAX_SIDE = 2560
+
+    @Volatile var running = false
+
+    /** Estado de la edición; todo en fracciones o valores simples para que la vista previa y el guardado usen lo mismo. */
+    private class State {
+        var cl = 0f
+        var cr = 0f
+        var ct = 0f
+        var cb = 0f
+        var bright = 100
+        var contrast = 100
+        var sat = 100
+        var text = ""
+        var textColor = Color.WHITE
+        var textSize = 8
+        var tx = 0.5f
+        var ty = 0.85f
+        var dirty = false
+    }
+
+    private fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
+
+    private fun colorMatrix(b: Int, c: Int, s: Int): ColorMatrix {
+        val m = ColorMatrix()
+        m.setSaturation(s / 100f)
+        val k = c / 100f
+        val t = (1f - k) * 128f + (b - 100) * 1.5f
+        val cb = ColorMatrix(floatArrayOf(
+            k, 0f, 0f, 0f, t,
+            0f, k, 0f, 0f, t,
+            0f, 0f, k, 0f, t,
+            0f, 0f, 0f, 1f, 0f
+        ))
+        m.postConcat(cb)
+        return m
+    }
+
+    private fun cropW(src: Bitmap, st: State): Int = (src.width * (1f - st.cl - st.cr)).toInt().coerceAtLeast(1)
+    private fun cropH(src: Bitmap, st: State): Int = (src.height * (1f - st.ct - st.cb)).toInt().coerceAtLeast(1)
+
+    /** Dibuja el resultado (recorte, color y texto) dentro de `dst`. Lo usan la vista previa y el guardado. */
+    private fun paintTo(c: Canvas, src: Bitmap, st: State, dst: RectF) {
+        val l = (src.width * st.cl).toInt().coerceIn(0, src.width - 1)
+        val t = (src.height * st.ct).toInt().coerceIn(0, src.height - 1)
+        val r = (l + cropW(src, st)).coerceAtMost(src.width)
+        val b = (t + cropH(src, st)).coerceAtMost(src.height)
+        val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        p.colorFilter = ColorMatrixColorFilter(colorMatrix(st.bright, st.contrast, st.sat))
+        c.drawBitmap(src, Rect(l, t, r, b), dst, p)
+        val txt = st.text.trim()
+        if (txt.isEmpty()) return
+        val size = minOf(dst.width(), dst.height()) * st.textSize / 100f
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.textSize = size
+        fill.textAlign = Paint.Align.CENTER
+        fill.typeface = Typeface.DEFAULT_BOLD
+        fill.color = st.textColor
+        val edge = Paint(fill)
+        edge.style = Paint.Style.STROKE
+        edge.strokeWidth = size * 0.12f
+        val lum = Color.red(st.textColor) * 0.3f + Color.green(st.textColor) * 0.59f + Color.blue(st.textColor) * 0.11f
+        edge.color = if (lum > 140f) Color.BLACK else Color.WHITE
+        val fm = fill.fontMetrics
+        val x = dst.left + dst.width() * st.tx
+        val y = dst.top + dst.height() * st.ty - (fm.ascent + fm.descent) / 2f
+        c.drawText(txt, x, y, edge)
+        c.drawText(txt, x, y, fill)
+    }
+
+    /** Vista previa: muestra el resultado ya recortado y con color; si hay texto, se arrastra con el dedo. */
+    private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onChange: () -> Unit) : View(ctx) {
+        private var dst = RectF()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = cropW(bmp, st).toFloat()
+            val h = cropH(bmp, st).toFloat()
+            val sc = minOf(width / w, height / h)
+            val dw = w * sc
+            val dh = h * sc
+            dst = RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
+            paintTo(canvas, bmp, st, dst)
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (st.text.isBlank() || dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                st.tx = ((e.x - dst.left) / dst.width()).coerceIn(0f, 1f)
+                st.ty = ((e.y - dst.top) / dst.height()).coerceIn(0f, 1f)
+                st.dirty = true
+                invalidate()
+                onChange()
+                return true
+            }
+            return true
+        }
+    }
+
+    /** Nombre visible del archivo elegido. */
+    private fun displayName(ctx: Context, uri: Uri): String {
+        try {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val n = c.getString(0)
+                    if (!n.isNullOrBlank()) return n
+                }
+            }
+        } catch (e: Exception) { }
+        return "imagen"
+    }
+
+    /** Lee la foto reducida (lado mayor de 2560 px) y la deja derecha según su orientación EXIF. */
+    private fun load(ctx: Context, uri: Uri): Bitmap? {
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var s = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / s > MAX_SIDE) s *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = s }
+            var bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+            var orient = android.media.ExifInterface.ORIENTATION_NORMAL
+            if (Build.VERSION.SDK_INT >= 24) {
+                try {
+                    ctx.contentResolver.openInputStream(uri)?.use {
+                        orient = android.media.ExifInterface(it).getAttributeInt(
+                            android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+                    }
+                } catch (e: Exception) { }
+            }
+            val m = Matrix()
+            when (orient) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+                android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+                android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+                android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+                android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            }
+            if (!m.isIdentity) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            return bmp
+        } catch (e: Exception) {
+            DebugLog.err("ImageEdit.load", e)
+            return null
+        } catch (e: OutOfMemoryError) {
+            return null
+        }
+    }
+
+    /** Punto de entrada: carga la foto en segundo plano y abre el editor. */
+    fun open(act: Activity, uri: Uri) {
+        if (running) { Toast.makeText(act.applicationContext, "Ya se está guardando una imagen", Toast.LENGTH_SHORT).show(); return }
+        Toast.makeText(act.applicationContext, "Abriendo imagen…", Toast.LENGTH_SHORT).show()
+        thread {
+            val bmp = load(act.applicationContext, uri)
+            val name = displayName(act.applicationContext, uri)
+            act.runOnUiThread {
+                if (act.isFinishing || act.isDestroyed) return@runOnUiThread
+                if (bmp == null) {
+                    Toast.makeText(act.applicationContext, "No se pudo abrir esa imagen", Toast.LENGTH_LONG).show()
+                } else show(act, bmp, name)
+            }
+        }
+    }
+
+    private fun show(act: Activity, first: Bitmap, name: String) {
+        val st = State()
+        var src = first
+        val accent = Themes.accentNow(act)
+        lateinit var view: EditView
+        lateinit var dlg: Dialog
+        val panel = FrameLayout(act)
+
+        fun close() {
+            if (!st.dirty) { dlg.dismiss(); return }
+            AlertDialog.Builder(act)
+                .setTitle("¿Descartar los cambios?")
+                .setPositiveButton("Descartar") { _, _ -> dlg.dismiss() }
+                .setNegativeButton("Seguir editando", null)
+                .show()
+        }
+
+        dlg = object : Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onBackPressed() { close() }
+        }
+
+        fun label(t: String) = TextView(act).apply {
+            text = t
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(act, 6), 0, 0)
+        }
+
+        fun chip(t: String, onClick: () -> Unit) = Button(act).apply {
+            text = t
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0xFF2A2A2A.toInt())
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(act, 12), 0, dp(act, 12), 0)
+            setOnClickListener { onClick() }
+        }
+
+        fun row(vararg v: View): LinearLayout = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            for (x in v) {
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(act, 40))
+                lp.setMargins(0, 0, dp(act, 6), 0)
+                addView(x, lp)
+            }
+        }
+
+        fun scroll(vararg v: View): View = android.widget.ScrollView(act).apply {
+            val col = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(act, 12), dp(act, 4), dp(act, 12), dp(act, 8))
+                for (x in v) addView(x)
+            }
+            addView(col)
+        }
+
+        fun bar(max: Int, start: Int, onUser: (Int) -> Unit): SeekBar = SeekBar(act).apply {
+            this.max = max
+            progress = start
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    onUser(p)
+                    st.dirty = true
+                    view.invalidate()
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+
+        view = EditView(act, st, src) { }
+
+        // ---- Recortar
+        val bl = bar(80, 0) { st.cl = it / 100f; if (st.cl + st.cr > 0.9f) st.cl = 0.9f - st.cr }
+        val br = bar(80, 0) { st.cr = it / 100f; if (st.cl + st.cr > 0.9f) st.cr = 0.9f - st.cl }
+        val bt = bar(80, 0) { st.ct = it / 100f; if (st.ct + st.cb > 0.9f) st.ct = 0.9f - st.cb }
+        val bb = bar(80, 0) { st.cb = it / 100f; if (st.ct + st.cb > 0.9f) st.cb = 0.9f - st.ct }
+        fun syncCrop() {
+            bl.progress = (st.cl * 100f).toInt()
+            br.progress = (st.cr * 100f).toInt()
+            bt.progress = (st.ct * 100f).toInt()
+            bb.progress = (st.cb * 100f).toInt()
+        }
+        fun ratio(w: Int, h: Int) {
+            st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
+            val target = w.toFloat() / h.toFloat()
+            val cur = src.width.toFloat() / src.height.toFloat()
+            if (cur > target) {
+                val keep = target / cur
+                st.cl = (1f - keep) / 2f
+                st.cr = st.cl
+            } else {
+                val keep = cur / target
+                st.ct = (1f - keep) / 2f
+                st.cb = st.ct
+            }
+            st.dirty = true
+            syncCrop()
+            view.invalidate()
+        }
+        val cropPanel = scroll(
+            row(
+                chip("Libre") { st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncCrop(); view.invalidate() },
+                chip("1:1") { ratio(1, 1) },
+                chip("4:3") { ratio(4, 3) },
+                chip("16:9") { ratio(16, 9) },
+                chip("3:4") { ratio(3, 4) },
+                chip("9:16") { ratio(9, 16) }
+            ),
+            label("Quitar por la izquierda"), bl,
+            label("Quitar por la derecha"), br,
+            label("Quitar por arriba"), bt,
+            label("Quitar por abajo"), bb
+        )
+
+        // ---- Girar y voltear
+        fun transform(m: Matrix) {
+            try {
+                src = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+                view.bmp = src
+                st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
+                syncCrop()
+                st.dirty = true
+                view.invalidate()
+            } catch (e: Exception) {
+                DebugLog.err("ImageEdit.transform", e)
+                Toast.makeText(act.applicationContext, "No se pudo girar esta foto", Toast.LENGTH_LONG).show()
+            } catch (e: OutOfMemoryError) {
+                Toast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
+            }
+        }
+        val turnPanel = scroll(
+            row(
+                chip("⟲ 90°") { transform(Matrix().apply { postRotate(-90f) }) },
+                chip("⟳ 90°") { transform(Matrix().apply { postRotate(90f) }) },
+                chip("↔ Voltear") { transform(Matrix().apply { postScale(-1f, 1f) }) },
+                chip("↕ Voltear") { transform(Matrix().apply { postScale(1f, -1f) }) }
+            ),
+            label("Al girar o voltear, el recorte se reinicia.")
+        )
+
+        // ---- Color
+        val bBright = bar(200, 100) { st.bright = it }
+        val bContrast = bar(200, 100) { st.contrast = it }
+        val bSat = bar(200, 100) { st.sat = it }
+        val colorPanel = scroll(
+            label("Brillo"), bBright,
+            label("Contraste"), bContrast,
+            label("Saturación (0 = blanco y negro)"), bSat,
+            row(chip("Restablecer color") {
+                st.bright = 100; st.contrast = 100; st.sat = 100
+                bBright.progress = 100; bContrast.progress = 100; bSat.progress = 100
+                view.invalidate()
+            })
+        )
+
+        // ---- Texto
+        val input = EditText(act).apply {
+            hint = "Escribe el texto"
+            setHintTextColor(0xFF888888.toInt())
+            setTextColor(Color.WHITE)
+            setSingleLine(true)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    st.text = s?.toString() ?: ""
+                    st.dirty = true
+                    view.invalidate()
+                }
+            })
+        }
+        fun swatch(color: Int) = View(act).apply {
+            setBackgroundColor(color)
+            setOnClickListener { st.textColor = color; st.dirty = true; view.invalidate() }
+        }
+        val swatches = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (c in intArrayOf(Color.WHITE, Color.BLACK, 0xFFFFD600.toInt(), 0xFFE53935.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), accent)) {
+                val lp = LinearLayout.LayoutParams(dp(act, 40), dp(act, 40))
+                lp.setMargins(0, dp(act, 6), dp(act, 8), 0)
+                addView(swatch(c), lp)
+            }
+        }
+        val bText = bar(27, st.textSize - 3) { st.textSize = it + 3 }
+        val textPanel = scroll(
+            input,
+            swatches,
+            label("Tamaño del texto"), bText,
+            label("Arrastra el texto sobre la foto para moverlo.")
+        )
+
+        val panels = listOf(cropPanel, turnPanel, colorPanel, textPanel)
+        val tabNames = listOf("✂ Recortar", "⟳ Girar", "🎨 Color", "🔤 Texto")
+        val tabs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabViews = ArrayList<TextView>()
+        fun pick(i: Int) {
+            panel.removeAllViews()
+            panel.addView(panels[i])
+            for ((k, t) in tabViews.withIndex()) {
+                t.setTextColor(if (k == i) accent else Color.WHITE)
+                t.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL)
+            }
+        }
+        for ((i, n) in tabNames.withIndex()) {
+            val t = TextView(act).apply {
+                text = n
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(act, 12), 0, dp(act, 12))
+                setOnClickListener { pick(i) }
+            }
+            tabViews.add(t)
+            tabs.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+
+        // ---- Barra superior y guardado
+        val save = TextView(act).apply {
+            text = "Guardar"
+            textSize = 16f
+            setTextColor(accent)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(act, 16), dp(act, 12), dp(act, 16), dp(act, 12))
+        }
+        val cancel = TextView(act).apply {
+            text = "✕"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setPadding(dp(act, 16), dp(act, 10), dp(act, 16), dp(act, 10))
+            setOnClickListener { close() }
+        }
+        val title = TextView(act).apply {
+            text = "🖼 Editor de imágenes"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        val top = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(cancel)
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(save)
+        }
+        save.setOnClickListener {
+            AlertDialog.Builder(act)
+                .setTitle("Guardar como")
+                .setItems(arrayOf<CharSequence>("JPG (pesa menos)", "PNG (sin pérdida)")) { _, which ->
+                    write(act, src, st, which == 1, name) { ok -> if (ok) dlg.dismiss() }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
+        val root = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF101010.toInt())
+            fitsSystemWindows = true
+            addView(top)
+            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(tabs)
+            addView(panel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(act, 210)))
+        }
+        pick(0)
+        dlg.setContentView(root)
+        dlg.show()
+    }
+
+    /** Guarda el resultado en Descargas (Android 10 o más) como «nombre (editado)». */
+    private fun write(act: Activity, src: Bitmap, st: State, png: Boolean, name: String, done: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(act.applicationContext, "Para guardar la imagen hace falta Android 10 o más", Toast.LENGTH_LONG).show()
+            done(false)
+            return
+        }
+        if (running) { done(false); return }
+        running = true
+        Toast.makeText(act.applicationContext, "Guardando imagen…", Toast.LENGTH_SHORT).show()
+        thread {
+            var uri: Uri? = null
+            var fileName = ""
+            val ok = try {
+                val w = cropW(src, st)
+                val h = cropH(src, st)
+                val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val c = Canvas(out)
+                if (!png) c.drawColor(Color.WHITE)
+                paintTo(c, src, st, RectF(0f, 0f, w.toFloat(), h.toFloat()))
+                val base = name.substringBeforeLast('.').ifBlank { "imagen" } + " (editado)"
+                fileName = base + if (png) ".png" else ".jpg"
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, if (png) "image/png" else "image/jpeg")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val res = act.contentResolver
+                val u = res.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                uri = u
+                if (u == null) {
+                    false
+                } else {
+                    val wrote = res.openOutputStream(u)?.use {
+                        out.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
+                    } ?: false
+                    if (wrote) {
+                        val fin = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                        res.update(u, fin, null, null)
+                    } else {
+                        try { res.delete(u, null, null) } catch (e: Exception) { }
+                    }
+                    wrote
+                }
+            } catch (e: Exception) {
+                DebugLog.err("ImageEdit.write", e)
+                try { uri?.let { act.contentResolver.delete(it, null, null) } } catch (x: Exception) { }
+                false
+            } catch (e: OutOfMemoryError) {
+                try { uri?.let { act.contentResolver.delete(it, null, null) } } catch (x: Exception) { }
+                false
+            }
+            running = false
+            act.runOnUiThread {
+                if (ok) {
+                    SavedFile.offer(act, "🖼", fileName, uri)
+                } else {
+                    Toast.makeText(act.applicationContext, "No se pudo guardar la imagen", Toast.LENGTH_LONG).show()
+                }
+                done(ok)
+            }
+        }
+    }
+}
