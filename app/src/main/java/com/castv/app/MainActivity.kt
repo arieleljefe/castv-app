@@ -375,7 +375,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             maxOf(listFiles.paddingBottom, (88 * resources.displayMetrics.density).toInt()))
         val inflater = LayoutInflater.from(this)
         val footer = inflater.inflate(R.layout.footer_credits, listFiles, false)
-        listFiles.addFooterView(footer, null, false)
+        // [PIE-2] el pie de redes vive solo en Acerca de (ya no ensucia Listas, Taller ni Favoritos)
         footerView = footer
         footerAttached = true
 
@@ -1266,7 +1266,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             tvEmpty.visibility = View.GONE
             tvEmptyAction.visibility = View.GONE   // [VACIO-1]
             if (!footerAttached) {
-                listFiles.addFooterView(footerView, null, false)
+                // [PIE-2] sin pie en las listas
                 footerAttached = true
             }
             return
@@ -1392,7 +1392,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } else {
             tvEmpty.visibility = View.GONE
             if (!footerAttached) {
-                listFiles.addFooterView(footerView, null, false)
+                // [PIE-2] sin pie en las listas
                 footerAttached = true
             }
         }
@@ -5118,7 +5118,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 footerAttached = false
             }
         } else if (!footerAttached) {
-            listFiles.addFooterView(footerView, null, false)
+            // [PIE-2] sin pie en las listas
             footerAttached = true
         }
         setFabShown(false)
