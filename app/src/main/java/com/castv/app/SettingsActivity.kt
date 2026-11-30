@@ -594,6 +594,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun rowIcon(section: String, title: String): Int {
         val t = norm(title)
         val map = listOf(
+            // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
+            "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
+            "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
+            "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
+            "mis fondos" to R.drawable.ic_mas_folder, "filas compactas" to R.drawable.ic_mas_list,
+            "botones grandes" to R.drawable.ic_vp_play, "vibracion" to R.drawable.ic_mas_speed,
             "tema" to R.drawable.ic_vp_palette, "color" to R.drawable.ic_vp_palette, "fondo oscuro" to R.drawable.ic_vp_palette,
             "modelo de voz" to R.drawable.ic_vp_subs, "subtitulos con ia" to R.drawable.ic_vp_subs,
             "eliminar" to R.drawable.ic_delete, "eliminado" to R.drawable.ic_delete, "limpiar" to R.drawable.ic_delete,

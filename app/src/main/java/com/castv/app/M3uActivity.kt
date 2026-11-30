@@ -252,7 +252,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         hiddenBtn = chip("👁") { showHiddenDialog() }   // [OCULTAR-1]
         hiddenBtn.contentDescription = "Canales ocultos"
         val addBtn = chip("＋ Lista M3U") { addListDialog() }   // [LISTA-NOMBRE-1] «lista» sola era ambigua: aquí es una lista de canales
-        val delBtn = chip("🗑 Quitar") { removeCurrent() }
+        val delBtn = chip("🗑 Quitar lista") { removeCurrent() }
         for (b in listOf(hiddenBtn, addBtn, delBtn)) {   // [CANALES-2] favBtn ya está en la cabecera
             b.textSize = 13f
             b.maxLines = 1
@@ -267,7 +267,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         iconLabel(favBtn, R.drawable.ic_star_border, "Favs")   // [ICONOS-2]
         favBtn.setOnLongClickListener { favStartMenu(); true }   // [FAV-INICIO-1]
         iconLabel(addBtn, R.drawable.ic_add, "Lista M3U")
-        iconLabel(delBtn, R.drawable.ic_delete, "Quitar")
+        iconLabel(delBtn, R.drawable.ic_delete, "Quitar lista")   // [ICONOS-2] «Quitar» solo no decía qué quita
         // [M3U-EXPORT-1] solo se ve con ★ Favs activo: exporta los favoritos como .m3u
         exportBtn = chip("📤") { exportFavsDialog() }
         exportBtn.contentDescription = "Exportar favoritos como .m3u"
