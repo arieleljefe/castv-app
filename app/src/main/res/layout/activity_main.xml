@@ -38,7 +38,8 @@
             android:text=""
             android:textColor="?attr/castvAccent"
             android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <!-- [INCOG-2] Aviso visible del modo incógnito (solo aparece con el modo activado) -->
         <TextView
