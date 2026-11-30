@@ -254,14 +254,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIconStyle.sizeNames[CastvIconStyle.size(this)] + " · en los menús de ⋮ y mantener pulsado",
             { pickIconSize() }))
 
-        l.add(Entry("Interfaz", "Barra inferior",   // [INTERFAZ-2]
-            CastvNavStyle.names[CastvNavStyle.saved(this)],
-            { pickNavStyle() }))
-
-        l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
-            if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
-            { toggleWide() }))
-
         l.add(Entry("Interfaz", "Transparencia de paneles",   // [FONDO-PANEL-1]
             Themes.panelNames[BgImage.panel(this)] + (if (BgImage.stamp(this) == 0) " · se nota con imagen o fondo ilustrado" else ""),
             { pickPanel() }))
@@ -269,6 +261,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Interfaz", "Mis fondos",   // [FONDOS-1]
             BgImage.gallery(this).size.let { n -> if (n == 0) "Guarda varias imágenes y elige una" else "$n imágenes" + (if (BgImage.galleryDaily(this)) " · cambia cada día" else "") },
             { showGallery() }))
+
+        l.add(Entry("Interfaz", "Barra inferior",   // [INTERFAZ-2]
+            CastvNavStyle.names[CastvNavStyle.saved(this)],
+            { pickNavStyle() }))
+
+        l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
+            if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
+            { toggleWide() }))
 
         l.add(Entry("Interfaz", "Filas compactas",   // [COMPACTO-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
@@ -485,7 +485,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         var last = ""
+        var lastGroup = ""   // [AJUSTES-GRUPOS-1]
         for (e in list) {
+            if (q.isEmpty() && open == "Interfaz") {
+                val g = interfazGroup(e.title)
+                if (g != null && g != lastGroup) { groupHeader(g, lastGroup.isEmpty()); lastGroup = g }
+            }
             // con la búsqueda se siguen viendo los títulos de sección; dentro de una sección no hacen falta
             if (q.isNotEmpty() && e.section != last) {
                 section(e.section, first = last.isEmpty())
@@ -493,6 +498,26 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             row(e.title, e.subtitle, e.onClick, rowIcon(e.section, e.title))   // [AJUSTES-FILAS-1]
         }
+    }
+
+    /** [AJUSTES-GRUPOS-1] Con qué opción empieza cada grupo de Ajustes › Interfaz (las opciones de cada grupo van seguidas en `entries()`). */
+    private fun interfazGroup(title: String): String? = when (title) {
+        "Tema" -> "Tema"
+        "Tamaño del texto" -> "Texto e iconos"
+        "Transparencia de paneles" -> "Fondo"
+        "Barra inferior" -> "Comportamiento"
+        else -> null
+    }
+
+    private fun groupHeader(name: String, first: Boolean) {
+        val tv = TextView(this)
+        tv.text = name.uppercase()
+        tv.textSize = 12f
+        tv.setTypeface(null, android.graphics.Typeface.BOLD)
+        tv.letterSpacing = 0.08f
+        tv.setTextColor(accent())
+        tv.setPadding(dp(20), dp(if (first) 8 else 20), dp(20), dp(2))
+        content.addView(tv)
     }
 
     /** [AJUSTES-ICONOS-1] Icono de cada sección de la portada (dibujos que la app ya trae). */
