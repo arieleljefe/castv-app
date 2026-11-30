@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v671
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v673
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -326,3 +326,9 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - EDITOR-2 · 30 nov · un tema propio guarda tamaño de texto, color y tamaño de iconos (también en el código `CASTV-TEMA`) · `Themes.kt`, `ThemeEditorActivity.kt`
 - EDITOR-3 · 30 nov · 4 formas de esquina nuevas (Suave, Muy redondeada, Recta, Mixta) · `styles.xml`, `Themes.kt`, `ThemeEditorActivity.kt`
 - TEMAS-9 · 30 nov · `castv_themes` en respaldo y copia diaria; hex exacto en temas propios (`hx`); «Guardar/Actualizar el tema de ahora» y renombrar conservan texto, iconos y hex · `Backup.kt`, `Themes.kt`, `ThemeEditorActivity.kt`
+- AJUSTES-GRUPOS-1 · 30 nov · Ajustes › Interfaz con encabezados Tema, Texto e iconos, Fondo y Comportamiento (sin buscador activo) · `SettingsActivity.kt`
+- SALIDA-ETIQUETA-1 · 30 nov · «Teléfono» o «TV» junto al icono de salida de la cabecera, con su color; tocarlo cambia la salida · `activity_main.xml`, `MainActivity.kt`
+- PLAYER-ARTISTA-1 · 30 nov · artista · álbum bajo la carátula del panel expandido (solo música con datos) · `player_bar.xml`, `MainActivity.kt`
+- MAS-12SP · 30 nov · el estado de las opciones de Más sube de 11 a 12 sp · `MainActivity.kt`
+- CONV-1 · 30 nov · Taller › Convertidor: audios o videos a MP3 (128 a 320 kbps), M4A/AAC y WAV, en cola con avance y cancelar; sale como «(convertido)» en Descargas y el Taller lo reconoce · `AudioConvert.kt`, `Mp3Converter.kt`, `Workshop.kt`, `MainActivity.kt`
+- CONV-2 · 30 nov · Convertidor › MP4 (video) con tamaño Original/1080p/720p/480p/360p y calidad Alta/Media/Baja, solo desde Videos · `AudioConvert.kt`, `MainActivity.kt`
