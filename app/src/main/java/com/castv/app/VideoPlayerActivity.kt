@@ -1103,10 +1103,12 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         setTextColor(Color.WHITE)
         textSize = 15f
         gravity = Gravity.CENTER
-        setPadding(dp(8), dp(8), dp(8), dp(8))   // [SALTO-1] un poco más compactos: ahora caben 7 chips
+        setPadding(dp(8), dp(11), dp(8), dp(11))   // [SALTO-1] compactos de ancho; [BOTONES-2] más altos (~44 dp) para dedo
+        minWidth = dp(40)   // [BOTONES-2]
         background = GradientDrawable().apply {
-            setColor(0x55FFFFFF)
-            cornerRadius = dp(18).toFloat()
+            setColor(0x99000000.toInt())   // [BOTONES-2] fondo oscuro: se lee sobre videos claros (antes blanco translúcido)
+            setStroke(dp(1), 0x44FFFFFF)
+            cornerRadius = dp(20).toFloat()
         }
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(
