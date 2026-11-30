@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v674
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v675
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -332,3 +332,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - MAS-12SP · 30 nov · el estado de las opciones de Más sube de 11 a 12 sp · `MainActivity.kt`
 - CONV-1 · 30 nov · Taller › Convertidor: audios o videos a MP3 (128 a 320 kbps), M4A/AAC y WAV, en cola con avance y cancelar; sale como «(convertido)» en Descargas y el Taller lo reconoce · `AudioConvert.kt`, `Mp3Converter.kt`, `Workshop.kt`, `MainActivity.kt`
 - CONV-2 · 30 nov · Convertidor › MP4 (video) con tamaño Original/1080p/720p/480p/360p y calidad Alta/Media/Baja, solo desde Videos · `AudioConvert.kt`, `MainActivity.kt`
+- IMG-1 · 30 nov · Taller › Nuevo proyecto › «🖼 Editor de imágenes»: recortar, girar/voltear, color y texto; guarda JPG o PNG «(editado)» en Descargas · `ImageEdit.kt`, `MainActivity.kt`
+- CONV-3 · 30 nov · Convertidor: «Mono» y «Volumen parejo» (2 pasadas, tope +18 dB) solo en MP3 y WAV · `AudioConvert.kt`, `Mp3Converter.kt`
