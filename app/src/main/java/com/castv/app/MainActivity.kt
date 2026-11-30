@@ -5297,7 +5297,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "🔇 Quitar el audio de un video",
                 "🎵 Convertir un video a MP3",
                 "🔔 Tono / notificación / alarma",   // [VENT-1]
-                "🔄 Convertidor: MP3 · M4A · WAV",   // [CONV-1]
+                "🔄 Convertidor: MP3 · M4A · WAV · MP4",   // [CONV-1][CONV-2]
                 "🌐 Enlace → MP3 / descargar")) { _, which ->
                 if (which == 8) askLinkToMp3() else if (which == 7) workConvertPick() else workStart(which + 1)
             }
@@ -5564,7 +5564,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast("Ya hay una conversión o descarga en curso")
                 return@setOnClickListener
             }
-            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, onStart = { dlg.dismiss() })
+            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, hasVideo = !showingMusic, onStart = { dlg.dismiss() })   // [CONV-2]
         }
     }
 

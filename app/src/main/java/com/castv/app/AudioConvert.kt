@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -18,15 +19,21 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
@@ -47,11 +54,13 @@ object AudioConvert {
     const val FMT_MP3 = 0
     const val FMT_M4A = 1
     const val FMT_WAV = 2
+    const val FMT_MP4 = 3   // [CONV-2] video → MP4 (H.264 + AAC), tamaño y calidad a elegir
     const val MAX_FILES = 30
     const val SUFFIX = " (convertido)"
     private const val TITLE = "🔄 Convertir"
 
     private val kbpsList = intArrayOf(128, 192, 256, 320)
+    private val resList = intArrayOf(0, 1080, 720, 480, 360)   // [CONV-2] 0 = tamaño original
     val running = AtomicBoolean(false)
     @Volatile private var cancelFlag = false
     private val main = Handler(Looper.getMainLooper())
@@ -62,6 +71,8 @@ object AudioConvert {
         val items: List<Pair<Uri, String>>,
         val fmt: Int,
         val kbps: Int,
+        val resH: Int,
+        val qual: Int,
         val dlg: AlertDialog?
     ) {
         var idx = 0
@@ -79,7 +90,7 @@ object AudioConvert {
     // ------------------------------------------------------------ Pantalla
 
     /** Recuadro para elegir el formato; al aceptar, convierte [items] (enlace y nombre) en cola. [onStart] se llama justo antes de empezar. */
-    fun show(act: Activity, items: List<Pair<Uri, String>>, onStart: () -> Unit = {}) {
+    fun show(act: Activity, items: List<Pair<Uri, String>>, hasVideo: Boolean = false, onStart: () -> Unit = {}) {
         if (act.isFinishing || act.isDestroyed || items.isEmpty()) return
         if (busy()) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
@@ -100,7 +111,8 @@ object AudioConvert {
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
 
         val group = RadioGroup(act)
-        val labels = arrayOf("🎵 MP3", "🎧 M4A (AAC)", "🎼 WAV (sin pérdida)")
+        val labels = if (hasVideo) arrayOf("🎵 MP3", "🎧 M4A (AAC)", "🎼 WAV (sin pérdida)", "🎬 MP4 (video)")
+            else arrayOf("🎵 MP3", "🎧 M4A (AAC)", "🎼 WAV (sin pérdida)")
         for ((i, l) in labels.withIndex()) {
             val rb = RadioButton(act)
             rb.id = 100 + i
@@ -125,18 +137,43 @@ object AudioConvert {
         kbpsRow.addView(sp, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
         box.addView(kbpsRow, LinearLayout.LayoutParams(match, wrap))
 
+        // [CONV-2] tamaño y calidad del MP4 (solo se ven con esa opción)
+        val videoBox = LinearLayout(act)
+        videoBox.orientation = LinearLayout.VERTICAL
+        fun spinnerRow(label: String, options: Array<String>, sel: Int): Pair<LinearLayout, Spinner> {
+            val row = LinearLayout(act)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = android.view.Gravity.CENTER_VERTICAL
+            val tv = TextView(act)
+            tv.text = label
+            tv.textSize = 16f
+            val spn = Spinner(act)
+            spn.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, options)
+            spn.setSelection(sel)
+            row.addView(tv, LinearLayout.LayoutParams(wrap, wrap))
+            row.addView(spn, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
+            return Pair(row, spn)
+        }
+        val resPair = spinnerRow("Tamaño", arrayOf("Original", "1080p", "720p", "480p", "360p"), 0)
+        val qualPair = spinnerRow("Calidad", arrayOf("Alta", "Media", "Baja (pesa menos)"), 1)
+        videoBox.addView(resPair.first, LinearLayout.LayoutParams(match, wrap))
+        videoBox.addView(qualPair.first, LinearLayout.LayoutParams(match, wrap))
+        box.addView(videoBox, LinearLayout.LayoutParams(match, wrap))
+
         val note = TextView(act)
         note.textSize = 13f
         note.setPadding(0, dp(8), 0, 0)
         box.addView(note, LinearLayout.LayoutParams(match, wrap))
 
-        fun fmtNow(): Int = (group.checkedRadioButtonId - 100).coerceIn(0, 2)
+        fun fmtNow(): Int = (group.checkedRadioButtonId - 100).coerceIn(0, 3)
         fun refresh() {
             val f = fmtNow()
             kbpsRow.visibility = if (f == FMT_MP3) android.view.View.VISIBLE else android.view.View.GONE
+            videoBox.visibility = if (f == FMT_MP4) android.view.View.VISIBLE else android.view.View.GONE
             note.text = when (f) {
                 FMT_MP3 -> "Se guarda como .mp3. Si el original tiene menos calidad, no mejora."
                 FMT_M4A -> "Se guarda como .m4a (AAC). Si el original ya es AAC, suele copiarse sin recodificar."
+                FMT_MP4 -> "Se guarda como .mp4 (H.264 con sonido AAC). Recodifica el video: tarda más que un audio y nunca sube el tamaño del original."
                 else -> "Se guarda como .wav, sin pérdida. Pesa unos 10 MB por minuto y pide espacio libre mientras se hace."
             }
         }
@@ -155,15 +192,17 @@ object AudioConvert {
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val f = fmtNow()
             val k = kbpsList[sp.selectedItemPosition.coerceIn(0, kbpsList.size - 1)]
+            val rh = resList[resPair.second.selectedItemPosition.coerceIn(0, resList.size - 1)]
+            val ql = qualPair.second.selectedItemPosition.coerceIn(0, 2)
             dlg.dismiss()
             onStart()
-            start(act, items, f, k)
+            start(act, items, f, k, rh, ql)
         }
     }
 
     // ------------------------------------------------------------ Cola
 
-    private fun start(act: Activity, items: List<Pair<Uri, String>>, fmt: Int, kbps: Int) {
+    private fun start(act: Activity, items: List<Pair<Uri, String>>, fmt: Int, kbps: Int, resH: Int, qual: Int) {
         if (busy() || !running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -188,7 +227,7 @@ object AudioConvert {
             LinkJobNotifier.progress(app, TITLE, "Preparando… 1 de $n", -1)
             Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
-        step(Q(act, app, items, fmt, kbps, dlg))
+        step(Q(act, app, items, fmt, kbps, resH, qual, dlg))
     }
 
     /** Avance de la cola: [pct] -1 = sin porcentaje. Se puede llamar desde cualquier hilo. */
@@ -213,6 +252,10 @@ object AudioConvert {
         report(q, 0)
         if (q.fmt == FMT_M4A) {
             toM4a(q, uri, name)
+            return
+        }
+        if (q.fmt == FMT_MP4) {
+            toMp4(q, uri, name)
             return
         }
         thread {
@@ -328,7 +371,7 @@ object AudioConvert {
                         finished = true
                         main.removeCallbacks(poll)
                         report(q, -1)
-                        saveM4a(q, tmp, name)
+                        saveTemp(q, tmp, name, ".m4a", "audio/mp4")
                     }
 
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -350,8 +393,8 @@ object AudioConvert {
         }
     }
 
-    /** Copia el temporal a Descargas como .m4a (en un hilo) y sigue con la cola en el principal. */
-    private fun saveM4a(q: Q, tmp: File, name: String) {
+    /** Copia el temporal a Descargas con la extensión [ext] (en un hilo) y sigue con la cola en el principal. */
+    private fun saveTemp(q: Q, tmp: File, name: String, ext: String, mime: String) {
         thread {
             var sink: Mp3Converter.Sink? = null
             var ok = false
@@ -359,7 +402,7 @@ object AudioConvert {
             var uri: Uri? = null
             val msg = "No se pudo guardar en Descargas (¿falta espacio?)"
             try {
-                val s = Mp3Converter.openSink(q.app, Mp3Converter.cleanTitle(name) + SUFFIX + ".m4a", "audio/mp4")
+                val s = Mp3Converter.openSink(q.app, Mp3Converter.cleanTitle(name) + SUFFIX + ext, mime)
                 sink = s
                 copyInto(tmp, s)
                 savedAs = s.commit()
@@ -387,6 +430,101 @@ object AudioConvert {
             }
         }
         s.stream.flush()
+    }
+
+    // ------------------------------------------------------------ MP4 (Media3 Transformer, recodifica el video)
+
+    /** [CONV-2] Tamaño final y bits por segundo según el tamaño de salida y la calidad elegida (Alta 0,10 · Media 0,07 · Baja 0,04 bits por píxel y cuadro, a 30 cuadros). */
+    private fun toMp4(q: Q, uri: Uri, name: String) {
+        if (!Mp3Converter.running.compareAndSet(false, true)) {
+            after(q, false, false, "Ya hay una conversión en curso", "", null)
+            return
+        }
+        val app = q.app
+        val tmp = File(app.cacheDir, "castv_conv_v.mp4")
+        try { tmp.delete() } catch (e: Exception) { }
+        try {
+            var w = 0
+            var h = 0
+            val mr = MediaMetadataRetriever()
+            try {
+                mr.setDataSource(app, uri)
+                w = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                h = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+            } catch (e: Exception) {
+            } finally {
+                try { mr.release() } catch (e: Exception) { }
+            }
+            if (w <= 0 || h <= 0) {
+                Mp3Converter.running.set(false)
+                after(q, false, false, "no es un video que se pueda leer", "", null)
+                return
+            }
+            val outH = if (q.resH > 0 && q.resH < h) q.resH else h
+            val outW = (w.toLong() * outH / h).toInt()
+            val bpp = if (q.qual == 0) 0.10 else if (q.qual == 1) 0.07 else 0.04
+            val bps = (outW.toLong() * outH * 30L * bpp).toLong().coerceIn(300_000L, 20_000_000L).toInt()
+
+            val videoEffects = ArrayList<Effect>()
+            if (outH < h) videoEffects.add(Presentation.createForHeight(outH))
+            val edited = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+                .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
+                .build()
+            val encoder = DefaultEncoderFactory.Builder(app)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bps).build())
+                .setEnableFallback(true)
+                .build()
+            var finished = false
+            lateinit var transformer: Transformer
+            val poll = object : Runnable {
+                override fun run() {
+                    if (finished) return
+                    if (isCancelled()) {
+                        finished = true
+                        try { transformer.cancel() } catch (e: Exception) { }
+                        try { tmp.delete() } catch (e: Exception) { }
+                        Mp3Converter.running.set(false)
+                        after(q, false, true, "Cancelado", "", null)
+                        return
+                    }
+                    val holder = ProgressHolder()
+                    val st = try { transformer.getProgress(holder) } catch (e: Exception) { Transformer.PROGRESS_STATE_NOT_STARTED }
+                    if (st == Transformer.PROGRESS_STATE_AVAILABLE) report(q, holder.progress)
+                    main.postDelayed(this, 500)
+                }
+            }
+            transformer = Transformer.Builder(app)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(encoder)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (finished) return
+                        finished = true
+                        main.removeCallbacks(poll)
+                        report(q, -1)
+                        saveTemp(q, tmp, name, ".mp4", "video/mp4")
+                    }
+
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        if (finished) return
+                        finished = true
+                        main.removeCallbacks(poll)
+                        try { tmp.delete() } catch (e: Exception) { }
+                        Mp3Converter.running.set(false)
+                        after(q, false, false, "formato no compatible o error del codificador (" + exportException.errorCodeName + ")", "", null)
+                    }
+                })
+                .build()
+            transformer.start(edited, tmp.absolutePath)
+            main.postDelayed(poll, 500)
+        } catch (e: Throwable) {
+            try { tmp.delete() } catch (x: Exception) { }
+            Mp3Converter.running.set(false)
+            after(q, false, false, "Error: " + e.javaClass.simpleName, "", null)
+        }
     }
 
     // ------------------------------------------------------------ WAV (decodifica con MediaCodec y escribe PCM de 16 bits)
