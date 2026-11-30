@@ -5104,7 +5104,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.grid = false
         val q = norm(query).trim()
         val rows = ArrayList<GroupRow>()
-        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, quitar audio, MP3 y tonos"
+        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, quitar audio, convertir, MP3 y tonos"
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
         if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "🧹 Limpiar antiguos",
@@ -5297,8 +5297,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "🔇 Quitar el audio de un video",
                 "🎵 Convertir un video a MP3",
                 "🔔 Tono / notificación / alarma",   // [VENT-1]
+                "🔄 Convertidor: MP3 · M4A · WAV",   // [CONV-1]
                 "🌐 Enlace → MP3 / descargar")) { _, which ->
-                if (which == 7) askLinkToMp3() else workStart(which + 1)
+                if (which == 8) askLinkToMp3() else if (which == 7) workConvertPick() else workStart(which + 1)
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -5488,6 +5489,82 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
+        }
+    }
+
+    /** [CONV-1] Convertidor: marcar uno o varios archivos de la biblioteca actual (Pistas o Videos) y elegir el formato. */
+    private fun workConvertPick() {
+        val all = allItems.sortedByDescending { it.dateAdded }
+        if (all.isEmpty()) { toast("No hay archivos para convertir"); return }
+        val recent = all.take(300)
+        val chosen = ArrayList<MediaItem>()
+        var shown: List<MediaItem> = recent
+        val keys by lazy { all.map { norm(prettyTitle(it) + " " + it.name) } }
+        val builder = AlertDialog.Builder(this)
+        val ctx = builder.context
+        val search = EditText(ctx).apply {
+            hint = "🔎 Buscar · mantén pulsado para ver"
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
+        val none = TextView(ctx).apply {
+            text = "Sin resultados"
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+        }
+        val rows = JoinPickAdapter(chosen)
+        val list = ListView(ctx).apply { adapter = rows }
+        val fill = {
+            rows.items = shown
+            rows.notifyDataSetChanged()
+            none.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        }
+        fill()
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val side = (16 * resources.displayMetrics.density).toInt()
+            setPadding(side, 0, side, 0)
+            addView(search)
+            addView(none)
+            addView(list, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.45f).toInt(), 1f))
+        }
+        val dlg = builder
+            .setTitle(if (showingMusic) "🔄 Convertir audios" else "🔄 Convertir videos")
+            .setView(box)
+            .setPositiveButton("Siguiente", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        list.setOnItemClickListener { _, _, pos, _ ->
+            val m = shown[pos]
+            if (!chosen.remove(m)) chosen.add(m)
+            rows.notifyDataSetChanged()
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).text =
+                if (chosen.isEmpty()) "Siguiente" else "Siguiente (${chosen.size})"
+        }
+        list.setOnItemLongClickListener { _, _, pos, _ ->
+            workPreview(shown[pos])
+            true
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val q = norm(s?.toString()?.trim() ?: "")
+                shown = if (q.isEmpty()) recent else all.filterIndexed { i, _ -> keys[i].contains(q) }
+                fill()
+            }
+        })
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (chosen.isEmpty()) { toast("Marca uno o más archivos"); return@setOnClickListener }
+            if (chosen.size > AudioConvert.MAX_FILES) { toast("Máximo ${AudioConvert.MAX_FILES} archivos a la vez"); return@setOnClickListener }
+            if (Mp3Converter.running.get() || LinkDownload.running.get() || AudioConvert.running.get()) {
+                toast("Ya hay una conversión o descarga en curso")
+                return@setOnClickListener
+            }
+            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, onStart = { dlg.dismiss() })
         }
     }
 

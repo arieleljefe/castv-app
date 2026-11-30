@@ -166,7 +166,8 @@ object Mp3Converter {
         startUs: Long = 0L,      // [CORTAR-1a] inicio del tramo en microsegundos (0 = desde el principio)
         endUs: Long = -1L,       // [CORTAR-1a] fin del tramo en microsegundos (<= 0 = hasta el final)
         suffix: String = "",     // [CORTAR-1a] se agrega al nombre y al título ID3, p. ej. « (corte)»
-        dest: Int = DEST_DOWNLOADS   // [TONO-1] Descargas, Tonos de llamada, Notificaciones o Alarmas
+        dest: Int = DEST_DOWNLOADS,   // [TONO-1] Descargas, Tonos de llamada, Notificaciones o Alarmas
+        kbps: Int = 0   // [CONV-1] calidad del MP3 (0 = la de siempre: 192 estéreo, 128 mono)
     ): Result {
         if (!running.compareAndSet(false, true)) return Result(false, "Ya hay una conversión en curso")
         val title = cleanTitle(videoName) + suffix
@@ -250,7 +251,7 @@ object Mp3Converter {
                         var e = enc
                         if (e == null) {
                             val mono = ch == 1
-                            val h = LameEncoder.nInit(srcHz, mono, if (mono) 128 else 192, title)
+                            val h = LameEncoder.nInit(srcHz, mono, if (kbps > 0) kbps else if (mono) 128 else 192, title)   // [CONV-1]
                             if (h == 0L) return Result(false, "No se pudo iniciar el codificador MP3")
                             e = Enc(h, s.stream)
                             enc = e
