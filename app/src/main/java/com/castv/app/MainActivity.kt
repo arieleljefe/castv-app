@@ -381,6 +381,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         tvStatus = findViewById(R.id.tvStatus)
         tvNowPlaying = findViewById(R.id.tvNowPlaying)
+        // [MINIBARRA-2] sin nada cargado la barra del reproductor no ocupa sitio; aparece sola en cuanto hay un título
+        val idleText = tvNowPlaying.text.toString()
+        val miniBar = findViewById<View>(R.id.playerBarRoot)
+        miniBar.visibility = View.GONE
+        tvNowPlaying.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                miniBar.visibility = if (s?.toString() == idleText) View.GONE else View.VISIBLE
+            }
+        })
         tvElapsed = findViewById(R.id.tvElapsed)
         tvDuration = findViewById(R.id.tvDuration)
         seekBar = findViewById(R.id.seekBar)

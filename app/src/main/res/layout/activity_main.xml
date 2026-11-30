@@ -341,7 +341,10 @@
             android:tint="#0B0F14" />
     </FrameLayout>
 
-    <include layout="@layout/player_bar" />
+    <!-- [MINIBARRA-2] con id para poder ocultarla mientras no hay nada cargado -->
+    <include
+        android:id="@+id/playerBarRoot"
+        layout="@layout/player_bar" />
 
     <!-- Navegación inferior -->
     <LinearLayout
