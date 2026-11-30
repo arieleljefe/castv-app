@@ -427,6 +427,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Favoritos, listas, historial de enlaces, listas M3U y ajustes", { sendAction("backup") }))
         l.add(Entry("Respaldo", "Enviar respaldo a otro teléfono",   // [QR-2b]
             "Con QR, por el Wi-Fi: sin cables ni correo", { confirmBackupQr() }))
+        l.add(Entry("Respaldo", "Respaldo de mis fondos",   // [TEMAS-10]
+            "Mi imagen y Mis fondos en un .zip aparte", { showFondosBackup() }))
 
         l.add(Entry("Acerca de", "Acerca de CASTV", "Versión, redes y contacto, librerías y licencia",
             { startActivity(Intent(this, AboutActivity::class.java)) }))   // [ACERCA-1]
@@ -880,6 +882,56 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
+
+    // [TEMAS-10] Respaldo de Mi imagen y Mis fondos en un .zip aparte
+    private val fondosExport = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val uri = r.data?.data
+        if (r.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            toast("Guardando los fondos…")
+            val app = applicationContext
+            Thread {
+                val n = try { contentResolver.openOutputStream(uri)?.use { FondosBackup.write(app, it) } ?: -1 } catch (e: Exception) { -1 }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) toast(if (n >= 0) "Guardadas $n imágenes" else "No pude guardar el archivo")
+                }
+            }.start()
+        }
+    }
+
+    private val fondosImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            toast("Leyendo los fondos…")
+            val app = applicationContext
+            Thread {
+                val res = try {
+                    contentResolver.openInputStream(uri)?.use { FondosBackup.restore(app, it) }
+                        ?: FondosBackup.Result(false, 0, "No pude abrir el archivo.")
+                } catch (e: Exception) { FondosBackup.Result(false, 0, "No pude leer el archivo.") }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) { toast(res.msg); render() }
+                }
+            }.start()
+        }
+    }
+
+    private fun showFondosBackup() {
+        val n = FondosBackup.count(this)
+        AlertDialog.Builder(this)
+            .setTitle("Respaldo de mis fondos")
+            .setMessage("Guarda «Mi imagen» y «Mis fondos» ($n imágenes) en un archivo .zip aparte, porque pesan demasiado para ir dentro del respaldo normal.\n\n" +
+                "Al importar se AÑADEN a lo que ya tienes: no se quita ni se cambia nada y las repetidas se saltan.")
+            .setPositiveButton("Exportar…") { _, _ ->
+                if (n == 0) toast("Aún no hay imágenes que guardar")
+                else fondosExport.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_TITLE, "castv-fondos.zip")
+                })
+            }
+            .setNeutralButton("Importar…") { _, _ -> fondosImport.launch(arrayOf("*/*")) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
 
     // [FONDOS-1] Mis fondos: galería de varias imágenes
     private var galDialog: AlertDialog? = null
