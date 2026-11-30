@@ -5441,6 +5441,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (chosen.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
             if (chosen.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
+            // [UNIR-2] avisa ANTES de unir: los audios solo se unen si son .m4a
+            if (showingMusic) {
+                val bad = chosen.firstOrNull { !it.name.lowercase().endsWith(".m4a") }
+                if (bad != null) { toast("Solo se unen audios .m4a. Quita «" + bad.name + "» (o conviértelo antes)"); return@setOnClickListener }
+            }
             if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return@setOnClickListener }
             // [UNIR-ORDEN-1] la lista de marcar sigue abierta detrás: «Volver» regresa sin perder las marcas
             workJoinOrder(chosen, onClose = { rows.notifyDataSetChanged() }) {
@@ -6065,6 +6070,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (sel.size < 2 || (!allVid && !allMus)) { toast("Selecciona 2 o más videos, o 2 o más audios (no mezclados)"); return }
         if (sel.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return }
+        if (allMus) {   // [UNIR-2]
+            val bad = sel.firstOrNull { !it.name.lowercase().endsWith(".m4a") }
+            if (bad != null) { toast("Solo se unen audios .m4a. Quita «" + bad.name + "» (o conviértelo antes)"); return }
+        }
         val order = sel.mapIndexed { i, m -> "${i + 1}. ${m.name}" }.joinToString("\n")
         AlertDialog.Builder(this)
             .setTitle("🔗 Unir " + sel.size + (if (allVid) " videos" else " audios"))
