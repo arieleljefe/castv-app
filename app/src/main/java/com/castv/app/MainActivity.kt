@@ -91,6 +91,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var lastQuickPlaying: Boolean? = null
     private lateinit var btnNowFav: Button
     private lateinit var btnOutput: ImageButton
+    private var tvOutputLabel: TextView? = null   // [SALIDA-ETIQUETA-1] puede faltar en otro layout
     private lateinit var nowThumbBox: FrameLayout
     private lateinit var nowIcon: ImageView
     private lateinit var nowThumb: ImageView
@@ -402,6 +403,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         btnClearSearch = findViewById(R.id.btnClearSearch)
         btnNowFav = findViewById(R.id.btnNowFav)
         btnOutput = findViewById(R.id.btnOutput)
+        tvOutputLabel = findViewById(R.id.tvOutputLabel)   // [SALIDA-ETIQUETA-1]
+        tvOutputLabel?.setOnClickListener { btnOutput.performClick() }
         nowThumbBox = findViewById(R.id.nowThumbBox)
         nowIcon = findViewById(R.id.nowIcon)
         nowThumb = findViewById(R.id.nowThumb)
@@ -3771,12 +3774,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun updateOutputButton() {
         btnOutput.setImageResource(if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv)
         // cian = teléfono · blanco = TV conectado · ámbar = buscando / sin conexión con el TV
-        btnOutput.imageTintList = ColorStateList.valueOf(
-            when {
-                outPhone -> accentColor()
-                tvOnline -> col(R.color.vlc_text)
-                else -> 0xFFFFB74D.toInt()
-            })
+        val outTint = when {
+            outPhone -> accentColor()
+            tvOnline -> col(R.color.vlc_text)
+            else -> 0xFFFFB74D.toInt()
+        }
+        btnOutput.imageTintList = ColorStateList.valueOf(outTint)
+        tvOutputLabel?.text = if (outPhone) "Teléfono" else "TV"   // [SALIDA-ETIQUETA-1] nombre corto de la salida, del mismo color que el icono
+        tvOutputLabel?.setTextColor(outTint)
     }
 
     private fun withLocal(block: (MediaPlayer) -> Unit) {
