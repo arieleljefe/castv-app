@@ -9,6 +9,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
+        android:background="?attr/castvRowBg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
@@ -158,6 +159,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
+        android:background="?attr/castvRowBg"
         android:orientation="horizontal">
 
         <TextView
