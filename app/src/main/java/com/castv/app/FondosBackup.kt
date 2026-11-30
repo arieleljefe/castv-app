@@ -69,7 +69,7 @@ object FondosBackup {
     private fun hash(b: ByteArray): String =
         MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
 
-    /** Lee el zip y añade sus imágenes. Solo se aceptan `bg.jpg` y `gal/*.jpg` (los nombres se rehacen, nunca se usan como ruta). */
+    /** Lee el zip y añade sus imágenes. Solo se aceptan `bg.jpg` y `gal/` con archivos .jpg (los nombres se rehacen, nunca se usan como ruta). */
     fun restore(c: Context, ins: InputStream): Result {
         val imgs = ArrayList<Pair<String, ByteArray>>()
         try {
