@@ -124,6 +124,19 @@
         android:scaleType="fitCenter"
         android:visibility="gone" />
 
+    <!-- [PLAYER-ARTISTA-1] artista · álbum en una segunda línea (solo música con datos) -->
+    <TextView
+        android:id="@+id/tvNowArtist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="@color/vlc_muted"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- [BARRAS-1] barras que se mueven mientras suena algo (simuladas, sin permisos) -->
     <com.castv.app.EqBars
         android:id="@+id/eqBars"

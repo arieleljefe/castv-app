@@ -91,6 +91,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var lastQuickPlaying: Boolean? = null
     private lateinit var btnNowFav: Button
     private lateinit var btnOutput: ImageButton
+    private var tvNowArtist: TextView? = null   // [PLAYER-ARTISTA-1] segunda línea del panel expandido
     private var tvOutputLabel: TextView? = null   // [SALIDA-ETIQUETA-1] puede faltar en otro layout
     private lateinit var nowThumbBox: FrameLayout
     private lateinit var nowIcon: ImageView
@@ -197,6 +198,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     linkIsLive = intent?.getBooleanExtra("live", false) ?: false
                     resetProgress()
                     tvNowPlaying.text = t
+                    setNowArtist(null)   // [PLAYER-ARTISTA-1]
                     nowBigArt.tag = null; nowBigArt.visibility = View.GONE   // [UI-3a] un canal no tiene carátula
                     lastNotifKey = ""
                     updateNowFav(); updateMiniCompact()   // [FAV-REPRO-3] la ★ del mini reproductor sigue al canal
@@ -403,6 +405,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         btnClearSearch = findViewById(R.id.btnClearSearch)
         btnNowFav = findViewById(R.id.btnNowFav)
         btnOutput = findViewById(R.id.btnOutput)
+        tvNowArtist = findViewById(R.id.tvNowArtist)   // [PLAYER-ARTISTA-1]
         tvOutputLabel = findViewById(R.id.tvOutputLabel)   // [SALIDA-ETIQUETA-1]
         tvOutputLabel?.setOnClickListener { btnOutput.performClick() }
         nowThumbBox = findViewById(R.id.nowThumbBox)
@@ -2060,7 +2063,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (state.isNotEmpty()) {
                     texts.addView(TextView(this).apply {
                         text = state
-                        textSize = 11f   // [MENUS-2]
+                        textSize = 12f   // [MENUS-2][MAS-12SP]
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         setTextColor(col(R.color.vlc_muted))
@@ -3126,6 +3129,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             runOnUiThread {
                 if (ok) {
                     tvNowPlaying.text = title   // [PROG-1] título del enlace en el reproductor
+                    setNowArtist(null)   // [PLAYER-ARTISTA-1]
                     nowBigArt.tag = null; nowBigArt.visibility = View.GONE   // [UI-3a]
                     linkTitleNow = title; linkIsLive = live; lastNotifKey = ""   // [NOW-1] la notificación también lo muestra
                     linkUrlNow = url; updateNowFav(); updateMiniCompact()   // [FAV-REPRO-3]
@@ -3988,7 +3992,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nowIcon.setImageResource(if (item.isMusic) R.drawable.ic_nav_audio else R.drawable.ic_nav_video)
         bindThumb(item, nowThumb)
         bindBigArt(item)   // [UI-3a]
+        setNowArtist(item)   // [PLAYER-ARTISTA-1]
         updateNowFav()
+    }
+
+    /** [PLAYER-ARTISTA-1] Artista y álbum debajo de la carátula del panel expandido (solo música con datos; con `null` se oculta). */
+    private fun setNowArtist(item: MediaItem?) {
+        val tv = tvNowArtist ?: return
+        val sub = if (item != null && item.isMusic) listOf(item.artist, item.album).filter { it.isNotBlank() }.joinToString(" · ") else ""
+        tv.text = sub
+        tv.visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** [UI-3a] Carátula grande del panel expandido: la nítida si ya está, o la miniatura mientras llega. */
