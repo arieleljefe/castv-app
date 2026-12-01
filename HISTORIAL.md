@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v699
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v700
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -351,3 +351,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - PULIDO-VIDEO-1 · 30 nov · reproductor de video: «Editar este video…» y submenú con iconos; títulos de diálogo sin emoji · `VideoPlayerActivity.kt`.
 - PULIDO-CANALES-1 · 30 nov · títulos de diálogo de Canales sin emoji (11 líneas) · `M3uActivity.kt`.
 - PULIDO-CANALES-2 · 30 nov · menús de pulsación larga de un canal con iconos vectoriales `ic_ch_*` (9 dibujos nuevos) · `M3uActivity.kt`.
+- PULIDO-CANALES-3 · 1 dic · menú de un grupo de favoritos con iconos (`ic_ch_left`, `ic_ch_right`, `ic_ch_upload`) · `M3uActivity.kt`.
