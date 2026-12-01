@@ -144,12 +144,15 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         // [AJUSTES-2a] Buscador de ajustes (fuera del ScrollView para no perder el foco al redibujar)
         search = EditText(this)
-        search.hint = "🔍 Buscar ajustes"
+        search.hint = "Buscar ajustes"   // [PULIDO-AJUSTES-1] la lupa es un icono vectorial, no un emoji
         search.isSingleLine = true
         search.textSize = 15f
         search.setTextColor(txtColor)
         search.setHintTextColor(mutedColor)
         search.setPadding(dp(16), dp(10), dp(44), dp(10))   // [BUSCAR-X-1] deja sitio para la ✕
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)   // [PULIDO-AJUSTES-1]
+        search.compoundDrawablePadding = dp(10)
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(search, android.content.res.ColorStateList.valueOf(mutedColor))
         val boxBg = GradientDrawable()
         boxBg.setColor(Themes.color(this, R.attr.castvSurface))   // [TEMAS-2]
         boxBg.cornerRadius = dp(10).toFloat()
@@ -320,7 +323,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Video", "Deslizar a la derecha: brillo", gState("g_bright"), { toggleG("g_bright", "Brillo") }))
         l.add(Entry("Video", "Deslizar a la izquierda: volumen", gState("g_vol"), { toggleG("g_vol", "Volumen") }))
         l.add(Entry("Video", "Deslizar al centro: cambiar de canal", gState("g_zap") + " (arriba = siguiente, abajo = anterior; solo con canales de una lista)", { toggleG("g_zap", "Cambiar de canal") }))   // [ZAP-3]
-        l.add(Entry("Video", "📅 Guía de programación (EPG)", epgState() + " (muestra «Ahora» en Canales y en el reproductor; con datos móviles solo se actualiza a mano desde 📅)", { toggleEpg() }))   // [EPG-1]
+        l.add(Entry("Video", "Guía de programación (EPG)", epgState() + " (muestra «Ahora» en Canales y en el reproductor; con datos móviles solo se actualiza a mano desde 📅)", { toggleEpg() }))   // [EPG-1]
         l.add(Entry("Video", "Doble toque", gState("g_dtap") + " (con el doble toque apagado, dos toques muestran u ocultan los controles)", { toggleG("g_dtap", "Doble toque") }))
         l.add(Entry("Video", "Mantener pulsado: acelerar", gState("g_hold"), { toggleG("g_hold", "Mantener pulsado") }))
         l.add(Entry("Video", "Velocidad al mantener pulsado", fastNames[fastIdx()], { pickFast() }))
@@ -758,16 +761,16 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             r.addView(t2)
             box.addView(r)
         }
-        row("☀️ Tema de día", Themes.autoDay(this).ifEmpty { "sin elegir" }) {
+        row("Tema de día", Themes.autoDay(this).ifEmpty { "sin elegir" }) {
             autoThemePick("Tema de día", Themes.autoDay(this)) { Themes.setAutoDay(this, it) }
         }
-        row("🌙 Tema de noche", Themes.autoNight(this).ifEmpty { "sin elegir" }) {
+        row("Tema de noche", Themes.autoNight(this).ifEmpty { "sin elegir" }) {
             autoThemePick("Tema de noche", Themes.autoNight(this)) { Themes.setAutoNight(this, it) }
         }
-        row("🕖 El día empieza a las", Themes.clock(Themes.autoFrom(this))) {
+        row("El día empieza a las", Themes.clock(Themes.autoFrom(this))) {
             autoThemeTime(Themes.autoFrom(this)) { Themes.setAutoFrom(this, it) }
         }
-        row("🕗 La noche empieza a las", Themes.clock(Themes.autoTo(this))) {
+        row("La noche empieza a las", Themes.clock(Themes.autoTo(this))) {
             autoThemeTime(Themes.autoTo(this)) { Themes.setAutoTo(this, it) }
         }
         val note = TextView(this)
