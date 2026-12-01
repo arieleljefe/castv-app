@@ -47,6 +47,7 @@ import kotlin.concurrent.thread
  * en Descargas. El original nunca se toca. Sin enlaces ni nombres en el /log (R9).
  * [IMG-2 paso 1] Motor con historial: giro y volteo pasan a ser parte del estado (el original no se modifica), así que
  * hay deshacer, rehacer y «Revertir» (hasta 40 pasos). Barra superior nueva con botones redondos y «Guardar» en píldora.
+ * [IMG-2 paso 2] Pestañas inferiores con icono vectorial (`ic_tl_*`) y una fila de tarjetas con icono por pestaña.
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
@@ -309,6 +310,61 @@ object ImageEdit {
             }
         }
 
+        // [IMG-2 paso 2] Tarjetas con icono para las acciones de cada pestaña
+        fun ico(res: Int, flipX: Boolean = false): View = ImageView(act).apply {
+            setImageResource(res)
+            setColorFilter(Color.WHITE)
+            if (flipX) scaleX = -1f
+        }
+
+        /** Rectángulo con la forma de la proporción (24 dp en su lado mayor). */
+        fun box(w: Int, h: Int): View {
+            val k = 24f / maxOf(w, h).toFloat()
+            val inner = View(act).apply {
+                background = GradientDrawable().apply {
+                    setStroke(dp(act, 2), Color.WHITE)
+                    cornerRadius = dp(act, 3).toFloat()
+                }
+            }
+            return FrameLayout(act).apply {
+                addView(inner, FrameLayout.LayoutParams(dp(act, (w * k).toInt()), dp(act, (h * k).toInt()), Gravity.CENTER))
+            }
+        }
+
+        fun card(glyph: View, t: String, onClick: () -> Unit): View = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0xFF2A2A2A.toInt())
+                cornerRadius = dp(act, 14).toFloat()
+            }
+            setPadding(dp(act, 4), dp(act, 6), dp(act, 4), dp(act, 6))
+            addView(glyph, LinearLayout.LayoutParams(dp(act, 26), dp(act, 26)))
+            val cap = TextView(act)
+            cap.text = t
+            cap.textSize = 11f
+            cap.setTextColor(Color.WHITE)
+            cap.gravity = Gravity.CENTER
+            cap.setSingleLine(true)
+            val clp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            clp.topMargin = dp(act, 4)
+            addView(cap, clp)
+            setOnClickListener { onClick() }
+        }
+
+        fun cards(vararg v: View): View = android.widget.HorizontalScrollView(act).apply {
+            isHorizontalScrollBarEnabled = false
+            val r = LinearLayout(act)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.setPadding(0, dp(act, 4), 0, dp(act, 6))
+            for (x in v) {
+                val lp = LinearLayout.LayoutParams(dp(act, 78), dp(act, 64))
+                lp.setMargins(0, 0, dp(act, 8), 0)
+                r.addView(x, lp)
+            }
+            addView(r)
+        }
+
         fun scroll(vararg v: View): View = android.widget.ScrollView(act).apply {
             val col = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
@@ -462,13 +518,13 @@ object ImageEdit {
             redraw()
         }
         val cropPanel = scroll(
-            row(
-                chip("Libre") { snap(); st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncUi(); redraw() },
-                chip("1:1") { ratio(1, 1) },
-                chip("4:3") { ratio(4, 3) },
-                chip("16:9") { ratio(16, 9) },
-                chip("3:4") { ratio(3, 4) },
-                chip("9:16") { ratio(9, 16) }
+            cards(
+                card(ico(R.drawable.ic_tl_crop), "Libre") { snap(); st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncUi(); redraw() },
+                card(box(1, 1), "1:1") { ratio(1, 1) },
+                card(box(4, 3), "4:3") { ratio(4, 3) },
+                card(box(16, 9), "16:9") { ratio(16, 9) },
+                card(box(3, 4), "3:4") { ratio(3, 4) },
+                card(box(9, 16), "9:16") { ratio(9, 16) }
             ),
             label("Quitar por la izquierda"), bl,
             label("Quitar por la derecha"), br,
@@ -484,31 +540,35 @@ object ImageEdit {
             applyState()
         }
         val turnPanel = scroll(
-            row(
-                chip("⟲ 90°") { turn { st.rot = (st.rot + 3) % 4 } },
-                chip("⟳ 90°") { turn { st.rot = (st.rot + 1) % 4 } },
-                chip("↔ Voltear") { turn { if (st.rot % 2 == 0) st.flipH = !st.flipH else st.flipV = !st.flipV } },
-                chip("↕ Voltear") { turn { if (st.rot % 2 == 0) st.flipV = !st.flipV else st.flipH = !st.flipH } }
+            cards(
+                card(ico(R.drawable.ic_tl_rotate, true), "Izquierda") { turn { st.rot = (st.rot + 3) % 4 } },
+                card(ico(R.drawable.ic_tl_rotate), "Derecha") { turn { st.rot = (st.rot + 1) % 4 } },
+                card(ico(R.drawable.ic_tl_flip_h), "Horizontal") { turn { if (st.rot % 2 == 0) st.flipH = !st.flipH else st.flipV = !st.flipV } },
+                card(ico(R.drawable.ic_tl_flip_v), "Vertical") { turn { if (st.rot % 2 == 0) st.flipV = !st.flipV else st.flipH = !st.flipH } }
             ),
             label("Al girar o voltear, el recorte se reinicia.")
         )
 
         // ---- Color
         val colorPanel = scroll(
-            label("Brillo"), bBright,
-            label("Contraste"), bContrast,
-            label("Saturación (0 = blanco y negro)"), bSat,
-            row(chip("Restablecer color") {
+            cards(card(ico(R.drawable.ic_tl_reset), "Restablecer") {
                 snap()
                 st.bright = 100; st.contrast = 100; st.sat = 100
                 syncUi()
                 redraw()
-            })
+            }),
+            label("Brillo"), bBright,
+            label("Contraste"), bContrast,
+            label("Saturación (0 = blanco y negro)"), bSat
         )
 
         // ---- Texto
         fun swatch(color: Int) = View(act).apply {
-            setBackgroundColor(color)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke(dp(act, 1), 0x66FFFFFF)
+            }
             setOnClickListener { snap(); st.textColor = color; redraw() }
         }
         val swatches = LinearLayout(act).apply {
@@ -527,27 +587,43 @@ object ImageEdit {
         )
 
         val panels = listOf(cropPanel, turnPanel, colorPanel, textPanel)
-        val tabNames = listOf("✂ Recortar", "⟳ Girar", "🎨 Color", "🔤 Texto")
-        val tabs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabNames = listOf("Recortar", "Girar", "Color", "Texto")
+        val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_tune, R.drawable.ic_tl_text)
+        val tabs = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(0xFF181818.toInt())
+        }
         val tabViews = ArrayList<TextView>()
+        val tabImgs = ArrayList<ImageView>()
         fun pick(i: Int) {
             panel.removeAllViews()
             panel.addView(panels[i])
             for ((k, t) in tabViews.withIndex()) {
-                t.setTextColor(if (k == i) accent else Color.WHITE)
-                t.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL)
+                val on = k == i
+                t.setTextColor(if (on) accent else Color.WHITE)
+                t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+                tabImgs[k].setColorFilter(if (on) accent else Color.WHITE)
+                tabImgs[k].alpha = if (on) 1f else 0.7f
             }
         }
         for ((i, n) in tabNames.withIndex()) {
-            val t = TextView(act).apply {
-                text = n
-                textSize = 14f
+            val img = ImageView(act)
+            img.setImageResource(tabIcons[i])
+            val t = TextView(act)
+            t.text = n
+            t.textSize = 11f
+            t.gravity = Gravity.CENTER
+            val col = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(act, 12), 0, dp(act, 12))
+                setPadding(0, dp(act, 8), 0, dp(act, 8))
+                addView(img, LinearLayout.LayoutParams(dp(act, 24), dp(act, 24)))
+                addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 setOnClickListener { pick(i) }
             }
             tabViews.add(t)
-            tabs.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabImgs.add(img)
+            tabs.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
         // ---- Barra superior: deshacer, rehacer, Revertir y Guardar
