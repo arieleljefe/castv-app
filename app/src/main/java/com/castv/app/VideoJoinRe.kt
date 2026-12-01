@@ -3,6 +3,9 @@ package com.castv.app
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -31,6 +34,8 @@ import kotlin.concurrent.thread
  * [UNIR-3] [UNIR-4] Une videos (y audios) que NO son iguales (otro giro, códec, tamaño o audio) RECODIFICÁNDOLOS con Media3 Transformer
  * (una secuencia de videos: H.264 + AAC). Se usa cuando la unión sin recodificar (VideoJoin, UNIR-1) avisa que no cuadran.
  * Todos se ajustan al tamaño del primero (el lado largo se limita a 1920) conservando la proporción, con bandas negras si hace falta.
+ * [UNIR-6] Con photoMs mayor que 0 las uris son FOTOS (solo fotos, sin videos): cada una se pasa a un JPG de la caché ya girado y reducido
+ * (lado largo máx. 1920) y dura photoMs milisegundos; el resultado no lleva sonido.
  * [UNIR-5] El parámetro orient permite pedir la salida vertical u horizontal en lugar del formato del primero.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
  * «… (unido).mp4» (el Taller lo reconoce por el nombre); si falla o se cancela, no queda nada a medias. Mismo candado
@@ -47,10 +52,66 @@ object VideoJoinRe {
 
     @Volatile private var cancelFlag = false
 
+    private const val PHOTO_DIR = "castv_unir_fotos"   // [UNIR-6] JPG temporales en la caché; se borran al terminar
+
+    /** [UNIR-6] Copia cada foto a la caché, la gira según su EXIF y la reduce; devuelve los JPG listos o null si alguna no se pudo leer. */
+    private fun prepPhotos(app: Context, uris: List<Uri>): List<Uri>? {
+        val dir = File(app.cacheDir, PHOTO_DIR)
+        try { dir.deleteRecursively() } catch (e: Exception) { }
+        dir.mkdirs()
+        val out = ArrayList<Uri>()
+        for (k in uris.indices) {
+            val raw = File(dir, "raw_$k")
+            try {
+                val input = app.contentResolver.openInputStream(uris[k]) ?: return null
+                input.use { i -> raw.outputStream().use { o -> i.copyTo(o) } }
+                val opt = BitmapFactory.Options()
+                opt.inJustDecodeBounds = true
+                BitmapFactory.decodeFile(raw.absolutePath, opt)
+                if (opt.outWidth <= 0 || opt.outHeight <= 0) return null
+                var sample = 1
+                while (maxOf(opt.outWidth, opt.outHeight) / sample > MAX_LONG_SIDE * 2) sample *= 2
+                val dec = BitmapFactory.Options()
+                dec.inSampleSize = sample
+                val bmp = BitmapFactory.decodeFile(raw.absolutePath, dec) ?: return null
+                var deg = 0
+                try {
+                    val o = android.media.ExifInterface(raw.absolutePath).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+                    if (o == 6) deg = 90 else if (o == 3) deg = 180 else if (o == 8) deg = 270
+                } catch (e: Exception) { }
+                var fin = bmp
+                if (deg != 0) {
+                    val mx = Matrix()
+                    mx.postRotate(deg.toFloat())
+                    fin = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, mx, true)
+                    if (fin !== bmp) bmp.recycle()
+                }
+                val jpg = File(dir, "f_$k.jpg")
+                jpg.outputStream().use { fin.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                fin.recycle()
+                out.add(Uri.fromFile(jpg))
+            } catch (e: Throwable) {
+                return null
+            } finally {
+                try { raw.delete() } catch (e: Exception) { }
+            }
+        }
+        return out
+    }
+
+    /** [UNIR-6] Ancho y alto (sin cargar la imagen) de una foto ya preparada. */
+    private fun photoSize(app: Context, u: Uri): Pair<Int, Int> {
+        val opt = BitmapFactory.Options()
+        opt.inJustDecodeBounds = true
+        try { app.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, opt) } } catch (e: Exception) { }
+        return Pair(opt.outWidth, opt.outHeight)
+    }
+
     private fun even(v: Int): Int = maxOf(2, v - (v % 2))
 
     private fun finish(app: Context, act: Activity, dlg: AlertDialog?, ok: Boolean, cancelled: Boolean, message: String, savedAs: String, uri: Uri?) {
         Mp3Converter.running.set(false)
+        try { File(app.cacheDir, PHOTO_DIR).deleteRecursively() } catch (e: Exception) { }   // [UNIR-6]
         if (dlg != null) { try { dlg.dismiss() } catch (e: Exception) { } }
         val front = !act.isFinishing && !act.isDestroyed &&
             ((act as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState
@@ -106,9 +167,26 @@ object VideoJoinRe {
 
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
-    fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST) {
+    fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST,
+              photoMs: Long = 0L, prepared: Boolean = false) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
+        if (photoMs > 0L && !prepared) {   // [UNIR-6] primero se preparan las fotos en un hilo y luego se sigue aquí
+            val appCtx = act.applicationContext
+            Toast.makeText(appCtx, "Preparando las fotos…", Toast.LENGTH_SHORT).show()
+            thread {
+                val ready = prepPhotos(appCtx, uris)
+                Handler(Looper.getMainLooper()).post {
+                    if (ready == null) {
+                        try { File(appCtx.cacheDir, PHOTO_DIR).deleteRecursively() } catch (e: Exception) { }
+                        Toast.makeText(appCtx, "No se pudo leer alguna de las fotos", Toast.LENGTH_LONG).show()
+                    } else {
+                        start(act, ready, names, true, orient, photoMs, true)
+                    }
+                }
+            }
+            return
+        }
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -138,13 +216,23 @@ object VideoJoinRe {
         val main = Handler(Looper.getMainLooper())
         try {
             // Tamaño de salida: el del primer video (ya con su giro), con el lado largo limitado
-            val first = if (video) VideoReduce.meta(app, uris[0]) else null
-            if (video && first == null) {
+            val photos = photoMs > 0L   // [UNIR-6]
+            val first = if (video && !photos) VideoReduce.meta(app, uris[0]) else null
+            if (video && !photos && first == null) {
                 finish(app, act, dlg, false, false, "no pude leer el primer video", "", null)
                 return
             }
             var ow = first?.w ?: 0
             var oh = first?.h ?: 0
+            if (photos) {
+                val d = photoSize(app, uris[0])
+                ow = d.first
+                oh = d.second
+                if (ow <= 0 || oh <= 0) {
+                    finish(app, act, dlg, false, false, "no pude leer la primera foto", "", null)
+                    return
+                }
+            }
             val longSide = maxOf(ow, oh)
             if (video && longSide > MAX_LONG_SIDE) {
                 val k = MAX_LONG_SIDE.toDouble() / longSide
@@ -171,7 +259,16 @@ object VideoJoinRe {
 
             val items = ArrayList<EditedMediaItem>()
             for (u in uris) {
-                if (video) {
+                if (photos) {   // [UNIR-6] foto fija: dura photoMs, 30 cuadros por segundo, sin sonido
+                    val photoEffects = ArrayList<Effect>()
+                    photoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
+                    val photoItem = MediaItem.Builder().setUri(u).setMimeType("image/jpeg").build()
+                    items.add(EditedMediaItem.Builder(photoItem)
+                        .setDurationUs(photoMs * 1000L)
+                        .setFrameRate(30)
+                        .setEffects(Effects(ArrayList<AudioProcessor>(), photoEffects))
+                        .build())
+                } else if (video) {
                     val videoEffects = ArrayList<Effect>()
                     videoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
                     items.add(EditedMediaItem.Builder(MediaItem.fromUri(u))

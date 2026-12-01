@@ -3967,6 +3967,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------- Favoritos, continuar, cola
 
     private fun bindThumb(item: MediaItem, thumb: ImageView) {
+        if (item.id < 0L) { bindPhotoThumb(item, thumb); return }   // [UNIR-6]
         val tkey = Thumbs.key(item)
         thumb.tag = tkey
         val cached = Thumbs.cached(item)
@@ -3982,6 +3983,42 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         thumb.setImageBitmap(bmp)
                         thumb.visibility = View.VISIBLE
                     }
+                }
+            }
+        }
+    }
+
+    /** [UNIR-6] Miniatura de una foto de Unir: se lee pequeña en un hilo y se guarda para no repetirla. */
+    private fun bindPhotoThumb(item: MediaItem, thumb: ImageView) {
+        val key = "ph" + item.id
+        thumb.tag = key
+        val have = photoThumbs[item.id]
+        if (have != null) {
+            thumb.setImageBitmap(have)
+            thumb.visibility = View.VISIBLE
+            return
+        }
+        thumb.setImageDrawable(null)
+        thumb.visibility = View.GONE
+        val u = joinPhotos[item.id] ?: return
+        thread {
+            var bmp: android.graphics.Bitmap? = null
+            try {
+                val opt = android.graphics.BitmapFactory.Options()
+                opt.inJustDecodeBounds = true
+                contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opt) }
+                var sample = 1
+                while (maxOf(opt.outWidth, opt.outHeight) / sample > 400) sample *= 2
+                val dec = android.graphics.BitmapFactory.Options()
+                dec.inSampleSize = sample
+                contentResolver.openInputStream(u)?.use { bmp = android.graphics.BitmapFactory.decodeStream(it, null, dec) }
+            } catch (e: Throwable) { }
+            val got = bmp
+            if (got != null) runOnUiThread {
+                photoThumbs[item.id] = got
+                if (thumb.tag == key) {
+                    thumb.setImageBitmap(got)
+                    thumb.visibility = View.VISIBLE
                 }
             }
         }
@@ -4723,6 +4760,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
     private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
     private val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
+    private val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
+    private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
+    private var photoSeq = 0L                        // [UNIR-6] contador para los ids negativos
+    private var photoSink: ((List<MediaItem>) -> Unit)? = null   // [UNIR-6] quien espera las fotos elegidas
+    private val photoThumbs = HashMap<Long, android.graphics.Bitmap>()   // [UNIR-6] miniaturas de las fotos
 
     /** [VOZ-BIBLIOTECA-1] Abre el dictado de Android (igual que VOZ-1 en Canales, sin permisos propios) y pone lo dicho en el buscador. */
     @Suppress("DEPRECATION")
@@ -5732,6 +5774,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             visibility = View.GONE
         }
         val rows = JoinPickAdapter(chosen)   // [UNIR-MINI-1]
+        val photos = ArrayList<MediaItem>()   // [UNIR-6] fotos añadidas con «＋ Fotos» (van aparte: se unen solas, sin videos)
+        val photosNote = TextView(ctx).apply {
+            textSize = 13f
+            visibility = View.GONE
+        }
         val list = ListView(ctx).apply { adapter = rows }
         val fill = {
             rows.items = shown
@@ -5744,6 +5791,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val side = (16 * resources.displayMetrics.density).toInt()
             setPadding(side, 0, side, 0)
             addView(search)
+            addView(photosNote)
             addView(none)
             addView(list, android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
@@ -5754,13 +5802,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(box)
             .setPositiveButton("Siguiente", null)
             .setNegativeButton("Cancelar", null)
+            .apply { if (!showingMusic) setNeutralButton("＋ Fotos", null) }   // [UNIR-6]
             .create()
+        val refreshNext = {   // [UNIR-6] el botón y el aviso de fotos
+            val total = chosen.size + photos.size
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).text = if (total == 0) "Siguiente" else "Siguiente ($total)"
+            photosNote.visibility = if (photos.isEmpty()) View.GONE else View.VISIBLE
+            photosNote.text = countLabel(photos.size, "foto añadida", "fotos añadidas") + " (se unen solas, sin videos). Toca aquí para quitarlas."
+        }
+        photosNote.setOnClickListener {
+            photos.clear()
+            refreshNext()
+        }
         list.setOnItemClickListener { _, _, pos, _ ->
             val m = shown[pos]
             if (!chosen.remove(m)) chosen.add(m)
             rows.notifyDataSetChanged()   // [UNIR-MINI-1] renumera 1, 2, 3…
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).text =
-                if (chosen.isEmpty()) "Siguiente" else "Siguiente (${chosen.size})"
+            refreshNext()
         }
         list.setOnItemLongClickListener { _, _, pos, _ ->   // [UNIR-VER-1] no cambia las marcas
             workPreview(shown[pos])
@@ -5776,21 +5834,45 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         })
         dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {   // [UNIR-6] elegir fotos con el selector del sistema
+            photoSink = { added ->
+                val room = VideoJoin.MAX_FILES - photos.size
+                photos.addAll(added.take(maxOf(0, room)))
+                if (added.size > room) toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez")
+                refreshNext()
+            }
+            try {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqPhotos)
+            } catch (e: Exception) {
+                toast("No se pudo abrir el selector de archivos")
+            }
+        }
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (chosen.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
-            if (chosen.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
+            if (photos.isNotEmpty() && chosen.isNotEmpty()) {   // [UNIR-6] por ahora las fotos se unen solas
+                toast("Por ahora las fotos se unen solas, sin videos: desmarca los videos o quita las fotos")
+                return@setOnClickListener
+            }
+            val finalList: ArrayList<MediaItem> = if (photos.isNotEmpty()) ArrayList(photos) else chosen
+            if (finalList.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
+            if (finalList.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
             // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
             if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return@setOnClickListener }
             // [UNIR-ORDEN-1] la lista de marcar sigue abierta detrás: «Volver» regresa sin perder las marcas
-            workJoinOrder(chosen, onClose = { rows.notifyDataSetChanged() }) {
+            workJoinOrder(finalList, onClose = { rows.notifyDataSetChanged() }) {
                 if (Mp3Converter.running.get() || LinkDownload.running.get()) {
                     toast("Ya hay una conversión o descarga en curso")
                 } else {
                     val vid = !showingMusic
-                    askJoinName(chosen[0], vid) { nm ->   // [UNIR-NOMBRE-1] si se cancela, la lista de marcar sigue abierta
-                        dlg.dismiss()
-                        runJoin(ArrayList(chosen), vid, nm)
+                    val goName = { photoMs: Long ->
+                        askJoinName(finalList[0], vid) { nm ->   // [UNIR-NOMBRE-1] si se cancela, la lista de marcar sigue abierta
+                            dlg.dismiss()
+                            runJoin(ArrayList(finalList), vid, nm, photoMs)
+                        }
                     }
+                    if (photos.isNotEmpty()) askPhotoSeconds { sec -> goName(sec * 1000L) } else goName(0L)   // [UNIR-6]
                 }
             }
         }
@@ -5945,7 +6027,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         val note = TextView(ctx).apply {
-            text = "Se unirán de arriba abajo. Sin recodificar: solo funciona si todos son iguales (mismo códec, tamaño y giro)."
+            text = if (order.all { it.id < 0L }) "Se unirán de arriba abajo, cada foto el mismo tiempo, sin sonido."   // [UNIR-6]
+                   else "Se unirán de arriba abajo. Sin recodificar: solo funciona si todos son iguales (mismo códec, tamaño y giro)."
             textSize = 13f
         }
         val list = ListView(ctx).apply { adapter = rows }
@@ -5958,7 +6041,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
         }
         val d = builder
-            .setTitle("🔗 Unir " + order.size + (if (showingMusic) " audios" else " videos"))
+            .setTitle("🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else " videos"))   // [UNIR-6]
             .setView(box)
             .setPositiveButton("Unir") { _, _ -> onJoin() }
             .setNegativeButton("Volver", null)
@@ -6520,6 +6603,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
+    /** [UNIR-6] Cuánto dura cada foto en el video unido. Cancelar no une nada. */
+    private fun askPhotoSeconds(go: (Long) -> Unit) {
+        val secs = longArrayOf(2L, 3L, 5L, 10L)
+        AlertDialog.Builder(this)
+            .setTitle("Duración de cada foto")
+            .setItems(arrayOf("2 segundos", "3 segundos", "5 segundos", "10 segundos")) { _, which -> go(secs[which]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     /**
      * [UNIR-NOMBRE-1] Pide el nombre del resultado antes de unir. Vacío = el de siempre (nombre del 1.º). La app añade « (unido)»
      * (así el Taller lo reconoce) y la extensión; los caracteres que no valen en un archivo se cambian por «_». Cancelar no une nada.
@@ -6558,10 +6651,21 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         et.requestFocus()
     }
 
-    private fun runJoin(sel: List<MediaItem>, video: Boolean, typedName: String? = null) {
+    private fun runJoin(sel: List<MediaItem>, video: Boolean, typedName: String? = null, photoMs: Long = 0L) {
         val app = applicationContext
         val uris = sel.map { uriOf(it) }
         val names = if (typedName.isNullOrBlank()) sel.map { it.name } else listOf(typedName) + sel.drop(1).map { it.name }   // [UNIR-NOMBRE-1]
+        if (photoMs > 0L) {   // [UNIR-6] fotos: siempre se recodifican; antes se elige el formato como en UNIR-5
+            actionMode?.finish()
+            AlertDialog.Builder(this)
+                .setTitle("Formato del video: ¿cuál?")
+                .setItems(arrayOf("Como la primera foto", "Vertical", "Horizontal")) { _, which ->
+                    VideoJoinRe.start(this, uris, names, true, which, photoMs)
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+            return
+        }
         val title = "🔗 Unir"
         batchCancel = false
         LinkJobNotifier.cancel = false
@@ -6732,6 +6836,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun uriOf(item: MediaItem): Uri {
+        if (item.id < 0L) joinPhotos[item.id]?.let { return it }   // [UNIR-6] foto elegida con «＋ Fotos»
         val base = if (item.isMusic) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                    else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         return ContentUris.withAppendedId(base, item.id)
@@ -6844,6 +6949,29 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             reqImage -> {   // [IMG-1]
                 val u = data?.data
                 if (resultCode == RESULT_OK && u != null) ImageEdit.open(this, u)
+            }
+            reqPhotos -> {   // [UNIR-6] fotos para unir: una o varias
+                val sink = photoSink
+                photoSink = null
+                if (resultCode == RESULT_OK && data != null && sink != null) {
+                    val got = ArrayList<Uri>()
+                    val clip = data.clipData
+                    if (clip != null) { for (k in 0 until clip.itemCount) got.add(clip.getItemAt(k).uri) }
+                    else data.data?.let { got.add(it) }
+                    val items = got.map { u ->
+                        var nm = "foto"
+                        try {
+                            contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                                if (c.moveToFirst()) nm = c.getString(0) ?: "foto"
+                            }
+                        } catch (e: Exception) { }
+                        photoSeq += 1L
+                        val id = -photoSeq
+                        joinPhotos[id] = u
+                        MediaItem(id = id, name = nm, uriString = u.toString(), isMusic = false)
+                    }
+                    if (items.isNotEmpty()) sink(items)
+                }
             }
             reqDelete -> {
                 if (resultCode == RESULT_OK) deletedItems.addAll(pendingDelete)
