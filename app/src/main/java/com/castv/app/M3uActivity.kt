@@ -1617,20 +1617,22 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun favGroupMenu(name: String) {
         val names = Store.chFavGroupNames()
         val pos = names.indexOf(name)
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-3] iconos en las filas
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        if (pos > 0) { opts.add("◀ Mover antes"); acts.add { if (Store.moveChFavGroup(name, -1)) applyFilter() } }   // [GRUPOS-ORDEN-1]
-        if (pos >= 0 && pos < names.size - 1) { opts.add("▶ Mover después"); acts.add { if (Store.moveChFavGroup(name, 1)) applyFilter() } }
-        opts.add("✏ Renombrar"); acts.add { renameFavGroup(name) }
-        opts.add("📌 Añadir al inicio"); acts.add { pinGroupShortcut(name) }   // [ACCESO-2]
-        opts.add("📤 Exportar este grupo (.m3u)"); acts.add { exportFavsDialog(name) }   // [EXPORTA-GRUPO-1]
-        opts.add("Quitar el grupo (los canales siguen en favoritos)"); acts.add {
+        if (pos > 0) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_left, "Mover antes")); acts.add { if (Store.moveChFavGroup(name, -1)) applyFilter() } }   // [GRUPOS-ORDEN-1]
+        if (pos >= 0 && pos < names.size - 1) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_right, "Mover después")); acts.add { if (Store.moveChFavGroup(name, 1)) applyFilter() } }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, "Renombrar")); acts.add { renameFavGroup(name) }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinGroupShortcut(name) }   // [ACCESO-2]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_upload, "Exportar este grupo (.m3u)")); acts.add { exportFavsDialog(name) }   // [EXPORTA-GRUPO-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_delete, "Quitar el grupo (los canales siguen en favoritos)")); acts.add {
             val n = Store.deleteChFavGroup(name)
             if (favGroup == name) favGroup = null
             reloadFavChannels(); applyFilter()
             toast("Grupo quitado ($n canales siguen en favoritos)")
         }
-        AlertDialog.Builder(this)
+        b
             .setTitle(name)   // [PULIDO-CANALES-1]
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
