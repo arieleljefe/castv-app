@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.RectF
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -27,6 +29,8 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -56,6 +60,8 @@ import kotlin.concurrent.thread
  * velocidad aplicados al momento. [VED-2 paso 2] El tramo se elige en una tira de miniaturas con dos asas (inicio y fin) que se
  * arrastran con el dedo, con una raya que marca por dónde va la reproducción. Si el video no se puede reproducir ahí, queda el fotograma del inicio (VED-1). El giro y el volteo
  * de la vista se ven desde Android 7; el resultado guardado no depende de eso.
+ * [VED-2 paso 3] Pantalla grande, velocidad en una sola píldora, Girar/Voltear/Revertir con iconos vectoriales `ic_tl_*` y título sin emoji;
+ * los fondos siguen translúcidos (R14). El guardado con Media3 no cambia.
  * Mismo candado (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -135,6 +141,44 @@ object VideoEdit {
         fun dp(v: Int): Int = (v * dens).toInt()
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
         val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val dm = act.resources.displayMetrics
+
+        // [VED-2 paso 3] Colores e iconos (mismo criterio de color que CastvIcons)
+        val accent = Themes.accentNow(act)
+        val onAccent = if (ColorUtils.calculateLuminance(accent) > 0.6) Color.BLACK else Color.WHITE
+        val txtColor = TextView(act).currentTextColor
+        fun iconTint(base: Int): Int = when (CastvIconStyle.color(act)) {
+            1 -> accent
+            2 -> (base and 0x00FFFFFF) or (0x99 shl 24)
+            else -> base
+        }
+        fun icon(res: Int, tint: Int, sizeDp: Int): Drawable? {
+            val d = ContextCompat.getDrawable(act, res)?.mutate() ?: return null
+            d.setTint(tint)
+            d.setBounds(0, 0, dp(sizeDp), dp(sizeDp))
+            return d
+        }
+        fun ripple(v: View) {
+            val ta = act.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
+            v.background = ta.getDrawable(0)
+            ta.recycle()
+        }
+        fun tool(label: String, desc: String): TextView {   // icono arriba, nombre debajo
+            val t = TextView(act)
+            t.text = label
+            t.textSize = 12f
+            t.gravity = Gravity.CENTER
+            t.setPadding(dp(4), dp(8), dp(4), dp(8))
+            t.compoundDrawablePadding = dp(4)
+            t.contentDescription = desc
+            t.isClickable = true
+            ripple(t)
+            return t
+        }
+        fun paintTool(t: TextView, res: Int, active: Boolean) {
+            t.setCompoundDrawables(null, icon(res, if (active) accent else iconTint(txtColor), 24), null, null)
+            t.setTextColor(if (active) accent else txtColor)
+        }
 
         // Estado de la edición
         val n = (m.durMs / 100L).toInt().coerceAtLeast(1)    // posiciones en décimas de segundo
@@ -150,8 +194,26 @@ object VideoEdit {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
 
-        // Vista previa cuadrada: el fotograma cabe entero aunque se gire
-        val side = dp(220)
+        // [VED-2 paso 3] «Revertir» arriba: deshace tramo, giro, volteo y velocidad (solo se ve si hay algo que deshacer)
+        val bReset = TextView(act)
+        bReset.text = "Revertir"
+        bReset.textSize = 13f
+        bReset.setTextColor(accent)
+        bReset.gravity = Gravity.CENTER
+        bReset.setPadding(dp(10), dp(6), dp(10), dp(6))
+        bReset.compoundDrawablePadding = dp(6)
+        bReset.setCompoundDrawables(icon(R.drawable.ic_tl_reset, accent, 18), null, null, null)
+        bReset.contentDescription = "Revertir todos los cambios"
+        bReset.isClickable = true
+        ripple(bReset)
+        val topRow = LinearLayout(act)
+        topRow.orientation = LinearLayout.HORIZONTAL
+        topRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        topRow.addView(bReset, LinearLayout.LayoutParams(wrap, wrap))
+        box.addView(topRow, LinearLayout.LayoutParams(match, wrap))
+
+        // Vista previa cuadrada y grande: el fotograma cabe entero aunque se gire
+        val side = minOf(dm.widthPixels - dp(40), (dm.heightPixels * 0.42f).toInt())
         val holder = FrameLayout(act)
         val img = ImageView(act)
         img.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -163,9 +225,14 @@ object VideoEdit {
         playRow.orientation = LinearLayout.HORIZONTAL
         playRow.gravity = Gravity.CENTER_VERTICAL
         val bPlay = Button(act)
-        bPlay.text = "▶ Ver"
         bPlay.textSize = 12f
         bPlay.isAllCaps = false
+        bPlay.compoundDrawablePadding = dp(6)
+        fun playUi(on: Boolean) {   // [VED-2 paso 3] icono vectorial en vez de ▶ ⏸
+            bPlay.text = if (on) "Pausa" else "Ver"
+            bPlay.setCompoundDrawables(icon(if (on) R.drawable.ic_tl_pause else R.drawable.ic_tl_play, bPlay.currentTextColor, 18), null, null, null)
+        }
+        playUi(false)
         val timeLb = TextView(act)
         timeLb.textSize = 14f
         timeLb.setPadding(dp(12), 0, 0, 0)
@@ -196,43 +263,41 @@ object VideoEdit {
         box.addView(spanRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
         box.addView(strip, LinearLayout.LayoutParams(match, dp(56)).apply { topMargin = dp(6) })
 
-        // Giro y volteo
+        // Giro y volteo (icono arriba, nombre debajo)
         val rotRow = LinearLayout(act)
         rotRow.orientation = LinearLayout.HORIZONTAL
-        val bRot = Button(act)
-        bRot.text = "↻ Girar"
-        val bFh = Button(act)
-        bFh.text = "↔ Voltear"
-        val bFv = Button(act)
-        bFv.text = "↕ Voltear"
-        val bReset = Button(act)
-        bReset.text = "Quitar"
-        for (b in arrayOf(bRot, bFh, bFv, bReset)) {
-            b.textSize = 12f
-            b.isAllCaps = false
-            b.setPadding(dp(4), 0, dp(4), 0)
-            rotRow.addView(b, LinearLayout.LayoutParams(0, wrap, 1f))
-        }
+        val tRot = tool("Girar\n90°", "Girar 90 grados")
+        val tFh = tool("Voltear\nizq.–der.", "Voltear de izquierda a derecha")
+        val tFv = tool("Voltear\narriba–abajo", "Voltear de arriba a abajo")
+        for (t in arrayOf(tRot, tFh, tFv)) rotRow.addView(t, LinearLayout.LayoutParams(0, wrap, 1f))
         box.addView(rotRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
 
-        // Velocidad
+        // Velocidad: una sola píldora con las seis velocidades
         val spLb = TextView(act)
         spLb.text = "Velocidad"
         spLb.textSize = 14f
-        box.addView(spLb, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
-        val spRow = LinearLayout(act)
-        spRow.orientation = LinearLayout.HORIZONTAL
-        val spBtns = ArrayList<Button>()
+        box.addView(spLb, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(10) })
+        val pill = LinearLayout(act)
+        pill.orientation = LinearLayout.HORIZONTAL
+        val pillBg = GradientDrawable()
+        pillBg.setColor(Color.argb(40, 128, 128, 128))   // translúcida a propósito (R14)
+        pillBg.setStroke(dp(1), Color.argb(90, 128, 128, 128))
+        pillBg.cornerRadius = dp(22).toFloat()
+        pill.background = pillBg
+        pill.setPadding(dp(3), dp(3), dp(3), dp(3))
+        val spBtns = ArrayList<TextView>()
         for (v in SPEEDS) {
-            val b = Button(act)
+            val b = TextView(act)
             b.text = speedLabel(v)
-            b.textSize = 12f
-            b.isAllCaps = false
-            b.setPadding(dp(2), 0, dp(2), 0)
+            b.textSize = 13f
+            b.gravity = Gravity.CENTER
+            b.setPadding(0, dp(9), 0, dp(9))
+            b.contentDescription = "Velocidad " + speedLabel(v)
+            b.isClickable = true
             spBtns.add(b)
-            spRow.addView(b, LinearLayout.LayoutParams(0, wrap, 1f))
+            pill.addView(b, LinearLayout.LayoutParams(0, wrap, 1f))
         }
-        box.addView(spRow, LinearLayout.LayoutParams(match, wrap))
+        box.addView(pill, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
 
         val res = TextView(act)
         res.textSize = 14f
@@ -260,7 +325,22 @@ object VideoEdit {
             vv.scaleX = if (flipH) -1f else 1f
             vv.scaleY = if (flipV) -1f else 1f
             updateTime()
-            for (i in spBtns.indices) spBtns[i].alpha = if (SPEEDS[i] == speed) 1f else 0.5f
+            for (i in spBtns.indices) {   // la velocidad elegida va rellena con el acento
+                if (SPEEDS[i] == speed) {
+                    val g = GradientDrawable()
+                    g.setColor(accent)
+                    g.cornerRadius = dp(19).toFloat()
+                    spBtns[i].background = g
+                    spBtns[i].setTextColor(onAccent)
+                } else {
+                    spBtns[i].background = null
+                    spBtns[i].setTextColor(txtColor)
+                }
+            }
+            paintTool(tRot, R.drawable.ic_tl_rotate, rot != 0)
+            paintTool(tFh, R.drawable.ic_tl_flip_h, flipH)
+            paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
+            bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val out = ((endMs() - startMs()) / speed).toLong()
             val parts = ArrayList<String>()
             if (startMs() > 0L || endMs() < m.durMs - 100L) parts.add("recortado")
@@ -300,7 +380,7 @@ object VideoEdit {
             playing = false
             tickRef?.let { main.removeCallbacks(it) }
             try { if (live) vv.pause() } catch (e: Throwable) { }
-            bPlay.text = "▶ Ver"
+            playUi(false)
             if (live && backToStart) { try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { } }
             updateTime()
         }
@@ -322,7 +402,7 @@ object VideoEdit {
             if (pos < startMs() || pos >= endMs() - 50L) vv.seekTo(startMs().toInt())
             vv.start()
             playing = true
-            bPlay.text = "⏸ Pausa"
+            playUi(true)
             applySpeed()
             main.post(tick)
         }
@@ -361,10 +441,20 @@ object VideoEdit {
                 main.post { if (stripAlive) { strip.thumbs[idx] = bmp; strip.invalidate() } }
             }
         }
-        bRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
-        bFh.setOnClickListener { flipH = !flipH; refresh() }
-        bFv.setOnClickListener { flipV = !flipV; refresh() }
-        bReset.setOnClickListener { rot = 0; flipH = false; flipV = false; speed = 1f; refresh() }
+        tRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
+        tFh.setOnClickListener { flipH = !flipH; refresh() }
+        tFv.setOnClickListener { flipV = !flipV; refresh() }
+        bReset.setOnClickListener {   // [VED-2 paso 3] vuelve a como estaba el video: tramo completo, sin giro, volteo ni velocidad
+            rot = 0; flipH = false; flipV = false; speed = 1f
+            startBar.progress = 0
+            endBar.progress = n
+            strip.startPos = 0
+            strip.endPos = n
+            strip.invalidate()
+            if (live) { try { vv.seekTo(0) } catch (e: Throwable) { } } else loadFrame()
+            refresh()
+            applySpeed()
+        }
         for (i in spBtns.indices) spBtns[i].setOnClickListener { speed = SPEEDS[i]; refresh(); applySpeed() }
 
         refresh()
@@ -373,7 +463,7 @@ object VideoEdit {
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
         val dlg = AlertDialog.Builder(act)
-            .setTitle("🎬 Editar video")
+            .setTitle("Editar video")
             .setView(scroll)
             .setPositiveButton("Guardar", null)
             .setNegativeButton("Cancelar", null)
@@ -387,6 +477,7 @@ object VideoEdit {
             try { vv.stopPlayback() } catch (e: Throwable) { }
         }
         dlg.show()
+        dlg.window?.setLayout(match, match)   // [VED-2 paso 3] pantalla grande (el fondo del diálogo no se toca, R14)
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (!changed()) {
                 Toast.makeText(app, "No cambiaste nada: elige un tramo, un giro o una velocidad", Toast.LENGTH_SHORT).show()
@@ -471,7 +562,7 @@ object VideoEdit {
         cancelFlag = false
         LinkJobNotifier.cancel = false
         val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
-            .setTitle(title)
+            .setTitle("Editar video")
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)
             .setNegativeButton("Cancelar", null)
