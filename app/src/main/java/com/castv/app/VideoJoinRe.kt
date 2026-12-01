@@ -31,6 +31,7 @@ import kotlin.concurrent.thread
  * [UNIR-3] [UNIR-4] Une videos (y audios) que NO son iguales (otro giro, códec, tamaño o audio) RECODIFICÁNDOLOS con Media3 Transformer
  * (una secuencia de videos: H.264 + AAC). Se usa cuando la unión sin recodificar (VideoJoin, UNIR-1) avisa que no cuadran.
  * Todos se ajustan al tamaño del primero (el lado largo se limita a 1920) conservando la proporción, con bandas negras si hace falta.
+ * [UNIR-5] El parámetro orient permite pedir la salida vertical u horizontal en lugar del formato del primero.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
  * «… (unido).mp4» (el Taller lo reconoce por el nombre); si falla o se cancela, no queda nada a medias. Mismo candado
  * (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. Transformer debe usarse desde el hilo principal, por eso el
@@ -39,6 +40,10 @@ import kotlin.concurrent.thread
 @androidx.annotation.OptIn(UnstableApi::class)
 object VideoJoinRe {
     private const val MAX_LONG_SIDE = 1920   // [UNIR-4] con video = false une audios de cualquier formato a «… (unido).m4a» (AAC)
+
+    const val ORIENT_FIRST = 0       // [UNIR-5] formato de salida: como el primero (con su proporción)
+    const val ORIENT_PORTRAIT = 1    // [UNIR-5] vertical: lado corto de ancho, lado largo de alto
+    const val ORIENT_LANDSCAPE = 2   // [UNIR-5] horizontal: lado largo de ancho, lado corto de alto
 
     @Volatile private var cancelFlag = false
 
@@ -101,7 +106,7 @@ object VideoJoinRe {
 
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
-    fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true) {
+    fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
         if (!Mp3Converter.running.compareAndSet(false, true)) {
@@ -145,6 +150,11 @@ object VideoJoinRe {
                 val k = MAX_LONG_SIDE.toDouble() / longSide
                 ow = (ow * k).toInt()
                 oh = (oh * k).toInt()
+            }
+            if (video && orient != ORIENT_FIRST) {   // [UNIR-5] vertical u horizontal a elegir; lo que no encaje lleva bandas negras
+                val lo = minOf(ow, oh)
+                val hi = maxOf(ow, oh)
+                if (orient == ORIENT_PORTRAIT) { ow = lo; oh = hi } else { ow = hi; oh = lo }
             }
             ow = even(ow)
             oh = even(oh)

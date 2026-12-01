@@ -6608,8 +6608,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 } else if (r.needsRecode) {   // [UNIR-3] [UNIR-4] no cuadran: se unen recodificando
                     if (dlg == null) LinkJobNotifier.clear(app)
-                    toast("Los archivos no son iguales: se recodifican para unirlos (tarda más)")
-                    VideoJoinRe.start(this, uris, names, video)
+                    if (video) {   // [UNIR-5] elegir el formato de salida antes de recodificar
+                        AlertDialog.Builder(this)
+                            .setTitle("Los videos no son iguales: ¿qué formato?")
+                            .setItems(arrayOf("Como el primero", "Vertical", "Horizontal")) { _, which ->
+                                toast("Se recodifican para unirlos (tarda más)")
+                                VideoJoinRe.start(this, uris, names, true, which)
+                            }
+                            .setNegativeButton("Cancelar", null)
+                            .show()
+                    } else {
+                        toast("Los archivos no son iguales: se recodifican para unirlos (tarda más)")
+                        VideoJoinRe.start(this, uris, names, video)
+                    }
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "🔗 No se pudo unir", r.message, null)
                     Toast.makeText(app, "No se pudo unir: " + r.message, Toast.LENGTH_LONG).show()
