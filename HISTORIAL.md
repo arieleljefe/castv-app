@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v707
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v709
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -355,3 +355,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - PULIDO-CANALES-4 · 1 dic · diálogos «Mover… a…» con iconos (carpeta, «＋», cerrar) · `M3uActivity.kt`.
 - UNIR-3 · 1 dic · unir videos distintos (giro, códec, tamaño, audio): si no cuadran, se recodifican con Media3 a «(unido).mp4»; `needsRecode` en `VideoJoin` · `VideoJoinRe.kt`, `VideoJoin.kt`, `MainActivity.kt`.
 - UNIR-4 · 1 dic · unir audios de cualquier formato (sin recodificar si son .m4a iguales; si no, a «(unido).m4a» con Media3); quita el límite de UNIR-2 · `VideoJoinRe.kt`, `VideoJoin.kt`, `MainActivity.kt`.
+- UNIR-5 · 1 dic · unir videos distintos: antes de recodificar se elige el formato de salida (como el primero, vertical u horizontal) · `VideoJoinRe.kt`, `MainActivity.kt`.
