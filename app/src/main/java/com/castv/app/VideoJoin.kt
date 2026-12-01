@@ -20,7 +20,8 @@ import java.nio.ByteBuffer
 object VideoJoin {
     const val MAX_FILES = 20
 
-    class Result(val ok: Boolean, val message: String, val savedAs: String = "", val cancelled: Boolean = false, val uri: Uri? = null)
+    class Result(val ok: Boolean, val message: String, val savedAs: String = "", val cancelled: Boolean = false, val uri: Uri? = null,
+                 val needsRecode: Boolean = false)   // [UNIR-3] true: no cuadran, se puede unir recodificando (VideoJoinRe)
 
     private class Src(val vTrack: Int, val aTrack: Int, val vFmt: MediaFormat?, val aFmt: MediaFormat?)
 
@@ -126,7 +127,7 @@ object VideoJoin {
             }
             for (k in 1 until srcs.size) {
                 val why = mismatch(srcs[0], srcs[k], video)
-                if (why != null) return Result(false, "El archivo ${k + 1} no se puede unir con el 1: $why. Para unir sin recodificar deben ser iguales.")
+                if (why != null) return Result(false, "El archivo ${k + 1} no se puede unir con el 1: $why. Para unir sin recodificar deben ser iguales.", needsRecode = video)   // [UNIR-3]
             }
             val first = srcs[0]
 
@@ -150,7 +151,7 @@ object VideoJoin {
                 if (video) vOut = m.addTrack(first.vFmt!!)
                 if (first.aFmt != null) aOut = m.addTrack(first.aFmt)
             } catch (e: Exception) {
-                return Result(false, "Este formato no cabe en un archivo nuevo sin recodificar")
+                return Result(false, "Este formato no cabe en un archivo nuevo sin recodificar", needsRecode = video)   // [UNIR-3]
             }
             if (video) {
                 val rot = intOf(first.vFmt!!, MediaFormat.KEY_ROTATION)

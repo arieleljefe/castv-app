@@ -6519,7 +6519,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("🔗 Unir " + sel.size + (if (allVid) " videos" else " audios"))
             .setMessage("Se unirán en este orden (el de la lista; cámbialo con «Ordenar»):\n\n" + order +
-                "\n\nSin recodificar: no pierde calidad, pero solo funciona si todos son iguales (mismo códec, tamaño y giro)." +
+                (if (allVid) "\n\nSi todos son iguales (mismo códec, tamaño y giro) se unen sin recodificar y sin perder calidad. Si no lo son, se recodifican a MP4 (H.264): tarda más, se ajustan al tamaño del primero y se pierde algo de calidad."   // [UNIR-3]
+                 else "\n\nSin recodificar: no pierde calidad, pero solo funciona si todos son iguales (mismo códec, tamaño y giro).") +
                 (if (allMus) " Para audios, solo .m4a/AAC." else ""))
             .setPositiveButton("Unir") { _, _ -> askJoinName(sel[0], allVid) { nm -> runJoin(sel, allVid, nm) } }   // [UNIR-NOMBRE-1]
             .setNegativeButton("Cancelar", null)
@@ -6612,6 +6613,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     } else {
                         LinkJobNotifier.done(app, "🔗 Guardado en Descargas", r.savedAs, r.uri)
                     }
+                } else if (r.needsRecode && video) {   // [UNIR-3] no cuadran: se unen recodificando
+                    if (dlg == null) LinkJobNotifier.clear(app)
+                    toast("Los videos no son iguales: se recodifican para unirlos (tarda más)")
+                    VideoJoinRe.start(this, uris, names)
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "🔗 No se pudo unir", r.message, null)
                     Toast.makeText(app, "No se pudo unir: " + r.message, Toast.LENGTH_LONG).show()
