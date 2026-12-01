@@ -118,8 +118,12 @@ object AudioConvert {
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
 
         val group = RadioGroup(act)
-        val labels = if (hasVideo) arrayOf("🎵 MP3", "🎧 M4A (AAC)", "🎼 WAV (sin pérdida)", "🎬 MP4 (video)")
-            else arrayOf("🎵 MP3", "🎧 M4A (AAC)", "🎼 WAV (sin pérdida)")
+        val muted = androidx.core.content.ContextCompat.getColor(act, R.color.vlc_muted)   // [PULIDO-TALLER-4]
+        val labels: Array<CharSequence> = if (hasVideo) arrayOf(   // [PULIDO-TALLER-4] iconos vectoriales en vez de emojis
+            CastvIcons.item(act, R.drawable.ic_vp_mp3, "MP3"), CastvIcons.item(act, R.drawable.ic_nav_audio, "M4A (AAC)"),
+            CastvIcons.item(act, R.drawable.ic_mas_eq, "WAV (sin pérdida)"), CastvIcons.item(act, R.drawable.ic_tl_video, "MP4 (video)"))
+            else arrayOf(CastvIcons.item(act, R.drawable.ic_vp_mp3, "MP3"), CastvIcons.item(act, R.drawable.ic_nav_audio, "M4A (AAC)"),
+            CastvIcons.item(act, R.drawable.ic_mas_eq, "WAV (sin pérdida)"))
         for ((i, l) in labels.withIndex()) {
             val rb = RadioButton(act)
             rb.id = 100 + i
@@ -134,11 +138,11 @@ object AudioConvert {
         kbpsRow.orientation = LinearLayout.HORIZONTAL
         kbpsRow.gravity = android.view.Gravity.CENTER_VERTICAL
         val kl = TextView(act)
-        kl.text = "Calidad MP3"
+        kl.text = "Calidad"   // [PULIDO-TALLER-4]
         kl.textSize = 16f
         val sp = Spinner(act)
         sp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item,
-            arrayOf("128 kbps", "192 kbps (recomendado)", "256 kbps", "320 kbps"))
+            arrayOf("128 kbps", "192 kbps · ideal", "256 kbps", "320 kbps"))   // [PULIDO-TALLER-4] sin texto cortado
         sp.setSelection(1)
         kbpsRow.addView(kl, LinearLayout.LayoutParams(wrap, wrap))
         kbpsRow.addView(sp, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
@@ -162,7 +166,7 @@ object AudioConvert {
             return Pair(row, spn)
         }
         val resPair = spinnerRow("Tamaño", arrayOf("Original", "1080p", "720p", "480p", "360p"), 0)
-        val qualPair = spinnerRow("Calidad", arrayOf("Alta", "Media", "Baja (pesa menos)"), 1)
+        val qualPair = spinnerRow("Calidad", arrayOf("Alta", "Media", "Baja · pesa menos"), 1)   // [PULIDO-TALLER-4]
         videoBox.addView(resPair.first, LinearLayout.LayoutParams(match, wrap))
         videoBox.addView(qualPair.first, LinearLayout.LayoutParams(match, wrap))
         box.addView(videoBox, LinearLayout.LayoutParams(match, wrap))
@@ -170,19 +174,32 @@ object AudioConvert {
         // [CONV-3] canales y volumen, solo para MP3 y WAV (los formatos cuyo audio procesa la app)
         val audioBox = LinearLayout(act)
         audioBox.orientation = LinearLayout.VERTICAL
-        val cbMono = CheckBox(act)
-        cbMono.text = "Mono (mezcla izquierdo y derecho)"
+        val cbMono = CheckBox(act)   // [PULIDO-TALLER-4] título corto y la explicación en letra pequeña debajo
+        cbMono.text = "Mono"
         cbMono.textSize = 16f
+        val hintMono = TextView(act)
+        hintMono.text = "Mezcla izquierdo y derecho en un solo canal"
+        hintMono.textSize = 12f
+        hintMono.setTextColor(muted)
+        hintMono.setPadding(dp(32), 0, 0, dp(4))
         val cbLevel = CheckBox(act)
-        cbLevel.text = "Volumen parejo: sube o baja hasta el máximo sin distorsionar (tarda el doble)"
+        cbLevel.text = "Volumen parejo"
         cbLevel.textSize = 16f
+        val hintLevel = TextView(act)
+        hintLevel.text = "Sube o baja hasta el máximo sin distorsionar · tarda el doble"
+        hintLevel.textSize = 12f
+        hintLevel.setTextColor(muted)
+        hintLevel.setPadding(dp(32), 0, 0, dp(4))
         audioBox.addView(cbMono, LinearLayout.LayoutParams(match, wrap))
+        audioBox.addView(hintMono, LinearLayout.LayoutParams(match, wrap))
         audioBox.addView(cbLevel, LinearLayout.LayoutParams(match, wrap))
+        audioBox.addView(hintLevel, LinearLayout.LayoutParams(match, wrap))
         box.addView(audioBox, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
 
         val note = TextView(act)
         note.textSize = 13f
-        note.setPadding(0, dp(8), 0, 0)
+        note.setTextColor(muted)   // [PULIDO-TALLER-4]
+        note.setPadding(0, dp(12), 0, 0)
         box.addView(note, LinearLayout.LayoutParams(match, wrap))
 
         fun fmtNow(): Int = (group.checkedRadioButtonId - 100).coerceIn(0, 3)
@@ -204,7 +221,7 @@ object AudioConvert {
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
         val dlg = AlertDialog.Builder(act)
-            .setTitle(TITLE)
+            .setTitle(CastvIcons.item(act, R.drawable.ic_tl_convert, "Convertir"))   // [PULIDO-TALLER-4]
             .setView(scroll)
             .setPositiveButton("Convertir", null)
             .setNegativeButton("Cancelar", null)
