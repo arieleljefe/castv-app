@@ -5207,8 +5207,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workImageMenu(im: Workshop.ImageDoc) {
         AlertDialog.Builder(this)
             .setTitle(im.name)
-            .setItems(arrayOf<CharSequence>("Abrir", "Compartir", "✏️ Cambiar nombre")) { _, which ->
+            .setItems(arrayOf<CharSequence>("Abrir", "Compartir", "✏️ Cambiar nombre", "🗑 Borrar")) { _, which ->
                 if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
+                if (which == 3) { workImageDelete(im); return@setItems }   // [TALLER-IMG-3]
                 val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
                         else Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, im.uri)
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -5281,6 +5282,32 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dlg.show()
         et.requestFocus()
+    }
+
+    /** [TALLER-IMG-3] Borra una imagen editada, con confirmación. Es definitivo (no va a la papelera). Solo archivos que creó CASTV. */
+    private fun workImageDelete(im: Workshop.ImageDoc) {
+        AlertDialog.Builder(this)
+            .setTitle("🗑 Borrar imagen")
+            .setMessage("«" + im.name + "» se borra del teléfono para siempre. La imagen original no se toca.")
+            .setPositiveButton("Borrar") { _, _ ->
+                thread {
+                    val err: String? = try {
+                        if (contentResolver.delete(im.uri, null, null) > 0) null else "No se pudo borrar"
+                    } catch (e: SecurityException) {
+                        "Android no deja borrar este archivo (no lo creó CASTV)"
+                    } catch (e: Exception) {
+                        "No se pudo borrar"
+                    }
+                    runOnUiThread {
+                        if (isFinishing) return@runOnUiThread
+                        toast(err ?: "Imagen borrada")
+                        workLastScan = 0L
+                        if (viewMode == ViewMode.WORKSHOP) showWorkshop()
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     /** Marca varias imágenes editadas y las envía juntas (máximo 50). No borra ni cambia nada. */
