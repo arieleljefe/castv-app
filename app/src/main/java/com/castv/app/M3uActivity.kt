@@ -1979,27 +1979,29 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun favRowMenu(i: Int) {
         if (i !in shown.indices) return
         val c = shown[i]
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-2] iconos en las filas
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
         fun moved(done: Boolean) { if (done) { reloadFavChannels(); applyFilter() } }
         if (i > 0 && !favTop && !favAz) {   // [FAV-TOP-1] con «Más vistos» el orden mostrado no es el guardado: no se mueve
             val prev = shown[i - 1].url
-            opts.add("⤒ Poner el primero"); acts.add { moved(Store.moveChFavFirst(c.url)) }
-            opts.add("▲ Subir"); acts.add { moved(Store.moveChFavNear(c.url, prev, false)) }
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_top, "Poner el primero")); acts.add { moved(Store.moveChFavFirst(c.url)) }
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_up, "Subir")); acts.add { moved(Store.moveChFavNear(c.url, prev, false)) }
         }
         if (i < shown.size - 1 && !favTop && !favAz) {
             val next = shown[i + 1].url
-            opts.add("▼ Bajar"); acts.add { moved(Store.moveChFavNear(c.url, next, true)) }
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_down, "Bajar")); acts.add { moved(Store.moveChFavNear(c.url, next, true)) }
         }
-        opts.add("↗ Compartir canal"); acts.add { shareChannel(c) }   // [ENVIAR-CANAL-1]
-        opts.add("📌 Añadir al inicio"); acts.add { pinShortcut(c) }   // [ACCESO-1]
-        opts.add(noteLabel(c)); acts.add { editNote(c) }   // [NOTA-CANAL-1]
-        if (alarmAllowed(c)) { opts.add(alarmLabel(c)); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
-        opts.add("🔁 Buscar otra fuente…"); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
-        opts.add("🛟 Respaldos (${Store.chAlts(c.url).size})…"); acts.add { showAlts(c) }   // [FUENTES-FAV-1]
-        opts.add("📁 Mover a grupo…"); acts.add { pickFavGroup(c) }   // [FAV-GRUPOS-1]
-        opts.add("Ocultar…"); acts.add { confirmHide(c) }
-        AlertDialog.Builder(this)
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }   // [ENVIAR-CANAL-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinShortcut(c) }   // [ACCESO-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
+        if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Respaldos (${Store.chAlts(c.url).size})…")); acts.add { showAlts(c) }   // [FUENTES-FAV-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mover a grupo…")); acts.add { pickFavGroup(c) }   // [FAV-GRUPOS-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
+        b
             .setTitle(c.name)
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
@@ -2020,14 +2022,16 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun channelMenu(i: Int) {
         if (i !in shown.indices) return
         val c = shown[i]
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-2]
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        opts.add("↗ Compartir canal"); acts.add { shareChannel(c) }
-        opts.add(noteLabel(c)); acts.add { editNote(c) }   // [NOTA-CANAL-1]
-        if (alarmAllowed(c)) { opts.add(alarmLabel(c)); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
-        opts.add("🔁 Buscar otra fuente…"); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
-        opts.add("Ocultar…"); acts.add { confirmHide(c) }
-        AlertDialog.Builder(this)
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
+        if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
+        b
             .setTitle(c.name)
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
@@ -2043,7 +2047,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun alarmLabel(c: M3uChannel): String {
         val a = ChannelAlarm.find(this, c.url)
-        return if (a == null) "⏰ Avisarme a una hora…" else "⏰ Aviso a las ${alarmHhmm(a.at)} (quitar)"
+        return if (a == null) "Avisarme a una hora…" else "Aviso a las ${alarmHhmm(a.at)} (quitar)"
     }
 
     /** Sin aviso: pide la hora (si ya pasó hoy, es mañana). Con aviso: lo quita. */
@@ -2195,7 +2199,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun noteLabel(c: M3uChannel): String = if (notes[c.url].isNullOrEmpty()) "✎ Añadir nota…" else "✎ Editar nota…"
+    private fun noteLabel(c: M3uChannel): String = if (notes[c.url].isNullOrEmpty()) "Añadir nota…" else "Editar nota…"
 
     /** [NOTA-CANAL-1] Nota corta (hasta 60 letras) del canal; vacía la borra. Los canales de Xtream no llevan nota. */
     private fun editNote(c: M3uChannel) {
