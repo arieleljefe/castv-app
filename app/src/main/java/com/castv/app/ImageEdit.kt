@@ -48,6 +48,8 @@ import kotlin.concurrent.thread
  * [IMG-2 paso 1] Motor con historial: giro y volteo pasan a ser parte del estado (el original no se modifica), así que
  * hay deshacer, rehacer y «Revertir» (hasta 40 pasos). Barra superior nueva con botones redondos y «Guardar» en píldora.
  * [IMG-2 paso 2] Pestañas inferiores con icono vectorial (`ic_tl_*`) y una fila de tarjetas con icono por pestaña.
+ * [IMG-2 paso 3] Recorte con asas arrastrables sobre la foto entera (esquinas, bordes y mover), proporciones fijas y
+ * «Enderezar» con ángulo de -45 a 45 grados (la foto se amplía lo justo para no dejar esquinas vacías).
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
@@ -63,6 +65,7 @@ object ImageEdit {
         var cr = 0f
         var ct = 0f
         var cb = 0f
+        var ang = 0f           // enderezar, en grados (-45 a 45)
         var bright = 100
         var contrast = 100
         var sat = 100
@@ -74,7 +77,7 @@ object ImageEdit {
 
         fun set(o: State) {
             rot = o.rot; flipH = o.flipH; flipV = o.flipV
-            cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb
+            cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb; ang = o.ang
             bright = o.bright; contrast = o.contrast; sat = o.sat
             text = o.text; textColor = o.textColor; textSize = o.textSize; tx = o.tx; ty = o.ty
         }
@@ -83,7 +86,7 @@ object ImageEdit {
 
         fun same(o: State): Boolean =
             rot == o.rot && flipH == o.flipH && flipV == o.flipV &&
-                cl == o.cl && cr == o.cr && ct == o.ct && cb == o.cb &&
+                cl == o.cl && cr == o.cr && ct == o.ct && cb == o.cb && ang == o.ang &&
                 bright == o.bright && contrast == o.contrast && sat == o.sat &&
                 text == o.text && textColor == o.textColor && textSize == o.textSize && tx == o.tx && ty == o.ty
     }
@@ -126,7 +129,27 @@ object ImageEdit {
         val b = (t + cropH(src, st)).coerceAtMost(src.height)
         val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         p.colorFilter = ColorMatrixColorFilter(colorMatrix(st.bright, st.contrast, st.sat))
-        c.drawBitmap(src, Rect(l, t, r, b), dst, p)
+        if (st.ang == 0f) {
+            c.drawBitmap(src, Rect(l, t, r, b), dst, p)
+        } else {
+            // Enderezar: se gira la foto entera sobre su centro y se amplía lo justo para cubrir el marco
+            val a = Math.toRadians(Math.abs(st.ang).toDouble())
+            val sw = src.width.toFloat()
+            val sh = src.height.toFloat()
+            val zoom = (Math.cos(a) + Math.sin(a) * maxOf(sw / sh, sh / sw)).toFloat()
+            val k = dst.width() / (r - l).toFloat()
+            c.save()
+            c.clipRect(dst)
+            c.translate(dst.left, dst.top)
+            c.scale(k, k)
+            c.translate(-l.toFloat(), -t.toFloat())
+            c.translate(sw / 2f, sh / 2f)
+            c.rotate(st.ang)
+            c.scale(zoom, zoom)
+            c.translate(-sw / 2f, -sh / 2f)
+            c.drawBitmap(src, 0f, 0f, p)
+            c.restore()
+        }
         val txt = st.text.trim()
         if (txt.isEmpty()) return
         val size = minOf(dst.width(), dst.height()) * st.textSize / 100f
@@ -147,12 +170,20 @@ object ImageEdit {
         c.drawText(txt, x, y, fill)
     }
 
-    /** Vista previa: muestra el resultado ya girado, recortado y con color; si hay texto, se arrastra con el dedo. */
-    private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit) : View(ctx) {
+    /** Vista previa: muestra el resultado ya girado, recortado y con color; en modo recorte muestra la foto entera con asas. */
+    private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit, val onUp: () -> Unit) : View(ctx) {
         private var dst = RectF()
+        var cropMode = false
+        var lock = 0f            // proporción fija (ancho entre alto); 0 si es libre
+        private var drag = 0     // 0 nada, 1 mover, 2 a 5 esquinas, 6 a 9 bordes
+        private var lastX = 0f
+        private var lastY = 0f
+        private val dn = ctx.resources.displayMetrics.density
+        private val minFrac = 0.08f
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            if (cropMode) { drawCrop(canvas); return }
             val w = cropW(bmp, st).toFloat()
             val h = cropH(bmp, st).toFloat()
             val sc = minOf(width / w, height / h)
@@ -162,7 +193,163 @@ object ImageEdit {
             paintTo(canvas, bmp, st, dst)
         }
 
+        private fun cropRect(): RectF = RectF(
+            dst.left + dst.width() * st.cl, dst.top + dst.height() * st.ct,
+            dst.right - dst.width() * st.cr, dst.bottom - dst.height() * st.cb)
+
+        private fun drawCrop(canvas: Canvas) {
+            val w = bmp.width.toFloat()
+            val h = bmp.height.toFloat()
+            val sc = minOf(width / w, height / h)
+            val dw = w * sc
+            val dh = h * sc
+            dst = RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
+            val full = st.copy()
+            full.cl = 0f; full.cr = 0f; full.ct = 0f; full.cb = 0f
+            full.text = ""
+            paintTo(canvas, bmp, full, dst)
+            val r = cropRect()
+            val shade = Paint()
+            shade.color = 0xAA000000.toInt()
+            canvas.drawRect(dst.left, dst.top, dst.right, r.top, shade)
+            canvas.drawRect(dst.left, r.bottom, dst.right, dst.bottom, shade)
+            canvas.drawRect(dst.left, r.top, r.left, r.bottom, shade)
+            canvas.drawRect(r.right, r.top, dst.right, r.bottom, shade)
+            val line = Paint(Paint.ANTI_ALIAS_FLAG)
+            line.style = Paint.Style.STROKE
+            line.color = Color.WHITE
+            line.strokeWidth = dn * 1.5f
+            canvas.drawRect(r, line)
+            line.strokeWidth = dn
+            line.alpha = 90
+            for (n in 1..2) {
+                val x = r.left + r.width() * n / 3f
+                val y = r.top + r.height() * n / 3f
+                canvas.drawLine(x, r.top, x, r.bottom, line)
+                canvas.drawLine(r.left, y, r.right, y, line)
+            }
+            val hp = Paint(Paint.ANTI_ALIAS_FLAG)
+            hp.style = Paint.Style.STROKE
+            hp.color = Color.WHITE
+            hp.strokeWidth = dn * 4f
+            hp.strokeCap = Paint.Cap.ROUND
+            val a = dn * 18f
+            canvas.drawLine(r.left, r.top, r.left + a, r.top, hp)
+            canvas.drawLine(r.left, r.top, r.left, r.top + a, hp)
+            canvas.drawLine(r.right, r.top, r.right - a, r.top, hp)
+            canvas.drawLine(r.right, r.top, r.right, r.top + a, hp)
+            canvas.drawLine(r.left, r.bottom, r.left + a, r.bottom, hp)
+            canvas.drawLine(r.left, r.bottom, r.left, r.bottom - a, hp)
+            canvas.drawLine(r.right, r.bottom, r.right - a, r.bottom, hp)
+            canvas.drawLine(r.right, r.bottom, r.right, r.bottom - a, hp)
+            if (lock == 0f) {
+                val cx = r.centerX()
+                val cy = r.centerY()
+                canvas.drawLine(cx - a / 2f, r.top, cx + a / 2f, r.top, hp)
+                canvas.drawLine(cx - a / 2f, r.bottom, cx + a / 2f, r.bottom, hp)
+                canvas.drawLine(r.left, cy - a / 2f, r.left, cy + a / 2f, hp)
+                canvas.drawLine(r.right, cy - a / 2f, r.right, cy + a / 2f, hp)
+            }
+        }
+
+        /** Qué asa se toca: 2 a 5 esquinas (arriba izquierda, arriba derecha, abajo izquierda, abajo derecha), 6 a 9 bordes, 1 dentro. */
+        private fun hit(x: Float, y: Float): Int {
+            val r = cropRect()
+            val m = 30f * dn
+            val nl = Math.abs(x - r.left) < m
+            val nr = Math.abs(x - r.right) < m
+            val nt = Math.abs(y - r.top) < m
+            val nb = Math.abs(y - r.bottom) < m
+            val inY = y > r.top - m && y < r.bottom + m
+            val inX = x > r.left - m && x < r.right + m
+            if (nl && nt) return 2
+            if (nr && nt) return 3
+            if (nl && nb) return 4
+            if (nr && nb) return 5
+            if (lock == 0f) {
+                if (nl && inY) return 6
+                if (nr && inY) return 7
+                if (nt && inX) return 8
+                if (nb && inX) return 9
+            }
+            if (r.contains(x, y)) return 1
+            return 0
+        }
+
+        private fun cropTouch(e: MotionEvent): Boolean {
+            if (dst.width() <= 0f || dst.height() <= 0f) return false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    drag = hit(e.x, e.y)
+                    if (drag == 0) return false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    onDown()   // un arrastre = un paso del historial
+                    lastX = e.x
+                    lastY = e.y
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (drag == 0) return false
+                    val fx = ((e.x - dst.left) / dst.width()).coerceIn(0f, 1f)
+                    val fy = ((e.y - dst.top) / dst.height()).coerceIn(0f, 1f)
+                    if (drag == 1) {
+                        val mx = st.cl + st.cr
+                        val my = st.ct + st.cb
+                        val nl = (st.cl + (e.x - lastX) / dst.width()).coerceIn(0f, mx)
+                        val nt = (st.ct + (e.y - lastY) / dst.height()).coerceIn(0f, my)
+                        st.cl = nl; st.cr = mx - nl
+                        st.ct = nt; st.cb = my - nt
+                    } else {
+                        val left = drag == 2 || drag == 4 || drag == 6
+                        val right = drag == 3 || drag == 5 || drag == 7
+                        val top = drag == 2 || drag == 3 || drag == 8
+                        val bottom = drag == 4 || drag == 5 || drag == 9
+                        if (lock > 0f && drag in 2..5) {
+                            // esquina con proporción fija: la esquina contraria no se mueve
+                            val ox = if (left) 1f - st.cr else st.cl
+                            val oy = if (top) 1f - st.cb else st.ct
+                            val sx = if (left) -1f else 1f
+                            val sy = if (top) -1f else 1f
+                            val fa = bmp.width.toFloat() / bmp.height.toFloat()
+                            var wf = ((fx - ox) * sx).coerceAtLeast(minFrac)
+                            var hf = ((fy - oy) * sy).coerceAtLeast(minFrac)
+                            if (wf * fa / hf > lock) wf = lock * hf / fa else hf = wf * fa / lock
+                            val maxW = if (sx > 0f) 1f - ox else ox
+                            val maxH = if (sy > 0f) 1f - oy else oy
+                            val k = minOf(1f, maxW / wf, maxH / hf)
+                            wf *= k
+                            hf *= k
+                            val nx = ox + sx * wf
+                            val ny = oy + sy * hf
+                            if (left) st.cl = nx.coerceAtLeast(0f) else st.cr = (1f - nx).coerceAtLeast(0f)
+                            if (top) st.ct = ny.coerceAtLeast(0f) else st.cb = (1f - ny).coerceAtLeast(0f)
+                        } else {
+                            if (left) st.cl = fx.coerceIn(0f, 1f - st.cr - minFrac)
+                            if (right) st.cr = (1f - fx).coerceIn(0f, 1f - st.cl - minFrac)
+                            if (top) st.ct = fy.coerceIn(0f, 1f - st.cb - minFrac)
+                            if (bottom) st.cb = (1f - fy).coerceIn(0f, 1f - st.ct - minFrac)
+                        }
+                    }
+                    lastX = e.x
+                    lastY = e.y
+                    invalidate()
+                    onChange()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (drag != 0) {
+                        drag = 0
+                        onUp()
+                        return true
+                    }
+                    return false
+                }
+            }
+            return true
+        }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (cropMode) return cropTouch(e)
             if (st.text.isBlank() || dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
             if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -392,13 +579,20 @@ object ImageEdit {
             })
         }
 
-        view = EditView(act, st, cur, { snap() }, { topFn() })
+        view = EditView(act, st, cur, { snap() }, { topFn() }, { snapCheck() })
 
         // ---- Controles (se crean primero; el historial los sincroniza)
         val bl = bar(80, 0) { st.cl = it / 100f; if (st.cl + st.cr > 0.9f) st.cl = 0.9f - st.cr }
         val br = bar(80, 0) { st.cr = it / 100f; if (st.cl + st.cr > 0.9f) st.cr = 0.9f - st.cl }
         val bt = bar(80, 0) { st.ct = it / 100f; if (st.ct + st.cb > 0.9f) st.ct = 0.9f - st.cb }
         val bb = bar(80, 0) { st.cb = it / 100f; if (st.ct + st.cb > 0.9f) st.cb = 0.9f - st.ct }
+        val angLabel = label("Enderezar: 0°")
+        fun angText(): String = "Enderezar: ${Math.round(st.ang * 10f) / 10f}°"
+        val bAng = bar(900, 450) {
+            val v = (it - 450) / 10f
+            st.ang = if (Math.abs(v) < 0.3f) 0f else v
+            angLabel.text = angText()
+        }
         val bBright = bar(200, 100) { st.bright = it }
         val bContrast = bar(200, 100) { st.contrast = it }
         val bSat = bar(200, 100) { st.sat = it }
@@ -428,6 +622,8 @@ object ImageEdit {
             br.progress = (st.cr * 100f).toInt()
             bt.progress = (st.ct * 100f).toInt()
             bb.progress = (st.cb * 100f).toInt()
+            bAng.progress = Math.round(st.ang * 10f) + 450
+            angLabel.text = angText()
             bBright.progress = st.bright
             bContrast.progress = st.contrast
             bSat.progress = st.sat
@@ -502,6 +698,7 @@ object ImageEdit {
         // ---- Recortar
         fun ratio(w: Int, h: Int) {
             snap()
+            view.lock = w.toFloat() / h.toFloat()
             st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
             val target = w.toFloat() / h.toFloat()
             val now = cur.width.toFloat() / cur.height.toFloat()
@@ -519,24 +716,22 @@ object ImageEdit {
         }
         val cropPanel = scroll(
             cards(
-                card(ico(R.drawable.ic_tl_crop), "Libre") { snap(); st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncUi(); redraw() },
+                card(ico(R.drawable.ic_tl_crop), "Libre") { snap(); view.lock = 0f; st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncUi(); redraw() },
                 card(box(1, 1), "1:1") { ratio(1, 1) },
                 card(box(4, 3), "4:3") { ratio(4, 3) },
                 card(box(16, 9), "16:9") { ratio(16, 9) },
                 card(box(3, 4), "3:4") { ratio(3, 4) },
                 card(box(9, 16), "9:16") { ratio(9, 16) }
             ),
-            label("Quitar por la izquierda"), bl,
-            label("Quitar por la derecha"), br,
-            label("Quitar por arriba"), bt,
-            label("Quitar por abajo"), bb
+            label("Arrastra las esquinas y los bordes sobre la foto. Con una proporción elegida solo se mueven las esquinas."),
+            angLabel, bAng
         )
 
         // ---- Girar y voltear (parte del estado: se pueden deshacer)
         fun turn(change: () -> Unit) {
             snap()
             change()
-            st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
+            st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; st.ang = 0f
             applyState()
         }
         val turnPanel = scroll(
@@ -546,7 +741,7 @@ object ImageEdit {
                 card(ico(R.drawable.ic_tl_flip_h), "Horizontal") { turn { if (st.rot % 2 == 0) st.flipH = !st.flipH else st.flipV = !st.flipV } },
                 card(ico(R.drawable.ic_tl_flip_v), "Vertical") { turn { if (st.rot % 2 == 0) st.flipV = !st.flipV else st.flipH = !st.flipH } }
             ),
-            label("Al girar o voltear, el recorte se reinicia.")
+            label("Al girar o voltear, el recorte y el enderezado se reinician.")
         )
 
         // ---- Color
@@ -598,6 +793,8 @@ object ImageEdit {
         fun pick(i: Int) {
             panel.removeAllViews()
             panel.addView(panels[i])
+            view.cropMode = (i == 0)
+            view.invalidate()
             for ((k, t) in tabViews.withIndex()) {
                 val on = k == i
                 t.setTextColor(if (on) accent else Color.WHITE)
