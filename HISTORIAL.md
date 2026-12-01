@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v691
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v692
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -336,3 +336,13 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - CONV-3 · 30 nov · Convertidor: «Mono» y «Volumen parejo» (2 pasadas, tope +18 dB) solo en MP3 y WAV · `AudioConvert.kt`, `Mp3Converter.kt`
 - VED-1 · 30 nov · Taller › Editor de video con Media3 Transformer: inicio y fin, girar, voltear ↔ ↕ y velocidad 0.5×–2× (tono conservado); sale «(editado).mp4» y el Taller lo reconoce; VED-1b arregló `SpeedChangeEffect(speed)` (Media3 1.3.1 no tiene `create()`) · `VideoEdit.kt`, `Workshop.kt`, `MainActivity.kt`
 - TEMAS-10 · 30 nov · Ajustes › Respaldo › «Respaldo de mis fondos»: `castv-fondos.zip` con Mi imagen y Mis fondos, aparte del respaldo JSON (límite de 5 MB); importar AÑADE y salta repetidas; TEMAS-10b quitó un `/*` dentro de un comentario · `FondosBackup.kt`, `SettingsActivity.kt`
+
+## Pulido del Taller (30 nov, `v3.59`)
+- PULIDO-TALLER-1 · 30 nov · «Convertir»: el recuadro de elegir archivos se oculta mientras se ve el de formato y vuelve si se cancela · `AudioConvert.kt`, `MainActivity.kt`.
+- PULIDO-TALLER-2 · 30 nov · «Nuevo proyecto» en 4 grupos con encabezado de acento, textos cortos e iconos vectoriales `ic_tl_*` · `MainActivity.kt`, `res/drawable/ic_tl_*.xml`.
+- PULIDO-TALLER-3 · 30 nov · «Imágenes editadas»: icono propio, miniaturas con caché, nombres cortos (hash → «Imagen · fecha») · `MainActivity.kt`.
+- PULIDO-TALLER-4 · 30 nov · «Convertir»: formatos con iconos, «192 kbps · ideal», casillas con explicación pequeña · `AudioConvert.kt`.
+- PULIDO-TALLER-5 · 30 nov · filas «Limpiar antiguos», «Compartir varios» y «Mostrar los quitados» con icono; subtítulo de «Nuevo proyecto» que cabe · `MainActivity.kt`.
+- PULIDO-TALLER-6 · 30 nov · menús de proyecto e imagen editada con iconos y títulos sin emoji · `MainActivity.kt`.
+- PULIDO-TALLER-7 · 30 nov · «Cortar», «Usar con otra herramienta» y nombres de herramienta sin emoji (`workToolIcon`, `workPlain`) · `MainActivity.kt`.
+- TALLER-IMG-1/2/3 · 30 nov · Taller › «Imágenes editadas»: lista, abrir, compartir (una o varias), cambiar nombre y borrar · `Workshop.kt`, `MainActivity.kt`.
