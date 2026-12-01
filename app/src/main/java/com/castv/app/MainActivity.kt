@@ -5199,6 +5199,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("🖼 Imágenes editadas")
             .setItems(names) { _, which -> workImageMenu(list[which]) }
+            .setNeutralButton("Compartir varias…") { _, _ -> workImagesShareMany() }   // [TALLER-IMG-2]
             .setNegativeButton("Cerrar", null)
             .show()
     }
@@ -5206,7 +5207,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workImageMenu(im: Workshop.ImageDoc) {
         AlertDialog.Builder(this)
             .setTitle(im.name)
-            .setItems(arrayOf<CharSequence>("Abrir", "Compartir")) { _, which ->
+            .setItems(arrayOf<CharSequence>("Abrir", "Compartir", "✏️ Cambiar nombre")) { _, which ->
+                if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
                 val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
                         else Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, im.uri)
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -5214,6 +5216,94 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir"))
                 } catch (e: Exception) {
                     toast(if (which == 0) "No hay una app para abrir la imagen" else "No se pudo compartir")
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    // ------------------------------------------- [TALLER-IMG-2] cambiar nombre y compartir varias imágenes
+
+    /** Cambia el nombre conservando « (editado)» y la extensión para que el Taller la siga reconociendo. */
+    private fun workImageRename(im: Workshop.ImageDoc) {
+        if (Build.VERSION.SDK_INT < 29) { toast("Cambiar el nombre necesita Android 10 o más"); return }
+        val ext = im.name.substringAfterLast('.', "")
+        val oldBase = im.name.substringBeforeLast(" (editado)", im.name.substringBeforeLast('.'))
+        val builder = AlertDialog.Builder(this)
+        val ctx = builder.context
+        val side = (20 * resources.displayMetrics.density).toInt()
+        val et = EditText(ctx).apply {
+            setText(oldBase)
+            setSingleLine(true)
+            hint = "Nombre"
+            setSelection(text.length)
+        }
+        val box = android.widget.LinearLayout(ctx).apply {
+            setPadding(side, side / 2, side, 0)
+            addView(et, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val dlg = builder
+            .setTitle("✏️ Cambiar el nombre")
+            .setMessage("Se guardará como «nombre (editado)" + (if (ext.isNotEmpty()) "." + ext else "") + "».")
+            .setView(box)
+            .setPositiveButton("Cambiar") { _, _ ->
+                var nb = et.text.toString().replace(Regex("[\\\\/:*?\"<>|\\r\\n]+"), "_").replace(workReservedRe, "").trim()
+                if (ext.isNotEmpty() && nb.endsWith("." + ext, ignoreCase = true)) nb = nb.dropLast(ext.length + 1)
+                nb = nb.trim().trimEnd('.', ' ').take(100).trim()
+                if (nb.isEmpty()) { toast("Escribe un nombre"); return@setPositiveButton }
+                if (nb == oldBase) { toast("Es el mismo nombre"); return@setPositiveButton }
+                val full = nb + " (editado)" + (if (ext.isNotEmpty()) "." + ext else "")
+                thread {
+                    val err: String? = try {
+                        val taken = contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID),
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(full), null)?.use { c -> c.count > 0 } ?: false
+                        if (taken) "Ya hay un archivo llamado «$full»" else {
+                            val v = android.content.ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, full) }
+                            if (contentResolver.update(im.uri, v, null, null) <= 0) "No se pudo cambiar el nombre" else null
+                        }
+                    } catch (e: SecurityException) {
+                        "Android no deja cambiar el nombre de este archivo (no lo creó CASTV)"
+                    } catch (e: Exception) {
+                        "No se pudo cambiar el nombre"
+                    }
+                    runOnUiThread {
+                        if (isFinishing) return@runOnUiThread
+                        if (err != null) { toast(err); return@runOnUiThread }
+                        toast("Nombre cambiado")
+                        workLastScan = 0L
+                        if (viewMode == ViewMode.WORKSHOP) showWorkshop()
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dlg.show()
+        et.requestFocus()
+    }
+
+    /** Marca varias imágenes editadas y las envía juntas (máximo 50). No borra ni cambia nada. */
+    private fun workImagesShareMany() {
+        val list = workImages
+        if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
+        val names = Array<CharSequence>(list.size) { i -> list[i].name }
+        val on = BooleanArray(list.size)
+        AlertDialog.Builder(this)
+            .setTitle("📤 Compartir imágenes")
+            .setMultiChoiceItems(names, on) { _, i, checked -> on[i] = checked }
+            .setPositiveButton("Compartir") { _, _ ->
+                val uris = ArrayList<Uri>()
+                for (i in list.indices) if (on[i]) uris.add(list[i].uri)
+                if (uris.isEmpty()) { toast("No marcaste ninguna imagen"); return@setPositiveButton }
+                if (uris.size > 50) { toast("Se pueden compartir hasta 50 a la vez"); return@setPositiveButton }
+                val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, uris[0])
+                           else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    startActivity(Intent.createChooser(send, "Compartir"))
+                } catch (e: Exception) {
+                    toast("No se pudo compartir")
                 }
             }
             .setNegativeButton("Cancelar", null)
