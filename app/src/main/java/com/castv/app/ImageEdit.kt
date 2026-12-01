@@ -15,6 +15,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -29,11 +31,13 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.ColorUtils
 import kotlin.concurrent.thread
 
 /**
@@ -41,14 +45,19 @@ import kotlin.concurrent.thread
  * saturación y texto arrastrable. La foto se elige con el selector de archivos de Android (sin permisos nuevos),
  * se trabaja en memoria (lado mayor de 2560 px como máximo) y el resultado se guarda como «nombre (editado)»
  * en Descargas. El original nunca se toca. Sin enlaces ni nombres en el /log (R9).
+ * [IMG-2 paso 1] Motor con historial: giro y volteo pasan a ser parte del estado (el original no se modifica), así que
+ * hay deshacer, rehacer y «Revertir» (hasta 40 pasos). Barra superior nueva con botones redondos y «Guardar» en píldora.
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
 
     @Volatile var running = false
 
-    /** Estado de la edición; todo en fracciones o valores simples para que la vista previa y el guardado usen lo mismo. */
+    /** Estado de la edición; todo en fracciones o valores simples para que la vista previa, el historial y el guardado usen lo mismo. */
     private class State {
+        var rot = 0            // cuartos de vuelta a la derecha (0 a 3)
+        var flipH = false
+        var flipV = false
         var cl = 0f
         var cr = 0f
         var ct = 0f
@@ -61,7 +70,31 @@ object ImageEdit {
         var textSize = 8
         var tx = 0.5f
         var ty = 0.85f
-        var dirty = false
+
+        fun set(o: State) {
+            rot = o.rot; flipH = o.flipH; flipV = o.flipV
+            cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb
+            bright = o.bright; contrast = o.contrast; sat = o.sat
+            text = o.text; textColor = o.textColor; textSize = o.textSize; tx = o.tx; ty = o.ty
+        }
+
+        fun copy(): State { val o = State(); o.set(this); return o }
+
+        fun same(o: State): Boolean =
+            rot == o.rot && flipH == o.flipH && flipV == o.flipV &&
+                cl == o.cl && cr == o.cr && ct == o.ct && cb == o.cb &&
+                bright == o.bright && contrast == o.contrast && sat == o.sat &&
+                text == o.text && textColor == o.textColor && textSize == o.textSize && tx == o.tx && ty == o.ty
+    }
+
+    /** La foto con el giro y el volteo ya aplicados (el original no se modifica). Primero voltea y después gira. */
+    private fun turned(src: Bitmap, rot: Int, fh: Boolean, fv: Boolean): Bitmap {
+        if (rot % 4 == 0 && !fh && !fv) return src
+        val m = Matrix()
+        if (fh) m.postScale(-1f, 1f)
+        if (fv) m.postScale(1f, -1f)
+        if (rot % 4 != 0) m.postRotate((rot % 4) * 90f)
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
     }
 
     private fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
@@ -113,8 +146,8 @@ object ImageEdit {
         c.drawText(txt, x, y, fill)
     }
 
-    /** Vista previa: muestra el resultado ya recortado y con color; si hay texto, se arrastra con el dedo. */
-    private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onChange: () -> Unit) : View(ctx) {
+    /** Vista previa: muestra el resultado ya girado, recortado y con color; si hay texto, se arrastra con el dedo. */
+    private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit) : View(ctx) {
         private var dst = RectF()
 
         override fun onDraw(canvas: Canvas) {
@@ -132,9 +165,9 @@ object ImageEdit {
             if (st.text.isBlank() || dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
             if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
                 parent?.requestDisallowInterceptTouchEvent(true)
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) onDown()   // un arrastre = un paso del historial
                 st.tx = ((e.x - dst.left) / dst.width()).coerceIn(0f, 1f)
                 st.ty = ((e.y - dst.top) / dst.height()).coerceIn(0f, 1f)
-                st.dirty = true
                 invalidate()
                 onChange()
                 return true
@@ -213,14 +246,25 @@ object ImageEdit {
 
     private fun show(act: Activity, first: Bitmap, name: String) {
         val st = State()
-        var src = first
+        var cur = first                 // la foto con giro y volteo aplicados
+        var curKey = "0|false|false"
         val accent = Themes.accentNow(act)
+        val onAccent = if (ColorUtils.calculateLuminance(accent) > 0.6) Color.BLACK else Color.WHITE
         lateinit var view: EditView
         lateinit var dlg: Dialog
         val panel = FrameLayout(act)
+        val undo = ArrayList<State>()
+        val redo = ArrayList<State>()
+        var syncing = false
+        var typing = false
+        var snap: () -> Unit = { }      // guarda el estado actual en el historial (se asigna más abajo)
+        var topFn: () -> Unit = { }     // repinta la barra superior (se asigna más abajo)
+        var snapCheck: () -> Unit = { } // quita el último paso si el dedo no cambió nada (se asigna más abajo)
+
+        fun changed(): Boolean = !st.same(State())
 
         fun close() {
-            if (!st.dirty) { dlg.dismiss(); return }
+            if (!changed()) { dlg.dismiss(); return }
             AlertDialog.Builder(act)
                 .setTitle("¿Descartar los cambios?")
                 .setPositiveButton("Descartar") { _, _ -> dlg.dismiss() }
@@ -245,10 +289,13 @@ object ImageEdit {
             isAllCaps = false
             textSize = 13f
             setTextColor(Color.WHITE)
-            setBackgroundColor(0xFF2A2A2A.toInt())
+            background = GradientDrawable().apply {
+                setColor(0xFF2A2A2A.toInt())
+                cornerRadius = dp(act, 20).toFloat()
+            }
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(act, 12), 0, dp(act, 12), 0)
+            setPadding(dp(act, 14), 0, dp(act, 14), 0)
             setOnClickListener { onClick() }
         }
 
@@ -271,6 +318,7 @@ object ImageEdit {
             addView(col)
         }
 
+        // Cada vez que el dedo toca un deslizador se guarda un paso del historial (un arrastre = un paso)
         fun bar(max: Int, start: Int, onUser: (Int) -> Unit): SeekBar = SeekBar(act).apply {
             this.max = max
             progress = start
@@ -280,47 +328,142 @@ object ImageEdit {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     if (!fromUser) return
                     onUser(p)
-                    st.dirty = true
                     view.invalidate()
+                    topFn()
                 }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
+                override fun onStartTrackingTouch(s: SeekBar?) { snap() }
+                override fun onStopTrackingTouch(s: SeekBar?) { snapCheck() }
             })
         }
 
-        view = EditView(act, st, src) { }
+        view = EditView(act, st, cur, { snap() }, { topFn() })
 
-        // ---- Recortar
+        // ---- Controles (se crean primero; el historial los sincroniza)
         val bl = bar(80, 0) { st.cl = it / 100f; if (st.cl + st.cr > 0.9f) st.cl = 0.9f - st.cr }
         val br = bar(80, 0) { st.cr = it / 100f; if (st.cl + st.cr > 0.9f) st.cr = 0.9f - st.cl }
         val bt = bar(80, 0) { st.ct = it / 100f; if (st.ct + st.cb > 0.9f) st.ct = 0.9f - st.cb }
         val bb = bar(80, 0) { st.cb = it / 100f; if (st.ct + st.cb > 0.9f) st.cb = 0.9f - st.ct }
-        fun syncCrop() {
+        val bBright = bar(200, 100) { st.bright = it }
+        val bContrast = bar(200, 100) { st.contrast = it }
+        val bSat = bar(200, 100) { st.sat = it }
+        val bText = bar(27, st.textSize - 3) { st.textSize = it + 3 }
+        val input = EditText(act).apply {
+            hint = "Escribe el texto"
+            setHintTextColor(0xFF888888.toInt())
+            setTextColor(Color.WHITE)
+            setSingleLine(true)
+            onFocusChangeListener = View.OnFocusChangeListener { _, f -> if (!f) typing = false }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (syncing) return
+                    if (!typing) { snap(); typing = true }   // escribir seguido = un paso del historial
+                    st.text = s?.toString() ?: ""
+                    view.invalidate()
+                    topFn()
+                }
+            })
+        }
+
+        /** Pone los controles al día con el estado (después de deshacer, rehacer o revertir). */
+        fun syncUi() {
             bl.progress = (st.cl * 100f).toInt()
             br.progress = (st.cr * 100f).toInt()
             bt.progress = (st.ct * 100f).toInt()
             bb.progress = (st.cb * 100f).toInt()
+            bBright.progress = st.bright
+            bContrast.progress = st.contrast
+            bSat.progress = st.sat
+            bText.progress = st.textSize - 3
+            if (input.text.toString() != st.text) {
+                syncing = true
+                input.setText(st.text)
+                syncing = false
+                typing = false
+            }
         }
+
+        /** Recalcula la foto girada si hace falta y repinta todo. */
+        fun applyState() {
+            val key = "${st.rot}|${st.flipH}|${st.flipV}"
+            if (key != curKey) {
+                try {
+                    cur = turned(first, st.rot, st.flipH, st.flipV)
+                    curKey = key
+                } catch (e: Throwable) {   // sin memoria: se vuelve al paso anterior
+                    if (undo.isNotEmpty()) st.set(undo.removeAt(undo.size - 1))
+                    Toast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
+                    syncUi()
+                    view.invalidate()
+                    topFn()
+                    return
+                }
+            }
+            view.bmp = cur
+            syncUi()
+            view.invalidate()
+            topFn()
+        }
+
+        snap = {
+            undo.add(st.copy())
+            if (undo.size > 40) undo.removeAt(0)
+            redo.clear()
+            topFn()
+        }
+
+        snapCheck = {
+            if (undo.isNotEmpty() && undo[undo.size - 1].same(st)) {
+                undo.removeAt(undo.size - 1)
+                topFn()
+            }
+        }
+
+        fun doUndo() {
+            if (undo.isEmpty()) return
+            redo.add(st.copy())
+            st.set(undo.removeAt(undo.size - 1))
+            applyState()
+        }
+
+        fun doRedo() {
+            if (redo.isEmpty()) return
+            undo.add(st.copy())
+            st.set(redo.removeAt(redo.size - 1))
+            applyState()
+        }
+
+        fun doRevert() {
+            if (!changed()) return
+            snap()
+            st.set(State())
+            applyState()
+        }
+
+        fun redraw() { view.invalidate(); topFn() }
+
+        // ---- Recortar
         fun ratio(w: Int, h: Int) {
+            snap()
             st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
             val target = w.toFloat() / h.toFloat()
-            val cur = src.width.toFloat() / src.height.toFloat()
-            if (cur > target) {
-                val keep = target / cur
+            val now = cur.width.toFloat() / cur.height.toFloat()
+            if (now > target) {
+                val keep = target / now
                 st.cl = (1f - keep) / 2f
                 st.cr = st.cl
             } else {
-                val keep = cur / target
+                val keep = now / target
                 st.ct = (1f - keep) / 2f
                 st.cb = st.ct
             }
-            st.dirty = true
-            syncCrop()
-            view.invalidate()
+            syncUi()
+            redraw()
         }
         val cropPanel = scroll(
             row(
-                chip("Libre") { st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncCrop(); view.invalidate() },
+                chip("Libre") { snap(); st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f; syncUi(); redraw() },
                 chip("1:1") { ratio(1, 1) },
                 chip("4:3") { ratio(4, 3) },
                 chip("16:9") { ratio(16, 9) },
@@ -333,66 +476,40 @@ object ImageEdit {
             label("Quitar por abajo"), bb
         )
 
-        // ---- Girar y voltear
-        fun transform(m: Matrix) {
-            try {
-                src = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
-                view.bmp = src
-                st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
-                syncCrop()
-                st.dirty = true
-                view.invalidate()
-            } catch (e: Exception) {
-                DebugLog.err("ImageEdit.transform", e)
-                Toast.makeText(act.applicationContext, "No se pudo girar esta foto", Toast.LENGTH_LONG).show()
-            } catch (e: OutOfMemoryError) {
-                Toast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
-            }
+        // ---- Girar y voltear (parte del estado: se pueden deshacer)
+        fun turn(change: () -> Unit) {
+            snap()
+            change()
+            st.cl = 0f; st.cr = 0f; st.ct = 0f; st.cb = 0f
+            applyState()
         }
         val turnPanel = scroll(
             row(
-                chip("⟲ 90°") { transform(Matrix().apply { postRotate(-90f) }) },
-                chip("⟳ 90°") { transform(Matrix().apply { postRotate(90f) }) },
-                chip("↔ Voltear") { transform(Matrix().apply { postScale(-1f, 1f) }) },
-                chip("↕ Voltear") { transform(Matrix().apply { postScale(1f, -1f) }) }
+                chip("⟲ 90°") { turn { st.rot = (st.rot + 3) % 4 } },
+                chip("⟳ 90°") { turn { st.rot = (st.rot + 1) % 4 } },
+                chip("↔ Voltear") { turn { if (st.rot % 2 == 0) st.flipH = !st.flipH else st.flipV = !st.flipV } },
+                chip("↕ Voltear") { turn { if (st.rot % 2 == 0) st.flipV = !st.flipV else st.flipH = !st.flipH } }
             ),
             label("Al girar o voltear, el recorte se reinicia.")
         )
 
         // ---- Color
-        val bBright = bar(200, 100) { st.bright = it }
-        val bContrast = bar(200, 100) { st.contrast = it }
-        val bSat = bar(200, 100) { st.sat = it }
         val colorPanel = scroll(
             label("Brillo"), bBright,
             label("Contraste"), bContrast,
             label("Saturación (0 = blanco y negro)"), bSat,
             row(chip("Restablecer color") {
+                snap()
                 st.bright = 100; st.contrast = 100; st.sat = 100
-                bBright.progress = 100; bContrast.progress = 100; bSat.progress = 100
-                view.invalidate()
+                syncUi()
+                redraw()
             })
         )
 
         // ---- Texto
-        val input = EditText(act).apply {
-            hint = "Escribe el texto"
-            setHintTextColor(0xFF888888.toInt())
-            setTextColor(Color.WHITE)
-            setSingleLine(true)
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    st.text = s?.toString() ?: ""
-                    st.dirty = true
-                    view.invalidate()
-                }
-            })
-        }
         fun swatch(color: Int) = View(act).apply {
             setBackgroundColor(color)
-            setOnClickListener { st.textColor = color; st.dirty = true; view.invalidate() }
+            setOnClickListener { snap(); st.textColor = color; redraw() }
         }
         val swatches = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -402,7 +519,6 @@ object ImageEdit {
                 addView(swatch(c), lp)
             }
         }
-        val bText = bar(27, st.textSize - 3) { st.textSize = it + 3 }
         val textPanel = scroll(
             input,
             swatches,
@@ -434,39 +550,68 @@ object ImageEdit {
             tabs.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        // ---- Barra superior y guardado
-        val save = TextView(act).apply {
-            text = "Guardar"
-            textSize = 16f
-            setTextColor(accent)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(act, 16), dp(act, 12), dp(act, 16), dp(act, 12))
+        // ---- Barra superior: deshacer, rehacer, Revertir y Guardar
+        fun circle(res: Int, desc: String, onClick: () -> Unit): ImageView = ImageView(act).apply {
+            setImageResource(res)
+            setColorFilter(Color.WHITE)
+            val pd = dp(act, 10)
+            setPadding(pd, pd, pd, pd)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x33FFFFFF)
+            }
+            contentDescription = desc
+            setOnClickListener { onClick() }
         }
-        val cancel = TextView(act).apply {
-            text = "✕"
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            setPadding(dp(act, 16), dp(act, 10), dp(act, 16), dp(act, 10))
-            setOnClickListener { close() }
-        }
-        val title = TextView(act).apply {
-            text = "🖼 Editor de imágenes"
+        val bUndo = circle(R.drawable.ic_tl_reset, "Deshacer") { doUndo() }
+        val bRedo = circle(R.drawable.ic_tl_redo, "Rehacer") { doRedo() }
+        val bRevert = TextView(act).apply {
+            text = "Revertir"
             textSize = 15f
             setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
+            setOnClickListener { doRevert() }
+        }
+        val save = TextView(act).apply {
+            text = "Guardar"
+            textSize = 15f
+            setTextColor(onAccent)
+            setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
+            setPadding(dp(act, 18), dp(act, 9), dp(act, 18), dp(act, 9))
+            background = GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(act, 20).toFloat()
+            }
+        }
+        topFn = {
+            val canUndo = undo.isNotEmpty()
+            val canRedo = redo.isNotEmpty()
+            bUndo.isEnabled = canUndo
+            bUndo.alpha = if (canUndo) 1f else 0.35f
+            bRedo.isEnabled = canRedo
+            bRedo.alpha = if (canRedo) 1f else 0.35f
+            bRevert.isEnabled = changed()
+            bRevert.alpha = if (changed()) 1f else 0.35f
         }
         val top = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(cancel)
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+            val big = LinearLayout.LayoutParams(dp(act, 44), dp(act, 44))
+            big.setMargins(0, 0, dp(act, 10), 0)
+            addView(bUndo, big)
+            addView(bRedo, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
+            addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(bRevert)
             addView(save)
         }
         save.setOnClickListener {
             AlertDialog.Builder(act)
                 .setTitle("Guardar como")
                 .setItems(arrayOf<CharSequence>("JPG (pesa menos)", "PNG (sin pérdida)")) { _, which ->
-                    write(act, src, st, which == 1, name) { ok -> if (ok) dlg.dismiss() }
+                    write(act, first, st.copy(), which == 1, name) { ok -> if (ok) dlg.dismiss() }
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
@@ -482,12 +627,22 @@ object ImageEdit {
             addView(panel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(act, 210)))
         }
         pick(0)
+        topFn()
         dlg.setContentView(root)
         dlg.show()
+        val w = dlg.window   // cubre también la franja de arriba, que dejaba ver la pantalla anterior
+        if (w != null) {
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            w.setBackgroundDrawable(ColorDrawable(0xFF101010.toInt()))
+            try {
+                w.statusBarColor = 0xFF101010.toInt()
+                w.navigationBarColor = 0xFF101010.toInt()
+            } catch (e: Exception) { }
+        }
     }
 
     /** Guarda el resultado en Descargas (Android 10 o más) como «nombre (editado)». */
-    private fun write(act: Activity, src: Bitmap, st: State, png: Boolean, name: String, done: (Boolean) -> Unit) {
+    private fun write(act: Activity, orig: Bitmap, st: State, png: Boolean, name: String, done: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < 29) {
             Toast.makeText(act.applicationContext, "Para guardar la imagen hace falta Android 10 o más", Toast.LENGTH_LONG).show()
             done(false)
@@ -500,6 +655,7 @@ object ImageEdit {
             var uri: Uri? = null
             var fileName = ""
             val ok = try {
+                val src = turned(orig, st.rot, st.flipH, st.flipV)
                 val w = cropW(src, st)
                 val h = cropH(src, st)
                 val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
