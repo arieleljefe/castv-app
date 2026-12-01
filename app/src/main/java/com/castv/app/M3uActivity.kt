@@ -1665,13 +1665,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickFavGroup(c: M3uChannel) {
         val cur = Store.chFavGroup(c.url)
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-4] iconos en las filas
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
         for (n in Store.chFavGroupNames()) {   // [GRUPOS-ORDEN-1]
             if (n == cur) continue
-            opts.add("📁 $n"); acts.add { setFavGroup(c, n) }
+            opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, n)); acts.add { setFavGroup(c, n) }
         }
-        opts.add("＋ Grupo nuevo…"); acts.add {
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
             val box = LinearLayout(this)
             box.setPadding(dp(20), dp(8), dp(20), 0)
             val nameIn = EditText(this)
@@ -1688,8 +1690,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 .setNegativeButton("Cancelar", null)
                 .show()
         }
-        if (cur.isNotEmpty()) { opts.add("✕ Quitar de «$cur»"); acts.add { setFavGroup(c, "") } }
-        AlertDialog.Builder(this)
+        if (cur.isNotEmpty()) { opts.add(CastvIcons.item(ic, R.drawable.ic_vp_close, "Quitar de «$cur»")); acts.add { setFavGroup(c, "") } }
+        b
             .setTitle("Mover «${c.name}» a…")
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
@@ -2603,10 +2605,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             applyFilter()
             toast(if (n == 0) "Sin cambios" else if (name.isEmpty()) "📁 $n canales sin grupo" else "📁 $n canales en «$name»")
         }
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-4] iconos en las filas
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        for (n in Store.chFavGroupNames()) { opts.add("📁 $n"); acts.add { moveTo(n) } }
-        opts.add("＋ Grupo nuevo…"); acts.add {
+        for (n in Store.chFavGroupNames()) { opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, n)); acts.add { moveTo(n) } }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
             val box = LinearLayout(this)
             box.setPadding(dp(20), dp(8), dp(20), 0)
             val nameIn = EditText(this)
@@ -2623,8 +2627,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 .setNegativeButton("Cancelar", null)
                 .show()
         }
-        opts.add("✕ Quitar de su grupo"); acts.add { moveTo("") }
-        AlertDialog.Builder(this)
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_close, "Quitar de su grupo")); acts.add { moveTo("") }
+        b
             .setTitle("Mover ${cs.size} canales a…")
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
