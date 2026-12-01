@@ -5108,14 +5108,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.grid = false
         val q = norm(query).trim()
         val rows = ArrayList<GroupRow>()
-        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, editar video, convertir, MP3 y tonos"
+        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, unir, convertir, editar y más"   // [PULIDO-TALLER-5] antes se cortaba en «editar vid…»
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
         if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "Imágenes editadas",   // [TALLER-IMG-1] [PULIDO-TALLER-3] sin emoji: ya tiene icono propio
             countLabel(workImages.size, "imagen", "imágenes") + " · del Editor de imágenes", null, ""))
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
-        if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "🧹 Limpiar antiguos",
+        if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "Limpiar antiguos",   // [PULIDO-TALLER-5] sin emoji: icono propio
+            
             countLabel(nOld, "proyecto", "proyectos") + " de más de 30 días · tú eliges qué borrar", null, ""))
-        if (workProjects.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(8, "📤 Compartir varios",
+        if (workProjects.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(8, "Compartir varios",   // [PULIDO-TALLER-5] sin emoji: icono propio
+            
             "Marca varios proyectos y envíalos juntos", null, ""))   // [TALLER-COMPARTIR-1]
         for (p in workSorted()) {   // [TALLER-ORDENAR-1]
             if (workFilter != 0 && workCategory(p) != workFilter) continue   // [TALLER-FILTRO-1]
@@ -8110,6 +8112,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 3, 4 -> R.drawable.ic_vp_add   // [TALLER-1]
                 5 -> if (g.rep?.isMusic == true) R.drawable.ic_nav_audio else R.drawable.ic_nav_video
                 9 -> R.drawable.ic_tl_image   // [PULIDO-TALLER-3]
+                6 -> R.drawable.ic_mn_visibility   // [PULIDO-TALLER-5]
+                7 -> R.drawable.ic_vp_delete   // [PULIDO-TALLER-5]
+                8 -> R.drawable.ic_mn_share   // [PULIDO-TALLER-5]
                 else -> R.drawable.ic_mas_list
             })
             icon.setColorFilter(if (g.kind == 3 || g.kind == 4) accentColor() else col(R.color.vlc_muted))
