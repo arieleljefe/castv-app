@@ -959,7 +959,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Al terminar este video")
         val cur = if (sleepEnd) 5 else if (sleepAt > 0L) -1 else 0
         AlertDialog.Builder(this)
-            .setTitle(if (sleepAt > 0L) "😴 Se detiene en ${sleepLeftMin()} min" else "😴 Temporizador de apagado")
+            .setTitle(if (sleepAt > 0L) "Se detiene en ${sleepLeftMin()} min" else "Temporizador de apagado")   // [PULIDO-VIDEO-1]
             .setSingleChoiceItems(labels, cur) { d, which ->
                 d.dismiss()
                 setSleep(which)
@@ -1144,7 +1144,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_subs, "Subtítulos"))
         // [MENUS-2] Convertir a MP3, Cortar, Dividir, Reducir y Quitar audio (solo videos del teléfono) pasan a un submenú «Editar este video…»
         val editIdx = if (items.getOrNull(index)?.let { it.id != 0L } == true) labels.size else -1
-        if (editIdx >= 0) labels.add("✂️ Editar este video…")
+        if (editIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_tl_cut, "Editar este video…"))   // [PULIDO-VIDEO-1]
         val ch = currentChannel()   // [EPG-1] solo si la guía tiene este canal
         if (ch != null && Epg.nowNext(ch) != null) labels.add(CastvIcons.item(ic, R.drawable.ic_event, "Guía: ahora y lo que sigue"))
         b
@@ -1168,7 +1168,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ic = b.context
         val labels = arrayOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_mp3, "Convertir a MP3"),
-            "✂️ Cortar audio…", "✂️ Cortar video…", "📦 Dividir por tamaño…", "📉 Reducir peso…", "🔇 Quitar audio…")
+            CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar audio…"), CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar video…"),   // [PULIDO-VIDEO-1] iconos en vez de emojis
+            CastvIcons.item(ic, R.drawable.ic_tl_split, "Dividir por tamaño…"), CastvIcons.item(ic, R.drawable.ic_tl_reduce, "Reducir peso…"),
+            CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"))
         b.setTitle("Editar este video")
             .setItems(labels) { _, which ->
                 when (which) {
@@ -1464,7 +1466,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             (if (i == cur) "▶ " else "") + fmt(c.startMs.toInt()) + " · " + c.title.ifBlank { "Capítulo " + (i + 1) }
         }
         val dlg = AlertDialog.Builder(this)
-            .setTitle("📑 Capítulos")
+            .setTitle("Capítulos")   // [PULIDO-VIDEO-1]
             .setItems(labels) { _, which ->
                 val c = list[which]
                 video.seekTo(c.startMs.toInt())
@@ -1636,7 +1638,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val app = applicationContext
         aiCancel = false
         val dlg = AlertDialog.Builder(this)
-            .setTitle("✨ Subtítulos con IA")
+            .setTitle("Subtítulos con IA")   // [PULIDO-VIDEO-1]
             .setMessage("Preparando…")
             .setCancelable(false)
             .setNegativeButton("Cancelar", null)
@@ -1690,7 +1692,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("Generación cancelada")
                 } else if (!out.ok) {
                     AlertDialog.Builder(this)
-                        .setTitle("✨ Subtítulos con IA")
+                        .setTitle("Subtítulos con IA")   // [PULIDO-VIDEO-1]
                         .setMessage(out.message)
                         .setPositiveButton("OK", null)
                         .show()
@@ -1934,7 +1936,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = Array<CharSequence>(idx.size) { n -> (if (idx[n] == cur) "✓ " else "") + names[n] }
         AlertDialog.Builder(this)
-            .setTitle("🔊 Pista de audio")
+            .setTitle("Pista de audio")   // [PULIDO-VIDEO-1]
             .setItems(labels) { _, which ->
                 try {
                     mp.selectTrack(idx[which])
@@ -2027,7 +2029,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun showBoostDialog() {
         val labels = Array(boostVals.size) { i -> if (boostVals[i] == 100) "100 % (normal)" else boostVals[i].toString() + " %" }
         AlertDialog.Builder(this)
-            .setTitle("🔊 Volumen extra (puede distorsionar)")
+            .setTitle("Volumen extra (puede distorsionar)")   // [PULIDO-VIDEO-1]
             .setSingleChoiceItems(labels, boostVals.indexOf(boostPct())) { d, which ->
                 d.dismiss()
                 getSharedPreferences("castv", MODE_PRIVATE).edit().putInt("vboost", boostVals[which]).apply()
@@ -2145,7 +2147,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(curPos()) + ")"))
         for (m in list) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_bookmark, fmt(m.sec * 1000) + (if (m.name.isNotBlank()) " · " + m.name else "")))
         b
-            .setTitle("🔖 Marcadores")
+            .setTitle("Marcadores")   // [PULIDO-VIDEO-1]
             .setItems(labels.toTypedArray()) { _, which ->
                 if (which == 0) askMarkName(cur) else markActions(cur, list[which - 1])
             }
