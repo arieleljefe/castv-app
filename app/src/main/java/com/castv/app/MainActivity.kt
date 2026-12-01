@@ -5082,16 +5082,31 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var workGen = 0
 
     private fun workToolLabel(t: Int): String = when (t) {
-        1 -> "✂️ Cortar"
-        2 -> "📦 Dividir"
-        3 -> "🔗 Unir"
-        4 -> "📉 Reducir peso"
-        5 -> "🔇 Quitar audio"
-        6 -> "🎵 Convertir a MP3"
-        7 -> "🔔 Tono"
-        8 -> "🎬 Editar video"   // [VED-1]
+        1 -> "Cortar"   // [PULIDO-TALLER-7] sin emoji; el icono va aparte (workToolIcon)
+        2 -> "Dividir"
+        3 -> "Unir"
+        4 -> "Reducir peso"
+        5 -> "Quitar audio"
+        6 -> "Convertir a MP3"
+        7 -> "Tono"
+        8 -> "Editar video"   // [VED-1]
         else -> "Taller"
     }
+
+    /** [PULIDO-TALLER-7] Icono vectorial de cada herramienta del Taller. */
+    private fun workToolIcon(t: Int): Int = when (t) {
+        1 -> R.drawable.ic_tl_cut
+        2 -> R.drawable.ic_tl_split
+        3 -> R.drawable.ic_mas_link
+        4 -> R.drawable.ic_tl_reduce
+        5 -> R.drawable.ic_vol_off
+        6 -> R.drawable.ic_vp_mp3
+        7 -> R.drawable.ic_tl_bell
+        else -> R.drawable.ic_tl_video
+    }
+
+    /** [PULIDO-TALLER-7] Quita el emoji del principio del nombre de herramienta guardado («✂️ Cortado» pasa a «Cortado»); la categoría sigue usando el nombre original. */
+    private fun workPlain(t: String): String = t.trimStart { !it.isLetterOrDigit() }.ifEmpty { t }
 
     private fun workWhen(added: Long): String {
         val ms = if (added < 100_000_000_000L) added * 1000L else added
@@ -5122,7 +5137,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         for (p in workSorted()) {   // [TALLER-ORDENAR-1]
             if (workFilter != 0 && workCategory(p) != workFilter) continue   // [TALLER-FILTRO-1]
             val bits = ArrayList<String>()
-            bits.add(p.tool)
+            bits.add(workPlain(p.tool))   // [PULIDO-TALLER-7]
             if (p.parts.size > 1) {
                 bits.add(if (p.parts.size == p.total) p.parts.size.toString() + " partes" else p.parts.size.toString() + " de " + p.total + " partes")
             } else if (p.parts[0].durationSec > 0) {
@@ -5520,7 +5535,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             bindThumb(first, pic.getChildAt(1) as ImageView)
             // nombre real del archivo y carpeta, para saber exactamente qué se borra
             val name = if (p.parts.size > 1) p.base + " (" + p.parts.size + " archivos)" else first.name
-            var info = p.tool + "  ·  " + shortDate(workMs(p.newest) / 1000)
+            var info = workPlain(p.tool) + "  ·  " + shortDate(workMs(p.newest) / 1000)
             if (p.bytes > 0) info += "  ·  " + android.text.format.Formatter.formatShortFileSize(this@MainActivity, p.bytes)
             val folders = p.parts.map { folderLabel(it.folder) }.distinct().joinToString(", ")   // [CARPETA-RUTA-1]
             (row.getChildAt(1) as TextView).text = name + "\n" + info + "\n📁 " + folders
@@ -5625,9 +5640,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     CutAudio.pauseHook = { pauseAll() }
                     CutAudio.show(this, uri, item.name, durMs, false, pos)
                 } else {
-                    AlertDialog.Builder(this)
-                        .setTitle("✂️ Cortar")
-                        .setItems(arrayOf<CharSequence>("🎵 Solo el audio → MP3", "🎬 El video → MP4 (sin recodificar)")) { _, which ->
+                    val bldCt = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
+                    val icCt = bldCt.context
+                    bldCt
+                        .setTitle("Cortar")
+                        .setItems(arrayOf<CharSequence>(
+                            CastvIcons.item(icCt, R.drawable.ic_vp_mp3, "Solo el audio → MP3"),
+                            CastvIcons.item(icCt, R.drawable.ic_tl_video, "El video → MP4 (sin recodificar)"))) { _, which ->
                             CutAudio.pauseHook = { pauseAll() }
                             CutAudio.show(this, uri, item.name, durMs, which == 1, pos)
                         }
@@ -6114,9 +6133,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workReuse(p: Workshop.Project) {
         val item = p.parts[0]
         val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8)   // [VED-1]
-        AlertDialog.Builder(this)
+        val bldRu = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
+        val icRu = bldRu.context
+        bldRu
             .setTitle(p.base)
-            .setItems(Array<CharSequence>(tools.size) { workToolLabel(tools[it]) }) { _, which ->
+            .setItems(Array<CharSequence>(tools.size) { CastvIcons.item(icRu, workToolIcon(tools[it]), workToolLabel(tools[it])) }) { _, which ->
                 workTool = tools[which]
                 workPicked(item)
             }
@@ -6373,9 +6394,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CutAudio.pauseHook = { pauseAll() }   // [CORTAR-2] «Oír el tramo» pausa antes lo que suene en CASTV
             CutAudio.show(this, uri, item.name, durMs, false, pos)
         } else {   // [CORTAR-1b] un video: audio a MP3 o el tramo de video en .mp4
-            AlertDialog.Builder(this)
-                .setTitle("✂️ Cortar")
-                .setItems(arrayOf<CharSequence>("🎵 Solo el audio → MP3", "🎬 El video → MP4 (sin recodificar)", "📦 Dividir por tamaño (partes de X MB)", "📉 Reducir peso (recodifica a X MB)", "🔇 Quitar el audio (copia sin sonido)", "🎬 Editar: recortar · girar · velocidad")) { _, which ->
+            val bldCv = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
+            val icCv = bldCv.context
+            bldCv
+                .setTitle("Cortar")
+                .setItems(arrayOf<CharSequence>(
+                    CastvIcons.item(icCv, R.drawable.ic_vp_mp3, "Solo el audio → MP3"),
+                    CastvIcons.item(icCv, R.drawable.ic_tl_video, "El video → MP4 (sin recodificar)"),
+                    CastvIcons.item(icCv, R.drawable.ic_tl_split, "Dividir por tamaño (partes de X MB)"),
+                    CastvIcons.item(icCv, R.drawable.ic_tl_reduce, "Reducir peso (recodifica a X MB)"),
+                    CastvIcons.item(icCv, R.drawable.ic_vol_off, "Quitar el audio (copia sin sonido)"),
+                    CastvIcons.item(icCv, R.drawable.ic_tl_video, "Editar: recortar · girar · velocidad"))) { _, which ->
                     if (which == 2) {   // [DIVIDIR-1]
                         VideoSplit.show(this, uri, item.name)
                     } else if (which == 3) {   // [REDUCIR-1]
