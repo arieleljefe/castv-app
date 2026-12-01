@@ -816,7 +816,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         urlIn.setText(Epg.manualUrl(this, l.url))
         box.addView(urlIn)
         AlertDialog.Builder(this)
-            .setTitle("📅 Guía de programación")
+            .setTitle("Guía de programación")   // [PULIDO-CANALES-1]
             .setView(box)
             .setPositiveButton("Guardar y actualizar") { _, _ ->
                 val u = urlIn.text.toString().trim()
@@ -884,7 +884,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         info.setTextColor(mutedColor)
         box.addView(info)
         AlertDialog.Builder(this)
-            .setTitle("📅 Guía de la región")
+            .setTitle("Guía de la región")   // [PULIDO-CANALES-1]
             .setView(box)
             .setPositiveButton("Actualizar ya") { _, _ -> refreshEpgRegion(name, lists) }
             .setNegativeButton("Cerrar", null)
@@ -1248,7 +1248,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setTextIsSelectable(true)
         box.addView(t)
         dlg = AlertDialog.Builder(this)
-            .setTitle("📲 Desde otro dispositivo")
+            .setTitle("Desde otro dispositivo")   // [PULIDO-CANALES-1]
             .setView(box)
             .setNegativeButton("Cerrar", null)
             .setOnDismissListener { QrAdd.close("recuadro cerrado") }
@@ -1301,7 +1301,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setTextIsSelectable(true)
         box.addView(t)
         dlg = AlertDialog.Builder(this)
-            .setTitle("📤 Enviar «${l.name}»")
+            .setTitle("Enviar «${l.name}»")   // [PULIDO-CANALES-1]
             .setView(box)
             .setNegativeButton("Cerrar", null)
             .setOnDismissListener { QrSend.close("recuadro cerrado") }
@@ -1336,7 +1336,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         box.addView(userIn)
         box.addView(passIn)
         AlertDialog.Builder(this)
-            .setTitle("🔑 Lista Xtream")
+            .setTitle("Lista Xtream")   // [PULIDO-CANALES-1]
             .setMessage("El usuario y la clave se guardan solo en este teléfono: no entran en respaldos ni en el /log.")
             .setView(box)
             .setPositiveButton("Guardar y abrir") { _, _ ->
@@ -1631,7 +1631,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("Grupo quitado ($n canales siguen en favoritos)")
         }
         AlertDialog.Builder(this)
-            .setTitle("📁 $name")
+            .setTitle(name)   // [PULIDO-CANALES-1]
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -2113,7 +2113,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = found.map { it.first.name + " · " + it.second }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("🔁 Otras fuentes de «${c.name}»")
+            .setTitle("Otras fuentes de «${c.name}»")   // [PULIDO-CANALES-1]
             .setItems(labels) { _, which -> if (which in found.indices) altSourceMenu(c, found[which].first) }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -2154,7 +2154,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val l = Store.chAlts(c.url)
         if (l.isEmpty()) {
             AlertDialog.Builder(this)
-                .setTitle("🛟 Respaldos de «${c.name}»")
+                .setTitle("Respaldos de «${c.name}»")   // [PULIDO-CANALES-1]
                 .setMessage("Aún no tiene respaldos. Mantén pulsado el canal › 🔁 Buscar otra fuente… › elige una › 🛟 Guardar como respaldo (hasta 2). Si el canal falla al mandarlo al TV, se prueban primero sus respaldos.")
                 .setPositiveButton("OK", null)
                 .show()
@@ -2162,7 +2162,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = l.map { it.name + " · " + (android.net.Uri.parse(it.url).host ?: "") }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("🛟 Respaldos de «${c.name}»")
+            .setTitle("Respaldos de «${c.name}»")   // [PULIDO-CANALES-1]
             .setItems(labels) { _, which -> if (which in l.indices) backupMenu(c, l[which]) }
             .setNegativeButton("Cerrar", null)
             .show()
@@ -2695,7 +2695,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val extra = if (skipped > 0) "\n\n$skipped canal(es) no se incluyen (Xtream: llevan usuario y clave)." else ""
         AlertDialog.Builder(this)
-            .setTitle(if (group == null) "📤 Exportar favoritos" else "📤 Exportar «$group»")
+            .setTitle(if (group == null) "Exportar favoritos" else "Exportar «$group»")   // [PULIDO-CANALES-1]
             .setMessage("$n canales en un archivo .m3u.$extra")
             .setPositiveButton("Compartir") { _, _ -> shareFavM3u(text, fileName) }
             .setNeutralButton("Guardar…") { _, _ -> saveFavM3u(text, fileName) }
@@ -2829,7 +2829,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nameIn.setSelection(nameIn.text.length)
         box.addView(nameIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         AlertDialog.Builder(this)
-            .setTitle("📥 Importar como grupo")
+            .setTitle("Importar como grupo")   // [PULIDO-CANALES-1]
             .setMessage(info.toString())
             .setView(box)
             .setPositiveButton("Importar") { _, _ ->
