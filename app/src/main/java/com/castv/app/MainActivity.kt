@@ -5285,9 +5285,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun workImageMenu(im: Workshop.ImageDoc) {
-        AlertDialog.Builder(this)
+        val bldIm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6]
+        val icIm = bldIm.context
+        bldIm
             .setTitle(workImgShortName(im))   // [PULIDO-TALLER-3]
-            .setItems(arrayOf<CharSequence>("Abrir", "Compartir", "✏️ Cambiar nombre", "🗑 Borrar")) { _, which ->
+            .setItems(arrayOf<CharSequence>(
+                CastvIcons.item(icIm, R.drawable.ic_tl_image, "Abrir"),
+                CastvIcons.item(icIm, R.drawable.ic_mn_share, "Compartir"),
+                CastvIcons.item(icIm, R.drawable.ic_mn_edit, "Cambiar nombre"),
+                CastvIcons.item(icIm, R.drawable.ic_vp_delete, "Borrar"))) { _, which ->
                 if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
                 if (which == 3) { workImageDelete(im); return@setItems }   // [TALLER-IMG-3]
                 val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
@@ -5325,7 +5331,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val dlg = builder
-            .setTitle("✏️ Cambiar el nombre")
+            .setTitle("Cambiar el nombre")   // [PULIDO-TALLER-6]
             .setMessage("Se guardará como «nombre (editado)" + (if (ext.isNotEmpty()) "." + ext else "") + "».")
             .setView(box)
             .setPositiveButton("Cambiar") { _, _ ->
@@ -5367,7 +5373,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [TALLER-IMG-3] Borra una imagen editada, con confirmación. Es definitivo (no va a la papelera). Solo archivos que creó CASTV. */
     private fun workImageDelete(im: Workshop.ImageDoc) {
         AlertDialog.Builder(this)
-            .setTitle("🗑 Borrar imagen")
+            .setTitle("Borrar imagen")   // [PULIDO-TALLER-6]
             .setMessage("«" + im.name + "» se borra del teléfono para siempre. La imagen original no se toca.")
             .setPositiveButton("Borrar") { _, _ ->
                 thread {
@@ -5397,7 +5403,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val names = Array<CharSequence>(list.size) { i -> workImgShortName(list[i]) }   // [PULIDO-TALLER-3]
         val on = BooleanArray(list.size)
         AlertDialog.Builder(this)
-            .setTitle("📤 Compartir imágenes")
+            .setTitle("Compartir imágenes")   // [PULIDO-TALLER-6]
             .setMultiChoiceItems(names, on) { _, i, checked -> on[i] = checked }
             .setPositiveButton("Compartir") { _, _ ->
                 val uris = ArrayList<Uri>()
@@ -5451,7 +5457,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
         }
         val dlg = builder
-            .setTitle("🧹 Limpiar antiguos")
+            .setTitle("Limpiar antiguos")   // [PULIDO-TALLER-6]
             .setView(box)
             .setPositiveButton("Borrar…", null)
             .setNegativeButton("Cancelar", null)
@@ -5646,16 +5652,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workProjectMenu(key: String) {
         val p = workProjects.firstOrNull { it.key == key } ?: return
         val many = p.parts.size > 1
-        AlertDialog.Builder(this)
+        val bldPm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6] iconos vectoriales en vez de emojis
+        val icPm = bldPm.context
+        bldPm
             .setTitle(p.base)
             .setItems(arrayOf<CharSequence>(
-                if (many) "▶ Reproducir las partes en orden" else "▶ Reproducir",
-                if (many) "📤 Compartir todas" else "📤 Compartir",
-                "📂 Ubicación",
-                "🔁 Usar con otra herramienta…",
-                "✏️ Cambiar el nombre…",   // [RENOMBRAR-1]
-                "🗑 Quitar de la lista",
-                if (many) "❌ Eliminar los archivos…" else "❌ Eliminar el archivo…")) { _, which ->
+                CastvIcons.item(icPm, R.drawable.ic_vp_play, if (many) "Reproducir las partes en orden" else "Reproducir"),
+                CastvIcons.item(icPm, R.drawable.ic_mn_share, if (many) "Compartir todas" else "Compartir"),
+                CastvIcons.item(icPm, R.drawable.ic_mn_folder_open, "Ubicación"),
+                CastvIcons.item(icPm, R.drawable.ic_tl_convert, "Usar con otra herramienta…"),
+                CastvIcons.item(icPm, R.drawable.ic_mn_edit, "Cambiar el nombre…"),   // [RENOMBRAR-1]
+                CastvIcons.item(icPm, R.drawable.ic_mn_remove, "Quitar de la lista"),
+                CastvIcons.item(icPm, R.drawable.ic_vp_delete, if (many) "Eliminar los archivos…" else "Eliminar el archivo…"))) { _, which ->
                 when (which) {
                     0 -> {
                         playlist = ArrayList(p.parts)
@@ -6247,7 +6255,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val dlg = builder
-            .setTitle("✏️ Cambiar el nombre")
+            .setTitle("Cambiar el nombre")   // [PULIDO-TALLER-6]
             .setMessage("Se guardará como «nombre" + sample + "»" +
                 (if (p.parts.size > 1) " (y las otras " + (p.parts.size - 1) + " partes igual)." else ".") +
                 "\nLa app conserva el final para reconocer el proyecto. Favoritos, listas y marcadores se mantienen.")
