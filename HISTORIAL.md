@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v714
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v718
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -361,3 +361,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - VED-2 paso 1 · 1 dic · Editor de video: la vista previa reproduce el tramo (▶ Ver / ⏸ Pausa, tiempo, vuelve al inicio al llegar al fin) con giro, volteo y velocidad al momento; si no se puede reproducir queda el fotograma · `VideoEdit.kt`.
 - VED-2 paso 2 · 1 dic · Editor de video: tira de 56 dp con 8 miniaturas y dos asas arrastrables (inicio y fin, mínimo 0,5 s), lo de fuera oscurecido y raya de reproducción; sin barras · `VideoEdit.kt` (clase `TrimStrip`).
 - VED-2 paso 3 · 1 dic · Editor de video: pantalla grande, velocidad en una sola píldora (0.5× a 2×), Girar/Voltear con iconos arriba, «Revertir» arriba, Ver/Pausa con iconos, título sin emoji · `VideoEdit.kt`, `ic_tl_rotate`, `ic_tl_flip_h`, `ic_tl_flip_v`, `ic_tl_reset`, `ic_tl_play`, `ic_tl_pause`.
+- IMG-2 paso 1 · 1 dic · Editor de imágenes con historial: deshacer, rehacer y «Revertir» (hasta 40 pasos; un arrastre o un texto seguido = un paso), giro y volteo como parte del estado (el original no se modifica), barra superior con botones redondos y «Guardar» en píldora con el acento, ventana que cubre la franja de arriba; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_redo.xml`
