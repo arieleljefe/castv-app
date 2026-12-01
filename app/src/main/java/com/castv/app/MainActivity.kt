@@ -5779,7 +5779,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast("Ya hay una conversión o descarga en curso")
                 return@setOnClickListener
             }
-            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, hasVideo = !showingMusic, onStart = { dlg.dismiss() })   // [CONV-2]
+            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, hasVideo = !showingMusic, onStart = { dlg.dismiss() },   // [CONV-2]
+                onShown = { dlg.hide() }, onCancel = { dlg.show() })   // [PULIDO-TALLER-1] sin dos recuadros apilados: el de elegir archivos vuelve si se cancela
         }
     }
 

@@ -96,7 +96,8 @@ object AudioConvert {
     // ------------------------------------------------------------ Pantalla
 
     /** Recuadro para elegir el formato; al aceptar, convierte [items] (enlace y nombre) en cola. [onStart] se llama justo antes de empezar. */
-    fun show(act: Activity, items: List<Pair<Uri, String>>, hasVideo: Boolean = false, onStart: () -> Unit = {}) {
+    fun show(act: Activity, items: List<Pair<Uri, String>>, hasVideo: Boolean = false, onStart: () -> Unit = {},
+             onShown: () -> Unit = {}, onCancel: () -> Unit = {}) {   // [PULIDO-TALLER-1] onShown: ya se ve el recuadro; onCancel: se cerró sin convertir
         if (act.isFinishing || act.isDestroyed || items.isEmpty()) return
         if (busy()) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
@@ -208,12 +209,16 @@ object AudioConvert {
             .setPositiveButton("Convertir", null)
             .setNegativeButton("Cancelar", null)
             .create()
+        var started = false   // [PULIDO-TALLER-1]
+        dlg.setOnDismissListener { if (!started) onCancel() }
         dlg.show()
+        onShown()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val f = fmtNow()
             val k = kbpsList[sp.selectedItemPosition.coerceIn(0, kbpsList.size - 1)]
             val rh = resList[resPair.second.selectedItemPosition.coerceIn(0, resList.size - 1)]
             val ql = qualPair.second.selectedItemPosition.coerceIn(0, 2)
+            started = true
             dlg.dismiss()
             onStart()
             val withAudioOpts = f == FMT_MP3 || f == FMT_WAV
