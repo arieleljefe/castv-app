@@ -1831,7 +1831,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 7, 6, sleepLabel())
         menu.add(0, 8, 7, "Velocidad: " + speedShort() + " (teléfono)")
         menu.add(0, 9, 8, "Ecualizador (teléfono)")
-        if (showingMusic) menu.add(0, 28, 8, "🔊 Volumen extra: " + gainLabel())   // [VOLUMEN-1]
+        if (showingMusic) menu.add(0, 28, 8, "Volumen extra: " + gainLabel())   // [VOLUMEN-1] [PULIDO-MAS-1] sin emoji: la hoja Más ya pone su icono
         menu.add(0, 10, 9, "Elegir TV")
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
@@ -1842,9 +1842,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 25, 11, "Enlace → MP3 / descargar…")   // [VIDEO-MP3-1b]
         menu.add(0, 16, 11, "Listas M3U (canales)…")   // [Etapa 13-B]
         menu.add(0, 17, 11, "Respaldo (exportar/importar)…")   // [Respaldo JSON]
-        menu.add(0, 18, 11, "📁 Carpetas…")   // [UI-5]
-        menu.add(0, 19, 11, "🕵️‍♂️ Modo incógnito: " + (if (Store.incognito) "Activado" else "Desactivado"))   // [INCOG-1]
-        if (!showingMusic) menu.add(0, 20, 11, "👁 No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos"))   // [NOVISTOS-1]
+        menu.add(0, 18, 11, "Carpetas…")   // [UI-5]
+        menu.add(0, 19, 11, "Modo incógnito: " + (if (Store.incognito) "Activado" else "Desactivado"))   // [INCOG-1]
+        if (!showingMusic) menu.add(0, 20, 11, "No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos"))   // [NOVISTOS-1]
         if (!showingMusic) menu.add(0, 29, 11, "Videos en cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada"))   // [VIDEO-GRID-1]
         menu.add(0, 30, 11, "Deslizar filas (cola · favorito): " + (if (RowStyle.swipe(this)) "Activado" else "Apagado"))   // [DESLIZAR-1]
         menu.add(0, 21, 11, "Lo más visto")   // [TOP-1]
@@ -1852,7 +1852,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
         menu.add(0, 23, 11, "Continuar: " + allItems.count { Store.resumeAt(it) >= 10 })   // [TABS-1]
         menu.add(0, 24, 11, "Informe de diagnóstico")   // [DIAG-1]
-        menu.add(0, 27, 12, "👋 Guía de inicio")   // [BIENVENIDA-1]
+        menu.add(0, 27, 12, "Guía de inicio")   // [BIENVENIDA-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
