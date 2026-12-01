@@ -5110,7 +5110,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val rows = ArrayList<GroupRow>()
         rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, editar video, convertir, MP3 y tonos"
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
-        if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "🖼 Imágenes editadas",   // [TALLER-IMG-1]
+        if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "Imágenes editadas",   // [TALLER-IMG-1] [PULIDO-TALLER-3] sin emoji: ya tiene icono propio
             countLabel(workImages.size, "imagen", "imágenes") + " · del Editor de imágenes", null, ""))
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
         if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "🧹 Limpiar antiguos",
@@ -5192,21 +5192,99 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workImagesPick() {
         val list = workImages
         if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
-        val names = Array<CharSequence>(list.size) { i ->
-            val im = list[i]
-            im.name + "\n" + android.text.format.Formatter.formatShortFileSize(this, im.bytes) + "  ·  " + workWhen(im.ms)
+        val builder = AlertDialog.Builder(this)   // [PULIDO-TALLER-3] filas con miniatura y nombre corto
+        val ctx = builder.context
+        val dens = resources.displayMetrics.density
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
+        ta.recycle()
+        val adapter = object : BaseAdapter() {
+            override fun getCount(): Int = list.size
+            override fun getItem(position: Int): Any = list[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = (convertView as? android.widget.LinearLayout) ?: android.widget.LinearLayout(ctx).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (8 * dens).toInt())
+                    addView(ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setBackgroundColor(0x22888888)
+                        layoutParams = android.widget.LinearLayout.LayoutParams((56 * dens).toInt(), (56 * dens).toInt())
+                    })
+                    addView(TextView(ctx).apply {
+                        setTextColor(textCol)
+                        textSize = 15f
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = (14 * dens).toInt() }
+                    })
+                }
+                val im = list[position]
+                val iv = row.getChildAt(0) as ImageView
+                val tv = row.getChildAt(1) as TextView
+                val sub = android.text.format.Formatter.formatShortFileSize(ctx, im.bytes) + "  ·  " + workWhen(im.ms)
+                val sp = android.text.SpannableStringBuilder(workImgShortName(im)).append("\n")
+                val at = sp.length
+                sp.append(sub)
+                sp.setSpan(android.text.style.RelativeSizeSpan(0.82f), at, sp.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sp.setSpan(android.text.style.ForegroundColorSpan(col(R.color.vlc_muted)), at, sp.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                tv.text = sp
+                val key = im.uri.toString()
+                iv.tag = key
+                val hit = workImgThumbs.get(key)
+                if (hit != null) iv.setImageBitmap(hit)
+                else {
+                    iv.setImageDrawable(null)
+                    thread {
+                        val bmp = workImgThumb(im.uri, (56 * dens).toInt())
+                        if (bmp != null) {
+                            workImgThumbs.put(key, bmp)
+                            runOnUiThread { if (iv.tag == key) iv.setImageBitmap(bmp) }
+                        }
+                    }
+                }
+                return row
+            }
         }
-        AlertDialog.Builder(this)
-            .setTitle("🖼 Imágenes editadas")
-            .setItems(names) { _, which -> workImageMenu(list[which]) }
+        builder
+            .setTitle("Imágenes editadas")
+            .setAdapter(adapter) { _, which -> workImageMenu(list[which]) }
             .setNeutralButton("Compartir varias…") { _, _ -> workImagesShareMany() }   // [TALLER-IMG-2]
             .setNegativeButton("Cerrar", null)
             .show()
     }
 
+    /** [PULIDO-TALLER-3] Miniaturas ya cargadas (máximo 60) para que la lista no parpadee al volver a abrirla. */
+    private val workImgThumbs = android.util.LruCache<String, android.graphics.Bitmap>(60)
+
+    /** [PULIDO-TALLER-3] Miniatura cuadrada de [px] píxeles; se llama fuera del hilo principal. Nunca cambia el archivo. */
+    private fun workImgThumb(uri: Uri, px: Int): android.graphics.Bitmap? {
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            val side = minOf(bounds.outWidth, bounds.outHeight)
+            while (side > 0 && side / (sample * 2) >= px * 2) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+    }
+
+    /** [PULIDO-TALLER-3] Nombre corto para mostrar: sin « (editado)» ni extensión; si es un código largo de letras y números, «Imagen» con su fecha. El archivo conserva su nombre real. */
+    private fun workImgShortName(im: Workshop.ImageDoc): String {
+        var stem = im.name.substringBeforeLast('.', im.name)
+        stem = stem.replace(" (editado)", "").trim()
+        if (stem.length >= 16 && stem.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }) {
+            val ms = if (im.ms < 100_000_000_000L) im.ms * 1000L else im.ms
+            return "Imagen · " + android.text.format.DateFormat.format("d MMM, HH:mm", ms)
+        }
+        return stem.ifEmpty { im.name }
+    }
+
     private fun workImageMenu(im: Workshop.ImageDoc) {
         AlertDialog.Builder(this)
-            .setTitle(im.name)
+            .setTitle(workImgShortName(im))   // [PULIDO-TALLER-3]
             .setItems(arrayOf<CharSequence>("Abrir", "Compartir", "✏️ Cambiar nombre", "🗑 Borrar")) { _, which ->
                 if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
                 if (which == 3) { workImageDelete(im); return@setItems }   // [TALLER-IMG-3]
@@ -5314,7 +5392,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workImagesShareMany() {
         val list = workImages
         if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
-        val names = Array<CharSequence>(list.size) { i -> list[i].name }
+        val names = Array<CharSequence>(list.size) { i -> workImgShortName(list[i]) }   // [PULIDO-TALLER-3]
         val on = BooleanArray(list.size)
         AlertDialog.Builder(this)
             .setTitle("📤 Compartir imágenes")
@@ -8031,6 +8109,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 1 -> R.drawable.ic_mas_folder
                 3, 4 -> R.drawable.ic_vp_add   // [TALLER-1]
                 5 -> if (g.rep?.isMusic == true) R.drawable.ic_nav_audio else R.drawable.ic_nav_video
+                9 -> R.drawable.ic_tl_image   // [PULIDO-TALLER-3]
                 else -> R.drawable.ic_mas_list
             })
             icon.setColorFilter(if (g.kind == 3 || g.kind == 4) accentColor() else col(R.color.vlc_muted))
