@@ -5444,23 +5444,63 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** «＋ Nuevo proyecto»: elegir la herramienta. */
-    private fun workNew() {
-        AlertDialog.Builder(this)
-            .setTitle("＋ Nuevo proyecto")
-            .setItems(arrayOf<CharSequence>(
-                "✂️ Cortar (audio o video)",
-                "📦 Dividir un video",   // [VENT-1]
-                "🔗 Unir (2 o más videos o audios)",
-                "📉 Reducir el peso de un video",
-                "🔇 Quitar el audio de un video",
-                "🎵 Convertir un video a MP3",
-                "🔔 Tono / notificación / alarma",   // [VENT-1]
-                "🔄 Convertidor: MP3 · M4A · WAV · MP4",   // [CONV-1][CONV-2]
-                "🖼 Editor de imágenes",   // [IMG-1]
-                "🎬 Editor de video: recortar · girar · velocidad",   // [VED-1]
-                "🌐 Enlace → MP3 / descargar")) { _, which ->
-                if (which == 10) askLinkToMp3() else if (which == 9) workStart(8) else if (which == 8) workImagePick() else if (which == 7) workConvertPick() else workStart(which + 1)
+    private fun workNew() {   // [TALLER-MENU-1] agrupado, textos cortos e iconos vectoriales
+        val builder = AlertDialog.Builder(this)
+        val ctx = builder.context
+        class Opt(val head: String?, val icon: Int, val label: String, val act: () -> Unit)
+        fun head(t: String) = Opt(t, 0, "") { }
+        fun opt(icon: Int, label: String, act: () -> Unit) = Opt(null, icon, label, act)
+        val opts = listOf(
+            head("CORTAR Y UNIR"),
+            opt(R.drawable.ic_tl_cut, "Cortar (audio o video)") { workStart(1) },
+            opt(R.drawable.ic_tl_split, "Dividir un video") { workStart(2) },   // [VENT-1]
+            opt(R.drawable.ic_mas_link, "Unir videos o audios") { workStart(3) },
+            head("CONVERTIR"),
+            opt(R.drawable.ic_tl_convert, "Convertidor (MP3, M4A, WAV, MP4)") { workConvertPick() },   // [CONV-1][CONV-2]
+            opt(R.drawable.ic_vp_mp3, "Video a MP3") { workStart(6) },
+            opt(R.drawable.ic_tl_bell, "Tono, notificación o alarma") { workStart(7) },   // [VENT-1]
+            head("EDITAR"),
+            opt(R.drawable.ic_tl_video, "Editor de video") { workStart(8) },   // [VED-1]
+            opt(R.drawable.ic_tl_image, "Editor de imágenes") { workImagePick() },   // [IMG-1]
+            opt(R.drawable.ic_tl_reduce, "Reducir el peso de un video") { workStart(4) },
+            opt(R.drawable.ic_vol_off, "Quitar el audio de un video") { workStart(5) },
+            head("DESDE UN ENLACE"),
+            opt(R.drawable.ic_mn_download, "Enlace a MP3 o descarga") { askLinkToMp3() })
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
+        ta.recycle()
+        val dens = resources.displayMetrics.density
+        val side = (20 * dens).toInt()
+        val adapter = object : BaseAdapter() {
+            override fun getCount(): Int = opts.size
+            override fun getItem(position: Int): Any = opts[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getViewTypeCount(): Int = 2
+            override fun getItemViewType(position: Int): Int = if (opts[position].head != null) 0 else 1
+            override fun areAllItemsEnabled(): Boolean = false
+            override fun isEnabled(position: Int): Boolean = opts[position].head == null
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val o = opts[position]
+                val tv = (convertView as? TextView) ?: TextView(ctx)
+                if (o.head != null) {
+                    tv.text = o.head
+                    tv.textSize = 12f
+                    tv.typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    tv.letterSpacing = 0.1f
+                    tv.setTextColor(accentColor())
+                    tv.setPadding(side, ((if (position == 0) 4 else 16) * dens).toInt(), side, (4 * dens).toInt())
+                } else {
+                    tv.text = CastvIcons.item(ctx, o.icon, o.label)
+                    tv.textSize = 16f
+                    tv.setTextColor(textCol)
+                    tv.setPadding(side, (13 * dens).toInt(), side, (13 * dens).toInt())
+                }
+                return tv
             }
+        }
+        builder
+            .setTitle("＋ Nuevo proyecto")
+            .setAdapter(adapter) { _, which -> opts[which].act() }
             .setNegativeButton("Cancelar", null)
             .show()
     }
