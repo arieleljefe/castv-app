@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
@@ -18,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.appcompat.app.AlertDialog
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
@@ -44,7 +46,9 @@ import kotlin.concurrent.thread
  * [VED-1] Editor de video: recortar un tramo (inicio y fin), girar y voltear, y cambiar la velocidad (0.5× a 2×).
  * Recodifica (H.264 + AAC) con Media3 Transformer, igual que REDUCIR-1: trabaja en un archivo temporal de la caché y al
  * terminar lo copia a Descargas como «… (editado).mp4» (el Taller lo reconoce por el nombre). El original no se toca.
- * La vista previa es un fotograma del inicio del tramo con el giro y el volteo aplicados (no reproduce el video).
+ * [VED-2] La vista previa REPRODUCE el tramo elegido (▶ / pausa, tiempo, vuelve al inicio al llegar al fin) con el giro, el volteo y la
+ * velocidad aplicados al momento. Si el video no se puede reproducir ahí, queda el fotograma del inicio (VED-1). El giro y el volteo
+ * de la vista se ven desde Android 7; el resultado guardado no depende de eso.
  * Mismo candado (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -106,6 +110,9 @@ object VideoEdit {
         var flipH = false
         var flipV = false
         var speed = 1f
+        var live = false                              // [VED-2] true cuando el video ya se puede reproducir en la vista previa
+        var playing = false
+        var player: android.media.MediaPlayer? = null
 
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
@@ -117,7 +124,22 @@ object VideoEdit {
         val img = ImageView(act)
         img.scaleType = ImageView.ScaleType.FIT_CENTER
         holder.addView(img, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
+        val vv = VideoView(act)   // [VED-2] encima del fotograma; si falla se oculta y queda el fotograma
+        holder.addView(vv, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
         box.addView(holder, LinearLayout.LayoutParams(match, side + dp(8)))
+        val playRow = LinearLayout(act)   // [VED-2] ▶ y tiempo
+        playRow.orientation = LinearLayout.HORIZONTAL
+        playRow.gravity = Gravity.CENTER_VERTICAL
+        val bPlay = Button(act)
+        bPlay.text = "▶ Ver"
+        bPlay.textSize = 12f
+        bPlay.isAllCaps = false
+        val timeLb = TextView(act)
+        timeLb.textSize = 14f
+        timeLb.setPadding(dp(12), 0, 0, 0)
+        playRow.addView(bPlay, LinearLayout.LayoutParams(wrap, wrap))
+        playRow.addView(timeLb, LinearLayout.LayoutParams(wrap, wrap))
+        box.addView(playRow, LinearLayout.LayoutParams(match, wrap))
 
         val startLb = TextView(act)
         startLb.textSize = 14f
@@ -180,12 +202,22 @@ object VideoEdit {
         fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
         fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f
 
+        fun updateTime() {   // [VED-2] posición dentro del tramo elegido
+            val pos = if (live) vv.currentPosition.toLong() else startMs()
+            val inSpan = (pos - startMs()).coerceIn(0L, maxOf(0L, endMs() - startMs()))
+            timeLb.text = fmt(inSpan) + " / " + fmt(endMs() - startMs())
+        }
+
         fun refresh() {
             startLb.text = "Inicio: " + fmt(startMs())
             endLb.text = "Fin: " + fmt(endMs()) + "   (dura " + fmt(endMs() - startMs()) + ")"
             img.rotation = rot.toFloat()
             img.scaleX = if (flipH) -1f else 1f
             img.scaleY = if (flipV) -1f else 1f
+            vv.rotation = rot.toFloat()   // [VED-2]
+            vv.scaleX = if (flipH) -1f else 1f
+            vv.scaleY = if (flipV) -1f else 1f
+            updateTime()
             for (i in spBtns.indices) spBtns[i].alpha = if (SPEEDS[i] == speed) 1f else 0.5f
             val out = ((endMs() - startMs()) / speed).toLong()
             val parts = ArrayList<String>()
@@ -216,13 +248,67 @@ object VideoEdit {
             main.postDelayed(r, 250)
         }
 
+        var tickRef: Runnable? = null
+        fun applySpeed() {   // [VED-2] la velocidad se pone con el video sonando (en algunos teléfonos ponerla en pausa lo arranca)
+            if (Build.VERSION.SDK_INT >= 23 && playing) {
+                try { player?.let { it.playbackParams = it.playbackParams.setSpeed(speed) } } catch (e: Throwable) { }
+            }
+        }
+        fun pausePlay(backToStart: Boolean) {
+            playing = false
+            tickRef?.let { main.removeCallbacks(it) }
+            try { if (live) vv.pause() } catch (e: Throwable) { }
+            bPlay.text = "▶ Ver"
+            if (live && backToStart) { try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { } }
+            updateTime()
+        }
+        val tick = object : Runnable {
+            override fun run() {
+                if (!playing) return
+                if (vv.currentPosition.toLong() >= endMs()) {
+                    pausePlay(true)
+                    return
+                }
+                updateTime()
+                main.postDelayed(this, 100)
+            }
+        }
+        tickRef = tick
+        fun startPlay() {
+            if (!live) return
+            val pos = vv.currentPosition.toLong()
+            if (pos < startMs() || pos >= endMs() - 50L) vv.seekTo(startMs().toInt())
+            vv.start()
+            playing = true
+            bPlay.text = "⏸ Pausa"
+            applySpeed()
+            main.post(tick)
+        }
+        bPlay.setOnClickListener { if (playing) pausePlay(false) else startPlay() }
+        vv.setOnPreparedListener { mp ->
+            player = mp
+            live = true
+            try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { }
+            updateTime()
+        }
+        vv.setOnCompletionListener { pausePlay(true) }
+        vv.setOnErrorListener { _, _, _ ->   // no se puede reproducir aquí: se queda el fotograma del inicio
+            live = false
+            playing = false
+            vv.visibility = View.GONE
+            playRow.visibility = View.GONE
+            loadFrame()
+            true
+        }
+        try { vv.setVideoURI(uri) } catch (e: Throwable) { vv.visibility = View.GONE; playRow.visibility = View.GONE }
+
         startBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 val maxStart = ((endMs() - MIN_SPAN_MS) / 100L).toInt().coerceAtLeast(0)
                 if (p > maxStart) startBar.progress = maxStart
                 refresh()
-                loadFrame()
+                if (live) { try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { } } else loadFrame()   // [VED-2]
             }
             override fun onStartTrackingTouch(s: SeekBar?) { }
             override fun onStopTrackingTouch(s: SeekBar?) { }
@@ -241,10 +327,10 @@ object VideoEdit {
         bFh.setOnClickListener { flipH = !flipH; refresh() }
         bFv.setOnClickListener { flipV = !flipV; refresh() }
         bReset.setOnClickListener { rot = 0; flipH = false; flipV = false; speed = 1f; refresh() }
-        for (i in spBtns.indices) spBtns[i].setOnClickListener { speed = SPEEDS[i]; refresh() }
+        for (i in spBtns.indices) spBtns[i].setOnClickListener { speed = SPEEDS[i]; refresh(); applySpeed() }
 
         refresh()
-        loadFrame()
+        loadFrame()   // fotograma del inicio mientras el video aún no está listo (VED-1)
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
@@ -254,7 +340,13 @@ object VideoEdit {
             .setPositiveButton("Guardar", null)
             .setNegativeButton("Cancelar", null)
             .create()
-        dlg.setOnDismissListener { gen++; preview?.let { main.removeCallbacks(it) } }
+        dlg.setOnDismissListener {
+            gen++
+            preview?.let { main.removeCallbacks(it) }
+            playing = false   // [VED-2] se detiene la vista previa al cerrar
+            tickRef?.let { main.removeCallbacks(it) }
+            try { vv.stopPlayback() } catch (e: Throwable) { }
+        }
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (!changed()) {
