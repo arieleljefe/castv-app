@@ -3,12 +3,18 @@ package com.castv.app
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -47,7 +53,8 @@ import kotlin.concurrent.thread
  * Recodifica (H.264 + AAC) con Media3 Transformer, igual que REDUCIR-1: trabaja en un archivo temporal de la caché y al
  * terminar lo copia a Descargas como «… (editado).mp4» (el Taller lo reconoce por el nombre). El original no se toca.
  * [VED-2] La vista previa REPRODUCE el tramo elegido (▶ / pausa, tiempo, vuelve al inicio al llegar al fin) con el giro, el volteo y la
- * velocidad aplicados al momento. Si el video no se puede reproducir ahí, queda el fotograma del inicio (VED-1). El giro y el volteo
+ * velocidad aplicados al momento. [VED-2 paso 2] El tramo se elige en una tira de miniaturas con dos asas (inicio y fin) que se
+ * arrastran con el dedo, con una raya que marca por dónde va la reproducción. Si el video no se puede reproducir ahí, queda el fotograma del inicio (VED-1). El giro y el volteo
  * de la vista se ven desde Android 7; el resultado guardado no depende de eso.
  * Mismo candado (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
@@ -80,6 +87,31 @@ object VideoEdit {
             else mr.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
         } catch (e: Throwable) {
             null
+        } finally {
+            try { mr.release() } catch (e: Exception) { }
+        }
+    }
+
+    /** [VED-2] Miniaturas repartidas a lo largo del video para la tira; un solo lector, en un hilo. [onThumb] se llama por cada una lista. */
+    private fun loadStrip(ctx: Context, uri: Uri, m: VideoReduce.Meta, count: Int, isCancelled: () -> Boolean, onThumb: (Int, Bitmap) -> Unit) {
+        val mr = MediaMetadataRetriever()
+        try {
+            mr.setDataSource(ctx, uri)
+            val k = 160.0 / maxOf(m.w, m.h).toDouble()
+            val dw = maxOf(2, (m.w * k).toInt())
+            val dh = maxOf(2, (m.h * k).toInt())
+            for (i in 0 until count) {
+                if (isCancelled()) break
+                val us = m.durMs * 1000L * (2L * i + 1L) / (2L * count)
+                val bmp = try {
+                    if (Build.VERSION.SDK_INT >= 27) mr.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, dw, dh)
+                    else mr.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } catch (e: Throwable) {
+                    null
+                }
+                if (bmp != null) onThumb(i, bmp)
+            }
+        } catch (e: Throwable) {
         } finally {
             try { mr.release() } catch (e: Exception) { }
         }
@@ -151,10 +183,18 @@ object VideoEdit {
         val endBar = SeekBar(act)
         endBar.max = n
         endBar.progress = n
-        box.addView(startLb, LinearLayout.LayoutParams(match, wrap))
-        box.addView(startBar, LinearLayout.LayoutParams(match, wrap))
-        box.addView(endLb, LinearLayout.LayoutParams(match, wrap))
-        box.addView(endBar, LinearLayout.LayoutParams(match, wrap))
+        // [VED-2] las dos barras ya no se ven: solo guardan inicio y fin; el dedo los mueve en la tira de miniaturas
+        val strip = TrimStrip(act, n, (MIN_SPAN_MS / 100L).toInt())
+        strip.contentDescription = "Tramo del video: arrastra las asas para elegir el inicio y el fin"
+        startLb.textSize = 13f
+        endLb.textSize = 13f
+        endLb.gravity = Gravity.END
+        val spanRow = LinearLayout(act)
+        spanRow.orientation = LinearLayout.HORIZONTAL
+        spanRow.addView(startLb, LinearLayout.LayoutParams(0, wrap, 1f))
+        spanRow.addView(endLb, LinearLayout.LayoutParams(0, wrap, 1.6f))
+        box.addView(spanRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+        box.addView(strip, LinearLayout.LayoutParams(match, dp(56)).apply { topMargin = dp(6) })
 
         // Giro y volteo
         val rotRow = LinearLayout(act)
@@ -206,11 +246,13 @@ object VideoEdit {
             val pos = if (live) vv.currentPosition.toLong() else startMs()
             val inSpan = (pos - startMs()).coerceIn(0L, maxOf(0L, endMs() - startMs()))
             timeLb.text = fmt(inSpan) + " / " + fmt(endMs() - startMs())
+            strip.playPos = if (live) (pos / 100L).toInt() else -1   // [VED-2] raya de reproducción en la tira
+            strip.invalidate()
         }
 
         fun refresh() {
             startLb.text = "Inicio: " + fmt(startMs())
-            endLb.text = "Fin: " + fmt(endMs()) + "   (dura " + fmt(endMs() - startMs()) + ")"
+            endLb.text = "Fin: " + fmt(endMs()) + "  ·  dura " + fmt(endMs() - startMs())
             img.rotation = rot.toFloat()
             img.scaleX = if (flipH) -1f else 1f
             img.scaleY = if (flipV) -1f else 1f
@@ -302,27 +344,23 @@ object VideoEdit {
         }
         try { vv.setVideoURI(uri) } catch (e: Throwable) { vv.visibility = View.GONE; playRow.visibility = View.GONE }
 
-        startBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                val maxStart = ((endMs() - MIN_SPAN_MS) / 100L).toInt().coerceAtLeast(0)
-                if (p > maxStart) startBar.progress = maxStart
-                refresh()
-                if (live) { try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { } } else loadFrame()   // [VED-2]
+        strip.onStart = { p ->   // [VED-2] el dedo movió el asa de inicio
+            startBar.progress = p
+            refresh()
+            if (live) { try { vv.seekTo(startMs().toInt()) } catch (e: Throwable) { } } else loadFrame()
+        }
+        strip.onEnd = { p ->   // [VED-2] el dedo movió el asa de fin
+            endBar.progress = p
+            refresh()
+        }
+        val stripCount = 8
+        strip.thumbs = arrayOfNulls<Bitmap>(stripCount)
+        var stripAlive = true
+        thread {
+            loadStrip(app, uri, m, stripCount, { !stripAlive }) { idx, bmp ->
+                main.post { if (stripAlive) { strip.thumbs[idx] = bmp; strip.invalidate() } }
             }
-            override fun onStartTrackingTouch(s: SeekBar?) { }
-            override fun onStopTrackingTouch(s: SeekBar?) { }
-        })
-        endBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                val minEnd = ((startMs() + MIN_SPAN_MS + 99L) / 100L).toInt().coerceAtMost(n)
-                if (p < minEnd) endBar.progress = minEnd
-                refresh()
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) { }
-            override fun onStopTrackingTouch(s: SeekBar?) { }
-        })
+        }
         bRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
         bFh.setOnClickListener { flipH = !flipH; refresh() }
         bFv.setOnClickListener { flipV = !flipV; refresh() }
@@ -343,7 +381,8 @@ object VideoEdit {
         dlg.setOnDismissListener {
             gen++
             preview?.let { main.removeCallbacks(it) }
-            playing = false   // [VED-2] se detiene la vista previa al cerrar
+            stripAlive = false   // [VED-2] deja de cargar miniaturas
+            playing = false   // se detiene la vista previa al cerrar
             tickRef?.let { main.removeCallbacks(it) }
             try { vv.stopPlayback() } catch (e: Throwable) { }
         }
@@ -537,5 +576,93 @@ object VideoEdit {
             try { tmp.delete() } catch (x: Exception) { }
             finish(app, act, dlg, false, false, "Error: " + e.javaClass.simpleName, "", null)
         }
+    }
+}
+
+/** [VED-2] Tira de miniaturas con dos asas (inicio y fin) para elegir el tramo. Las posiciones van en décimas de segundo. */
+private class TrimStrip(ctx: Context, private val n: Int, private val minSpan: Int) : View(ctx) {
+    private val dens = ctx.resources.displayMetrics.density
+    private val handleW = 18f * dens
+    var thumbs: Array<Bitmap?> = arrayOfNulls(0)
+    var startPos = 0
+    var endPos = n
+    var playPos = -1
+    var onStart: ((Int) -> Unit)? = null
+    var onEnd: ((Int) -> Unit)? = null
+    private var drag = 0   // 0 nada, 1 asa de inicio, 2 asa de fin
+    private val bg = Paint().apply { color = Color.argb(60, 255, 255, 255) }
+    private val dim = Paint().apply { color = Color.argb(150, 0, 0, 0) }
+    private val edge = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f * dens; isAntiAlias = true }
+    private val fill = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+    private val grip = Paint().apply { color = Color.argb(200, 40, 40, 40); strokeWidth = 2f * dens; isAntiAlias = true }
+    private val head = Paint().apply { color = Color.WHITE; strokeWidth = 2f * dens }
+    private val srcR = Rect()
+    private val dstR = RectF()
+
+    private fun trackW(): Float = maxOf(1f, width - 2f * handleW)
+    private fun xOf(p: Int): Float = handleW + trackW() * p / maxOf(1, n).toFloat()
+    private fun posOf(x: Float): Int = (((x - handleW) / trackW()) * n).toInt().coerceIn(0, n)
+
+    override fun onDraw(c: Canvas) {
+        val h = height.toFloat()
+        val tl = handleW
+        val tw = trackW()
+        c.drawRect(tl, 0f, tl + tw, h, bg)
+        val cnt = thumbs.size
+        for (i in 0 until cnt) {
+            val b = thumbs[i] ?: continue
+            val l = tl + tw * i / cnt
+            val r = tl + tw * (i + 1) / cnt
+            val scale = maxOf((r - l) / b.width, h / b.height)   // recorte centrado
+            val sw = (r - l) / scale
+            val sh = h / scale
+            srcR.set(((b.width - sw) / 2f).toInt(), ((b.height - sh) / 2f).toInt(), ((b.width + sw) / 2f).toInt(), ((b.height + sh) / 2f).toInt())
+            dstR.set(l, 0f, r, h)
+            c.drawBitmap(b, srcR, dstR, null)
+        }
+        val xs = xOf(startPos)
+        val xe = xOf(endPos)
+        c.drawRect(tl, 0f, xs, h, dim)
+        c.drawRect(xe, 0f, tl + tw, h, dim)
+        c.drawRect(xs, 1.5f * dens, xe, h - 1.5f * dens, edge)
+        if (playPos in startPos..endPos) {
+            val x = xOf(playPos)
+            c.drawLine(x, 0f, x, h, head)
+        }
+        dstR.set(xs - handleW, 0f, xs, h)
+        c.drawRoundRect(dstR, 6f * dens, 6f * dens, fill)
+        dstR.set(xe, 0f, xe + handleW, h)
+        c.drawRoundRect(dstR, 6f * dens, 6f * dens, fill)
+        c.drawLine(xs - handleW / 2f, h * 0.3f, xs - handleW / 2f, h * 0.7f, grip)
+        c.drawLine(xe + handleW / 2f, h * 0.3f, xe + handleW / 2f, h * 0.7f, grip)
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val dS = Math.abs(e.x - (xOf(startPos) - handleW / 2f))
+                val dE = Math.abs(e.x - (xOf(endPos) + handleW / 2f))
+                val reach = 40f * dens
+                drag = if (dS <= dE && dS <= reach) 1 else if (dE <= reach) 2 else 0
+                if (drag != 0) parent?.requestDisallowInterceptTouchEvent(true)   // dentro de un ScrollView
+                return drag != 0
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (drag == 1) {
+                    val p = minOf(posOf(e.x + handleW / 2f), endPos - minSpan).coerceAtLeast(0)
+                    if (p != startPos) { startPos = p; invalidate(); onStart?.invoke(p) }
+                } else if (drag == 2) {
+                    val p = maxOf(posOf(e.x - handleW / 2f), startPos + minSpan).coerceAtMost(n)
+                    if (p != endPos) { endPos = p; invalidate(); onEnd?.invoke(p) }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                drag = 0
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
+        }
+        return true
     }
 }
