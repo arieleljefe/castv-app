@@ -1,4 +1,4 @@
-# CASTV: CHANGELOG (cerebro) · v706
+# CASTV: CHANGELOG (cerebro) · v705
 
 **Para retomar: Ariel pasa SOLO este archivo.** La IA lo lee completo y sigue sin preguntar datos fijos.
 Archivos hermanos (solo si hacen falta): `HISTORIAL.md` (lo ya ✅), `CHANGELOG_ARCHIVO.md` (bullets viejos del 24 al 28 nov), `MAPA.md` (arquitectura del código, se crea cuando Ariel pase el código).
@@ -146,13 +146,8 @@ rm -f ~/storage/downloads/*_actual.*
   - **4. Para el demo (creador de Facebook y de VLC):** revisar de principio a fin sin pie de redes ni número en la cabecera, mostrar Taller, subtítulos con IA, pasar al TV y temas; VLC es GPL: solo inspiración, nada de nombre, iconos ni código (R7). Steve Jobs falleció en 2011: el análisis vale para cualquier diseñador.
   - **5. Siguen igual:** COMPAT-TV-1 ⏳ (TV del amigo), idioma «Automático» de subtítulos pausado/cerrado.
   - **6. Pulido que solo se hace con captura o con el «Dale» de Ariel (1 dic; lo que se dejó a propósito, R14 y R13):** chips de la cabecera de Canales (📡 ☆ 🗑 🔎 📅 👁 ⚠), ánimos (😴 🎭 🧠…) y chips de grupo («📁 nombre»); botones de diálogo con emoji («🔑 Xtream», «📲 Desde otro dispositivo (QR)», «📤 Enviar esta lista…»); las 3 pantallas de bienvenida; los chips de la barra del reproductor de video (🔄 📺 😴) y sus mensajes en pantalla (HUD: ▶ 1x, ☀, 🔊…); los avisos (toasts) con emoji. Cambiarlos exige ver una captura de cada uno.
-  - **7. Etiqueta (R12):** `v3.61` y `v3.62` publicadas (Ariel; `v3.62` con UNIR-3); UNIR-4 está en `main`: comprobar con `git ls-remote` y `git tag --contains <commit de UNIR-4>` si alguna etiqueta lo incluye; si no, la próxima es `v3.63`.
+  - **7. Etiqueta (R12):** `v3.61` ya está publicada; PULIDO-CANALES-4 está en `main` (commit `3e1b2ca`): comprobar con `git tag --contains 3e1b2ca` si `v3.61` lo incluye; si no, la próxima etiqueta es `v3.62` cuando haya lote nuevo o al cerrar el objetivo.
   - **8. Ya pulido, no repetir (R13):** Taller (1 a 7 e imágenes), Ajustes (PULIDO-AJUSTES-1), hoja «Más» (PULIDO-MAS-1), reproductor de video (PULIDO-VIDEO-1) y Canales (PULIDO-CANALES-1 a 4). No quedan ideas de pulido en cola: lo siguiente sale de capturas, videos o ideas nuevas de Ariel.
-  - **9. Ideas que a Ariel le gustan (1 dic: «me gustan todas las ideas, anota todo y sigamos más tarde»; todas ⬜, sin «Dale» aún, antes de hacerlas R13):**
-    - **UNIR-5:** al unir videos de distinto formato, elegir antes el formato de salida (vertical, horizontal o el del primero) en lugar de usar siempre el tamaño del primero con bandas negras (hoy así, UNIR-3). Archivos: `VideoJoinRe.kt` (parámetro de tamaño) y el recuadro «Unir N videos» de `MainActivity.kt` (`bulkJoin`).
-    - **UNIR-6:** unir también fotos (con videos o solas) en un video: duración por foto a elegir, misma vía de `VideoJoinRe` (Media3, `EditedMediaItem` de imagen con `setDurationUs` y `setFrameRate`); hay que ver cómo el Taller deja elegir fotos (hoy solo videos y audios).
-    - **Origen:** UNIR-3 y UNIR-4 ✅ dejaron estas dos como opcionales; `VideoJoinRe.kt` ya recodifica videos y audios.
-    - **Cómo se pide:** Ariel dice «sigamos» o «haz UNIR-5»; antes de empezar la IA pide con UNA línea (R5) `VideoJoinRe.kt`, `VideoJoin.kt` y `MainActivity.kt` si no están a mano.
   - **Errores míos de este análisis, no repetir:** el botón de girar del video ya existe (GIRO-1); el menú Más no tenía textos cortados; Canales no ocupa casi toda la pantalla (la cabecera de acciones se va al bajar); para legibilidad sobre imagen ya existen Oscurecer, Desenfoque y Transparencia de paneles.
 - **Archivo (29 nov):** los bullets de ESTADO/CIERRE/LOTE del 24 al 28 nov (ya ✅ y en `HISTORIAL`) se movieron a `CHANGELOG_ARCHIVO.md`; solo se consulta si hace falta un detalle viejo. No se pasa al retomar.
 
