@@ -34,8 +34,9 @@ import kotlin.concurrent.thread
  * [UNIR-3] [UNIR-4] Une videos (y audios) que NO son iguales (otro giro, códec, tamaño o audio) RECODIFICÁNDOLOS con Media3 Transformer
  * (una secuencia de videos: H.264 + AAC). Se usa cuando la unión sin recodificar (VideoJoin, UNIR-1) avisa que no cuadran.
  * Todos se ajustan al tamaño del primero (el lado largo se limita a 1920) conservando la proporción, con bandas negras si hace falta.
- * [UNIR-6] Con photoMs mayor que 0 las uris son FOTOS (solo fotos, sin videos): cada una se pasa a un JPG de la caché ya girado y reducido
- * (lado largo máx. 1920) y dura photoMs milisegundos; el resultado no lleva sonido.
+ * [UNIR-6] Con photoMs mayor que 0 hay FOTOS: isPhoto dice cuáles uris lo son (null = todas). Cada foto se pasa a un JPG de la caché
+ * ya girado y reducido (lado largo máx. 1920) y dura photoMs milisegundos. Solo fotos: sin sonido. [UNIR-6b] Fotos con videos: se
+ * fuerza una pista de audio (silencio en las fotos) con Composition.Builder.experimentalSetForceAudioTrack.
  * [UNIR-5] El parámetro orient permite pedir la salida vertical u horizontal en lugar del formato del primero.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
  * «… (unido).mp4» (el Taller lo reconoce por el nombre); si falla o se cancela, no queda nada a medias. Mismo candado
@@ -168,20 +169,24 @@ object VideoJoinRe {
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
     fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST,
-              photoMs: Long = 0L, prepared: Boolean = false) {
+              photoMs: Long = 0L, isPhoto: List<Boolean>? = null, prepared: Boolean = false) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
+        val flags: List<Boolean> = isPhoto ?: List(uris.size) { photoMs > 0L }   // [UNIR-6] qué uris son fotos
+        if (flags.size != uris.size) return
         if (photoMs > 0L && !prepared) {   // [UNIR-6] primero se preparan las fotos en un hilo y luego se sigue aquí
             val appCtx = act.applicationContext
             Toast.makeText(appCtx, "Preparando las fotos…", Toast.LENGTH_SHORT).show()
             thread {
-                val ready = prepPhotos(appCtx, uris)
+                val ready = prepPhotos(appCtx, uris.filterIndexed { i, _ -> flags[i] })
                 Handler(Looper.getMainLooper()).post {
                     if (ready == null) {
                         try { File(appCtx.cacheDir, PHOTO_DIR).deleteRecursively() } catch (e: Exception) { }
                         Toast.makeText(appCtx, "No se pudo leer alguna de las fotos", Toast.LENGTH_LONG).show()
                     } else {
-                        start(act, ready, names, true, orient, photoMs, true)
+                        var n = 0
+                        val merged = uris.mapIndexed { i, u -> if (flags[i]) ready[n++] else u }
+                        start(act, merged, names, true, orient, photoMs, flags, true)
                     }
                 }
             }
@@ -216,15 +221,15 @@ object VideoJoinRe {
         val main = Handler(Looper.getMainLooper())
         try {
             // Tamaño de salida: el del primer video (ya con su giro), con el lado largo limitado
-            val photos = photoMs > 0L   // [UNIR-6]
-            val first = if (video && !photos) VideoReduce.meta(app, uris[0]) else null
-            if (video && !photos && first == null) {
+            val firstIsPhoto = flags[0]   // [UNIR-6] la primera es foto: su tamaño manda
+            val first = if (video && !firstIsPhoto) VideoReduce.meta(app, uris[0]) else null
+            if (video && !firstIsPhoto && first == null) {
                 finish(app, act, dlg, false, false, "no pude leer el primer video", "", null)
                 return
             }
             var ow = first?.w ?: 0
             var oh = first?.h ?: 0
-            if (photos) {
+            if (firstIsPhoto) {
                 val d = photoSize(app, uris[0])
                 ow = d.first
                 oh = d.second
@@ -258,8 +263,8 @@ object VideoJoinRe {
             val vBps = (srcBps * 9L / 10L).coerceIn(1_000_000L, 12_000_000L)
 
             val items = ArrayList<EditedMediaItem>()
-            for (u in uris) {
-                if (photos) {   // [UNIR-6] foto fija: dura photoMs, 30 cuadros por segundo, sin sonido
+            for ((idx, u) in uris.withIndex()) {
+                if (flags[idx]) {   // [UNIR-6] foto fija: dura photoMs, 30 cuadros por segundo, sin sonido
                     val photoEffects = ArrayList<Effect>()
                     photoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
                     val photoItem = MediaItem.Builder().setUri(u).setMimeType("image/jpeg").build()
@@ -278,7 +283,9 @@ object VideoJoinRe {
                     items.add(EditedMediaItem.Builder(MediaItem.fromUri(u)).setRemoveVideo(true).build())
                 }
             }
-            val composition = Composition.Builder(EditedMediaItemSequence(items)).build()
+            val compBuilder = Composition.Builder(EditedMediaItemSequence(items))
+            if (flags.any { it } && flags.any { !it }) compBuilder.experimentalSetForceAudioTrack(true)   // [UNIR-6b] fotos con videos: silencio en las fotos
+            val composition = compBuilder.build()
             val encoder = DefaultEncoderFactory.Builder(app)
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(vBps.toInt()).build())
                 .setEnableFallback(true)

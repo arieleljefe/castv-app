@@ -5808,7 +5808,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val total = chosen.size + photos.size
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).text = if (total == 0) "Siguiente" else "Siguiente ($total)"
             photosNote.visibility = if (photos.isEmpty()) View.GONE else View.VISIBLE
-            photosNote.text = countLabel(photos.size, "foto añadida", "fotos añadidas") + " (se unen solas, sin videos). Toca aquí para quitarlas."
+            photosNote.text = countLabel(photos.size, "foto añadida", "fotos añadidas") + " (van al final; ordénalas en el paso siguiente). Toca aquí para quitarlas."
         }
         photosNote.setOnClickListener {
             photos.clear()
@@ -5851,11 +5851,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (photos.isNotEmpty() && chosen.isNotEmpty()) {   // [UNIR-6] por ahora las fotos se unen solas
-                toast("Por ahora las fotos se unen solas, sin videos: desmarca los videos o quita las fotos")
-                return@setOnClickListener
-            }
-            val finalList: ArrayList<MediaItem> = if (photos.isNotEmpty()) ArrayList(photos) else chosen
+            val finalList: ArrayList<MediaItem> = if (photos.isNotEmpty()) ArrayList(chosen + photos) else chosen   // [UNIR-6b] videos y fotos juntos
             if (finalList.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
             if (finalList.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
             // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
@@ -6028,6 +6024,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val note = TextView(ctx).apply {
             text = if (order.all { it.id < 0L }) "Se unirán de arriba abajo, cada foto el mismo tiempo, sin sonido."   // [UNIR-6]
+                   else if (order.any { it.id < 0L }) "Se unirán de arriba abajo, siempre recodificando (tarda más); las fotos duran todas lo mismo y no llevan sonido."   // [UNIR-6b]
                    else "Se unirán de arriba abajo. Sin recodificar: solo funciona si todos son iguales (mismo códec, tamaño y giro)."
             textSize = 13f
         }
@@ -6041,7 +6038,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
         }
         val d = builder
-            .setTitle("🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else " videos"))   // [UNIR-6]
+            .setTitle("🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else if (order.any { it.id < 0L }) " archivos" else " videos"))   // [UNIR-6]
             .setView(box)
             .setPositiveButton("Unir") { _, _ -> onJoin() }
             .setNegativeButton("Volver", null)
@@ -6659,8 +6656,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             actionMode?.finish()
             AlertDialog.Builder(this)
                 .setTitle("Formato del video: ¿cuál?")
-                .setItems(arrayOf("Como la primera foto", "Vertical", "Horizontal")) { _, which ->
-                    VideoJoinRe.start(this, uris, names, true, which, photoMs)
+                .setItems(arrayOf(if (sel[0].id < 0L) "Como la primera foto" else "Como el primer video", "Vertical", "Horizontal")) { _, which ->
+                    VideoJoinRe.start(this, uris, names, true, which, photoMs, sel.map { it.id < 0L })   // [UNIR-6b]
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
