@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v710
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v711
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -357,3 +357,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - UNIR-4 · 1 dic · unir audios de cualquier formato (sin recodificar si son .m4a iguales; si no, a «(unido).m4a» con Media3); quita el límite de UNIR-2 · `VideoJoinRe.kt`, `VideoJoin.kt`, `MainActivity.kt`.
 - UNIR-5 · 1 dic · unir videos distintos: antes de recodificar se elige el formato de salida (como el primero, vertical u horizontal) · `VideoJoinRe.kt`, `MainActivity.kt`.
 - UNIR-6a · 1 dic · unir fotos solas en un video «(unido).mp4»: «＋ Fotos» en Taller › Unir, duración por foto, formato a elegir; fotos giradas por EXIF y reducidas en caché (`prepPhotos`), ids negativos para las fotos en la lista · `VideoJoinRe.kt`, `MainActivity.kt`.
+- UNIR-6b · 1 dic · unir fotos CON videos en un «(unido).mp4»: fotos al final y reordenables, silencio en las fotos (`experimentalSetForceAudioTrack`), `isPhoto` en `VideoJoinRe.start` · `VideoJoinRe.kt`, `MainActivity.kt`.
