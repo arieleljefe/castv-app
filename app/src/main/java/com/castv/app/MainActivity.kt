@@ -5750,7 +5750,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.45f).toInt(), 1f))
         }
         val dlg = builder
-            .setTitle(if (showingMusic) "🔗 Unir audios (.m4a/AAC)" else "🔗 Unir videos")
+            .setTitle(if (showingMusic) "🔗 Unir audios" else "🔗 Unir videos")
             .setView(box)
             .setPositiveButton("Siguiente", null)
             .setNegativeButton("Cancelar", null)
@@ -5779,11 +5779,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (chosen.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
             if (chosen.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
-            // [UNIR-2] avisa ANTES de unir: los audios solo se unen si son .m4a
-            if (showingMusic) {
-                val bad = chosen.firstOrNull { !it.name.lowercase().endsWith(".m4a") }
-                if (bad != null) { toast("Solo se unen audios .m4a. Quita «" + bad.name + "» (o conviértelo antes)"); return@setOnClickListener }
-            }
+            // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
             if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return@setOnClickListener }
             // [UNIR-ORDEN-1] la lista de marcar sigue abierta detrás: «Volver» regresa sin perder las marcas
             workJoinOrder(chosen, onClose = { rows.notifyDataSetChanged() }) {
@@ -6511,17 +6507,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (sel.size < 2 || (!allVid && !allMus)) { toast("Selecciona 2 o más videos, o 2 o más audios (no mezclados)"); return }
         if (sel.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return }
-        if (allMus) {   // [UNIR-2]
-            val bad = sel.firstOrNull { !it.name.lowercase().endsWith(".m4a") }
-            if (bad != null) { toast("Solo se unen audios .m4a. Quita «" + bad.name + "» (o conviértelo antes)"); return }
-        }
+        // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
         val order = sel.mapIndexed { i, m -> "${i + 1}. ${m.name}" }.joinToString("\n")
         AlertDialog.Builder(this)
             .setTitle("🔗 Unir " + sel.size + (if (allVid) " videos" else " audios"))
             .setMessage("Se unirán en este orden (el de la lista; cámbialo con «Ordenar»):\n\n" + order +
                 (if (allVid) "\n\nSi todos son iguales (mismo códec, tamaño y giro) se unen sin recodificar y sin perder calidad. Si no lo son, se recodifican a MP4 (H.264): tarda más, se ajustan al tamaño del primero y se pierde algo de calidad."   // [UNIR-3]
-                 else "\n\nSin recodificar: no pierde calidad, pero solo funciona si todos son iguales (mismo códec, tamaño y giro).") +
-                (if (allMus) " Para audios, solo .m4a/AAC." else ""))
+                 else "\n\nSi todos son .m4a (AAC) iguales se unen sin recodificar y sin perder calidad. Si no (MP3, WAV, FLAC, OGG…), se recodifican a M4A (AAC): tarda más y se pierde algo de calidad.")   // [UNIR-4]
+                )
             .setPositiveButton("Unir") { _, _ -> askJoinName(sel[0], allVid) { nm -> runJoin(sel, allVid, nm) } }   // [UNIR-NOMBRE-1]
             .setNegativeButton("Cancelar", null)
             .show()
@@ -6613,10 +6606,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     } else {
                         LinkJobNotifier.done(app, "🔗 Guardado en Descargas", r.savedAs, r.uri)
                     }
-                } else if (r.needsRecode && video) {   // [UNIR-3] no cuadran: se unen recodificando
+                } else if (r.needsRecode) {   // [UNIR-3] [UNIR-4] no cuadran: se unen recodificando
                     if (dlg == null) LinkJobNotifier.clear(app)
-                    toast("Los videos no son iguales: se recodifican para unirlos (tarda más)")
-                    VideoJoinRe.start(this, uris, names)
+                    toast("Los archivos no son iguales: se recodifican para unirlos (tarda más)")
+                    VideoJoinRe.start(this, uris, names, video)
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "🔗 No se pudo unir", r.message, null)
                     Toast.makeText(app, "No se pudo unir: " + r.message, Toast.LENGTH_LONG).show()

@@ -28,7 +28,7 @@ import java.io.FileInputStream
 import kotlin.concurrent.thread
 
 /**
- * [UNIR-3] Une videos que NO son iguales (otro giro, códec, tamaño o audio) RECODIFICÁNDOLOS con Media3 Transformer
+ * [UNIR-3] [UNIR-4] Une videos (y audios) que NO son iguales (otro giro, códec, tamaño o audio) RECODIFICÁNDOLOS con Media3 Transformer
  * (una secuencia de videos: H.264 + AAC). Se usa cuando la unión sin recodificar (VideoJoin, UNIR-1) avisa que no cuadran.
  * Todos se ajustan al tamaño del primero (el lado largo se limita a 1920) conservando la proporción, con bandas negras si hace falta.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
@@ -38,7 +38,7 @@ import kotlin.concurrent.thread
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 object VideoJoinRe {
-    private const val MAX_LONG_SIDE = 1920
+    private const val MAX_LONG_SIDE = 1920   // [UNIR-4] con video = false une audios de cualquier formato a «… (unido).m4a» (AAC)
 
     @Volatile private var cancelFlag = false
 
@@ -67,7 +67,7 @@ object VideoJoinRe {
     }
 
     /** Copia el temporal a Descargas (en un hilo) y avisa en el principal. */
-    private fun saveTemp(app: Context, act: Activity, dlg: AlertDialog?, tmp: File, name: String) {
+    private fun saveTemp(app: Context, act: Activity, dlg: AlertDialog?, tmp: File, name: String, video: Boolean) {
         thread {
             var sink: Mp3Converter.Sink? = null
             var ok = false
@@ -75,7 +75,7 @@ object VideoJoinRe {
             var uri: Uri? = null
             var msg = "No se pudo guardar en Descargas"
             try {
-                val s = Mp3Converter.openSink(app, Mp3Converter.cleanTitle(name) + " (unido).mp4", "video/mp4")
+                val s = Mp3Converter.openSink(app, Mp3Converter.cleanTitle(name) + (if (video) " (unido).mp4" else " (unido).m4a"), if (video) "video/mp4" else "audio/mp4")
                 sink = s
                 FileInputStream(tmp).use { input ->
                     val b = ByteArray(256 * 1024)
@@ -101,7 +101,7 @@ object VideoJoinRe {
 
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
-    fun start(act: Activity, uris: List<Uri>, names: List<String>) {
+    fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
         if (!Mp3Converter.running.compareAndSet(false, true)) {
@@ -133,15 +133,15 @@ object VideoJoinRe {
         val main = Handler(Looper.getMainLooper())
         try {
             // Tamaño de salida: el del primer video (ya con su giro), con el lado largo limitado
-            val first = VideoReduce.meta(app, uris[0])
-            if (first == null) {
+            val first = if (video) VideoReduce.meta(app, uris[0]) else null
+            if (video && first == null) {
                 finish(app, act, dlg, false, false, "no pude leer el primer video", "", null)
                 return
             }
-            var ow = first.w
-            var oh = first.h
+            var ow = first?.w ?: 0
+            var oh = first?.h ?: 0
             val longSide = maxOf(ow, oh)
-            if (longSide > MAX_LONG_SIDE) {
+            if (video && longSide > MAX_LONG_SIDE) {
                 val k = MAX_LONG_SIDE.toDouble() / longSide
                 ow = (ow * k).toInt()
                 oh = (oh * k).toInt()
@@ -161,11 +161,15 @@ object VideoJoinRe {
 
             val items = ArrayList<EditedMediaItem>()
             for (u in uris) {
-                val videoEffects = ArrayList<Effect>()
-                videoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
-                items.add(EditedMediaItem.Builder(MediaItem.fromUri(u))
-                    .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
-                    .build())
+                if (video) {
+                    val videoEffects = ArrayList<Effect>()
+                    videoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
+                    items.add(EditedMediaItem.Builder(MediaItem.fromUri(u))
+                        .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
+                        .build())
+                } else {   // [UNIR-4] audios: sin video, todo a AAC
+                    items.add(EditedMediaItem.Builder(MediaItem.fromUri(u)).setRemoveVideo(true).build())
+                }
             }
             val composition = Composition.Builder(EditedMediaItemSequence(items)).build()
             val encoder = DefaultEncoderFactory.Builder(app)
@@ -206,7 +210,7 @@ object VideoJoinRe {
                         main.removeCallbacks(poll)
                         if (dlg == null) LinkJobNotifier.progress(app, title, "Guardando en Descargas…", -1)
                         else if (!act.isFinishing && !act.isDestroyed) dlg.setMessage("Guardando en Descargas…")
-                        saveTemp(app, act, dlg, tmp, firstName)
+                        saveTemp(app, act, dlg, tmp, firstName, video)
                     }
 
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {

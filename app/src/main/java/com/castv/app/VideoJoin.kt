@@ -121,13 +121,13 @@ object VideoJoin {
             if (!video) {
                 for (k in srcs.indices) {
                     if (srcs[k].aFmt?.getString(MediaFormat.KEY_MIME) != "audio/mp4a-latm") {
-                        return Result(false, "Solo se pueden unir audios AAC (.m4a); el archivo ${k + 1} no lo es (el MP3 no cabe en ese contenedor)")
+                        return Result(false, "Solo se pueden unir audios AAC (.m4a); el archivo ${k + 1} no lo es (el MP3 no cabe en ese contenedor)", needsRecode = true)   // [UNIR-4]
                     }
                 }
             }
             for (k in 1 until srcs.size) {
                 val why = mismatch(srcs[0], srcs[k], video)
-                if (why != null) return Result(false, "El archivo ${k + 1} no se puede unir con el 1: $why. Para unir sin recodificar deben ser iguales.", needsRecode = video)   // [UNIR-3]
+                if (why != null) return Result(false, "El archivo ${k + 1} no se puede unir con el 1: $why. Para unir sin recodificar deben ser iguales.", needsRecode = true)   // [UNIR-3]
             }
             val first = srcs[0]
 
@@ -151,7 +151,7 @@ object VideoJoin {
                 if (video) vOut = m.addTrack(first.vFmt!!)
                 if (first.aFmt != null) aOut = m.addTrack(first.aFmt)
             } catch (e: Exception) {
-                return Result(false, "Este formato no cabe en un archivo nuevo sin recodificar", needsRecode = video)   // [UNIR-3]
+                return Result(false, "Este formato no cabe en un archivo nuevo sin recodificar", needsRecode = true)   // [UNIR-3]
             }
             if (video) {
                 val rot = intOf(first.vFmt!!, MediaFormat.KEY_ROTATION)
