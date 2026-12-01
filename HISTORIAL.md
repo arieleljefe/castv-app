@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v693
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v694
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -346,3 +346,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - PULIDO-TALLER-6 · 30 nov · menús de proyecto e imagen editada con iconos y títulos sin emoji · `MainActivity.kt`.
 - PULIDO-TALLER-7 · 30 nov · «Cortar», «Usar con otra herramienta» y nombres de herramienta sin emoji (`workToolIcon`, `workPlain`) · `MainActivity.kt`.
 - TALLER-IMG-1/2/3 · 30 nov · Taller › «Imágenes editadas»: lista, abrir, compartir (una o varias), cambiar nombre y borrar · `Workshop.kt`, `MainActivity.kt`.
+- PULIDO-AJUSTES-1 · 30 nov · buscador de Ajustes con lupa vectorial; «Guía de programación (EPG)» y Tema automático sin emoji · `SettingsActivity.kt`.
