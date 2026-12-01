@@ -1421,6 +1421,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Toca una fila de grupo: abre sus archivos (Atrás o ✕ vuelve a la pestaña). */
     private fun openGroup(g: GroupRow) {
         if (g.kind == 4) { workNew(); return }   // [TALLER-1]
+        if (g.kind == 9) { workImagesPick(); return }   // [TALLER-IMG-1]
         if (g.kind == 5) { workProjectMenu(g.key); return }
         if (g.kind == 7) { workCleanPick(); return }   // [TALLER-LIMPIA-1]
         if (g.kind == 8) { workSharePick(); return }   // [TALLER-COMPARTIR-1]
@@ -4987,6 +4988,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono, 8 editar video)
     private var workProjects: List<Workshop.Project> = emptyList()
     private var workScanning = false
+    @Volatile private var workImages: List<Workshop.ImageDoc> = emptyList()   // [TALLER-IMG-1]
 
     // [TALLER-FILTRO-1] 0 = Todos; solo cambia lo que se ve
     private var workFilter = 0
@@ -5108,6 +5110,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val rows = ArrayList<GroupRow>()
         rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, dividir, unir, reducir peso, editar video, convertir, MP3 y tonos"
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
+        if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "🖼 Imágenes editadas",   // [TALLER-IMG-1]
+            countLabel(workImages.size, "imagen", "imágenes") + " · del Editor de imágenes", null, ""))
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
         if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "🧹 Limpiar antiguos",
             countLabel(nOld, "proyecto", "proyectos") + " de más de 30 días · tú eliges qué borrar", null, ""))
@@ -5133,7 +5137,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.rows = rows
         groupAdapter.notifyDataSetChanged()
         tvEmptyAction.visibility = View.GONE
-        if (workProjects.isEmpty()) {
+        if (workProjects.isEmpty() && workImages.isEmpty()) {   // [TALLER-IMG-1]
             tvEmpty.text = if (workScanning || workLastScan == 0L) "Buscando tus proyectos…"
                 else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí."
             tvEmpty.visibility = View.VISIBLE
@@ -5168,6 +5172,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 all.addAll(MediaScanner.scanMusic(this))
                 val det = Workshop.detect(all, Workshop.hidden(this), Workshop.records(this))
                 for (p in det) p.bytes = Workshop.sizeOf(this, p)   // [TALLER-2]
+                workImages = Workshop.editedImages(this)   // [TALLER-IMG-1]
                 det
             } catch (e: Exception) {
                 emptyList()
@@ -5179,6 +5184,40 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (viewMode == ViewMode.WORKSHOP) showWorkshop()
             }
         }
+    }
+
+    // ------------------------------------------- [TALLER-IMG-1] imágenes editadas
+
+    /** Lista de las imágenes que guardó el Editor de imágenes; tocar una ofrece Abrir o Compartir. No borra ni cambia nada. */
+    private fun workImagesPick() {
+        val list = workImages
+        if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
+        val names = Array<CharSequence>(list.size) { i ->
+            val im = list[i]
+            im.name + "\n" + android.text.format.Formatter.formatShortFileSize(this, im.bytes) + "  ·  " + workWhen(im.ms)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("🖼 Imágenes editadas")
+            .setItems(names) { _, which -> workImageMenu(list[which]) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun workImageMenu(im: Workshop.ImageDoc) {
+        AlertDialog.Builder(this)
+            .setTitle(im.name)
+            .setItems(arrayOf<CharSequence>("Abrir", "Compartir")) { _, which ->
+                val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
+                        else Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, im.uri)
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir"))
+                } catch (e: Exception) {
+                    toast(if (which == 0) "No hay una app para abrir la imagen" else "No se pudo compartir")
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     // ------------------------------------------- [TALLER-LIMPIA-1] limpiar proyectos antiguos

@@ -106,6 +106,27 @@ object Workshop {
         return sum
     }
 
+    /** [TALLER-IMG-1] Una imagen guardada por el Editor de imágenes («nombre (editado).jpg» o .png). */
+    class ImageDoc(val uri: Uri, val name: String, val bytes: Long, val ms: Long)
+
+    /** [TALLER-IMG-1] Las imágenes «(editado)» que hay en el teléfono, las más nuevas primero (máximo 200). Llamar fuera del hilo principal. */
+    fun editedImages(ctx: Context): List<ImageDoc> {
+        val out = ArrayList<ImageDoc>()
+        try {
+            val cols = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED)
+            ctx.contentResolver.query(
+                MediaStore.Files.getContentUri("external"), cols,
+                MediaStore.MediaColumns.MIME_TYPE + " LIKE ? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
+                arrayOf("image/%", "%(editado)%"), MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use { c ->
+                while (c.moveToNext() && out.size < 200) {
+                    val id = c.getLong(0)
+                    out.add(ImageDoc(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id), c.getString(1) ?: "imagen", c.getLong(2), c.getLong(3) * 1000L))
+                }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
     private fun partNo(m: MediaItem): Int =
         partRe.find(m.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
