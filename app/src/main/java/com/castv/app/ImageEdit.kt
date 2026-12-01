@@ -12,8 +12,10 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -50,6 +52,8 @@ import kotlin.concurrent.thread
  * [IMG-2 paso 2] Pestañas inferiores con icono vectorial (`ic_tl_*`) y una fila de tarjetas con icono por pestaña.
  * [IMG-2 paso 3] Recorte con asas arrastrables sobre la foto entera (esquinas, bordes y mover), proporciones fijas y
  * «Enderezar» con ángulo de -45 a 45 grados (la foto se amplía lo justo para no dejar esquinas vacías).
+ * [IMG-2 paso 4] Pestaña «Filtros» con miniaturas (9 filtros e intensidad) y pestaña «Tono» ampliada: exposición, calidez,
+ * tinte, nitidez y viñeta, además de brillo, contraste y saturación.
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
@@ -69,6 +73,13 @@ object ImageEdit {
         var bright = 100
         var contrast = 100
         var sat = 100
+        var filter = 0         // [IMG-2 paso 4] índice en FILTERS (0 = Original)
+        var fstr = 100         // intensidad del filtro (0 a 100)
+        var expo = 100         // exposición (100 = sin cambio; 2 a 200 = de -1 a +1 EV)
+        var warm = 100         // calidez (100 = sin cambio)
+        var tint = 100         // tinte (100 = sin cambio; más = magenta, menos = verde)
+        var sharp = 0          // nitidez (0 a 100)
+        var vig = 0            // viñeta (0 a 100)
         var text = ""
         var textColor = Color.WHITE
         var textSize = 8
@@ -79,6 +90,7 @@ object ImageEdit {
             rot = o.rot; flipH = o.flipH; flipV = o.flipV
             cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb; ang = o.ang
             bright = o.bright; contrast = o.contrast; sat = o.sat
+            filter = o.filter; fstr = o.fstr; expo = o.expo; warm = o.warm; tint = o.tint; sharp = o.sharp; vig = o.vig
             text = o.text; textColor = o.textColor; textSize = o.textSize; tx = o.tx; ty = o.ty
         }
 
@@ -88,6 +100,8 @@ object ImageEdit {
             rot == o.rot && flipH == o.flipH && flipV == o.flipV &&
                 cl == o.cl && cr == o.cr && ct == o.ct && cb == o.cb && ang == o.ang &&
                 bright == o.bright && contrast == o.contrast && sat == o.sat &&
+                filter == o.filter && fstr == o.fstr && expo == o.expo && warm == o.warm && tint == o.tint &&
+                sharp == o.sharp && vig == o.vig &&
                 text == o.text && textColor == o.textColor && textSize == o.textSize && tx == o.tx && ty == o.ty
     }
 
@@ -118,6 +132,101 @@ object ImageEdit {
         return m
     }
 
+    private val FILTERS = listOf("Original", "Vívido", "Cálido", "Frío", "Sepia", "Mono", "Noir", "Desvaído", "Dorado")
+
+    /** Matriz de color de cada filtro (el 0 no cambia nada). */
+    private fun filterBase(i: Int): ColorMatrix {
+        val m = ColorMatrix()
+        when (i) {
+            1 -> m.set(colorMatrix(100, 112, 145))
+            2 -> m.setScale(1.12f, 1f, 0.88f, 1f)
+            3 -> m.setScale(0.9f, 1f, 1.12f, 1f)
+            4 -> m.set(floatArrayOf(
+                0.393f, 0.769f, 0.189f, 0f, 0f,
+                0.349f, 0.686f, 0.168f, 0f, 0f,
+                0.272f, 0.534f, 0.131f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f))
+            5 -> m.set(colorMatrix(100, 100, 0))
+            6 -> m.set(colorMatrix(95, 140, 0))
+            7 -> m.set(colorMatrix(112, 85, 80))
+            8 -> {
+                m.setScale(1.15f, 1.02f, 0.8f, 1f)
+                m.postConcat(colorMatrix(100, 105, 125))
+            }
+        }
+        return m
+    }
+
+    /** El filtro mezclado con «sin filtro» según la intensidad (0 a 100). */
+    private fun filterMatrix(i: Int, strength: Int): ColorMatrix {
+        if (i <= 0 || i >= FILTERS.size) return ColorMatrix()
+        val f = filterBase(i).array
+        val k = strength.coerceIn(0, 100) / 100f
+        if (k >= 1f) return ColorMatrix(f)
+        val id = ColorMatrix().array
+        val o = FloatArray(20) { id[it] + (f[it] - id[it]) * k }
+        return ColorMatrix(o)
+    }
+
+    /** Todo el color junto: filtro, brillo, contraste, saturación, exposición, calidez y tinte. */
+    private fun fullMatrix(st: State): ColorMatrix {
+        val m = filterMatrix(st.filter, st.fstr)
+        m.postConcat(colorMatrix(st.bright, st.contrast, st.sat))
+        if (st.expo != 100) {
+            val k = Math.pow(2.0, (st.expo - 100) / 100.0).toFloat()
+            val e = ColorMatrix()
+            e.setScale(k, k, k, 1f)
+            m.postConcat(e)
+        }
+        if (st.warm != 100 || st.tint != 100) {
+            val w = (st.warm - 100) / 100f * 0.25f
+            val t = (st.tint - 100) / 100f * 0.2f
+            val wm = ColorMatrix()
+            wm.setScale(1f + w, 1f - t, 1f - w, 1f)
+            m.postConcat(wm)
+        }
+        return m
+    }
+
+    /** Nitidez: realce de 3x3 (el centro pesa más y los cuatro vecinos restan). `amount` va de 0 a 0.7 aprox. */
+    private fun sharpen(src: Bitmap, amount: Float): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        val out = IntArray(w * h)
+        val a = amount
+        val cw = 1f + 4f * a
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val i = y * w + x
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) { out[i] = px[i]; continue }
+                val c = px[i]
+                val l = px[i - 1]
+                val r = px[i + 1]
+                val u = px[i - w]
+                val d = px[i + w]
+                val rr = (Color.red(c) * cw - a * (Color.red(l) + Color.red(r) + Color.red(u) + Color.red(d))).toInt().coerceIn(0, 255)
+                val gg = (Color.green(c) * cw - a * (Color.green(l) + Color.green(r) + Color.green(u) + Color.green(d))).toInt().coerceIn(0, 255)
+                val bb = (Color.blue(c) * cw - a * (Color.blue(l) + Color.blue(r) + Color.blue(u) + Color.blue(d))).toInt().coerceIn(0, 255)
+                out[i] = Color.argb(Color.alpha(c), rr, gg, bb)
+            }
+        }
+        val res = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        res.setPixels(out, 0, w, 0, 0, w, h)
+        return res
+    }
+
+    /** Miniatura cuadrada (centro de la foto) para las tarjetas de filtros. */
+    private fun thumbOf(b: Bitmap): Bitmap {
+        val side = minOf(b.width, b.height).coerceAtLeast(1)
+        val x = (b.width - side) / 2
+        val y = (b.height - side) / 2
+        val t = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        Canvas(t).drawBitmap(b, Rect(x, y, x + side, y + side), Rect(0, 0, 160, 160), Paint(Paint.FILTER_BITMAP_FLAG))
+        return t
+    }
+
     private fun cropW(src: Bitmap, st: State): Int = (src.width * (1f - st.cl - st.cr)).toInt().coerceAtLeast(1)
     private fun cropH(src: Bitmap, st: State): Int = (src.height * (1f - st.ct - st.cb)).toInt().coerceAtLeast(1)
 
@@ -128,7 +237,7 @@ object ImageEdit {
         val r = (l + cropW(src, st)).coerceAtMost(src.width)
         val b = (t + cropH(src, st)).coerceAtMost(src.height)
         val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        p.colorFilter = ColorMatrixColorFilter(colorMatrix(st.bright, st.contrast, st.sat))
+        p.colorFilter = ColorMatrixColorFilter(fullMatrix(st))
         if (st.ang == 0f) {
             c.drawBitmap(src, Rect(l, t, r, b), dst, p)
         } else {
@@ -149,6 +258,15 @@ object ImageEdit {
             c.translate(-sw / 2f, -sh / 2f)
             c.drawBitmap(src, 0f, 0f, p)
             c.restore()
+        }
+        if (st.vig > 0) {
+            // [IMG-2 paso 4] Viñeta: bordes oscuros que crecen con el valor
+            val rad = Math.hypot(dst.width() / 2.0, dst.height() / 2.0).toFloat()
+            val alpha = (st.vig * 2.2f).toInt().coerceIn(0, 220)
+            val vp = Paint(Paint.ANTI_ALIAS_FLAG)
+            vp.shader = RadialGradient(dst.centerX(), dst.centerY(), rad,
+                intArrayOf(0x00000000, 0x00000000, alpha shl 24), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(dst, vp)
         }
         val txt = st.text.trim()
         if (txt.isEmpty()) return
@@ -174,6 +292,7 @@ object ImageEdit {
     private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit, val onUp: () -> Unit) : View(ctx) {
         private var dst = RectF()
         var cropMode = false
+        var sharp: Bitmap? = null   // [IMG-2 paso 4] vista previa con nitidez (reducida), si hay
         var lock = 0f            // proporción fija (ancho entre alto); 0 si es libre
         private var drag = 0     // 0 nada, 1 mover, 2 a 5 esquinas, 6 a 9 bordes
         private var lastX = 0f
@@ -190,7 +309,7 @@ object ImageEdit {
             val dw = w * sc
             val dh = h * sc
             dst = RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
-            paintTo(canvas, bmp, st, dst)
+            paintTo(canvas, sharp ?: bmp, st, dst)
         }
 
         private fun cropRect(): RectF = RectF(
@@ -448,6 +567,12 @@ object ImageEdit {
         var snap: () -> Unit = { }      // guarda el estado actual en el historial (se asigna más abajo)
         var topFn: () -> Unit = { }     // repinta la barra superior (se asigna más abajo)
         var snapCheck: () -> Unit = { } // quita el último paso si el dedo no cambió nada (se asigna más abajo)
+        var refreshSharp: () -> Unit = { }   // [IMG-2 paso 4] recalcula la vista previa con nitidez (se asigna más abajo)
+        var markFilters: () -> Unit = { }    // marca el filtro elegido (se asigna más abajo)
+        var thumbsFn: () -> Unit = { }       // rehace las miniaturas de filtros (se asigna más abajo)
+        var sharpKey = ""
+        var sharpWant = ""
+        var thumb: Bitmap = thumbOf(first)
 
         fun changed(): Boolean = !st.same(State())
 
@@ -575,7 +700,7 @@ object ImageEdit {
                     topFn()
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) { snap() }
-                override fun onStopTrackingTouch(s: SeekBar?) { snapCheck() }
+                override fun onStopTrackingTouch(s: SeekBar?) { snapCheck(); refreshSharp() }
             })
         }
 
@@ -596,6 +721,12 @@ object ImageEdit {
         val bBright = bar(200, 100) { st.bright = it }
         val bContrast = bar(200, 100) { st.contrast = it }
         val bSat = bar(200, 100) { st.sat = it }
+        val bExpo = bar(200, 100) { st.expo = it }
+        val bWarm = bar(200, 100) { st.warm = it }
+        val bTint = bar(200, 100) { st.tint = it }
+        val bSharp = bar(100, 0) { st.sharp = it }
+        val bVig = bar(100, 0) { st.vig = it }
+        val bFstr = bar(100, 100) { st.fstr = it }
         val bText = bar(27, st.textSize - 3) { st.textSize = it + 3 }
         val input = EditText(act).apply {
             hint = "Escribe el texto"
@@ -627,6 +758,13 @@ object ImageEdit {
             bBright.progress = st.bright
             bContrast.progress = st.contrast
             bSat.progress = st.sat
+            bExpo.progress = st.expo
+            bWarm.progress = st.warm
+            bTint.progress = st.tint
+            bSharp.progress = st.sharp
+            bVig.progress = st.vig
+            bFstr.progress = st.fstr
+            markFilters()
             bText.progress = st.textSize - 3
             if (input.text.toString() != st.text) {
                 syncing = true
@@ -643,6 +781,10 @@ object ImageEdit {
                 try {
                     cur = turned(first, st.rot, st.flipH, st.flipV)
                     curKey = key
+                    view.sharp = null
+                    sharpKey = ""
+                    sharpWant = ""
+                    thumbsFn()
                 } catch (e: Throwable) {   // sin memoria: se vuelve al paso anterior
                     if (undo.isNotEmpty()) st.set(undo.removeAt(undo.size - 1))
                     Toast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
@@ -656,6 +798,7 @@ object ImageEdit {
             syncUi()
             view.invalidate()
             topFn()
+            refreshSharp()
         }
 
         snap = {
@@ -744,17 +887,118 @@ object ImageEdit {
             label("Al girar o voltear, el recorte y el enderezado se reinician.")
         )
 
-        // ---- Color
-        val colorPanel = scroll(
+        // ---- Filtros (con miniaturas)
+        val thumbImgs = ArrayList<ImageView>()
+        val filterBoxes = ArrayList<View>()
+        fun filterItem(i: Int): View {
+            val img = ImageView(act)
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            img.setImageBitmap(thumb)
+            img.setColorFilter(ColorMatrixColorFilter(filterMatrix(i, 100)))
+            val cap = TextView(act)
+            cap.text = FILTERS[i]
+            cap.textSize = 11f
+            cap.setTextColor(Color.WHITE)
+            cap.gravity = Gravity.CENTER
+            cap.setSingleLine(true)
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.gravity = Gravity.CENTER_HORIZONTAL
+            box.setPadding(dp(act, 3), dp(act, 3), dp(act, 3), dp(act, 3))
+            box.addView(img, LinearLayout.LayoutParams(dp(act, 64), dp(act, 64)))
+            val clp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            clp.topMargin = dp(act, 3)
+            box.addView(cap, clp)
+            box.setOnClickListener {
+                if (st.filter != i) {
+                    snap()
+                    st.filter = i
+                    syncUi()
+                    redraw()
+                }
+            }
+            thumbImgs.add(img)
+            filterBoxes.add(box)
+            return box
+        }
+        val filterRow = android.widget.HorizontalScrollView(act).apply {
+            isHorizontalScrollBarEnabled = false
+            val r = LinearLayout(act)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.setPadding(0, dp(act, 4), 0, dp(act, 6))
+            for (i in FILTERS.indices) {
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.setMargins(0, 0, dp(act, 8), 0)
+                r.addView(filterItem(i), lp)
+            }
+            addView(r)
+        }
+        markFilters = {
+            for ((k, b) in filterBoxes.withIndex()) {
+                b.background = GradientDrawable().apply {
+                    setColor(0xFF2A2A2A.toInt())
+                    cornerRadius = dp(act, 12).toFloat()
+                    setStroke(dp(act, 2), if (k == st.filter) accent else Color.TRANSPARENT)
+                }
+            }
+        }
+        thumbsFn = {
+            try {
+                thumb = thumbOf(cur)
+                for (im in thumbImgs) im.setImageBitmap(thumb)
+            } catch (e: Throwable) { }
+        }
+        val filterPanel = scroll(
+            filterRow,
+            label("Intensidad del filtro"), bFstr
+        )
+
+        // ---- Tono (exposición, brillo, contraste, saturación, calidez, tinte, nitidez y viñeta)
+        refreshSharp = {
+            if (st.sharp == 0) {
+                if (view.sharp != null) { view.sharp = null; view.invalidate() }
+                sharpKey = ""
+                sharpWant = ""
+            } else {
+                val key = "$curKey|${st.sharp}"
+                if (key != sharpKey && key != sharpWant) {
+                    sharpWant = key
+                    val srcBmp = cur
+                    val amount = st.sharp / 100f * 0.7f
+                    thread {
+                        val out: Bitmap? = try {
+                            val sc = minOf(1f, 1280f / maxOf(srcBmp.width, srcBmp.height).toFloat())
+                            val small = if (sc < 1f) Bitmap.createScaledBitmap(srcBmp, (srcBmp.width * sc).toInt().coerceAtLeast(1), (srcBmp.height * sc).toInt().coerceAtLeast(1), true) else srcBmp
+                            sharpen(small, amount)
+                        } catch (e: Throwable) { null }
+                        act.runOnUiThread {
+                            if (!act.isFinishing && !act.isDestroyed && key == sharpWant) {
+                                view.sharp = out
+                                sharpKey = key
+                                view.invalidate()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val tonePanel = scroll(
             cards(card(ico(R.drawable.ic_tl_reset), "Restablecer") {
                 snap()
                 st.bright = 100; st.contrast = 100; st.sat = 100
+                st.expo = 100; st.warm = 100; st.tint = 100; st.sharp = 0; st.vig = 0
                 syncUi()
                 redraw()
+                refreshSharp()
             }),
+            label("Exposición"), bExpo,
             label("Brillo"), bBright,
             label("Contraste"), bContrast,
-            label("Saturación (0 = blanco y negro)"), bSat
+            label("Saturación (0 = blanco y negro)"), bSat,
+            label("Calidez (frío a cálido)"), bWarm,
+            label("Tinte (verde a magenta)"), bTint,
+            label("Nitidez (se actualiza al soltar)"), bSharp,
+            label("Viñeta"), bVig
         )
 
         // ---- Texto
@@ -781,9 +1025,9 @@ object ImageEdit {
             label("Arrastra el texto sobre la foto para moverlo.")
         )
 
-        val panels = listOf(cropPanel, turnPanel, colorPanel, textPanel)
-        val tabNames = listOf("Recortar", "Girar", "Color", "Texto")
-        val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_tune, R.drawable.ic_tl_text)
+        val panels = listOf(cropPanel, turnPanel, filterPanel, tonePanel, textPanel)
+        val tabNames = listOf("Recortar", "Girar", "Filtros", "Tono", "Texto")
+        val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_filter, R.drawable.ic_tl_tune, R.drawable.ic_tl_text)
         val tabs = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(0xFF181818.toInt())
@@ -901,6 +1145,7 @@ object ImageEdit {
         }
         pick(0)
         topFn()
+        markFilters()
         dlg.setContentView(root)
         dlg.show()
         val w = dlg.window   // cubre también la franja de arriba, que dejaba ver la pantalla anterior
@@ -935,6 +1180,7 @@ object ImageEdit {
                 val c = Canvas(out)
                 if (!png) c.drawColor(Color.WHITE)
                 paintTo(c, src, st, RectF(0f, 0f, w.toFloat(), h.toFloat()))
+                val sharpOut = if (st.sharp > 0) sharpen(out, st.sharp / 100f * 0.7f) else out
                 val base = name.substringBeforeLast('.').ifBlank { "imagen" } + " (editado)"
                 fileName = base + if (png) ".png" else ".jpg"
                 val values = ContentValues().apply {
@@ -950,7 +1196,7 @@ object ImageEdit {
                     false
                 } else {
                     val wrote = res.openOutputStream(u)?.use {
-                        out.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
+                        sharpOut.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
                     } ?: false
                     if (wrote) {
                         val fin = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
