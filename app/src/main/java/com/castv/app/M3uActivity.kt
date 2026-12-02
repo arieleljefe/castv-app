@@ -2004,6 +2004,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Respaldos (${Store.chAlts(c.url).size})…")); acts.add { showAlts(c) }   // [FUENTES-FAV-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mover a grupo…")); acts.add { pickFavGroup(c) }   // [FAV-GRUPOS-1]
+        addRecItem(ic, opts, acts, c)   // [REC-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
         b
             .setTitle(c.name)
@@ -2034,6 +2035,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
+        addRecItem(ic, opts, acts, c)   // [REC-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
         b
             .setTitle(c.name)
@@ -2231,6 +2233,34 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [ENVIAR-CANAL-1] Manda el nombre y el enlace del canal por el menú de compartir de Android. Los de Xtream (llevan usuario y clave) no se comparten. */
+    /** [REC-1] Entrada del menú de un canal: «Grabar este canal…», o «Parar la grabación» si ya hay una en curso. */
+    private fun addRecItem(ic: Context, opts: ArrayList<CharSequence>, acts: ArrayList<() -> Unit>, c: M3uChannel) {
+        if (LiveRecorder.running) {
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_stop, "Parar la grabación (${LiveRecorder.name})"))
+            acts.add { LiveRecorder.stop(); toast("Parando y guardando…") }
+        } else {
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, "Grabar este canal…"))
+            acts.add { recordDialog(c) }
+        }
+    }
+
+    /** [REC-1] Pregunta cuánto grabar y empieza. Se guarda un .ts en Descargas; «Cancelar» de la notificación para y guarda. */
+    private fun recordDialog(c: M3uChannel) {
+        val labels = arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas", "Hasta que yo pare (máx. 8 h)")
+        val mins = intArrayOf(15, 30, 60, 120, 0)
+        AlertDialog.Builder(this)
+            .setTitle("Grabar «${c.name}»")
+            .setItems(labels) { _, which ->
+                if (which in mins.indices) {
+                    val err = LiveRecorder.start(applicationContext, c.name, c.url, mins[which])
+                    if (err != null) toast(err)
+                    else Toast.makeText(this, "Grabando. Se guarda en Descargas; para parar, toca «Cancelar» en la notificación.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun shareChannel(c: M3uChannel) {
         val low = c.url.lowercase()
         if (!(low.startsWith("http://") || low.startsWith("https://"))) { toast("Este canal no tiene un enlace http(s) que compartir"); return }

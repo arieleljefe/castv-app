@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream
 import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -102,6 +103,131 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             } catch (e: Exception) {
                 "No se pudo conectar (${e.javaClass.simpleName})"
             }
+        }
+
+        /** [REC-1] Baja un canal en vivo y lo escribe en [out] hasta que [shouldStop] diga que sí o pasen [maxMs].
+         *  Lista HLS: flujo propio (aparte del que va al TV) que se reabre solo si se corta (hasta 6 intentos seguidos);
+         *  si el enlace no es una lista HLS, copia el flujo tal cual. [onBytes] recibe el total escrito.
+         *  Devuelve el motivo del final en español ("" = terminó como se pidió). No anota el enlace en el log (R9). */
+        fun recordLive(url: String, out: OutputStream, maxMs: Long, shouldStop: () -> Boolean, onBytes: (Long) -> Unit): String {
+            val t0 = System.currentTimeMillis()
+            val lastData = java.util.concurrent.atomic.AtomicLong(t0)
+            val curSrc = java.util.concurrent.atomic.AtomicReference<InputStream?>(null)
+            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+            // vigilante: cierra el origen al pedir parar, al acabar el tiempo o si pasan 12 s sin datos (eso desbloquea la lectura)
+            val watch = Thread {
+                while (!finished.get()) {
+                    try { Thread.sleep(1000) } catch (_: InterruptedException) {}
+                    val now = System.currentTimeMillis()
+                    val over = shouldStop() || now - t0 >= maxMs
+                    val stalled = now - lastData.get() > 12_000L
+                    if (over || stalled) {
+                        if (stalled && !over) { lastData.set(now); DebugLog.add("  REC atasco: sin datos 12 s, se reabre") }
+                        try { curSrc.get()?.close() } catch (_: Exception) {}
+                    }
+                }
+            }
+            watch.isDaemon = true
+            watch.name = "castv-rec-watch"
+            watch.start()
+            var total = 0L
+            var attempts = 0
+            var goodSince = 0L
+            var plain = false
+            var reason = ""
+            val buf = ByteArray(32768)
+            try {
+                while (!shouldStop() && System.currentTimeMillis() - t0 < maxMs) {
+                    var hls: LiveHlsStream? = null
+                    var conn: HttpURLConnection? = null
+                    var src: InputStream? = null
+                    try {
+                        if (!plain) {
+                            val s = LiveHlsStream(url)
+                            try {
+                                s.prepare()
+                                hls = s
+                            } catch (e: LiveUnsupported) {
+                                s.close()
+                                if (total == 0L && e.message == "no es una lista HLS") plain = true else throw e
+                            } catch (e: Exception) {
+                                s.close()
+                                throw e
+                            }
+                        }
+                        if (plain) {
+                            val o = LiveHttp.open(url, 15000)
+                            conn = o.first
+                            src = conn.inputStream
+                        } else src = hls
+                    } catch (e: Exception) {
+                        try { conn?.disconnect() } catch (_: Exception) {}
+                        if (total == 0L && e is HttpFail && (e.code == 401 || e.code == 403)) { reason = "El servidor rechazó la petición (${e.code}): el canal puede estar bloqueado."; break }
+                        if (total == 0L && e is HttpFail && (e.code == 404 || e.code == 410)) { reason = "El canal ya no existe en ese enlace (${e.code})."; break }
+                        if (total == 0L && e is LiveUnsupported) { reason = "Este canal usa un formato que no se puede grabar (${e.message})."; break }
+                        attempts++
+                        DebugLog.add("  REC no se pudo abrir ($attempts/6): ${e.javaClass.simpleName}")
+                        if (attempts >= 6) { reason = "No se pudo conectar con el canal."; break }
+                        var slept = 0L
+                        val wait = minOf(8000L, 1000L shl minOf(attempts - 1, 3))
+                        while (slept < wait && !shouldStop()) { try { Thread.sleep(250) } catch (_: InterruptedException) {}; slept += 250 }
+                        continue
+                    }
+                    val input = src ?: continue
+                    curSrc.set(input)
+                    lastData.set(System.currentTimeMillis())
+                    var fatal = false
+                    try {
+                        while (true) {
+                            val n = input.read(buf, 0, buf.size)
+                            if (n < 0) break
+                            if (n == 0) continue
+                            try { out.write(buf, 0, n) } catch (e: java.io.IOException) {
+                                reason = "No se pudo escribir el archivo (¿sin espacio?)."
+                                fatal = true
+                                break
+                            }
+                            total += n
+                            val now = System.currentTimeMillis()
+                            lastData.set(now)
+                            onBytes(total)
+                            if (attempts > 0) {
+                                if (goodSince == 0L) goodSince = now
+                                else if (now - goodSince > 30_000L) { attempts = 0; goodSince = 0L }
+                            }
+                        }
+                    } catch (_: Exception) {
+                        // lectura cortada (origen caído o cerrado por el vigilante): se decide abajo
+                    }
+                    curSrc.set(null)
+                    try { input.close() } catch (_: Exception) {}
+                    try { conn?.disconnect() } catch (_: Exception) {}
+                    if (fatal) break
+                    if (shouldStop() || System.currentTimeMillis() - t0 >= maxMs) break
+                    if (hls != null && hls.isFinished()) { reason = "La emisión terminó."; break }
+                    if (plain) { reason = "El canal cortó la transmisión."; break }
+                    // se cortó a mitad de un paquete TS: se completa con 0xFF para no perder el ritmo de 188 bytes
+                    val rest = (total % 188L).toInt()
+                    if (rest != 0) {
+                        try { out.write(ByteArray(188 - rest) { 0xFF.toByte() }); total += (188 - rest) } catch (_: java.io.IOException) { reason = "No se pudo escribir el archivo (¿sin espacio?)."; break }
+                    }
+                    attempts++
+                    goodSince = 0L
+                    DebugLog.add("  REC reconectando ($attempts/6)")
+                    if (attempts >= 6) { reason = "El canal se cortó y no se pudo recuperar."; break }
+                    var slept = 0L
+                    val wait = minOf(8000L, 1000L shl minOf(attempts - 1, 3))
+                    while (slept < wait && !shouldStop()) { try { Thread.sleep(250) } catch (_: InterruptedException) {}; slept += 250 }
+                }
+            } catch (e: Exception) {
+                reason = "Error al grabar (${e.javaClass.simpleName})."
+                DebugLog.err("REC", e)
+            } finally {
+                finished.set(true)
+                try { curSrc.get()?.close() } catch (_: Exception) {}
+            }
+            DebugLog.add("  REC fin: ${total / 1024} KB en ${(System.currentTimeMillis() - t0) / 1000} s" + (if (reason.isEmpty()) "" else " ($reason)"))
+            return reason
         }
     }
 
