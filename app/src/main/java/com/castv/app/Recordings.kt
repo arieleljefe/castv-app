@@ -101,6 +101,8 @@ object Recordings {
         val dens = act.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
         val recording = LiveRecorder.running
+        val pend = RecSchedule.pending(app).size   // [REC-5]
+        if (pend > 0) builder.setNeutralButton("Programadas ($pend)") { _, _ -> showScheduled(act) }
         // filas: 0 = aviso (grabando o lista vacía), 1 = grabación
         val rows = ArrayList<Rec?>()
         if (recording || recs.isEmpty()) rows.add(null)
@@ -163,9 +165,60 @@ object Recordings {
             .setNegativeButton("Cerrar", null)
             .create()
         dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)   // [PULIDO-DIALOGOS-1]
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
     }
 
     private fun dlgNothing() { }
+
+    /** [REC-5] Cuándo graba una programada: «hoy 21:30», «mañana 08:00» o «03/12 21:30». */
+    private fun whenLabel(at: Long): String {
+        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))
+        val c = java.util.Calendar.getInstance()
+        val d0 = c.get(java.util.Calendar.DAY_OF_YEAR) + c.get(java.util.Calendar.YEAR) * 400
+        c.timeInMillis = at
+        val d1 = c.get(java.util.Calendar.DAY_OF_YEAR) + c.get(java.util.Calendar.YEAR) * 400
+        return when (d1 - d0) {
+            0 -> "hoy $hm"
+            1 -> "mañana $hm"
+            else -> java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))
+        }
+    }
+
+    /** [REC-5] «Grabaciones programadas»: todas las pendientes (canal, hora y duración); tocar una pregunta si se quita. */
+    fun showScheduled(act: Activity) {
+        if (act.isFinishing || act.isDestroyed) return
+        val l = RecSchedule.pending(act.applicationContext)
+        if (l.isEmpty()) {
+            Toast.makeText(act.applicationContext, "No hay grabaciones programadas", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val b = AlertDialog.Builder(act)
+        val ic = b.context
+        val labels = Array<CharSequence>(l.size) { i ->
+            val x = l[i]
+            val dur = if (x.minutes >= 60 && x.minutes % 60 == 0) (x.minutes / 60).toString() + " h" else x.minutes.toString() + " min"
+            CastvIcons.item(ic, R.drawable.ic_ch_rec, x.name + " · " + whenLabel(x.at) + " · " + dur)
+        }
+        val dlg = b.setTitle("Grabaciones programadas (" + l.size + ")")
+            .setItems(labels) { _, which ->
+                val x = l.getOrNull(which) ?: return@setItems
+                AlertDialog.Builder(act)
+                    .setTitle("Quitar esta grabación")
+                    .setMessage("«" + x.name + "» ya no se grabará " + whenLabel(x.at) + ".")
+                    .setPositiveButton("Quitar") { _, _ ->
+                        RecSchedule.cancel(act.applicationContext, x.id)
+                        Toast.makeText(act.applicationContext, "Grabación programada quitada", Toast.LENGTH_SHORT).show()
+                        showScheduled(act)
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            .setNegativeButton("Cerrar", null)
+            .create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act))
+    }
 
     private fun actions(act: Activity, r: Rec) {
         val b = AlertDialog.Builder(act)

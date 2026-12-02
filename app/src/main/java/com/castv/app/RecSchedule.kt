@@ -66,6 +66,13 @@ object RecSchedule {
         return read(ctx).firstOrNull { it.url == url && it.at > now }
     }
 
+    /** [REC-5] Las grabaciones programadas que aún no vencen, la más próxima primero. */
+    @Synchronized
+    fun pending(ctx: Context): List<Item> {
+        val now = System.currentTimeMillis()
+        return read(ctx).filter { it.at > now }.sortedBy { it.at }
+    }
+
     /** Programa grabar [url] a la hora [at] (ms) durante [minutes] minutos. Un canal tiene una sola: la nueva reemplaza a la anterior. false si no se pudo. */
     @Synchronized
     fun schedule(ctx: Context, url: String, name: String, at: Long, minutes: Int): Boolean {

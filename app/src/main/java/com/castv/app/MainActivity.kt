@@ -1788,6 +1788,34 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // [PULIDO-2b] Mientras no haya sonado nada, el mini reproductor se compacta: sin barra de progreso ni ☆.
     @Volatile private var lastMiniIdle: Boolean? = null
 
+    // [REC-5] punto rojo junto al título del mini reproductor mientras se graba un canal
+    private val recDotHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var recDotOn = false
+    private val recDotTick = object : Runnable {
+        override fun run() {
+            updateRecDot()
+            recDotHandler.postDelayed(this, 2000L)
+        }
+    }
+
+    private fun updateRecDot() {
+        if (!::tvNowPlaying.isInitialized) return
+        val on = LiveRecorder.running
+        if (on == recDotOn) return
+        recDotOn = on
+        if (on) {
+            val dens = resources.displayMetrics.density
+            val d = android.graphics.drawable.GradientDrawable()
+            d.shape = android.graphics.drawable.GradientDrawable.OVAL
+            d.setColor(0xFFE53935.toInt())
+            d.setSize((10 * dens).toInt(), (10 * dens).toInt())
+            tvNowPlaying.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null)
+            tvNowPlaying.compoundDrawablePadding = (6 * dens).toInt()
+        } else {
+            tvNowPlaying.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
+        }
+    }
+
     private fun updateMiniCompact() {
         val idle = playingItem == null && !linkOnTv && !localActive
         if (lastMiniIdle == idle) return
@@ -3192,6 +3220,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     override fun onResume() {
         super.onResume()
+        recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
+        recDotHandler.post(recDotTick)
         val autoChanged = Themes.autoTick(this)   // [TEMAS-8d]
         val dailyChanged = Themes.dailyAccentTick(this)   // [TEMAS-8f]
         BgImage.galleryDailyTick(this)   // [FONDOS-1] si cambia, styleKey lo detecta más abajo y la pantalla se redibuja
@@ -4708,6 +4738,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         lastToast?.cancel()
         lastToast = null
         hideNote(false)   // [AVISO-MINI-1]
+        recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
         super.onPause()
     }
 

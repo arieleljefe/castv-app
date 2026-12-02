@@ -58,6 +58,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // [CANAL-MINI-1] barra de abajo con el canal que está en el TV (⏮ ⏯ ⏭ ★ ✕)
     private lateinit var nowBar: LinearLayout
     private lateinit var nowTitle: TextView
+    private lateinit var recBar: LinearLayout   // [REC-5] aviso «Grabando» mientras LiveRecorder graba
+    private lateinit var recText: TextView
+    private val recHandler = Handler(Looper.getMainLooper())
+    private val recTick = object : Runnable {
+        override fun run() {
+            updateRecBar()
+            recHandler.postDelayed(this, 2000L)
+        }
+    }
     private lateinit var nowBack: TextView   // [ANTERIOR-1] «↩» vuelve al canal de antes
     private lateinit var nowFav: TextView
     private var nowDismissed: String? = null
@@ -436,6 +445,23 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             b.setPadding(dp(10), dp(6), dp(10), dp(6))
             nowBar.addView(b)
         }
+        // [REC-5] punto rojo y nombre del canal que se está grabando; tocarlo abre «Mis grabaciones»
+        recBar = LinearLayout(this)
+        recBar.gravity = Gravity.CENTER_VERTICAL
+        recBar.setPadding(dp(14), dp(6), dp(12), dp(6))
+        recBar.visibility = View.GONE
+        val recDot = ImageView(this)
+        recDot.setImageResource(R.drawable.ic_ch_rec)
+        recDot.setColorFilter(0xFFE53935.toInt())
+        recBar.addView(recDot, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+        recText = TextView(this)
+        recText.setTextColor(txtColor)
+        recText.textSize = 13f
+        recText.maxLines = 1
+        recText.ellipsize = TextUtils.TruncateAt.END
+        recBar.addView(recText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        recBar.setOnClickListener { Recordings.show(this) }
+        root.addView(recBar)
         root.addView(nowBar)
         setContentView(root)
         selBack = object : OnBackPressedCallback(false) {   // [MULTI-FAV-1] «atrás» sale de la selección antes de cerrar Canales
@@ -1718,6 +1744,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     override fun onPause() {   // [FAV-WIDGET-1] las ★ pudieron cambiar: se repinta el widget de favoritos
         super.onPause()
+        recHandler.removeCallbacks(recTick)   // [REC-5]
         CastvFavsWidget.refresh(this)
     }
 
@@ -1730,6 +1757,19 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         refreshSections()   // al volver del reproductor, "Continuar" ya trae el canal visto
         if (::guideBtn.isInitialized) guideBtn.visibility = if (Epg.enabled(this)) View.VISIBLE else View.GONE   // [EPG-1] pudo cambiar en Ajustes
         updateNowBar()   // [CANAL-MINI-1]
+        recHandler.removeCallbacks(recTick)   // [REC-5]
+        recHandler.post(recTick)
+    }
+
+    /** [REC-5] Muestra u oculta el aviso de grabación en curso. */
+    private fun updateRecBar() {
+        if (!::recBar.isInitialized) return
+        if (LiveRecorder.running) {
+            recText.text = "Grabando «" + LiveRecorder.name + "» · toca para ver"
+            recBar.visibility = View.VISIBLE
+        } else {
+            recBar.visibility = View.GONE
+        }
     }
 
     /** [ANTERIOR-1] «↩»: vuelve al canal que estaba en el TV antes del actual; pulsarlo otra vez regresa al de ahora. */
@@ -2243,6 +2283,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             acts.add { recordDialog(c) }
         }
         opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mis grabaciones…")); acts.add { Recordings.show(this) }   // [REC-3]
+        val nPend = RecSchedule.pending(this).size   // [REC-5]
+        if (nPend > 0) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, "Grabaciones programadas ($nPend)")); acts.add { Recordings.showScheduled(this) } }
         if (alarmAllowed(c)) {   // [REC-4]
             val rs = RecSchedule.find(this, c.url)
             opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, if (rs == null) "Grabar a una hora…" else "Grabación a las ${alarmHhmm(rs.at)} (quitar)"))
