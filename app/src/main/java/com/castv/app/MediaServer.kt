@@ -1687,8 +1687,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val t = Thread {
                 val tmp = ByteArray(32768)
                 try {
-                    if (prepareFirst) {   // [COMPAT-TV-1b]
-                        val t0 = System.currentTimeMillis() la TV ya tiene respuesta; la lista se lee ahora y el vigilante rellena mientras tanto
+                    if (prepareFirst) {   // [COMPAT-TV-1b] la TV ya tiene respuesta; la lista se lee ahora y el vigilante rellena mientras tanto
+                        val t0 = System.currentTimeMillis()
                         lastProduce = System.currentTimeMillis()
                         preparing = true
                         try {
