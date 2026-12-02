@@ -192,8 +192,7 @@ object VideoEdit {
         var flipV = false
         var speed = 1f
         var ex = VideoExtras()                        // [VID-3] [VID-4] texto y fundidos
-        var cutA = -1L                                // [VID-5] tramo a quitar del medio (ms del video original); -1 = ninguno
-        var cutB = -1L
+        var cuts: List<Pair<Long, Long>> = emptyList()   // [VID-5] [VID-5b] tramos a quitar del medio (ms del video original), en orden y sin cruzarse
         var live = false                              // [VED-2] true cuando el video ya se puede reproducir en la vista previa
         var playing = false
         var player: android.media.MediaPlayer? = null
@@ -338,7 +337,7 @@ object VideoEdit {
 
         fun startMs(): Long = startBar.progress * 100L
         fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
-        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || cutA >= 0L
+        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || cuts.isNotEmpty()
 
         fun updateTime() {   // [VED-2] posición dentro del tramo elegido
             val pos = if (live) vv.currentPosition.toLong() else startMs()
@@ -349,11 +348,13 @@ object VideoEdit {
         }
 
         fun refresh() {
-            if (cutA >= 0L && !(cutA >= startMs() + MIN_SPAN_MS && cutB <= endMs() - MIN_SPAN_MS && cutB > cutA)) {   // [VID-5] el recorte ya no deja sitio
-                cutA = -1L
-                cutB = -1L
-                Toast.makeText(app, "Se quitó el tramo a cortar: quedó fuera del recorte", Toast.LENGTH_SHORT).show()
+            val okCuts = cuts.filter { it.first >= startMs() + MIN_SPAN_MS && it.second <= endMs() - MIN_SPAN_MS }   // [VID-5b] los que ya no caben en el recorte se sueltan
+            if (okCuts.size != cuts.size) {
+                cuts = okCuts
+                Toast.makeText(app, "Se soltó un tramo a quitar: quedó fuera del recorte", Toast.LENGTH_SHORT).show()
             }
+            strip.cuts = cuts.map { intArrayOf((it.first / 100L).toInt(), (it.second / 100L).toInt()) }   // [VID-5b] se marcan en rojo en la tira
+            strip.invalidate()
             startLb.text = "Inicio: " + fmt(startMs())
             endLb.text = "Fin: " + fmt(endMs()) + "  ·  dura " + fmt(endMs() - startMs())
             img.rotation = rot.toFloat()
@@ -376,7 +377,7 @@ object VideoEdit {
                 }
             }
             paintTool(tRot, R.drawable.ic_tl_rotate, rot != 0)
-            paintTool(tCut, R.drawable.ic_tl_cut, cutA >= 0L)   // [VID-5]
+            paintTool(tCut, R.drawable.ic_tl_cut, cuts.isNotEmpty())   // [VID-5]
             paintTool(tFh, R.drawable.ic_tl_flip_h, flipH)
             paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
@@ -386,11 +387,12 @@ object VideoEdit {
             paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
-            val kept = (endMs() - startMs()) - (if (cutA >= 0L) cutB - cutA else 0L)   // [VID-5]
+            val kept = (endMs() - startMs()) - cuts.sumOf { it.second - it.first }   // [VID-5] [VID-5b]
             val out = (kept / speed).toLong()
             val parts = ArrayList<String>()
             if (startMs() > 0L || endMs() < m.durMs - 100L) parts.add("recortado")
-            if (cutA >= 0L) parts.add("sin lo que va de " + fmt(cutA) + " a " + fmt(cutB))   // [VID-5]
+            if (cuts.size == 1) parts.add("sin lo que va de " + fmt(cuts[0].first) + " a " + fmt(cuts[0].second))   // [VID-5]
+            else if (cuts.size > 1) parts.add("sin " + cuts.size + " tramos")   // [VID-5b]
             if (rot != 0) parts.add("girado $rot°")
             if (flipH) parts.add("volteado ↔")
             if (flipV) parts.add("volteado ↕")
@@ -441,9 +443,10 @@ object VideoEdit {
                     pausePlay(true)
                     return
                 }
-                if (cutA >= 0L) {   // [VID-5] la vista previa salta el tramo quitado
+                if (cuts.isNotEmpty()) {   // [VID-5] [VID-5b] la vista previa salta los tramos quitados
                     val cp = vv.currentPosition.toLong()
-                    if (cp >= cutA && cp < cutB) { try { vv.seekTo(cutB.toInt()) } catch (e: Throwable) { } }
+                    val hit = cuts.firstOrNull { cp >= it.first && cp < it.second }
+                    if (hit != null) { try { vv.seekTo(hit.second.toInt()) } catch (e: Throwable) { } }
                 }
                 updateTime()
                 main.postDelayed(this, 100)
@@ -498,7 +501,7 @@ object VideoEdit {
         tCut.setOnClickListener {   // [VID-5]
             if (playing) pausePlay(false)
             val here = if (live) vv.currentPosition.toLong() else startMs()
-            askCut(act, startMs(), endMs(), here, cutA, cutB) { a, b -> cutA = a; cutB = b; refresh() }
+            askCut(act, startMs(), endMs(), here, cuts) { cuts = it; refresh() }
         }
         tRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
         tFh.setOnClickListener { flipH = !flipH; refresh() }
@@ -529,7 +532,7 @@ object VideoEdit {
         }
         bReset.setOnClickListener {   // [VED-2 paso 3] vuelve a como estaba el video: tramo completo, sin giro, volteo ni velocidad
             rot = 0; flipH = false; flipV = false; speed = 1f
-            cutA = -1L; cutB = -1L   // [VID-5]
+            cuts = emptyList()   // [VID-5]
             ex = VideoExtras()   // [VID-3] [VID-4]
             startBar.progress = 0
             endBar.progress = n
@@ -574,18 +577,17 @@ object VideoEdit {
                 val fv = flipV
                 val sp = speed
                 val xs = ex
-                val ca = cutA   // [VID-5]
-                val cb = cutB
+                val cs = cuts   // [VID-5] [VID-5b]
                 dlg.dismiss()
-                start(act, uri, name, m, s, e, r, fh, fv, sp, xs, ca, cb)
+                start(act, uri, name, m, s, e, r, fh, fv, sp, xs, cs)
             }
         }
     }
 
     // ------------------------------------------------------------ [VID-5] Quitar un tramo
 
-    /** Dos piezas del mismo video (antes y después del tramo quitado), cada una con sus efectos propios (los de audio guardan estado y no se comparten). */
-    private fun cutComposition(uri: Uri, m: VideoReduce.Meta, startMs: Long, endMs: Long, cutA: Long, cutB: Long,
+    /** Las piezas del mismo video que quedan entre los tramos quitados, cada una con sus efectos propios (los de audio guardan estado y no se comparten). */
+    private fun cutComposition(uri: Uri, m: VideoReduce.Meta, startMs: Long, endMs: Long, cutList: List<Pair<Long, Long>>,
                                rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras, outMs: Long): Composition {
         fun piece(a: Long, b: Long): EditedMediaItem {
             val v = ArrayList<Effect>()
@@ -615,8 +617,12 @@ object VideoEdit {
             return EditedMediaItem.Builder(mi).setEffects(Effects(au, v)).build()
         }
         val items = ArrayList<EditedMediaItem>()
-        items.add(piece(startMs, cutA))
-        items.add(piece(cutB, endMs))
+        var from = startMs   // [VID-5b] de cada tramo quitado al siguiente
+        for (c in cutList) {
+            if (c.first - from >= 100L) items.add(piece(from, c.first))
+            from = c.second
+        }
+        if (endMs - from >= 100L) items.add(piece(from, endMs))
         val cb = Composition.Builder(EditedMediaItemSequence(items))
         if (ex.any) {   // texto, logo y fundidos sobre el resultado ya unido (tiempo de salida: velocidad 1)
             val upright = rotCw % 180 == 0
@@ -628,8 +634,21 @@ object VideoEdit {
         return cb.build()
     }
 
-    /** Ventana para elegir el tramo a quitar: «desde» y «hasta» dentro del recorte (décimas de segundo, mínimo 0.5 s a cada lado). */
-    private fun askCut(act: Activity, startMs: Long, endMs: Long, hereMs: Long, curA: Long, curB: Long, onDone: (Long, Long) -> Unit) {
+    /** Junta el tramo nuevo [a]–[b] con los que ya había: los que se tocan, o dejan menos de 0.3 s entre ellos, pasan a ser uno solo. */
+    private fun addCut(old: List<Pair<Long, Long>>, a: Long, b: Long): List<Pair<Long, Long>> {
+        val out = ArrayList<Pair<Long, Long>>()
+        var na = a
+        var nb = b
+        for (c in old.sortedBy { it.first }) {
+            if (c.second + 300L < na || c.first - 300L > nb) out.add(c)
+            else { na = minOf(na, c.first); nb = maxOf(nb, c.second) }
+        }
+        out.add(Pair(na, nb))
+        return out.sortedBy { it.first }
+    }
+
+    /** Ventana para elegir un tramo a quitar: «desde» y «hasta» dentro del recorte (décimas de segundo, mínimo 0.5 s a cada lado). [cuts] son los que ya había. */
+    private fun askCut(act: Activity, startMs: Long, endMs: Long, hereMs: Long, cuts: List<Pair<Long, Long>>, onDone: (List<Pair<Long, Long>>) -> Unit) {
         val tot = ((endMs - startMs) / 100L).toInt()
         val edge = (MIN_SPAN_MS / 100L).toInt()   // lo que queda a cada lado
         val gap = 3                                // lo mínimo que se quita (0.3 s)
@@ -637,14 +656,14 @@ object VideoEdit {
             Toast.makeText(act.applicationContext, "El tramo es muy corto para quitar algo del medio", Toast.LENGTH_SHORT).show()
             return
         }
+        val accent = Themes.accentNow(act)   // [PULIDO-DIALOGOS-1] barras y botones con el color de acento
+        val tint = android.content.res.ColorStateList.valueOf(accent)
         val dens = act.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
         val match = ViewGroup.LayoutParams.MATCH_PARENT
-        var a = if (curA >= 0L) ((curA - startMs) / 100L).toInt()
-                else ((hereMs - startMs) / 100L).toInt().coerceIn(edge, tot - edge - gap)
-        var b = if (curB >= 0L) ((curB - startMs) / 100L).toInt() else minOf(a + 20, tot - edge)
-        a = a.coerceIn(edge, tot - edge - gap)
+        var a = ((hereMs - startMs) / 100L).toInt().coerceIn(edge, tot - edge - gap)
+        var b = minOf(a + 20, tot - edge)
         b = b.coerceIn(a + gap, tot - edge)
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
@@ -655,10 +674,14 @@ object VideoEdit {
         aLb.textSize = 13f
         val aBar = SeekBar(act)
         aBar.max = tot
+        aBar.progressTintList = tint
+        aBar.thumbTintList = tint
         val bLb = TextView(act)
         bLb.textSize = 13f
         val bBar = SeekBar(act)
         bBar.max = tot
+        bBar.progressTintList = tint
+        bBar.thumbTintList = tint
         var busy = false
         fun paint() {
             busy = true
@@ -667,7 +690,8 @@ object VideoEdit {
             busy = false
             aLb.text = "Desde: " + fmt(startMs + a * 100L)
             bLb.text = "Hasta: " + fmt(startMs + b * 100L)
-            info.text = "Se quita lo que va de " + fmt(startMs + a * 100L) + " a " + fmt(startMs + b * 100L) + " (" + fmt((b - a) * 100L) + "). Lo de antes y lo de después se unen."
+            info.text = "Se quita lo que va de " + fmt(startMs + a * 100L) + " a " + fmt(startMs + b * 100L) + " (" + fmt((b - a) * 100L) + "). Lo de antes y lo de después se unen." +
+                (if (cuts.isNotEmpty()) "\nYa hay " + cuts.size + (if (cuts.size == 1) " tramo quitado" else " tramos quitados") + " (en rojo en la tira)." else "")
         }
         aBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
@@ -698,10 +722,39 @@ object VideoEdit {
         val dlgB = AlertDialog.Builder(act)
             .setTitle("Quitar un tramo")
             .setView(box)
-            .setPositiveButton("Quitar") { _, _ -> onDone(startMs + a * 100L, startMs + b * 100L) }
+            .setPositiveButton("Quitar", null)
             .setNegativeButton("Cancelar", null)
-        if (curA >= 0L) dlgB.setNeutralButton("No quitar nada") { _, _ -> onDone(-1L, -1L) }
-        dlgB.show()
+        if (cuts.isNotEmpty()) dlgB.setNeutralButton("Ver los quitados", null)
+        val d = dlgB.create()
+        d.show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+        d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
+        d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+        d.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            d.dismiss()
+            onDone(addCut(cuts, startMs + a * 100L, startMs + b * 100L))
+        }
+        d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+            d.dismiss()
+            askCutList(act, cuts, onDone)
+        }
+    }
+
+    /** [VID-5b] Los tramos ya quitados: tocar uno lo devuelve al video; la primera fila los devuelve todos. */
+    private fun askCutList(act: Activity, cuts: List<Pair<Long, Long>>, onDone: (List<Pair<Long, Long>>) -> Unit) {
+        val labels = ArrayList<String>()
+        labels.add("Devolver todos al video")
+        for (c in cuts) labels.add("Devolver " + fmt(c.first) + " a " + fmt(c.second) + " (" + fmt(c.second - c.first) + ")")
+        val d = AlertDialog.Builder(act)
+            .setTitle("Tramos quitados")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == 0) onDone(emptyList())
+                else onDone(cuts.filterIndexed { i, _ -> i != which - 1 })
+            }
+            .setNegativeButton("Cerrar", null)
+            .create()
+        d.show()
+        d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act))
     }
 
     // ------------------------------------------------------------ Trabajo
@@ -763,7 +816,7 @@ object VideoEdit {
 
     private fun start(act: Activity, uri: Uri, name: String, m: VideoReduce.Meta, startMs: Long, endMs: Long,
                       rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras = VideoExtras(),
-                      cutA: Long = -1L, cutB: Long = -1L) {
+                      cuts: List<Pair<Long, Long>> = emptyList()) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -806,8 +859,9 @@ object VideoEdit {
             }
             // [VID-3] [VID-4] texto y fundido, ya con el giro puesto y antes de la velocidad (tiempo del video original)
             val upright = rotCw % 180 == 0
-            val hasCut = cutA > startMs && cutB > cutA && cutB < endMs   // [VID-5]
-            val keptMs = (endMs - startMs) - (if (hasCut) cutB - cutA else 0L)
+            val cutList = cuts.filter { it.first > startMs && it.second > it.first && it.second < endMs }.sortedBy { it.first }   // [VID-5] [VID-5b]
+            val hasCut = cutList.isNotEmpty()
+            val keptMs = (endMs - startMs) - cutList.sumOf { it.second - it.first }
             val outMs = (keptMs / speed).toLong()
             if (!hasCut) videoEffects.addAll(VideoExtras.videoEffects(ex, if (upright) m.w else m.h, if (upright) m.h else m.w, outMs, speed))
             val audioEffects = ArrayList<AudioProcessor>()
@@ -828,7 +882,7 @@ object VideoEdit {
                 .setEffects(Effects(audioEffects, videoEffects))
                 .build()
             // [VID-5] con tramo quitado se exporta una Composition de dos piezas (efectos nuevos por pieza)
-            val cutComp: Composition? = if (hasCut) cutComposition(uri, m, startMs, endMs, cutA, cutB, rotCw, flipH, flipV, speed, ex, outMs) else null
+            val cutComp: Composition? = if (hasCut) cutComposition(uri, m, startMs, endMs, cutList, rotCw, flipH, flipV, speed, ex, outMs) else null
             // Calidad parecida a la original (entre 1 y 12 Mbps)
             val srcBps = m.sizeBytes * 8L * 1000L / maxOf(1L, m.durMs)
             val vBps = (srcBps * 9L / 10L).coerceIn(1_000_000L, 12_000_000L)
@@ -898,11 +952,13 @@ private class TrimStrip(ctx: Context, private val n: Int, private val minSpan: I
     var startPos = 0
     var endPos = n
     var playPos = -1
+    var cuts: List<IntArray> = emptyList()   // [VID-5b] tramos quitados, en décimas de segundo (se pintan en rojo)
     var onStart: ((Int) -> Unit)? = null
     var onEnd: ((Int) -> Unit)? = null
     private var drag = 0   // 0 nada, 1 asa de inicio, 2 asa de fin
     private val bg = Paint().apply { color = Color.argb(60, 255, 255, 255) }
     private val dim = Paint().apply { color = Color.argb(150, 0, 0, 0) }
+    private val cutPaint = Paint().apply { color = Color.argb(185, 220, 50, 50) }   // [VID-5b]
     private val edge = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f * dens; isAntiAlias = true }
     private val fill = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
     private val grip = Paint().apply { color = Color.argb(200, 40, 40, 40); strokeWidth = 2f * dens; isAntiAlias = true }
@@ -931,6 +987,7 @@ private class TrimStrip(ctx: Context, private val n: Int, private val minSpan: I
             dstR.set(l, 0f, r, h)
             c.drawBitmap(b, srcR, dstR, null)
         }
+        for (k in cuts) c.drawRect(xOf(k[0]), 0f, xOf(k[1]), h, cutPaint)   // [VID-5b]
         val xs = xOf(startPos)
         val xe = xOf(endPos)
         c.drawRect(tl, 0f, xs, h, dim)
