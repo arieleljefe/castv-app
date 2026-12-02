@@ -1934,7 +1934,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val g = TextView(this)
             g.text = "▶ $nowT"
             g.setTextColor(mutedColor)
-            g.textSize = 9f
+            g.textSize = 11f
             g.gravity = Gravity.CENTER_HORIZONTAL
             g.maxLines = 2
             g.ellipsize = TextUtils.TruncateAt.END
@@ -1944,7 +1944,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val p = TextView(this)
             p.text = if (plays == 1) "1 vez" else "$plays veces"
             p.setTextColor(accent())
-            p.textSize = 10f
+            p.textSize = 11f
             p.gravity = Gravity.CENTER_HORIZONTAL
             p.maxLines = 1
             box.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
