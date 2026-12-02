@@ -1,0 +1,375 @@
+package com.castv.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * [NETSCAN-1] Ajustes › Avanzado › «Barrido de red»: lista los equipos de tu Wi-Fi (TVs, router, Chromecast…), con sus
+ * puertos y de qué tipo parecen, marca los nuevos y los que ya no aparecen respecto al barrido anterior, y deja
+ * «Usar como TV» en los que hablan DLNA. Solo lee la red local; el barrido es siempre manual.
+ */
+class NetScanActivity : CastvActivity() {
+
+    private lateinit var infoView: TextView
+    private lateinit var progressView: TextView
+    private lateinit var scanBtn: TextView
+    private lateinit var list: LinearLayout
+
+    @Volatile private var cancelled = false
+    private var running = false
+    private var report = ""
+
+    private var txtColor = Color.BLACK
+    private var mutedColor = Color.GRAY
+    private var accent = Color.BLUE
+    private var surface = Color.WHITE
+    private var line = Color.LTGRAY
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Store.init(this)
+        Themes.apply(this)
+
+        txtColor = ContextCompat.getColor(this, R.color.vlc_text)
+        mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
+        accent = Themes.accentNow(this)
+        surface = Themes.color(this, R.attr.castvSurface)
+        line = Themes.color(this, R.attr.castvStroke)
+
+        val night = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Themes.color(this, R.attr.castvRootBg))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+
+        // Encabezado
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(8), dp(8), dp(16), dp(4))
+        val back = TextView(this)
+        back.text = "←"
+        back.textSize = 26f
+        back.setTextColor(txtColor)
+        back.gravity = Gravity.CENTER
+        back.contentDescription = "Atrás"
+        back.setPadding(dp(12), dp(4), dp(12), dp(4))
+        back.setOnClickListener { finish() }
+        header.addView(back)
+        val title = TextView(this)
+        title.text = "Barrido de red"
+        title.textSize = 20f
+        title.setTypeface(null, Typeface.BOLD)
+        title.setTextColor(txtColor)
+        header.addView(title)
+        root.addView(header)
+
+        infoView = TextView(this)
+        infoView.textSize = 12f
+        infoView.setTextColor(mutedColor)
+        infoView.setPadding(dp(16), 0, dp(16), dp(8))
+        infoView.text = "Busca los equipos conectados a tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local."
+        root.addView(infoView)
+
+        scanBtn = pill("Barrer la red", true) { startScan() }
+        val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        blp.setMargins(dp(12), 0, dp(12), dp(4))
+        root.addView(scanBtn, blp)
+
+        progressView = TextView(this)
+        progressView.textSize = 12f
+        progressView.setTextColor(mutedColor)
+        progressView.setPadding(dp(16), dp(2), dp(16), dp(4))
+        root.addView(progressView)
+
+        list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(dp(12), dp(4), dp(12), dp(8))
+        val scroll = ScrollView(this)
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.setPadding(dp(8), dp(6), dp(8), dp(6))
+        addBarButton(bar, pill("Copiar lista", false) { copyReport() })
+        addBarButton(bar, pill("Compartir lista", false) { shareReport() })
+        root.addView(bar)
+
+        setContentView(root)
+        showHistoryOnly()
+    }
+
+    override fun onDestroy() {
+        cancelled = true
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ barrido
+
+    private fun startScan() {
+        if (running) return
+        running = true
+        cancelled = false
+        scanBtn.text = "Barriendo…"
+        styleChip(scanBtn, false)
+        progressView.text = "Preparando…"
+        Thread {
+            val res = try {
+                NetScan.scan({ cancelled }) { pct -> runOnUiThread { if (running) progressView.text = "Barriendo… $pct %" } }
+            } catch (e: Exception) {
+                DebugLog.err("BARRIDO", e)
+                null
+            }
+            runOnUiThread {
+                running = false
+                if (isFinishing || isDestroyed || cancelled) return@runOnUiThread
+                scanBtn.text = "Barrer la red"
+                styleChip(scanBtn, true)
+                if (res == null) {
+                    progressView.text = "No se pudo barrer la red: ¿hay Wi-Fi? (el barrido solo funciona en tu red local)"
+                } else {
+                    showResult(res)
+                }
+            }
+        }.start()
+    }
+
+    private fun showResult(res: NetScan.Result) {
+        val before = NetScan.lastKnown(this)
+        val hadBefore = before.isNotEmpty()
+        val shown = res.devices.filter { !it.isPhone }
+        val nowIps = shown.map { it.ip }.toSet()
+        val news = if (hadBefore) shown.filter { !before.containsKey(it.ip) }.map { it.ip }.toSet() else emptySet()
+        val gone = if (hadBefore) before.filter { !nowIps.contains(it.key) } else emptyMap()
+        NetScan.save(this, res, news.size, gone.size)
+
+        progressView.text = "${shown.size} equipos en ${res.prefix}.x · ${res.seconds} s" +
+            (if (hadBefore) " · 🆕 ${news.size} nuevos · ✖ ${gone.size} ya no aparecen" else " · primer barrido: la próxima vez se compara")
+        infoView.text = "Tu teléfono: ${res.phoneIp}. Toca «Usar como TV» en los equipos DLNA para elegirlos sin pasar por Elegir TV."
+
+        list.removeAllViews()
+        for (d in res.devices) list.addView(card(d, news.contains(d.ip)))
+        if (gone.isNotEmpty()) {
+            list.addView(sectionTitle("Ya no aparecen (estaban en el barrido anterior)"))
+            for ((ip, label) in gone) list.addView(plain("✖ $ip · $label", mutedColor))
+        }
+        addHistory()
+
+        val sb = StringBuilder()
+        sb.append("Barrido de red ").append(res.prefix).append(".x · ")
+            .append(SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())).append('\n')
+        for (d in res.devices) {
+            sb.append(d.ip).append(" · ").append(d.name.ifEmpty { "(sin nombre)" }).append(" · ").append(d.type)
+            if (d.detail.isNotEmpty()) sb.append(" · ").append(d.detail)
+            sb.append(" · puertos: ").append(if (d.ports.isEmpty()) "-" else d.ports.joinToString(","))
+            if (d.dlna) sb.append(" · DLNA ").append(d.dlnaPort)
+            if (news.contains(d.ip)) sb.append(" · NUEVO")
+            sb.append('\n')
+        }
+        for ((ip, label) in gone) sb.append(ip).append(" · YA NO APARECE · ").append(label).append('\n')
+        report = sb.toString()
+    }
+
+    private fun showHistoryOnly() {
+        list.removeAllViews()
+        list.addView(plain("Aún no has barrido en esta sesión. Toca «Barrer la red».", mutedColor))
+        addHistory()
+    }
+
+    private fun addHistory() {
+        val h = NetScan.history(this)
+        if (h.isEmpty()) return
+        list.addView(sectionTitle("Barridos anteriores"))
+        for (ln in h) list.addView(plain(ln, mutedColor))
+    }
+
+    // ------------------------------------------------------------------ tarjetas
+
+    private fun card(d: NetScan.Device, isNew: Boolean): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val g = GradientDrawable()
+        g.cornerRadius = dp(16).toFloat()
+        g.setColor(surface)
+        g.setStroke(dp(1), if (d.dlna) accent else line)
+        box.background = g
+
+        val t1 = TextView(this)
+        t1.text = d.ip + (if (d.name.isNotEmpty()) " · " + d.name else "") + (if (isNew) "  🆕" else "")
+        t1.textSize = 15f
+        t1.setTypeface(null, Typeface.BOLD)
+        t1.setTextColor(txtColor)
+        box.addView(t1)
+
+        val t2 = TextView(this)
+        t2.text = d.type + (if (d.detail.isNotEmpty()) " · " + d.detail else "")
+        t2.textSize = 13f
+        t2.setTextColor(txtColor)
+        box.addView(t2)
+
+        if (!d.isPhone) {
+            val t3 = TextView(this)
+            t3.text = if (d.ports.isEmpty()) "Sin puertos abiertos de los conocidos" else "Puertos: " + d.ports.joinToString(", ")
+            t3.textSize = 12f
+            t3.typeface = Typeface.MONOSPACE
+            t3.setTextColor(mutedColor)
+            box.addView(t3)
+
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(6), 0, 0)
+            if (d.dlna) {
+                val use = pill("Usar como TV", true) { useAsTv(d) }
+                use.textSize = 13f
+                row.addView(use)
+            }
+            val copy = pill("Copiar IP", false) {
+                try {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
+                    toast("📋 ${d.ip} copiada")
+                } catch (e: Exception) { toast("No se pudo copiar") }
+            }
+            copy.textSize = 13f
+            val clp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (d.dlna) clp.marginStart = dp(8)
+            row.addView(copy, clp)
+            box.addView(row)
+        }
+
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        box.layoutParams = lp
+        return box
+    }
+
+    private fun sectionTitle(text: String): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 13f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(txtColor)
+        t.setPadding(dp(4), dp(12), dp(4), dp(4))
+        return t
+    }
+
+    private fun plain(text: String, color: Int): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 12f
+        t.setTextColor(color)
+        t.setPadding(dp(4), dp(2), dp(4), dp(2))
+        return t
+    }
+
+    /** Elige este equipo como TV (como «Elegir TV»): lo recuerda, lee sus rutas UPnP y queda como salida. */
+    private fun useAsTv(d: NetScan.Device) {
+        val nm = d.name.ifEmpty { d.ip }
+        toast("Conectando con $nm…")
+        Thread {
+            try {
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putString("tvIp", d.ip).apply()
+                TvController.select(TvController.Tv(nm, d.ip, d.dlnaPort, d.dlnaPath))
+                DebugLog.add("BARRIDO: TV elegida " + d.ip + ":" + d.dlnaPort)
+                runOnUiThread { toast("✅ TV elegida: $nm. Vuelve a CASTV y pasa a modo TV.") }
+            } catch (e: Exception) {
+                DebugLog.err("BARRIDO usar TV", e)
+                runOnUiThread { toast("No se pudo elegir esa TV") }
+            }
+        }.start()
+    }
+
+    // ------------------------------------------------------------------ botones
+
+    private fun addBarButton(bar: LinearLayout, b: TextView) {
+        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        lp.marginStart = dp(3)
+        lp.marginEnd = dp(3)
+        b.textSize = 13f
+        b.setPadding(dp(4), 0, dp(4), 0)
+        bar.addView(b, lp)
+    }
+
+    private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 14f
+        t.gravity = Gravity.CENTER
+        t.minHeight = dp(48)   // objetivo táctil de 48 dp
+        t.setPadding(dp(16), 0, dp(16), 0)
+        styleChip(t, on)
+        t.setOnClickListener { onClick() }
+        return t
+    }
+
+    private fun styleChip(t: TextView, on: Boolean) {
+        val g = GradientDrawable()
+        g.cornerRadius = dp(24).toFloat()
+        if (on) {
+            g.setColor(accent)
+            t.setTextColor(Color.WHITE)
+        } else {
+            g.setColor(surface)
+            g.setStroke(dp(1), line)
+            t.setTextColor(txtColor)
+        }
+        t.background = g
+    }
+
+    private fun copyReport() {
+        if (report.isEmpty()) { toast("Primero barre la red"); return }
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Barrido CASTV", report))
+            toast("📋 Lista copiada")
+        } catch (e: Exception) {
+            toast("No se pudo copiar")
+        }
+    }
+
+    private fun shareReport() {
+        if (report.isEmpty()) { toast("Primero barre la red"); return }
+        try {
+            startActivity(Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report),
+                "Compartir lista"))
+        } catch (e: Exception) {
+            toast("No se pudo abrir el selector para compartir")
+        }
+    }
+}

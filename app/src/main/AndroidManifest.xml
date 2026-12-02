@@ -74,6 +74,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- [NETSCAN-1] Ajustes › Avanzado › Barrido de red -->
+        <activity
+            android:name=".NetScanActivity"
+            android:exported="false" />
+
         <service
             android:name=".CastvService"
             android:foregroundServiceType="mediaPlayback"

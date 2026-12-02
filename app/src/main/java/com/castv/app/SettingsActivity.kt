@@ -420,6 +420,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Avanzado", "Ver registro", "En vivo, con filtros y búsqueda; copiar y compartir (para diagnosticar fallos)",   // [DEV-LOG-1]
             { startActivity(Intent(this, DevLogActivity::class.java)) }))
         l.add(Entry("Avanzado", "Limpiar registro", "Borra el registro actual", { confirmClearLog() }))
+        // [NETSCAN-1] qué equipos hay en tu Wi-Fi (TVs, router…), con puertos y tipo; compara con el barrido anterior
+        l.add(Entry("Avanzado", "Barrido de red", "Busca los equipos de tu Wi-Fi (TVs, router, Chromecast…) con puertos y tipo",
+            { startActivity(Intent(this, NetScanActivity::class.java)) }))
         // [AVANZADO-1] las tres pruebas de IA se juntan en una sola entrada (siguen existiendo: [IA-1] [IA-2a] [IA-2b])
         l.add(Entry("Avanzado", "Pruebas de IA…",
             "Extracción de audio, motor Whisper y transcripción (solo para diagnosticar)",
