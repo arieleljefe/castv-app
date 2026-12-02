@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v725
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v726
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -366,3 +366,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - IMG-2 paso 3 · 1 dic · Editor de imágenes: recorte con asas sobre la foto entera (esquinas, bordes, mover), proporciones fijas (1:1, 4:3, 16:9, 3:4, 9:16), «Libre» y «Enderezar» de -45° a 45° sin esquinas vacías; Ariel: «ya funciona» · `ImageEdit.kt`
 - IMG-2 paso 4 · 1 dic · Editor de imágenes: pestañas Filtros (9 filtros con miniaturas e intensidad) y Tono (exposición, brillo, contraste, saturación, calidez, tinte, nitidez, viñeta, «Restablecer»); todo entra en deshacer, rehacer y «Revertir»; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_filter.xml`
 - IMG-2 paso 5 · 1 dic · Editor de imágenes: pestaña «Dibujar» (pincel y marcador translúcido, colores, grosor, quitar último), pestaña «Ocultar» (zonas difuminadas o pixeladas con intensidad), varios textos (añadir, quitar, elegir y arrastrar, color y tamaño por texto) y botón que muestra el original mientras se mantiene pulsado; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_im_draw.xml`, `ic_im_marker.xml`, `ic_im_hide.xml`, `ic_im_blur.xml`, `ic_im_compare.xml`, `ic_im_add.xml`, `ic_im_trash.xml`
+- IMG-3 · 1 dic · Editor de imágenes: pestaña «Formas» (flecha, línea, círculo, rectángulo y 14 emojis; color y grosor; «Quitar última» y «Borrar todas»; arrastrar dibuja, un emoji se pone con un toque); Ariel: «ya funciona» · `ImageEdit.kt`, `ic_im_arrow.xml`, `ic_im_line.xml`, `ic_im_oval.xml`, `ic_im_rect.xml`, `ic_im_shape.xml`
+- IMG-4 · 1 dic · Taller › «Reducir fotos»: una o varias fotos a «nombre (reducida).jpg» con lado mayor (Original a 800 px) y calidad a elegir, respetando el giro; Ariel: «ya funciona» · `ImageTools.kt`, `MainActivity.kt`
+- IMG-5 · 1 dic · Taller › «Fotos a PDF»: varias fotos en un PDF «nombre (fotos).pdf», con orden por flechas y página A4 con márgenes o sin márgenes; Ariel: «ya funciona» · `ImageTools.kt`, `ic_tl_pdf.xml`, `MainActivity.kt`
