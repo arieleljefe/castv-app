@@ -77,8 +77,14 @@ data class VideoExtras(
     val logoAlpha: Int = 0,                   // 0 normal, 1 suave, 2 muy suave
     val bright: Int = 0,                      // [VID-9] brillo, de -100 a 100 (0 = sin cambio)
     val contrast: Int = 0,                    // [VID-9] contraste, de -100 a 100
-    val sat: Int = 0                          // [VID-9] saturación, de -100 a 100
+    val sat: Int = 0,                         // [VID-9] saturación, de -100 a 100
+    val music: Uri? = null,                   // [AUD-4] música elegida (audio de otro archivo); no se guarda en ningún sitio
+    val musicName: String = "",
+    val musicVol: Int = 100,                  // [AUD-4] volumen de la música en %
+    val origVol: Int = 100                    // [AUD-4] volumen del sonido original en % (0 = sin sonido)
 ) {
+    val hasMusic: Boolean get() = music != null   // [AUD-4]
+    val hasAudioMix: Boolean get() = music != null || origVol != 100   // [AUD-4]
     val hasText: Boolean get() = text.isNotBlank() || more.any { it.text.isNotBlank() }
     val hasFade: Boolean get() = fadeIn > 0 || fadeOut > 0
     val hasLogo: Boolean get() = logo != null
@@ -481,6 +487,104 @@ data class VideoExtras(
             return list
         }
 
+        val MUSIC_VOL_LABELS = arrayOf("Muy baja (25 %)", "Baja (50 %)", "Normal (100 %)", "Alta (150 %)")   // [AUD-4]
+        val MUSIC_VOL = intArrayOf(25, 50, 100, 150)
+        val ORIG_VOL_LABELS = arrayOf("Sin sonido (0 %)", "Bajo (25 %)", "Medio (50 %)", "Normal (100 %)", "Alto (150 %)")
+        val ORIG_VOL = intArrayOf(0, 25, 50, 100, 150)
+
+        /** [AUD-4] Procesador que cambia el volumen (PCM de 16 bits) del sonido de un clip. Vacío si es 100 %. */
+        fun gain(percent: Int): List<AudioProcessor> {
+            val l = ArrayList<AudioProcessor>()
+            if (percent != 100 && percent > 0) l.add(GainAudio(percent))
+            return l
+        }
+
+        private fun nameOf(act: Activity, uri: Uri): String {
+            try {
+                act.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) return c.getString(0) ?: "Música"
+                }
+            } catch (e: Exception) { }
+            return "Música"
+        }
+
+        private fun pickAudio(act: Activity, cb: (Uri?) -> Unit) {
+            val ca = act as? androidx.activity.ComponentActivity
+            if (ca == null) {
+                cb(null)
+                return
+            }
+            val holder = arrayOfNulls<androidx.activity.result.ActivityResultLauncher<Array<String>>>(1)
+            val callback = androidx.activity.result.ActivityResultCallback<Uri?> { uri ->
+                try { holder[0]?.unregister() } catch (e: Exception) { }
+                if (uri != null) cb(uri)
+            }
+            try {
+                holder[0] = ca.activityResultRegistry.register(
+                    "castv_music_" + System.nanoTime(),
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    callback)
+                holder[0]?.launch(arrayOf("audio/*"))
+            } catch (e: Throwable) {
+                cb(null)
+            }
+        }
+
+        /** [AUD-4] «Música y sonido»: elegir una música (opcional) y el volumen de ella y del sonido original. Sin música solo cambia el volumen. */
+        fun askAudio(act: Activity, cur: VideoExtras, done: (VideoExtras) -> Unit) {
+            if (act.isFinishing || act.isDestroyed) return
+            val dp = act.resources.displayMetrics.density
+            val accent = Themes.accentNow(act)
+            val picked = arrayOfNulls<Uri>(1)
+            val pickedName = arrayOf("")
+            picked[0] = cur.music
+            pickedName[0] = cur.musicName
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+            val pick = Button(act)
+            pick.isAllCaps = false
+            fun pickLabel() { pick.text = if (picked[0] == null) "Elegir música…" else "Música: " + pickedName[0] + " (cambiar)" }
+            pickLabel()
+            pick.setOnClickListener {
+                pickAudio(act) { uri ->
+                    if (uri != null) {
+                        picked[0] = uri
+                        pickedName[0] = nameOf(act, uri)
+                        pickLabel()
+                    } else {
+                        Toast.makeText(act.applicationContext, "No pude abrir ese audio", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            box.addView(pick, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val sMusic = spinner(act, MUSIC_VOL_LABELS, MUSIC_VOL.indexOf(cur.musicVol).let { if (it < 0) 2 else it })
+            val sOrig = spinner(act, ORIG_VOL_LABELS, ORIG_VOL.indexOf(cur.origVol).let { if (it < 0) 3 else it })
+            labelled(act, "Volumen de la música", sMusic, box)
+            labelled(act, "Volumen del sonido del video", sOrig, box)
+            val note = TextView(act)
+            note.text = "La música se corta al terminar el video; si es más corta, el resto queda sin ella. No se oye en la vista previa."
+            note.textSize = 12f
+            box.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (10 * dp).toInt() })
+            val sc = android.widget.ScrollView(act)
+            sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val b = AlertDialog.Builder(act)
+                .setTitle("Música y sonido")
+                .setView(sc)
+                .setPositiveButton("Listo") { _, _ ->
+                    done(cur.copy(music = picked[0], musicName = pickedName[0],
+                        musicVol = MUSIC_VOL[sMusic.selectedItemPosition.coerceIn(0, MUSIC_VOL.size - 1)],
+                        origVol = ORIG_VOL[sOrig.selectedItemPosition.coerceIn(0, ORIG_VOL.size - 1)]))
+                }
+                .setNegativeButton("Cancelar", null)
+            if (cur.hasAudioMix) b.setNeutralButton("Quitar") { _, _ -> done(cur.copy(music = null, musicName = "", musicVol = 100, origVol = 100)) }
+            val dlg = b.show()
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+        }
+
         /** [VID-9] Brillo, contraste y saturación con los efectos de Media3 (de -100 a 100; el brillo llega a la mitad de su rango). Vacío si no hay ajuste. */
         fun colorEffects(ex: VideoExtras): List<Effect> {
             val l = ArrayList<Effect>()
@@ -587,6 +691,31 @@ private class TextTimed(private val bmp: Bitmap, private val fromUs: Long, priva
         val t = rel(presentationTimeUs)
         val on = t >= fromUs && t < toUs
         return OverlaySettings.Builder().setAlphaScale(if (on) 1f else 0f).build()
+    }
+}
+
+/** [AUD-4] Cambia el volumen en [percent] % (PCM de 16 bits; otro formato pasa sin cambio). */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class GainAudio(private val percent: Int) : BaseAudioProcessor() {
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val out = replaceOutputBuffer(remaining)
+        val g = percent / 100.0
+        var n = inputBuffer.position()
+        val end = inputBuffer.limit()
+        while (n + 2 <= end) {
+            val v = (inputBuffer.getShort(n).toInt() * g).toInt().coerceIn(-32768, 32767)
+            out.putShort(v.toShort())
+            n += 2
+        }
+        inputBuffer.position(end)
+        out.flip()
     }
 }
 

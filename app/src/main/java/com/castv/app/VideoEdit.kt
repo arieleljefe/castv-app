@@ -301,6 +301,8 @@ object VideoEdit {
         val tColor = tool("Color", "Brillo, contraste y saturación")   // [VID-9]
         section("Añadir al video")
         toolRow(tText, tLogo, tFade, tColor)
+        val tAudio = tool("Música y\nsonido", "Poner música o cambiar el volumen del sonido")   // [AUD-4]
+        toolRow(tAudio)
         // [VID-1] [VID-2] Foto del cuadro de la vista previa y GIF desde el inicio del tramo
         val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
         val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
@@ -338,7 +340,7 @@ object VideoEdit {
 
         fun startMs(): Long = startBar.progress * 100L
         fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
-        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || cuts.isNotEmpty()
+        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || ex.hasAudioMix || cuts.isNotEmpty()
 
         fun updateTime() {   // [VED-2] posición dentro del tramo elegido
             val pos = if (live) vv.currentPosition.toLong() else startMs()
@@ -388,6 +390,7 @@ object VideoEdit {
             paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
             paintTool(tColor, R.drawable.ic_vx_color, ex.hasColor)   // [VID-9]
+            paintTool(tAudio, R.drawable.ic_vx_music, ex.hasAudioMix)   // [AUD-4]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val kept = (endMs() - startMs()) - cuts.sumOf { it.second - it.first }   // [VID-5] [VID-5b]
             val out = (kept / speed).toLong()
@@ -403,6 +406,7 @@ object VideoEdit {
             if (ex.hasLogo) parts.add("con logo")   // [VID-6]
             if (ex.hasFade) parts.add("con fundido")
             if (ex.hasColor) parts.add("con color ajustado")   // [VID-9]
+            if (ex.hasMusic) parts.add("con música") else if (ex.origVol != 100) parts.add("sonido al " + ex.origVol + " %")   // [AUD-4]
             res.text = if (!changed()) "Elige el tramo, el giro, la velocidad, textos, un logo o los fundidos. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
             else "Quedará de " + fmt(out) + " · " + parts.joinToString(", ") + ". Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad."
         }
@@ -529,6 +533,10 @@ object VideoEdit {
             if (playing) pausePlay(false)
             VideoExtras.askLogo(act, ex) { ex = it; refresh() }
         }
+        tAudio.setOnClickListener {   // [AUD-4]
+            if (playing) pausePlay(false)
+            VideoExtras.askAudio(act, ex) { ex = it; refresh() }
+        }
         tColor.setOnClickListener {   // [VID-9]
             if (playing) pausePlay(false)
             VideoExtras.askColor(act, ex) { ex = it; refresh() }
@@ -609,6 +617,7 @@ object VideoEdit {
                     .build())
             }
             val au = ArrayList<AudioProcessor>()
+            au.addAll(VideoExtras.gain(ex.origVol))   // [AUD-4] volumen del sonido original
             if (speed != 1f) {
                 v.add(SpeedChangeEffect(speed))
                 val sonic = SonicAudioProcessor()
@@ -621,7 +630,9 @@ object VideoEdit {
                 .setEndPositionMs(b)
                 .build()
             val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(clip).build()
-            return EditedMediaItem.Builder(mi).setEffects(Effects(au, v)).build()
+            val pb = EditedMediaItem.Builder(mi).setEffects(Effects(au, v))
+            if (ex.origVol <= 0 && ex.hasMusic) pb.setRemoveAudio(true)   // [AUD-4] sin sonido original: solo suena la música
+            return pb.build()
         }
         val items = ArrayList<EditedMediaItem>()
         var from = startMs   // [VID-5b] de cada tramo quitado al siguiente
@@ -630,7 +641,21 @@ object VideoEdit {
             from = c.second
         }
         if (endMs - from >= 100L) items.add(piece(from, endMs))
-        val cb = Composition.Builder(EditedMediaItemSequence(items))
+        val cb: Composition.Builder
+        if (ex.hasMusic) {   // [AUD-4] segunda secuencia solo de audio: la música, cortada a lo que dura el resultado; Media3 mezcla las dos
+            val mclip = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(0L)
+                .setEndPositionMs(maxOf(1000L, outMs))
+                .build()
+            val mitem = MediaItem.Builder().setUri(ex.music!!).setClippingConfiguration(mclip).build()
+            val medited = EditedMediaItem.Builder(mitem)
+                .setRemoveVideo(true)
+                .setEffects(Effects(ArrayList<AudioProcessor>(VideoExtras.gain(ex.musicVol)), ArrayList<Effect>()))
+                .build()
+            cb = Composition.Builder(EditedMediaItemSequence(items), EditedMediaItemSequence(listOf(medited)))
+        } else {
+            cb = Composition.Builder(EditedMediaItemSequence(items))
+        }
         if (ex.any) {   // texto, logo y fundidos sobre el resultado ya unido (tiempo de salida: velocidad 1)
             val upright = rotCw % 180 == 0
             cb.setEffects(Effects(
@@ -867,11 +892,12 @@ object VideoEdit {
             // [VID-3] [VID-4] texto y fundido, ya con el giro puesto y antes de la velocidad (tiempo del video original)
             val upright = rotCw % 180 == 0
             val cutList = cuts.filter { it.first > startMs && it.second > it.first && it.second < endMs }.sortedBy { it.first }   // [VID-5] [VID-5b]
-            val hasCut = cutList.isNotEmpty()
+            val hasCut = cutList.isNotEmpty() || ex.hasMusic   // [AUD-4] con música también se usa la Composition (las piezas y la secuencia de música)
             val keptMs = (endMs - startMs) - cutList.sumOf { it.second - it.first }
             val outMs = (keptMs / speed).toLong()
             if (!hasCut) videoEffects.addAll(VideoExtras.videoEffects(ex, if (upright) m.w else m.h, if (upright) m.h else m.w, outMs, speed))
             val audioEffects = ArrayList<AudioProcessor>()
+            if (!hasCut) audioEffects.addAll(VideoExtras.gain(ex.origVol))   // [AUD-4]
             if (!hasCut) audioEffects.addAll(VideoExtras.audioEffects(ex, outMs, speed))
             if (speed != 1f) {
                 videoEffects.add(SpeedChangeEffect(speed))
