@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v744
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v746
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -376,3 +376,23 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - VID-3 · 1 dic · Editor de video › «Texto sobre el video»: una línea de hasta 40 letras con contorno, arriba/centro/abajo, 3 tamaños, 4 colores, todo el video o primeros 3 s, primeros 5 s o últimos 5 s; `OverlayEffect` con bitmap del tamaño del cuadro; Ariel: «ya funciona» · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_text.xml`
 - VID-4 · 1 dic · Editor de video › «Fundidos»: entrada y salida de 1, 2 o 3 s en imagen (`RgbMatrix`) y sonido (`BaseAudioProcessor`); Ariel: «ya funciona» · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_fade.xml`
 - REC-1 · 1 dic · Grabar un canal en vivo: mantener pulsado un canal › «Grabar este canal…» (15 min, 30 min, 1 h, 2 h o hasta parar, máx. 8 h); flujo HLS propio con reconexión (6 intentos) aparte del que va al TV; guarda «Canal (grabación fecha hora).ts» en Descargas; para y guarda al faltar espacio (menos de 100 MB); avance y «Cancelar» (= parar y guardar) en la notificación; Ariel: «ya funciona» · `LiveRecorder.kt`, `MediaServer.kt` (`recordLive`), `M3uActivity.kt`, `ic_ch_rec.xml`, `ic_ch_stop.xml`
+
+## Lotes 12 a 14 (1 y 2 dic, `v3.66`; Ariel, 2 dic: «ya probé todo y todo funciona bien de bien»)
+- VID-4b · 1 dic · Unir: «Fundido al empezar y al terminar» (1, 2 o 3 s; siempre recodifica; `Composition.setEffects`) · `VideoJoinRe.kt`, `MainActivity.kt`
+- AUD-1 · 1 dic · Cortar audio → MP3 con «Fundido al empezar» y «al terminar» (cada uno máx. la mitad del tramo) · `Mp3Converter.kt`, `CutAudio.kt`
+- AUD-2 · 1 dic · Taller › «Velocidad del audio (mismo tono)» 0.5× a 2× a «(velocidad Nx).m4a» · `AudioSpeed.kt`, `MainActivity.kt`
+- REC-2 · 1 dic · «Convertir a MP4» una grabación .ts (Media3, avance y Cancelar) · `RecConvert.kt`, `Recordings.kt`
+- REC-3 · 1 dic · Taller › «Mis grabaciones»: lista, abrir, compartir, renombrar y borrar · `Recordings.kt`, `Workshop.kt`, `M3uActivity.kt`
+- VID-5 · 2 dic · Editor de video › «Quitar un tramo» (`Composition` de piezas; la vista previa salta lo quitado) · `VideoEdit.kt`
+- VID-5b · 2 dic · Quitar VARIOS tramos, marcados en rojo en la tira, con «Ver los quitados» para devolverlos · `VideoEdit.kt`
+- VID-6 y VID-7 · 2 dic · Editor de video › «Textos» (hasta 4) y «Logo» (esquina, tamaño, transparencia); editor en secciones · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_logo.xml`
+- VID-8 · 2 dic · «Video a fotos»: un cuadro cada 1 a 30 s (máx. 200) a JPG en Descargas, desde el Taller y el editor · `VideoFrames.kt`
+- VID-9 · 2 dic · Editor de video › «Color»: brillo, contraste y saturación (−100 a 100) · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_color.xml`
+- AUD-3 · 2 dic · Taller › «Quitar silencios del audio» (Suave, Normal, Fuerte) a «(sin silencios).m4a» · `AudioSilence.kt`, `MainActivity.kt`
+- AUD-4 · 2 dic · Editor de video › «Música y sonido»: música de otro archivo, volumen de la música y del video (`GainAudio`, segunda secuencia) · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_music.xml`
+- REC-4 · 2 dic · Canal › «Grabar a una hora…» (alarma exacta + `RecService`) · `RecSchedule.kt`, `M3uActivity.kt`, `AndroidManifest.xml`
+- REC-4b · 2 dic · Reproductor › Guía › «⏺ Grabar» un programa (ahora o los que siguen) · `VideoPlayerActivity.kt`
+- REC-5 · 2 dic · «Grabaciones programadas (N)», fila «Grabando…» con punto rojo en Canales y punto en el mini reproductor · `RecSchedule.kt`, `Recordings.kt`, `M3uActivity.kt`, `MainActivity.kt`
+- UNIR-7 · 2 dic · Unir: «Fundido a negro entre clips» (0,5, 1 o 1,5 s; videos, fotos y audios) · `VideoExtras.kt`, `VideoJoinRe.kt`, `MainActivity.kt`
+- SEEK-1 · 2 dic · reproductor: miniatura con la hora al arrastrar la barra (solo videos del teléfono) · `VideoPlayerActivity.kt`
+- DIALOGOS-2 · 2 dic · botones «Cancelar» con acento en «Video a fotos» y «Quitar silencios» (y barras de «Quitar un tramo») · `VideoFrames.kt`, `AudioSilence.kt`, `VideoEdit.kt`
