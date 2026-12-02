@@ -172,9 +172,9 @@ object VideoEdit {
         fun tool(label: String, desc: String): TextView {   // icono arriba, nombre debajo
             val t = TextView(act)
             t.text = label
-            t.textSize = 12f
+            t.textSize = 13f   // [PULIDO-PRO-1b] etiquetas más grandes
             t.gravity = Gravity.CENTER
-            t.setPadding(dp(4), dp(8), dp(4), dp(8))
+            t.setPadding(dp(2), dp(10), dp(2), dp(10))
             t.compoundDrawablePadding = dp(4)
             t.contentDescription = desc
             t.isClickable = true
@@ -182,7 +182,7 @@ object VideoEdit {
             return t
         }
         fun paintTool(t: TextView, res: Int, active: Boolean) {
-            t.setCompoundDrawables(null, icon(res, if (active) accent else iconTint(txtColor), 24), null, null)
+            t.setCompoundDrawables(null, icon(res, if (active) accent else iconTint(txtColor), 26), null, null)
             t.setTextColor(if (active) accent else txtColor)
         }
 
@@ -288,9 +288,9 @@ object VideoEdit {
             for (k in tools.size until 4) row.addView(View(act), LinearLayout.LayoutParams(0, wrap, 1f))
             box.addView(row, LinearLayout.LayoutParams(match, wrap))
         }
-        val tRot = tool("Girar\n90°", "Girar 90 grados")
-        val tFh = tool("Voltear\nizq.–der.", "Voltear de izquierda a derecha")
-        val tFv = tool("Voltear\narriba–abajo", "Voltear de arriba a abajo")
+        val tRot = tool("Girar 90°", "Girar 90 grados")
+        val tFh = tool("Voltear ↔", "Voltear de izquierda a derecha")
+        val tFv = tool("Voltear ↕", "Voltear de arriba a abajo")
         val tCut = tool("Quitar un\ntramo", "Quitar un tramo del medio del video")   // [VID-5]
         val tCrop = tool("Recortar el\nencuadre", "Quitar bordes o acercar una zona del cuadro")   // [VID-10]
         section("Recortar")

@@ -5820,7 +5820,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
         val search = EditText(ctx).apply {
-            hint = "🔎 Buscar · mantén pulsado para ver"
+            hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
+            textSize = 15f
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
@@ -5983,7 +5984,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
         val search = EditText(ctx).apply {
-            hint = "🔎 Buscar · mantén pulsado para ver"
+            hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
+            textSize = 15f
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
