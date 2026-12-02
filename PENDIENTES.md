@@ -1,18 +1,19 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v760
 
-Archivo hermano del `CHANGELOG.md`. La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
+Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
 - **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
-- **PULIDO-TEXTOS-1b:** `PULIDO-TEXTOS-1b.patch` (`M3uActivity.kt` líneas 1937 y 1947: 9f y 10f pasan a 11f; `item_group.xml` línea 52: 17sp pasa a 16sp). Probar: Canales (textos pequeños de `M3uActivity`) y filas de grupo; si algo se corta, volver a 10f.
-- Con el «ya funciona» de Ariel: pasar ambos a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
+- **PULIDO-TEXTOS-1b:** textos pequeños de Canales (`M3uActivity.kt`: 9f y 10f a 11f) y filas de grupo (`item_group.xml`: 17sp a 16sp). Subido a `main` (commit `17c190b`, build en verde). Probar: Canales y filas de grupo; si algo se corta, volver a 10f.
+- **PULIDO-TEXTOS-1c:** «⋮» de los videos en cuadrícula (`item_video_grid.xml`: 36 a 48 dp, relleno 14 dp). `PULIDO-TEXTOS-1c.patch`. Probar: cuadrícula de videos, tocar el ⋮ de varios.
+- Con el «ya funciona» de Ariel: pasar 1a, 1b y 1c a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
 - **Tamaños de texto:** quedan 12 tamaños (casi todos entre 11 y 16 sp). NO unificar 13, 14, 15 y 16 sin capturas (unos 120 sitios). Sin ver todavía: `MainActivity.kt` línea 4362 (`textSize = 19f`). Dejados a propósito: `ImageTools.kt` 100f (medida de `Paint`), `MainActivity.kt` 34f (burbuja del índice A–Z), `widget_castv_big.xml` 17sp y el `setTextSize(... v * k)` de `ThemeEditorActivity.kt`.
-- **Botones pequeños:** 1a solo tocó `player_bar.xml` e `item_file.xml`. Otros layouts con botones de 28 a 36 dp: revisarlos (pedir los layouts con la plantilla A).
+- **Botones pequeños:** ✅ revisados (2 dic): solo faltaba `item_video_grid.xml` (1c). Dejados: `eqBars` (decoración) y chip `tvFilter` 32 dp (solo si Ariel lo pide).
 - **Diálogos y avisos:** unos 280 `AlertDialog.Builder` (no Material) y 174 `Toast` (solo 3 `Snackbar`). Cambiarlos solo si Ariel lo pide con capturas.
 - **Idioma:** `strings.xml` tiene solo 7 textos; para un idioma elegible en Ajustes habrá que mover textos del código al XML.
 
@@ -37,4 +38,4 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **R8:** cada entrega lleva `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` (mismo número) y la línea B+C.
 
 ## 7. Cómo retomar
-Ariel pasa `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y este `PENDIENTES.md`. La IA pide `cd ~/castv-nuevo/castv-fresh && git log --oneline -5` y deben verse «PULIDO-TEXTOS-1a» y, si ya se subió, «PULIDO-TEXTOS-1b».
+Ariel pasa `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y `PENDIENTES_v<N>.md` (mismo número). La IA pide `cd ~/castv-nuevo/castv-fresh && git log --oneline -5` y deben verse «PULIDO-TEXTOS-1a» y, si ya se subió, «PULIDO-TEXTOS-1b».
