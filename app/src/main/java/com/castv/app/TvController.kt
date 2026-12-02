@@ -428,7 +428,8 @@ $innerXml
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
         DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)")
         val upnpClass = if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
-        val protocolInfo = "http-get:*:$mime:DLNA.ORG_OP=01;DLNA.ORG_CI=0;" +
+        val op = if (mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda
+        val protocolInfo = "http-get:*:$mime:DLNA.ORG_OP=$op;DLNA.ORG_CI=0;" +
                 "DLNA.ORG_FLAGS=01700000000000000000000000000000"
         // DIDL bien formado y escapado UNA sola vez al meterlo en el SOAP
         val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +

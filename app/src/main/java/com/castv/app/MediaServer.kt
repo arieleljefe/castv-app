@@ -1325,6 +1325,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             addLiveHeaders(r)
             return r
         }
+        if (TvProfile.current().liveAsStream) return serveLiveStream(token, target)   // [COMPAT-TV-1c]
         // [LIVE-2] la TV trata el flujo como un archivo de LIVE_FAKE_LENGTH bytes y lo pide por Range
         var start = 0L
         var end = LIVE_FAKE_LENGTH - 1
@@ -1373,6 +1374,28 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         response.addHeader("transferMode.dlna.org", "Streaming")
         response.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        response.addHeader("Connection", "close")
+        return response
+    }
+
+    /** [COMPAT-TV-1c] Perfil «rápido»: el canal sale como un flujo en vivo de verdad (200, por partes, sin tamaño ni Range,
+     *  `DLNA.ORG_OP=00`). La TCL trataba los 2 GB falsos como un archivo y se ponía a buscar cada ~250 MB (Range sin fin) sin llegar a reproducir.
+     *  Una conexión nueva empieza cerca del final del buffer del canal (ver [LiveHub.liveStart]). */
+    private fun serveLiveStream(token: String, target: String): Response {
+        val hub = try {
+            synchronized(hubs) { findOrCreateHub(token, target, 0L) }
+        } catch (e: LiveUnsupported) {
+            DebugLog.add("  LIVE no soportado: ${e.message}")
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "LIVE no soportado: ${e.message}")
+        } catch (e: Exception) {
+            DebugLog.add("  LIVE ERROR al preparar: ${e.javaClass.simpleName}: ${e.message}")
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
+        }
+        if (hub == null) return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Canal no disponible")
+        val start = hub.liveStart(1_000_000L)
+        DebugLog.add("  -> LIVE3 flujo en vivo desde $start (buffer ${hub.window()})")
+        val response = newChunkedResponse(Response.Status.OK, "video/mp2t", HubStream(hub, start, Long.MAX_VALUE / 4))
+        addLiveHeaders(response)
         response.addHeader("Connection", "close")
         return response
     }
@@ -1494,6 +1517,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private val firstStallMs = 30_000L  // [COMPAT-TV-1b] perfil rápido: el primer dato puede tardar (lista + primer fragmento); no se reabre antes
         @Volatile private var preparing = false
         @Volatile private var gotData = false
+        private val born = System.currentTimeMillis()   // [COMPAT-TV-1c]
         private val fillPackets = 64        // 64 x 188 = 12 032 bytes por segundo de hueco
         private var filling = false         // solo lo toca el vigilante
         private var fillLogged = false      // solo se anota el hueco si pasa de 10 s (los de 5-7 s entre fragmentos normales no)
@@ -1517,6 +1541,16 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         fun canServe(start: Long): Boolean {
             lock.lock()
             try { return start >= maxOf(0L, head - cap) && start <= head + look } finally { lock.unlock() }
+        }
+
+        /** [COMPAT-TV-1c] Posición donde empieza una conexión de flujo en vivo: unos [back] bytes antes del final del buffer
+         *  (o el principio si hay poco), alineada a paquetes TS de 188 bytes. */
+        fun liveStart(back: Long): Long {
+            lock.lock()
+            try {
+                val s = maxOf(maxOf(0L, head - cap), head - back)
+                return ((s + 187L) / 188L) * 188L
+            } finally { lock.unlock() }
         }
 
         fun window(): String {
@@ -1653,7 +1687,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val t = Thread {
                 val tmp = ByteArray(32768)
                 try {
-                    if (prepareFirst) {   // [COMPAT-TV-1b] la TV ya tiene respuesta; la lista se lee ahora y el vigilante rellena mientras tanto
+                    if (prepareFirst) {   // [COMPAT-TV-1b]
+                        val t0 = System.currentTimeMillis() la TV ya tiene respuesta; la lista se lee ahora y el vigilante rellena mientras tanto
                         lastProduce = System.currentTimeMillis()
                         preparing = true
                         try {
@@ -1671,6 +1706,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             DebugLog.add("  LIVE no se pudo preparar: ${e.javaClass.simpleName}: ${e.message}")
                             close()
                         } finally { preparing = false }
+                        DebugLog.add("  LIVE2 lista del canal lista a los ${(System.currentTimeMillis() - t0) / 1000.0} s")   // [COMPAT-TV-1c] medida del arranque
                     }
                     while (!closed) {
                         if (idleTooLong()) {
@@ -1710,6 +1746,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         // [RECUP-1] datos buenos: se anota y, tras 30 s seguidos, se reinicia el contador de intentos
                         val tNow = System.currentTimeMillis()
                         lastProduce = tNow
+                        if (!gotData && prepareFirst) DebugLog.add("  LIVE2 primer dato del canal a los ${(tNow - born) / 1000} s del pedido de la TV")   // [COMPAT-TV-1c]
                         gotData = true   // [COMPAT-TV-1b]
                         if (recovering) { recovering = false; DebugLog.add("  LIVE2 recuperado: llegan datos otra vez") }
                         if (attempts > 0) {
