@@ -59,6 +59,7 @@ import kotlin.concurrent.thread
  * [IMG-2 paso 5] Pestaña «Dibujar» (pincel y marcador con el dedo), pestaña «Ocultar» (zonas difuminadas o pixeladas),
  * varios textos (se eligen tocándolos y se arrastran) y un botón para comparar con el original mientras se mantiene pulsado.
  * Los trazos, las zonas y los textos se guardan en fracciones del marco ya recortado.
+ * [IMG-3] Pestaña «Formas»: flecha, línea, círculo, rectángulo y emojis (se arrastra sobre la foto; un emoji se pone con un toque).
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
@@ -89,13 +90,14 @@ object ImageEdit {
         var regions: List<Region> = emptyList()    // zonas difuminadas o pixeladas
         var texts: List<TextItem> = emptyList()    // textos sobre la foto
         var fx = 50                                // intensidad de las zonas (0 a 100)
+        var shapes: List<Shape> = emptyList()      // [IMG-3] formas y emojis
 
         fun set(o: State) {
             rot = o.rot; flipH = o.flipH; flipV = o.flipV
             cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb; ang = o.ang
             bright = o.bright; contrast = o.contrast; sat = o.sat
             filter = o.filter; fstr = o.fstr; expo = o.expo; warm = o.warm; tint = o.tint; sharp = o.sharp; vig = o.vig
-            strokes = o.strokes; regions = o.regions; texts = o.texts; fx = o.fx
+            strokes = o.strokes; regions = o.regions; texts = o.texts; fx = o.fx; shapes = o.shapes
         }
 
         /** Todo lo que cambia la foto de fondo (sin trazos ni textos): sirve para saber si hay que rehacer la vista con zonas. */
@@ -110,11 +112,14 @@ object ImageEdit {
                 bright == o.bright && contrast == o.contrast && sat == o.sat &&
                 filter == o.filter && fstr == o.fstr && expo == o.expo && warm == o.warm && tint == o.tint &&
                 sharp == o.sharp && vig == o.vig &&
-                strokes == o.strokes && regions == o.regions && texts == o.texts && fx == o.fx
+                strokes == o.strokes && regions == o.regions && texts == o.texts && fx == o.fx && shapes == o.shapes
     }
 
     /** [IMG-2 paso 5] Un trazo: color (con su transparencia), grosor como fracción del lado menor y puntos x,y en fracciones del marco. */
     private class Stroke(val color: Int, val w: Float, val pts: FloatArray)
+
+    /** [IMG-3] Una forma: tipo 0 línea, 1 flecha, 2 círculo, 3 rectángulo, 4 emoji (`label`); dos puntos en fracciones del marco. */
+    private class Shape(val kind: Int, val color: Int, val w: Float, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val label: String)
 
     /** Una zona rectangular (fracciones del marco); modo 0 = difuminar, 1 = pixelar. */
     private class Region(val l: Float, val t: Float, val r: Float, val b: Float, val mode: Int)
@@ -293,6 +298,7 @@ object ImageEdit {
     /** Trazos y textos, por encima de la foto. */
     private fun paintOver(c: Canvas, st: State, dst: RectF) {
         for (s in st.strokes) drawStroke(c, s, dst)
+        for (s in st.shapes) drawShape(c, s, dst)
         for (t in st.texts) drawText(c, t, dst)
     }
 
@@ -325,6 +331,50 @@ object ImageEdit {
         }
         path.lineTo(px, py)
         c.drawPath(path, p)
+    }
+
+    /** Dibuja una forma (flecha, línea, círculo, rectángulo o emoji). */
+    private fun drawShape(c: Canvas, s: Shape, dst: RectF) {
+        val x0 = dst.left + s.x0 * dst.width()
+        val y0 = dst.top + s.y0 * dst.height()
+        val x1 = dst.left + s.x1 * dst.width()
+        val y1 = dst.top + s.y1 * dst.height()
+        val side = minOf(dst.width(), dst.height())
+        if (s.kind == 4) {
+            if (s.label.isEmpty()) return
+            var size = maxOf(Math.abs(x1 - x0), Math.abs(y1 - y0))
+            if (size < side * 0.06f) size = side * 0.14f
+            val ep = Paint(Paint.ANTI_ALIAS_FLAG)
+            ep.textSize = size
+            ep.textAlign = Paint.Align.CENTER
+            val fm = ep.fontMetrics
+            c.drawText(s.label, (x0 + x1) / 2f, (y0 + y1) / 2f - (fm.ascent + fm.descent) / 2f, ep)
+            return
+        }
+        val wpx = s.w * side
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = s.color
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = wpx
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
+        val r = RectF(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1))
+        when (s.kind) {
+            0 -> c.drawLine(x0, y0, x1, y1, p)
+            1 -> {
+                c.drawLine(x0, y0, x1, y1, p)
+                val len = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+                if (len > 1f) {
+                    val head = minOf(len * 0.5f, wpx * 4f + 10f)
+                    val a = Math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())
+                    for (d in doubleArrayOf(2.6, -2.6)) {
+                        c.drawLine(x1, y1, x1 + (head * Math.cos(a + d)).toFloat(), y1 + (head * Math.sin(a + d)).toFloat(), p)
+                    }
+                }
+            }
+            2 -> c.drawOval(r, p)
+            3 -> c.drawRoundRect(r, wpx, wpx, p)
+        }
     }
 
     private fun textPaint(t: TextItem, dst: RectF): Paint {
@@ -409,7 +459,7 @@ object ImageEdit {
     /** Vista previa: muestra el resultado ya girado, recortado y con color; en modo recorte muestra la foto entera con asas. */
     private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit, val onUp: () -> Unit) : View(ctx) {
         private var dst = RectF()
-        var tool = 0             // pestaña activa: 0 recortar, 1 girar, 2 filtros, 3 tono, 4 dibujar, 5 ocultar, 6 texto
+        var tool = 0             // pestaña activa: 0 recortar, 1 girar, 2 filtros, 3 tono, 4 dibujar, 5 ocultar, 6 formas, 7 texto
         var sharp: Bitmap? = null   // [IMG-2 paso 4] vista previa con nitidez (reducida), si hay
         var lock = 0f            // proporción fija (ancho entre alto); 0 si es libre
         private var drag = 0     // 0 nada, 1 mover, 2 a 5 esquinas, 6 a 9 bordes
@@ -425,6 +475,11 @@ object ImageEdit {
         var penW = 0.016f                // grosor del pincel (fracción del lado menor)
         var marker = false               // marcador: más ancho y translúcido
         var hideMode = 0                 // 0 difuminar, 1 pixelar
+        var shapeKind = 1                // [IMG-3] 0 línea, 1 flecha, 2 círculo, 3 rectángulo, 4 emoji
+        var shapeLabel = ""              // el emoji elegido
+        var shapeColor = 0xFFE53935.toInt()
+        var shapeW = 0.012f
+        private var liveShape: Shape? = null
         var sel = -1                     // texto elegido (índice en st.texts), -1 si no hay
         var onSelect: () -> Unit = { }   // avisa a los controles cuando se elige otro texto
         private val live = ArrayList<Float>()      // trazo en curso
@@ -467,7 +522,8 @@ object ImageEdit {
             paintOver(canvas, st, dst)
             if (tool == 4 && live.isNotEmpty()) drawStroke(canvas, Stroke(penColorNow(), penWidthNow(), live.toFloatArray()), dst)
             if (tool == 5) drawLiveRect(canvas)
-            if (tool == 6 && sel in st.texts.indices) {
+            if (tool == 6) { val ls = liveShape; if (ls != null) drawShape(canvas, ls, dst) }
+            if (tool == 7 && sel in st.texts.indices) {
                 val box = textBox(st.texts[sel], dst)
                 if (box != null) {
                     val pad = 6f * dn
@@ -677,7 +733,8 @@ object ImageEdit {
             if (dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
             if (tool == 4) return penTouch(e)
             if (tool == 5) return hideTouch(e)
-            if (tool == 6) return textTouch(e)
+            if (tool == 6) return shapeTouch(e)
+            if (tool == 7) return textTouch(e)
             return super.onTouchEvent(e)
         }
 
@@ -753,6 +810,42 @@ object ImageEdit {
                     invalidate()
                     onChange()
                     onUp()   // si la zona era muy pequeña, quita el paso
+                    return true
+                }
+            }
+            return true
+        }
+
+        /** Formas: se arrastra de un punto a otro; un emoji también se pone con un toque. */
+        private fun shapeTouch(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (shapeKind == 4 && shapeLabel.isEmpty()) return false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    onDown()
+                    val x = fracX(e.x)
+                    val y = fracY(e.y)
+                    liveShape = Shape(shapeKind, shapeColor, shapeW, x, y, x, y, shapeLabel)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val s = liveShape ?: return false
+                    liveShape = Shape(s.kind, s.color, s.w, s.x0, s.y0, fracX(e.x), fracY(e.y), s.label)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val s = liveShape ?: return false
+                    liveShape = null
+                    if (e.actionMasked == MotionEvent.ACTION_UP) {
+                        val dx = (s.x1 - s.x0) * dst.width()
+                        val dy = (s.y1 - s.y0) * dst.height()
+                        if (s.kind == 4 || Math.hypot(dx.toDouble(), dy.toDouble()) > 12.0 * dn) st.shapes = st.shapes + s
+                    }
+                    invalidate()
+                    onChange()
+                    onUp()   // si la forma era muy corta, quita el paso
                     return true
                 }
             }
@@ -1430,6 +1523,69 @@ object ImageEdit {
             label("Arrastra un rectángulo sobre lo que quieras ocultar: caras, matrículas, datos.")
         )
 
+        // ---- Formas (flecha, línea, círculo, rectángulo y emojis)
+        var markShape: () -> Unit = { }
+        val kindCards = ArrayList<View>()
+        val emojiViews = ArrayList<TextView>()
+        fun kindCard(res: Int, name: String, k: Int): View {
+            val v = card(ico(res), name) { view.shapeKind = k; markShape() }
+            kindCards.add(v)
+            return v
+        }
+        val arrowCard = kindCard(R.drawable.ic_im_arrow, "Flecha", 1)
+        val lineCard = kindCard(R.drawable.ic_im_line, "Línea", 0)
+        val ovalCard = kindCard(R.drawable.ic_im_oval, "Círculo", 2)
+        val rectCard = kindCard(R.drawable.ic_im_rect, "Rectángulo", 3)
+        val kindOf = intArrayOf(1, 0, 2, 3)
+        markShape = {
+            for ((i, v) in kindCards.withIndex()) hl(v, view.shapeKind == kindOf[i])
+            for (ev in emojiViews) {
+                ev.background = GradientDrawable().apply {
+                    setColor(0xFF2A2A2A.toInt())
+                    cornerRadius = dp(act, 12).toFloat()
+                    setStroke(dp(act, 2), if (view.shapeKind == 4 && ev.text.toString() == view.shapeLabel) accent else Color.TRANSPARENT)
+                }
+            }
+        }
+        val emojiRow = android.widget.HorizontalScrollView(act).apply {
+            isHorizontalScrollBarEnabled = false
+            val r = LinearLayout(act)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.setPadding(0, dp(act, 6), 0, dp(act, 6))
+            for (em in listOf("😀", "😍", "😂", "👍", "❤\uFE0F", "🔥", "⭐", "✅", "❌", "❓", "❗", "👀", "🎉", "💯")) {
+                val tv = TextView(act)
+                tv.text = em
+                tv.textSize = 24f
+                tv.gravity = Gravity.CENTER
+                tv.setOnClickListener { view.shapeKind = 4; view.shapeLabel = em; markShape() }
+                emojiViews.add(tv)
+                val lp = LinearLayout.LayoutParams(dp(act, 46), dp(act, 46))
+                lp.setMargins(0, 0, dp(act, 6), 0)
+                r.addView(tv, lp)
+            }
+            addView(r)
+        }
+        val shapeRow = swatchRow { c -> view.shapeColor = c }
+        val bShape = bar(100, 30) { v -> view.shapeW = 0.003f + v / 100f * 0.03f }
+        val shapePanel = scroll(
+            cards(
+                arrowCard,
+                lineCard,
+                ovalCard,
+                rectCard,
+                card(ico(R.drawable.ic_tl_reset), "Quitar última") {
+                    if (st.shapes.isNotEmpty()) { snap(); st.shapes = st.shapes.dropLast(1); redraw() }
+                },
+                card(ico(R.drawable.ic_im_trash), "Borrar todas") {
+                    if (st.shapes.isNotEmpty()) { snap(); st.shapes = emptyList(); redraw() }
+                }
+            ),
+            label("Emojis (toca uno y luego toca la foto)"), emojiRow,
+            label("Color"), shapeRow.first,
+            label("Grosor"), bShape,
+            label("Arrastra sobre la foto para dibujar la forma. Un emoji se pone con un toque; si arrastras, queda más grande.")
+        )
+
         // ---- Texto (varios; se elige uno tocándolo y se arrastra para moverlo)
         val textRow = swatchRow { c ->
             tColor = c
@@ -1467,12 +1623,14 @@ object ImageEdit {
         markPen()
         penRow.second(view.penColor)
         markHide()
+        markShape()
+        shapeRow.second(view.shapeColor)
         textRow.second(tColor)
 
-        val panels = listOf(cropPanel, turnPanel, filterPanel, tonePanel, drawPanel, hidePanel, textPanel)
-        val tabNames = listOf("Recortar", "Girar", "Filtros", "Tono", "Dibujar", "Ocultar", "Texto")
+        val panels = listOf(cropPanel, turnPanel, filterPanel, tonePanel, drawPanel, hidePanel, shapePanel, textPanel)
+        val tabNames = listOf("Recortar", "Girar", "Filtros", "Tono", "Dibujar", "Ocultar", "Formas", "Texto")
         val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_filter, R.drawable.ic_tl_tune,
-            R.drawable.ic_im_draw, R.drawable.ic_im_hide, R.drawable.ic_tl_text)
+            R.drawable.ic_im_draw, R.drawable.ic_im_hide, R.drawable.ic_im_shape, R.drawable.ic_tl_text)
         val tabs = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(0xFF181818.toInt())
