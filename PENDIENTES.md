@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v770
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v771
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -14,6 +14,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 - **PULIDO-PRO-1c:** `pulidopro3.patch`. Botones de todos los diálogos: 48 dp, más aire y color de acento (un solo estilo en `styles.xml`). Probar: abrir varios diálogos en tema claro y oscuro; si algo se corta, pasar captura.
 - **DEV-LOG-1:** `DEV-LOG-1.patch`. Ajustes › Avanzado › «Ver registro» abre la pantalla «Desarrollador · registro» en vivo (filtros, búsqueda, pausa, copiar, compartir, limpiar, datos de IP y TV). Probar: mandar un canal al TV y ver entrar las líneas; cada filtro; Pausar y seleccionar texto; Copiar y Compartir; Limpiar. Con el «ya funciona» pasarlo a `HISTORIAL`.
+- **TV-BUSCAR-1:** `TV-BUSCAR-1.patch`. Elegir TV pregunta 3 veces, lee los nombres después y acepta TVs sin puerto en el LOCATION; el `/log` anota «TV BUSCAR». Probar con las dos TVs encendidas: deben salir las dos.
+- **ERR-RED-1 (⬜, falta `CastvNet.kt`):** `CastvNet.localIpAddress` se llama en el hilo principal desde Ajustes (`NetworkOnMainThreadException` en el `/log`). Mover la lectura a un hilo o usar `ConnectivityManager`.
 - **PULIDO-PRO-1d:** `pulidopro4.patch`. Botón mezclar a 108 dp del borde para no tapar el ＋ de la fila. Probar: Videos con el botón visible, tocar ＋ y ⋮.
 - `MainActivity.kt` 4362 (`textSize = 19f`) = letra de canción, a propósito; no tocar.
 
