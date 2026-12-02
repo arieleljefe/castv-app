@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v763
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v764
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -10,9 +10,10 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **PULIDO-TEXTOS-1c:** «⋮» de los videos en cuadrícula (`item_video_grid.xml`: 36 a 48 dp, relleno 14 dp). `PULIDO-TEXTOS-1c.patch`. Probar: cuadrícula de videos, tocar el ⋮ de varios.
 - **PULIDO-PRO-1a:** `pulidopro1.patch`. `vlc_muted` claro `#475569` (contraste), botón mezclar 48 dp a 56 dp del borde (menos tapa el nombre) y, en Canales, 👁 y 📤 con ancho justo. Probar: subtítulos en tema claro, botón mezclar en Música, fila de acciones de Canales.
 - **PULIDO-PRO-1b:** `pulidopro2.patch`. Editor de video con etiquetas a 13 sp, iconos 26 dp y «Voltear ↔/↕» en una línea; buscador de Unir/Convertir sin cortarse; `vlc_muted` oscuro `#A3AFBB`. Probar: Editor de video, Taller › Unir y Convertir, tema oscuro.
-- Con el «ya funciona» de Ariel: pasar 1a, 1b, 1c, PULIDO-PRO-1a, 1b y 1c a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
+- Con el «ya funciona» de Ariel: pasar 1a, 1b, 1c, PULIDO-PRO-1a, 1b, 1c y 1d a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
 
 - **PULIDO-PRO-1c:** `pulidopro3.patch`. Botones de todos los diálogos: 48 dp, más aire y color de acento (un solo estilo en `styles.xml`). Probar: abrir varios diálogos en tema claro y oscuro; si algo se corta, pasar captura.
+- **PULIDO-PRO-1d:** `pulidopro4.patch`. Botón mezclar a 108 dp del borde para no tapar el ＋ de la fila. Probar: Videos con el botón visible, tocar ＋ y ⋮.
 - `MainActivity.kt` 4362 (`textSize = 19f`) = letra de canción, a propósito; no tocar.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
@@ -30,7 +31,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
 
 ## 4. Otras ideas anotadas (⬜)
-- **Orientación horizontal y tableta:** grabar una pasada del video con el teléfono girado; en el video anterior todo estaba en vertical y no se evaluó.
+- **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
 ## 5. En pausa o descartado (no tocar)
