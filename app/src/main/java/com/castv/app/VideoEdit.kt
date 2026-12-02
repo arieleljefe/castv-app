@@ -310,8 +310,9 @@ object VideoEdit {
         val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
         val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
         val tFrames = tool("Video a\nfotos", "Sacar fotos del tramo cada cierto tiempo")   // [VID-8]
+        val tRev = tool("Al revés", "Reproducir el tramo hacia atrás")   // [VID-11]
         section("Sacar de este video")
-        toolRow(tPhoto, tGif, tFrames)
+        toolRow(tPhoto, tGif, tFrames, tRev)
 
         // Velocidad: una sola píldora con las seis velocidades
         section("Velocidad")
@@ -390,6 +391,7 @@ object VideoEdit {
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
             paintTool(tGif, R.drawable.ic_tl_gif, false)   // [VID-2]
             paintTool(tFrames, R.drawable.ic_tl_image, false)   // [VID-8]
+            paintTool(tRev, R.drawable.ic_vx_reverse, false)   // [VID-11]
             paintTool(tText, R.drawable.ic_vx_text, ex.hasText)   // [VID-3]
             paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
@@ -533,6 +535,10 @@ object VideoEdit {
         tFrames.setOnClickListener {   // [VID-8] fotos del tramo elegido
             if (playing) pausePlay(false)
             VideoFrames.show(act, uri, name, startMs(), endMs())
+        }
+        tRev.setOnClickListener {   // [VID-11] el tramo elegido, hacia atrás
+            if (playing) pausePlay(false)
+            VideoReverse.show(act, uri, name, startMs(), endMs())
         }
         tText.setOnClickListener {   // [VID-3] [VID-7]
             if (playing) pausePlay(false)
