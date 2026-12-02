@@ -581,7 +581,7 @@ object VideoSplit {
                         .putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     act.startActivity(Intent.createChooser(send, "Compartir"))
-                } catch (e: Exception) { }
+                } catch (e: Exception) { DebugLog.add("COMPARTIR: no se pudo compartir (" + e.javaClass.simpleName + ")") }
             }
             b.setNeutralButton("Abrir la 1.ª") { _, _ ->
                 try {

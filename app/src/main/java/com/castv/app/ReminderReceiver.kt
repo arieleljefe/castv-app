@@ -54,7 +54,7 @@ object Reminders {
                 val o = arr.getJSONObject(i)
                 if (o.optLong("start", 0L) >= old) out.add(o)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { DebugLog.add("AVISO-PROGRAMA: no se pudo leer los avisos guardados (" + e.javaClass.simpleName + ")") }
         return out
     }
 
@@ -132,6 +132,6 @@ object Reminders {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .build()
             nm.notify(code(url, start), n)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { DebugLog.add("AVISO-PROGRAMA: no se pudo mostrar el aviso (" + e.javaClass.simpleName + ")") }
     }
 }

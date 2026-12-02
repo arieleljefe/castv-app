@@ -2116,7 +2116,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val cur = items.getOrNull(index)
         val local = cur != null && cur.id != 0L
         // [STATS-2] tamaño del archivo, tasa de bits aproximada y estadísticas de uso (solo videos del teléfono)
-        val size = if (local) fileSize(cur!!.id) else -1L
+        val size = if (cur != null && local) fileSize(cur.id) else -1L
         var txt = "Archivo: " + (cur?.name ?: "?") +
             "\nResolución: " + (if (w > 0 && h > 0) "$w × $h" else "?") +
             "\nDuración: " + (if (dur > 0) fmt(dur) else "?") +
@@ -2129,8 +2129,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         txt += "\nVolumen extra: " + boostPct() + " %" +
             "\nRetraso de subtítulos: " + offText() +
             "\nRepetición: " + abText()
-        if (local) {
-            val last = Store.lastPlayed(cur!!)
+        if (cur != null && local) {
+            val last = Store.lastPlayed(cur)
             txt += "\nVeces reproducido: " + Store.playCount(cur) +
                 "\nÚltima vez: " + (if (last > 0L)
                     java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(last))

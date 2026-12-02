@@ -60,7 +60,7 @@ object Recordings {
                     out.add(Rec(ContentUris.withAppendedId(files, c.getLong(0)), n, c.getLong(2), c.getLong(3) * 1000L))
                 }
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("GRABACIONES: no se pudo leer la lista (" + e.javaClass.simpleName + ")") }
         return out
     }
 

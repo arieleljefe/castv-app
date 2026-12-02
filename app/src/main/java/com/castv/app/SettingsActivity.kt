@@ -978,7 +978,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         files.forEachIndexed { i, f ->
             if (i % cols == 0) {
                 row = LinearLayout(this)
-                row!!.orientation = LinearLayout.HORIZONTAL
+                row?.orientation = LinearLayout.HORIZONTAL
                 root.addView(row)
             }
             val iv = android.widget.ImageView(this)
@@ -1001,7 +1001,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     .show()
                 true
             }
-            row!!.addView(iv)
+            row?.addView(iv)
         }
         val sv = ScrollView(this)
         sv.addView(root)

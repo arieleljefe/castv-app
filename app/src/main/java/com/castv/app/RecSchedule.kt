@@ -40,7 +40,7 @@ object RecSchedule {
                 val o = arr.getJSONObject(i)
                 out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t"), o.optInt("m", 30)))
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo leer la lista (" + e.javaClass.simpleName + ")") }
         return out
     }
 
@@ -49,7 +49,7 @@ object RecSchedule {
             val arr = JSONArray()
             for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.name).put("t", x.at).put("m", x.minutes))
             ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo guardar la lista (" + e.javaClass.simpleName + ")") }
     }
 
     private fun firePi(ctx: Context, id: Int): PendingIntent =
@@ -153,7 +153,7 @@ class RecAlarmReceiver : BroadcastReceiver() {
                 val err = LiveRecorder.start(context.applicationContext, item.name, item.url, item.minutes)
                 if (err != null) LinkJobNotifier.done(context.applicationContext, "No se pudo grabar «" + item.name + "»", err, null)
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("GRABAR-HORA: falló el arranque de la grabación (" + e.javaClass.simpleName + ")") }
     }
 }
 

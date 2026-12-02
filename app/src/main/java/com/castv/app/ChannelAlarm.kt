@@ -36,7 +36,7 @@ object ChannelAlarm {
                 val o = arr.getJSONObject(i)
                 out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t")))
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("ALARMA-CANAL: no se pudo leer la lista (" + e.javaClass.simpleName + ")") }
         return out
     }
 
@@ -45,7 +45,7 @@ object ChannelAlarm {
             val arr = JSONArray()
             for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.title).put("t", x.at))
             ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("ALARMA-CANAL: no se pudo guardar la lista (" + e.javaClass.simpleName + ")") }
     }
 
     private fun firePi(ctx: Context, id: Int): PendingIntent =
@@ -158,6 +158,6 @@ class ChannelAlarmReceiver : BroadcastReceiver() {
             if (id < 0) return
             val item = ChannelAlarm.take(context, id) ?: return
             ChannelAlarm.notifyNow(context, item)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("ALARMA-CANAL: falló el aviso (" + e.javaClass.simpleName + ")") }
     }
 }

@@ -60,7 +60,7 @@ object SavedFile {
                     )
                 } catch (e: ActivityNotFoundException) {
                     Toast.makeText(act.applicationContext, "No hay una app para abrir este archivo", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) { }
+                } catch (e: Exception) { DebugLog.add("ABRIR-ARCHIVO: no se pudo abrir (" + e.javaClass.simpleName + ")") }
             }
             .setNeutralButton("Compartir") { _, _ ->
                 try {
@@ -68,7 +68,7 @@ object SavedFile {
                         .putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     act.startActivity(Intent.createChooser(send, "Compartir"))
-                } catch (e: Exception) { }
+                } catch (e: Exception) { DebugLog.add("COMPARTIR: no se pudo compartir (" + e.javaClass.simpleName + ")") }
             }
             .apply {
                 // [CARPETA-1] tercer botón: «📂 Ubicación» (abre Descargas); fuera de Descargas queda «Cerrar»

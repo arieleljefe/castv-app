@@ -148,13 +148,14 @@ object VideoJoin {
             var vOut = -1
             var aOut = -1
             try {
-                if (video) vOut = m.addTrack(first.vFmt!!)
+                if (video) vOut = m.addTrack(first.vFmt ?: return Result(false, "El primer archivo no tiene video"))
                 if (first.aFmt != null) aOut = m.addTrack(first.aFmt)
             } catch (e: Exception) {
+                DebugLog.add("UNIR-3: addTrack falló (" + e.javaClass.simpleName + ")")
                 return Result(false, "Este formato no cabe en un archivo nuevo sin recodificar", needsRecode = true)   // [UNIR-3]
             }
             if (video) {
-                val rot = intOf(first.vFmt!!, MediaFormat.KEY_ROTATION)
+                val rot = first.vFmt?.let { intOf(it, MediaFormat.KEY_ROTATION) } ?: 0
                 if (rot == 90 || rot == 180 || rot == 270) { try { m.setOrientationHint(rot) } catch (e: Exception) { } }
             }
             var bufSize = 2 * 1024 * 1024
@@ -230,6 +231,7 @@ object VideoJoin {
             success = true
             return Result(true, "OK", savedAs, false, s.savedUri())
         } catch (e: Throwable) {
+            DebugLog.add("UNIR-1: error (" + e.javaClass.simpleName + ")")
             return Result(false, "Error: " + e.javaClass.simpleName)
         } finally {
             try { if (started) muxer?.stop() } catch (e: Exception) { }

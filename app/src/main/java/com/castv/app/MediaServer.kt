@@ -396,7 +396,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 conn = c
                 break
             }
-            val c = conn!!
+            val c = conn ?: return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Sin respuesta del origen")
             val code = c.responseCode
             if (code != 200 && code != 206) {
                 DebugLog.add("  RELAY: el origen respondió $code")
@@ -689,7 +689,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             while (true) {
                 try {
                     if (mediaUrl == null) resolveMedia()
-                    val (text, base) = LiveHttp.text(mediaUrl!!)
+                    val mu = mediaUrl ?: throw LiveUnsupported("no se pudo resolver la lista hija")
+                    val (text, base) = LiveHttp.text(mu)
                     parse(text, base)
                     return
                 } catch (e: HttpFail) {
@@ -787,8 +788,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     cur = if (ki == null) opened.first.inputStream else {
                         val key = keyCache.getOrPut(ki.first) { fetchKey(ki.first) }
                         val iv = ByteArray(16)
-                        if (ki.second != null) {
-                            val hex = ki.second!!.padStart(32, '0').takeLast(32)
+                        val ivHex = ki.second
+                        if (ivHex != null) {
+                            val hex = ivHex.padStart(32, '0').takeLast(32)
                             for (b in 0 until 16) iv[b] = hex.substring(b * 2, b * 2 + 2).toInt(16).toByte()
                         } else {
                             var n = ki.third

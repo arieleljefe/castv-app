@@ -73,7 +73,7 @@ object CutAudio {
                     val send = Intent(Intent.ACTION_SEND).setType("audio/mpeg").putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     act.startActivity(Intent.createChooser(send, "Compartir"))
-                } catch (e: Exception) { }
+                } catch (e: Exception) { DebugLog.add("COMPARTIR: no se pudo compartir (" + e.javaClass.simpleName + ")") }
             }
         }
         b.show()

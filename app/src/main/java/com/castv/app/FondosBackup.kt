@@ -120,7 +120,7 @@ object FondosBackup {
                 i++
                 File(gal, "g_" + stamp + "_" + (1000 + i) + ".jpg").writeBytes(bytes)
                 added++
-            } catch (ex: Exception) { }
+            } catch (ex: Exception) { DebugLog.add("FONDOS: un fondo no se pudo restaurar (" + ex.javaClass.simpleName + ")") }
         }
         val bits = ArrayList<String>()
         bits.add(if (added == 1) "Añadida 1 imagen" else "Añadidas $added imágenes")

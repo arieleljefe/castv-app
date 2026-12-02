@@ -665,7 +665,7 @@ object VideoEdit {
                 .setStartPositionMs(0L)
                 .setEndPositionMs(maxOf(1000L, outMs))
                 .build()
-            val mitem = MediaItem.Builder().setUri(ex.music!!).setClippingConfiguration(mclip).build()
+            val mitem = MediaItem.Builder().setUri(ex.music ?: android.net.Uri.EMPTY).setClippingConfiguration(mclip).build()
             val medited = EditedMediaItem.Builder(mitem)
                 .setRemoveVideo(true)
                 .setEffects(Effects(ArrayList<AudioProcessor>(VideoExtras.gain(ex.musicVol)), ArrayList<Effect>()))

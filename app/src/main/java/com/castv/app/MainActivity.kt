@@ -1090,8 +1090,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 while (end < sorted.size && sorted[end].durationSec - sorted[end - 1].durationSec <= 2) end++
                 if (end - start >= 2) {
                     val cluster = sorted.subList(start, end)
-                    val keep = cluster.minWithOrNull(compareBy<MediaItem>({ it.dateAdded }, { it.id }))!!
-                    for (m in cluster) if (m.id != keep.id) d.add(m.id)
+                    val keep = cluster.minWithOrNull(compareBy<MediaItem>({ it.dateAdded }, { it.id }))
+                    if (keep != null) for (m in cluster) if (m.id != keep.id) d.add(m.id)
                 }
                 start = end
             }

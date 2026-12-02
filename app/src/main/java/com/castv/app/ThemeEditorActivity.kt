@@ -531,7 +531,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         gal.forEachIndexed { i, f ->
             if (i % cols == 0) {
                 row = LinearLayout(this)
-                row!!.orientation = LinearLayout.HORIZONTAL
+                row?.orientation = LinearLayout.HORIZONTAL
                 root.addView(row)
             }
             val iv = android.widget.ImageView(this)
@@ -546,7 +546,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                 if (BgImage.useGallery(this, f, false)) { src = 8; render() }
                 else Toast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
             }
-            row!!.addView(iv)
+            row?.addView(iv)
         }
         val sv = ScrollView(this)
         sv.addView(root)

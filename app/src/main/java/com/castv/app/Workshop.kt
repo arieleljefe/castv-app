@@ -78,7 +78,7 @@ object Workshop {
             val a = JSONArray()
             for (r in list.take(100)) a.put(JSONObject().put("u", r.uri).put("t", r.tool).put("n", r.name).put("d", r.ms))
             prefs(ctx).edit().putString("records", a.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("TALLER: no se pudo anotar el registro (" + e.javaClass.simpleName + ")") }
     }
 
     /** [RENOMBRAR-1] El archivo anotado cambió de nombre: se actualiza el nombre del registro (el enlace y la clave no cambian). */
@@ -90,7 +90,7 @@ object Workshop {
             val a = JSONArray()
             for (r in list) a.put(JSONObject().put("u", r.uri).put("t", r.tool).put("n", if (r.uri == uri) newName else r.name).put("d", r.ms))
             prefs(ctx).edit().putString("records", a.toString()).apply()
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("TALLER: no se pudo renombrar el registro (" + e.javaClass.simpleName + ")") }
     }
 
     /** [TALLER-2] Peso en bytes de todas las partes de un proyecto (0 si no se puede leer). */
@@ -124,7 +124,7 @@ object Workshop {
                     out.add(ImageDoc(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id), c.getString(1) ?: "imagen", c.getLong(2), c.getLong(3) * 1000L))
                 }
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { DebugLog.add("TALLER: no se pudo leer las imágenes editadas (" + e.javaClass.simpleName + ")") }
         return out
     }
 

@@ -59,7 +59,7 @@ object ThemeArt {
                 cw = w
                 ch = h
             }
-            canvas.drawBitmap(bmp!!, null, Rect(b), paint)
+            bmp?.let { canvas.drawBitmap(it, null, Rect(b), paint) }
         }
 
         override fun setAlpha(alpha: Int) { paint.alpha = alpha }
