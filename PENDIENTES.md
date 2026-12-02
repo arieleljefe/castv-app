@@ -1,0 +1,40 @@
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026
+
+Archivo hermano del `CHANGELOG.md`. La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
+
+Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
+
+## 1. Por probar (🧪)
+- **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
+- **PULIDO-TEXTOS-1b:** `PULIDO-TEXTOS-1b.patch` (`M3uActivity.kt` líneas 1937 y 1947: 9f y 10f pasan a 11f; `item_group.xml` línea 52: 17sp pasa a 16sp). Probar: Canales (textos pequeños de `M3uActivity`) y filas de grupo; si algo se corta, volver a 10f.
+- Con el «ya funciona» de Ariel: pasar ambos a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
+
+## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
+- **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
+- **Tamaños de texto:** quedan 12 tamaños (casi todos entre 11 y 16 sp). NO unificar 13, 14, 15 y 16 sin capturas (unos 120 sitios). Sin ver todavía: `MainActivity.kt` línea 4362 (`textSize = 19f`). Dejados a propósito: `ImageTools.kt` 100f (medida de `Paint`), `MainActivity.kt` 34f (burbuja del índice A–Z), `widget_castv_big.xml` 17sp y el `setTextSize(... v * k)` de `ThemeEditorActivity.kt`.
+- **Botones pequeños:** 1a solo tocó `player_bar.xml` e `item_file.xml`. Otros layouts con botones de 28 a 36 dp: revisarlos (pedir los layouts con la plantilla A).
+- **Diálogos y avisos:** unos 280 `AlertDialog.Builder` (no Material) y 174 `Toast` (solo 3 `Snackbar`). Cambiarlos solo si Ariel lo pide con capturas.
+- **Idioma:** `strings.xml` tiene solo 7 textos; para un idioma elegible en Ajustes habrá que mover textos del código al XML.
+
+## 3. Pulido que solo se hace con captura o con «Dale» expreso (⬜)
+Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y chips de grupo; botones de diálogo con emoji («Xtream», «Desde otro dispositivo (QR)», «Enviar esta lista…»); las 3 pantallas de bienvenida; chips de la barra del reproductor de video y sus mensajes en pantalla; avisos (toasts) con emoji.
+- **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
+
+## 4. Otras ideas anotadas (⬜)
+- **Orientación horizontal y tableta:** grabar una pasada del video con el teléfono girado; en el video anterior todo estaba en vertical y no se evaluó.
+- **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
+
+## 5. En pausa o descartado (no tocar)
+- ⏳ **COMPAT-TV-1:** adaptar la app a otras TV (la del amigo). Espera a que Ariel pruebe allá y pase el `/log`. No sugerirlo hasta que él lo diga.
+- **Clave al azar en las URL de la TV:** sin hacer (RED-1 ya filtra por dirección). No tocar sin que Ariel lo pida.
+- ⛔ Ver «Descartado» del changelog: Android Auto y Android TV, libvlc y ffmpeg, subtítulos con IA (cerrado), catch-up, Chromecast y AirPlay, DRM.
+
+## 6. Reglas que no se olvidan
+- **R14:** la transparencia de paneles y diálogos es a propósito. No subir opacidad ni poner fondos sólidos.
+- **R15:** todo lo de TV pasa por `TvController` y listas; cualquier protocolo o TV nuevo debe registrar su IP con `NetGuard.noteTv` antes de mandar una URL.
+- **R2b:** «quiero todo» = todo lo pendiente, sin pedir «Dale».
+- **R4:** no hay compilador de Kotlin aquí; el build de GitHub es la prueba (si falla, pasar el log con `e: file:`).
+- **R8:** cada entrega lleva `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` (mismo número) y la línea B+C.
+
+## 7. Cómo retomar
+Ariel pasa `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y este `PENDIENTES.md`. La IA pide `cd ~/castv-nuevo/castv-fresh && git log --oneline -5` y deben verse «PULIDO-TEXTOS-1a» y, si ya se subió, «PULIDO-TEXTOS-1b».
