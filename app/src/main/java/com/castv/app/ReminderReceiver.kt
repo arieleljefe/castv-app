@@ -27,7 +27,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** [EPG-RECORDA-1] Avisos de programas. Se anotan en las preferencias `castv_remind` (no entran en los respaldos) y se
  *  programan con una alarma inexacta de Android: no hace falta el permiso de alarmas exactas, así que pueden llegar con
- *  unos minutos de retraso, y se pierden si se reinicia el teléfono. Tocar el aviso abre el canal en el TV (salida TV) o en el reproductor del teléfono [AVISO-TV-1]. */
+ *  unos minutos de retraso, y se vuelven a poner al reiniciar el teléfono [ARRANQUE-1]. Tocar el aviso abre el canal en el TV (salida TV) o en el reproductor del teléfono [AVISO-TV-1]. */
 object Reminders {
     private const val CHANNEL = "castv_avisos"
     private const val PREFS = "castv_remind"
@@ -81,6 +81,21 @@ object Reminders {
         l.add(JSONObject().put("url", url).put("start", start).put("ch", ch).put("title", title))
         save(ctx, l)
         return true
+    }
+
+    /** [ARRANQUE-1] Vuelve a poner en Android los avisos que todavía no llegan a su hora. */
+    fun rearm(ctx: Context) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val now = System.currentTimeMillis()
+        for (o in load(ctx)) {
+            val start = o.optLong("start", 0L)
+            if (start <= now) continue
+            try {
+                val p = alarmIntent(ctx, o.optString("url"), start, o.optString("ch"), o.optString("title"))
+                if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, p)
+                else am.set(AlarmManager.RTC_WAKEUP, start, p)
+            } catch (e: Exception) { DebugLog.err("ARRANQUE-1 aviso de programa", e) }
+        }
     }
 
     fun remove(ctx: Context, url: String, start: Long) {

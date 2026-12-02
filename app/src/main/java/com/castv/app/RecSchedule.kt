@@ -21,7 +21,7 @@ import org.json.JSONObject
  * [REC-4] «Grabar a una hora»: a la hora elegida empieza sola la grabación de un canal en vivo (la misma de REC-1, LiveRecorder) durante
  * 15 min, 30 min, 1 h o 2 h. Se programa con setAlarmClock (hora exacta, sin permisos de alarma nuevos); al sonar, [RecAlarmReceiver] arranca
  * un servicio en primer plano ([RecService]) que mantiene viva la app mientras graba. Archivo propio `castv_recsched` (fuera de los
- * respaldos: R9); no se admiten canales con usuario y clave. Límites: Android borra las alarmas al reiniciar el teléfono; el teléfono debe
+ * respaldos: R9); no se admiten canales con usuario y clave. Límites: tras reiniciar o actualizar se vuelven a poner las alarmas [ARRANQUE-1]; el teléfono debe
  * estar encendido, con red y con CASTV sin restricción de batería. Hasta 10 grabaciones programadas.
  */
 object RecSchedule {
@@ -100,6 +100,24 @@ object RecSchedule {
 
     private fun cancelAlarm(app: Context, id: Int) {
         try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(firePi(app, id)) } catch (e: Exception) { }
+    }
+
+    /** [ARRANQUE-1] Vuelve a poner en Android las alarmas vigentes de la lista y quita de ella las que ya vencieron. */
+    @Synchronized
+    fun rearm(ctx: Context) {
+        val app = ctx.applicationContext
+        val now = System.currentTimeMillis()
+        val all = read(app)
+        val live = all.filter { it.at > now }
+        val show = PendingIntent.getActivity(
+            app, 0, Intent(app, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (x in live) {
+            try { am.setAlarmClock(AlarmManager.AlarmClockInfo(x.at, show), firePi(app, x.id)) } catch (e: Exception) { DebugLog.err("ARRANQUE-1 grabación", e) }
+        }
+        if (live.size != all.size) write(app, live)
     }
 
     @Synchronized

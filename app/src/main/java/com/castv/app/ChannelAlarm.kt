@@ -17,7 +17,7 @@ import org.json.JSONObject
  * mismo camino que el aviso de un programa (`remind_url` / `remind_title` en MainActivity). No abre nada solo (Android
  * no deja a una app abrir pantallas desde segundo plano). Archivo propio `castv_alarms` (fuera de respaldos: R9);
  * no se admiten canales con usuario y clave. Usa setAlarmClock: hora exacta y sin permisos nuevos.
- * Límite: Android borra las alarmas al reiniciar el teléfono.
+ * [ARRANQUE-1] Las alarmas se vuelven a poner al reiniciar el teléfono, al actualizar la app y al abrirla.
  */
 object ChannelAlarm {
     private const val PREFS = "castv_alarms"
@@ -89,6 +89,24 @@ object ChannelAlarm {
 
     private fun cancelAlarm(app: Context, id: Int) {
         try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(firePi(app, id)) } catch (e: Exception) { }
+    }
+
+    /** [ARRANQUE-1] Vuelve a poner en Android las alarmas vigentes de la lista y quita de ella las que ya vencieron. */
+    @Synchronized
+    fun rearm(ctx: Context) {
+        val app = ctx.applicationContext
+        val now = System.currentTimeMillis()
+        val all = read(app)
+        val live = all.filter { it.at > now }
+        val show = PendingIntent.getActivity(
+            app, 0, Intent(app, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (x in live) {
+            try { am.setAlarmClock(AlarmManager.AlarmClockInfo(x.at, show), firePi(app, x.id)) } catch (e: Exception) { DebugLog.err("ARRANQUE-1 aviso de canal", e) }
+        }
+        if (live.size != all.size) write(app, live)
     }
 
     @Synchronized

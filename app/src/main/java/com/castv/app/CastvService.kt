@@ -30,6 +30,8 @@ class CastvService : Service() {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .build()
         startForeground(1, notification)
+        // [ARRANQUE-1] al abrir la app se ponen de nuevo las alarmas de grabaciones y avisos
+        Rearm.all(applicationContext)
 
         // Mantiene CPU y Wi-Fi despiertos con la pantalla apagada
         try {

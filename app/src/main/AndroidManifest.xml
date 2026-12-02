@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- [ARRANQUE-1] volver a poner las alarmas programadas al reiniciar el telefono -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- [UPDATE-1] instalar la actualización descargada -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -119,6 +121,16 @@
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
+
+        <!-- [ARRANQUE-1] al reiniciar el telefono o actualizar la app vuelve a poner las alarmas programadas -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- [UPDATE-1] entrega el APK descargado al instalador de Android -->
         <provider
