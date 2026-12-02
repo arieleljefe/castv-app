@@ -37,6 +37,8 @@ import kotlin.concurrent.thread
  * [UNIR-6] Con photoMs mayor que 0 hay FOTOS: isPhoto dice cuáles uris lo son (null = todas). Cada foto se pasa a un JPG de la caché
  * ya girado y reducido (lado largo máx. 1920) y dura photoMs milisegundos. Solo fotos: sin sonido. [UNIR-6b] Fotos con videos: se
  * fuerza una pista de audio (silencio en las fotos) con Composition.Builder.experimentalSetForceAudioTrack.
+ * [VID-4b] Con fadeSec mayor que 0 (1 a 3) la unión entera empieza y termina con fundido (imagen y sonido): efectos de la composición
+ * (los de VideoExtras: FadeMatrix y FadeAudio) con la duración total sumada de los videos, audios y fotos.
  * [UNIR-5] El parámetro orient permite pedir la salida vertical u horizontal en lugar del formato del primero.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
  * «… (unido).mp4» (el Taller lo reconoce por el nombre); si falla o se cancela, no queda nada a medias. Mismo candado
@@ -166,10 +168,23 @@ object VideoJoinRe {
         }
     }
 
+    /** [VID-4b] Duración en ms de un video o audio; 0 si no se puede leer. */
+    private fun durOf(ctx: Context, uri: Uri): Long {
+        val mr = android.media.MediaMetadataRetriever()
+        return try {
+            mr.setDataSource(ctx, uri)
+            mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (e: Exception) {
+            0L
+        } finally {
+            try { mr.release() } catch (e: Exception) { }
+        }
+    }
+
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
     fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST,
-              photoMs: Long = 0L, isPhoto: List<Boolean>? = null, prepared: Boolean = false) {
+              photoMs: Long = 0L, isPhoto: List<Boolean>? = null, prepared: Boolean = false, fadeSec: Int = 0) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
         val flags: List<Boolean> = isPhoto ?: List(uris.size) { photoMs > 0L }   // [UNIR-6] qué uris son fotos
@@ -186,7 +201,7 @@ object VideoJoinRe {
                     } else {
                         var n = 0
                         val merged = uris.mapIndexed { i, u -> if (flags[i]) ready[n++] else u }
-                        start(act, merged, names, true, orient, photoMs, flags, true)
+                        start(act, merged, names, true, orient, photoMs, flags, true, fadeSec)
                     }
                 }
             }
@@ -285,6 +300,13 @@ object VideoJoinRe {
             }
             val compBuilder = Composition.Builder(EditedMediaItemSequence(items))
             if (flags.any { it } && flags.any { !it }) compBuilder.experimentalSetForceAudioTrack(true)   // [UNIR-6b] fotos con videos: silencio en las fotos
+            if (fadeSec > 0) {   // [VID-4b] fundido al empezar y al terminar toda la unión
+                var totalMs = 0L
+                for ((i, u) in uris.withIndex()) totalMs += if (flags[i]) photoMs else durOf(app, u)
+                val fx = VideoExtras(fadeIn = fadeSec, fadeOut = fadeSec)
+                val vfx: List<Effect> = if (video) VideoExtras.videoEffects(fx, 0, 0, totalMs, 1f) else ArrayList<Effect>()
+                compBuilder.setEffects(Effects(VideoExtras.audioEffects(fx, totalMs, 1f), vfx))
+            }
             val composition = compBuilder.build()
             val encoder = DefaultEncoderFactory.Builder(app)
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(vBps.toInt()).build())

@@ -6668,9 +6668,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             hint = "Nombre del archivo"
             setSelection(text.length)
         }
+        // [VID-4b] fundido al empezar y al terminar toda la unión (obliga a recodificar)
+        val fadeSp = android.widget.Spinner(ctx)
+        fadeSp.adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, VideoExtras.FADE)
+        val fadeLb = android.widget.TextView(ctx).apply { text = "Fundido al empezar y al terminar (se recodifica: tarda más)"; textSize = 14f }
         val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
             setPadding(side, side / 2, side, 0)
             addView(et, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(fadeLb, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = side / 2 })
+            addView(fadeSp, android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val dlg = builder
@@ -6679,6 +6688,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(box)
             .setPositiveButton("Unir") { _, _ ->
                 val typed = et.text.toString().trim().replace(tail, "").trim()
+                joinFadeSec = fadeSp.selectedItemPosition   // [VID-4b]
                 go(if (typed.isEmpty()) null else typed + ext)
             }
             .setNegativeButton("Cancelar", null)
@@ -6688,16 +6698,25 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         et.requestFocus()
     }
 
+    private var joinFadeSec = 0   // [VID-4b] lo pone askJoinName y lo toma runJoin
+
     private fun runJoin(sel: List<MediaItem>, video: Boolean, typedName: String? = null, photoMs: Long = 0L) {
         val app = applicationContext
+        val fade = joinFadeSec   // [VID-4b] 0 = sin fundido
+        joinFadeSec = 0
         val uris = sel.map { uriOf(it) }
         val names = if (typedName.isNullOrBlank()) sel.map { it.name } else listOf(typedName) + sel.drop(1).map { it.name }   // [UNIR-NOMBRE-1]
-        if (photoMs > 0L) {   // [UNIR-6] fotos: siempre se recodifican; antes se elige el formato como en UNIR-5
+        if (fade > 0 && !video) {   // [VID-4b] audios con fundido: se recodifican directo
+            actionMode?.finish()
+            VideoJoinRe.start(this, uris, names, false, fadeSec = fade)
+            return
+        }
+        if (photoMs > 0L || (fade > 0 && video)) {   // [UNIR-6] fotos (o [VID-4b] fundido): siempre se recodifican; antes se elige el formato como en UNIR-5
             actionMode?.finish()
             AlertDialog.Builder(this)
                 .setTitle("Formato del video: ¿cuál?")
                 .setItems(arrayOf(if (sel[0].id < 0L) "Como la primera foto" else "Como el primer video", "Vertical", "Horizontal")) { _, which ->
-                    VideoJoinRe.start(this, uris, names, true, which, photoMs, sel.map { it.id < 0L })   // [UNIR-6b]
+                    VideoJoinRe.start(this, uris, names, true, which, photoMs, sel.map { it.id < 0L }, false, fade)   // [UNIR-6b] [VID-4b]
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
