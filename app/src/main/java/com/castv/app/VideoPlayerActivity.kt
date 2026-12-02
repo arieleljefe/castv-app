@@ -1170,7 +1170,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_mp3, "Convertir a MP3"),
             CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar audio…"), CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar video…"),   // [PULIDO-VIDEO-1] iconos en vez de emojis
             CastvIcons.item(ic, R.drawable.ic_tl_split, "Dividir por tamaño…"), CastvIcons.item(ic, R.drawable.ic_tl_reduce, "Reducir peso…"),
-            CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"))
+            CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"),
+            CastvIcons.item(ic, R.drawable.ic_tl_image, "Foto de este momento"),   // [VID-1]
+            CastvIcons.item(ic, R.drawable.ic_tl_gif, "Video a GIF…"))   // [VID-2]
         b.setTitle("Editar este video")
             .setItems(labels) { _, which ->
                 when (which) {
@@ -1179,7 +1181,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     2 -> startCut(true)
                     3 -> startSplit()
                     4 -> startReduce()
-                    else -> startMute()
+                    5 -> startMute()
+                    6 -> startPhoto()   // [VID-1]
+                    else -> startGif()   // [VID-2]
                 }
             }
             .show()
@@ -1215,6 +1219,22 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val cur = items.getOrNull(index) ?: return
         if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
         VideoMute.show(this, Uri.parse(cur.uriString), cur.name)
+    }
+
+    /** [VID-1] Guarda en Descargas una foto del cuadro que se ve ahora. */
+    private fun startPhoto() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        val pos = try { video.currentPosition.toLong() } catch (e: Exception) { 0L }
+        VideoClips.photo(this, Uri.parse(cur.uriString), cur.name, pos)
+    }
+
+    /** [VID-2] Hace un GIF corto del video actual, empezando donde va ahora. */
+    private fun startGif() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        val pos = try { video.currentPosition.toLong() } catch (e: Exception) { 0L }
+        VideoClips.gif(this, Uri.parse(cur.uriString), cur.name, pos)
     }
 
     /** [REDUCIR-1] Recodifica el video actual para que pese cerca de un objetivo en MB (pierde algo de calidad). */

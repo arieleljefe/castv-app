@@ -271,6 +271,15 @@ object VideoEdit {
         val tFv = tool("Voltear\narriba–abajo", "Voltear de arriba a abajo")
         for (t in arrayOf(tRot, tFh, tFv)) rotRow.addView(t, LinearLayout.LayoutParams(0, wrap, 1f))
         box.addView(rotRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+        // [VID-1] [VID-2] Foto del cuadro de la vista previa y GIF desde el inicio del tramo
+        val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
+        val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
+        val clipRow = LinearLayout(act)
+        clipRow.orientation = LinearLayout.HORIZONTAL
+        clipRow.addView(tPhoto, LinearLayout.LayoutParams(0, wrap, 1f))
+        clipRow.addView(tGif, LinearLayout.LayoutParams(0, wrap, 1f))
+        clipRow.addView(android.view.View(act), LinearLayout.LayoutParams(0, wrap, 1f))
+        box.addView(clipRow, LinearLayout.LayoutParams(match, wrap))
 
         // Velocidad: una sola píldora con las seis velocidades
         val spLb = TextView(act)
@@ -340,6 +349,8 @@ object VideoEdit {
             paintTool(tRot, R.drawable.ic_tl_rotate, rot != 0)
             paintTool(tFh, R.drawable.ic_tl_flip_h, flipH)
             paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
+            paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
+            paintTool(tGif, R.drawable.ic_tl_gif, false)   // [VID-2]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val out = ((endMs() - startMs()) / speed).toLong()
             val parts = ArrayList<String>()
@@ -444,6 +455,14 @@ object VideoEdit {
         tRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
         tFh.setOnClickListener { flipH = !flipH; refresh() }
         tFv.setOnClickListener { flipV = !flipV; refresh() }
+        tPhoto.setOnClickListener {   // [VID-1] el cuadro que se ve ahora (o el del inicio del tramo si no se reproduce)
+            val at = if (live) vv.currentPosition.toLong() else startMs()
+            VideoClips.photo(act, uri, name, at)
+        }
+        tGif.setOnClickListener {   // [VID-2]
+            if (playing) pausePlay(false)
+            VideoClips.gif(act, uri, name, startMs())
+        }
         bReset.setOnClickListener {   // [VED-2 paso 3] vuelve a como estaba el video: tramo completo, sin giro, volteo ni velocidad
             rot = 0; flipH = false; flipV = false; speed = 1f
             startBar.progress = 0
