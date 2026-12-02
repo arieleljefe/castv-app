@@ -27,7 +27,7 @@ object TvController {
     private const val DEFAULT_CONTROL = "/upnp/control/mingusavtr"
 
     private val locPattern: Pattern =
-        Pattern.compile("LOCATION:\\s*http://([^:/]+):(\\d+)(/\\S*)", Pattern.CASE_INSENSITIVE)
+        Pattern.compile("LOCATION:\\s*http://([^:/\\s]+):(\\d+)(/\\S*)?", Pattern.CASE_INSENSITIVE)
 
     private val ssdpMsg = "M-SEARCH * HTTP/1.1\r\n" +
             "HOST: 239.255.255.250:1900\r\n" +
@@ -78,7 +78,7 @@ object TvController {
                 if (!m.find()) continue
                 val ip = m.group(1) ?: continue
                 val port = m.group(2)?.toIntOrNull() ?: 38400
-                val path = m.group(3) ?: continue
+                val path = m.group(3) ?: "/"
                 val tv = Tv(ip, ip, port, path)
                 if (preferIp == null || preferIp == ip) {
                     select(tv)
@@ -134,7 +134,7 @@ object TvController {
                 val ip = m.group(1) ?: continue
                 if (found.containsKey(ip)) continue
                 val port = m.group(2)?.toIntOrNull() ?: 38400
-                val path = m.group(3) ?: continue
+                val path = m.group(3) ?: "/"
                 val xml = fetchDescription("http://$ip:$port$path")
                 val name = if (xml != null) friendlyOf(xml) else null
                 found[ip] = Tv(name ?: ip, ip, port, path)
