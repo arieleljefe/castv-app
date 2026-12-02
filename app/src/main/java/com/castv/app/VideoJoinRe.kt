@@ -39,6 +39,8 @@ import kotlin.concurrent.thread
  * fuerza una pista de audio (silencio en las fotos) con Composition.Builder.experimentalSetForceAudioTrack.
  * [VID-4b] Con fadeSec mayor que 0 (1 a 3) la unión entera empieza y termina con fundido (imagen y sonido): efectos de la composición
  * (los de VideoExtras: FadeMatrix y FadeAudio) con la duración total sumada de los videos, audios y fotos.
+ * [UNIR-7] Con dipMs mayor que 0 cada clip baja a negro al terminar y sube desde negro al empezar (fundido a negro ENTRE clips, no cruzado:
+ * Media3 1.3.1 no trae transiciones cruzadas); el primero no baja al empezar ni el último al terminar (eso lo hace fadeSec), y el fundido se limita a un tercio de lo que dura el clip.
  * [UNIR-5] El parámetro orient permite pedir la salida vertical u horizontal en lugar del formato del primero.
  * PIERDE algo de calidad y tarda. Trabaja en un archivo temporal de la caché y al terminar lo copia a Descargas como
  * «… (unido).mp4» (el Taller lo reconoce por el nombre); si falla o se cancela, no queda nada a medias. Mismo candado
@@ -184,7 +186,7 @@ object VideoJoinRe {
     /** Une [uris] (en ese orden) recodificando. Llamar desde el hilo principal. [names].first() da el nombre del resultado. */
     @Suppress("DEPRECATION")
     fun start(act: Activity, uris: List<Uri>, names: List<String>, video: Boolean = true, orient: Int = ORIENT_FIRST,
-              photoMs: Long = 0L, isPhoto: List<Boolean>? = null, prepared: Boolean = false, fadeSec: Int = 0) {
+              photoMs: Long = 0L, isPhoto: List<Boolean>? = null, prepared: Boolean = false, fadeSec: Int = 0, dipMs: Long = 0L) {
         if (act.isFinishing || act.isDestroyed) return
         if (uris.size < 2) return
         val flags: List<Boolean> = isPhoto ?: List(uris.size) { photoMs > 0L }   // [UNIR-6] qué uris son fotos
@@ -201,7 +203,7 @@ object VideoJoinRe {
                     } else {
                         var n = 0
                         val merged = uris.mapIndexed { i, u -> if (flags[i]) ready[n++] else u }
-                        start(act, merged, names, true, orient, photoMs, flags, true, fadeSec)
+                        start(act, merged, names, true, orient, photoMs, flags, true, fadeSec, dipMs)
                     }
                 }
             }
@@ -279,9 +281,15 @@ object VideoJoinRe {
 
             val items = ArrayList<EditedMediaItem>()
             for ((idx, u) in uris.withIndex()) {
+                // [UNIR-7] fundido a negro de este clip: entra salvo el primero, sale salvo el último
+                val clipMs = if (dipMs > 0L) (if (flags[idx]) photoMs else durOf(app, u)) else 0L
+                val dd = if (clipMs > 0L) minOf(dipMs, clipMs / 3L) else 0L
+                val dipIn = if (idx > 0) dd else 0L
+                val dipOut = if (idx < uris.size - 1) dd else 0L
                 if (flags[idx]) {   // [UNIR-6] foto fija: dura photoMs, 30 cuadros por segundo, sin sonido
                     val photoEffects = ArrayList<Effect>()
                     photoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
+                    photoEffects.addAll(VideoExtras.clipFadeVideo(dipIn, dipOut, clipMs))   // [UNIR-7]
                     val photoItem = MediaItem.Builder().setUri(u).setMimeType("image/jpeg").build()
                     items.add(EditedMediaItem.Builder(photoItem)
                         .setDurationUs(photoMs * 1000L)
@@ -291,11 +299,15 @@ object VideoJoinRe {
                 } else if (video) {
                     val videoEffects = ArrayList<Effect>()
                     videoEffects.add(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))
+                    videoEffects.addAll(VideoExtras.clipFadeVideo(dipIn, dipOut, clipMs))   // [UNIR-7]
+                    val clipAudio = ArrayList<AudioProcessor>(VideoExtras.clipFadeAudio(dipIn, dipOut, clipMs))   // [UNIR-7]
                     items.add(EditedMediaItem.Builder(MediaItem.fromUri(u))
-                        .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
+                        .setEffects(Effects(clipAudio, videoEffects))
                         .build())
                 } else {   // [UNIR-4] audios: sin video, todo a AAC
-                    items.add(EditedMediaItem.Builder(MediaItem.fromUri(u)).setRemoveVideo(true).build())
+                    val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(u)).setRemoveVideo(true)
+                    if (dd > 0L) audioItem.setEffects(Effects(ArrayList<AudioProcessor>(VideoExtras.clipFadeAudio(dipIn, dipOut, clipMs)), ArrayList<Effect>()))   // [UNIR-7]
+                    items.add(audioItem.build())
                 }
             }
             val compBuilder = Composition.Builder(EditedMediaItemSequence(items))

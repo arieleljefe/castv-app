@@ -482,6 +482,20 @@ data class VideoExtras(
             }
             return list
         }
+
+        /** [UNIR-7] Fundido a negro de UN clip al unir: sube en [inMs] al empezar y baja en [outMs] antes de [durMs]. Cada clip pide sus propias instancias. Vacío si no hay fundido. */
+        fun clipFadeVideo(inMs: Long, outMs: Long, durMs: Long): List<Effect> {
+            val l = ArrayList<Effect>()
+            if (durMs > 0L && (inMs > 0L || outMs > 0L)) l.add(FadeMatrix(inMs * 1000L, outMs * 1000L, durMs * 1000L))
+            return l
+        }
+
+        /** [UNIR-7] Lo mismo para el sonido de un clip. */
+        fun clipFadeAudio(inMs: Long, outMs: Long, durMs: Long): List<AudioProcessor> {
+            val l = ArrayList<AudioProcessor>()
+            if (durMs > 0L && (inMs > 0L || outMs > 0L)) l.add(FadeAudio(inMs, outMs, durMs))
+            return l
+        }
     }
 }
 
