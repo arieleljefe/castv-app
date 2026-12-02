@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v767
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v768
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **COMPAT-TV-1d:** `COMPAT-TV-1d.patch` (`MediaServer.kt`). Arregla el error de compilación de 1c (una línea mal puesta en el parche, 2 dic). Probar igual que COMPAT-TV-1c: build en verde y, en la TV del amigo, `/log` con «LIVE3 flujo en vivo» y la TV reproduciendo; en casa con la Hisense todo igual.
 - **COMPAT-TV-1c:** `COMPAT-TV-1c.patch` (`MediaServer.kt`, `TvController.kt`, `TvProfile.kt`). En el perfil «rápido» el canal sale como flujo en vivo de verdad (sin 2 GB falsos ni Range, `OP=00`), porque la TCL se ponía a buscar de 250 en 250 MB y nunca reproducía. Probar en la TV del amigo: `/log` con «LIVE3 flujo en vivo» y la TV que pasa de cargar a reproducir; en casa con la Hisense todo igual («clasico»). Si falla, pasar el `/log`.
 - **COMPAT-TV-1b:** `COMPAT-TV-1b.patch` (`TvProfile.kt` nuevo, `MediaServer.kt`). Perfiles por TV: la Hisense de casa queda igual («clásico»); las demás («rápido») reciben respuesta al instante y relleno desde 1 s. Probar en casa (canal, video, cambiar de canal: `/log` dice «perfil de TV: clasico») y en la TV del amigo («rapido»: ya no corta ni sale el aviso de inactividad). Si falla, pasar el `/log`.
 - **COMPAT-TV-1a:** `COMPAT-TV-1a.patch` (`TvController.kt`). Las TCL del amigo no traen ruta en el `Location` del SSDP y la app las descartaba; ahora la ruta es opcional. Probar en su casa: Modo TV debe listar «Sala familiar» y «Centro»; mandar video o canal, pausa y adelantar. Si falla, pasar el `/log`.
