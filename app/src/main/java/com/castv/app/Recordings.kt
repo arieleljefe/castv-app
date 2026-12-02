@@ -1,0 +1,274 @@
+package com.castv.app
+
+import android.app.Activity
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import kotlin.concurrent.thread
+
+/**
+ * [REC-3] «Mis grabaciones»: la lista de lo que grabó [LiveRecorder] (archivos «Canal (grabación fecha).ts» en Descargas)
+ * con duración, peso y fecha, y por cada una: Ver, Convertir a MP4 ([RecConvert]), Compartir, Cambiar nombre y Borrar.
+ * Se busca en la MediaStore por el nombre; solo Android 10 o más (donde CASTV puede renombrar y borrar lo suyo).
+ * La duración la anota LiveRecorder al terminar, en preferencias propias `castv_rec` (no va al respaldo: los enlaces
+ * de archivo solo valen en este teléfono).
+ */
+object Recordings {
+    class Rec(val uri: Uri, val name: String, val bytes: Long, val ms: Long)
+
+    private val nameRe = Regex("^(.*) \\(grabación (.*)\\)\\.ts$")
+    private val reserved = Regex("[\\\\/:*?\"<>|\\r\\n]+")
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("castv_rec", Context.MODE_PRIVATE)
+
+    /** Lo llama LiveRecorder al guardar: duración grabada en segundos de ese archivo. */
+    fun noteDuration(ctx: Context, uri: Uri?, sec: Long) {
+        if (uri == null || sec <= 0L) return
+        try { prefs(ctx).edit().putLong("d|" + ContentUris.parseId(uri), sec).apply() } catch (e: Exception) { }   // [REC-3] por número: Descargas y Archivos dan enlaces distintos al mismo archivo
+    }
+
+    private fun duration(ctx: Context, uri: Uri): Long = try { prefs(ctx).getLong("d|" + ContentUris.parseId(uri), 0L) } catch (e: Exception) { 0L }
+
+    /** Las grabaciones del teléfono, las más nuevas primero (máx. 200). Llamar fuera del hilo principal. */
+    fun list(ctx: Context): List<Rec> {
+        val out = ArrayList<Rec>()
+        if (Build.VERSION.SDK_INT < 29) return out
+        try {
+            val files = MediaStore.Files.getContentUri("external")
+            val cols = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED)
+            ctx.contentResolver.query(files, cols,
+                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
+                arrayOf("%(grabación %", "%.ts"), MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use { c ->
+                while (c.moveToNext() && out.size < 200) {
+                    val n = c.getString(1) ?: continue
+                    if (!nameRe.matches(n)) continue
+                    out.add(Rec(ContentUris.withAppendedId(files, c.getLong(0)), n, c.getLong(2), c.getLong(3) * 1000L))
+                }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun title(n: String): String = nameRe.find(n)?.groupValues?.get(1) ?: n
+
+    private fun stamp(n: String): String = nameRe.find(n)?.groupValues?.get(2)?.replace('.', ':') ?: ""
+
+    private fun size(b: Long): String = String.format(java.util.Locale.forLanguageTag("es"),
+        if (b >= 1_000_000_000L) "%.1f GB" else "%.0f MB", if (b >= 1_000_000_000L) b / 1_000_000_000.0 else b / 1_000_000.0)
+
+    private fun clock(sec: Long): String =
+        if (sec >= 3600) String.format(java.util.Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
+        else String.format(java.util.Locale.ROOT, "%d:%02d", sec / 60, sec % 60)
+
+    /** Abre la lista. */
+    fun show(act: Activity) {
+        if (act.isFinishing || act.isDestroyed) return
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(act.applicationContext, "Mis grabaciones necesita Android 10 o más", Toast.LENGTH_LONG).show()
+            return
+        }
+        val app = act.applicationContext
+        thread {
+            val l = list(app)
+            act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) build(act, l) }
+        }
+    }
+
+    private fun build(act: Activity, recs: List<Rec>) {
+        val app = act.applicationContext
+        val builder = AlertDialog.Builder(act)
+        val ctx = builder.context
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
+        val primary = ta.getColor(0, android.graphics.Color.WHITE)
+        val secondary = ta.getColor(1, android.graphics.Color.GRAY)
+        ta.recycle()
+        val accent = Themes.accentNow(act)
+        val dens = act.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val recording = LiveRecorder.running
+        // filas: 0 = aviso (grabando o lista vacía), 1 = grabación
+        val rows = ArrayList<Rec?>()
+        if (recording || recs.isEmpty()) rows.add(null)
+        rows.addAll(recs)
+        val dlg = builder
+            .setTitle(if (recs.isEmpty()) "Mis grabaciones" else "Mis grabaciones (${recs.size})")
+            .setAdapter(object : BaseAdapter() {
+                override fun getCount(): Int = rows.size
+                override fun getItem(position: Int): Any = rows[position] ?: ""
+                override fun getItemId(position: Int): Long = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val r = rows[position]
+                    val row = LinearLayout(ctx)
+                    row.orientation = LinearLayout.HORIZONTAL
+                    row.gravity = Gravity.CENTER_VERTICAL
+                    row.setPadding(dp(20), dp(12), dp(20), dp(12))
+                    val icon = ImageView(ctx)
+                    icon.setImageResource(if (r == null && recording) R.drawable.ic_ch_stop else R.drawable.ic_ch_rec)
+                    icon.setColorFilter(if (r == null && !recording) secondary else accent)
+                    row.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(14) })
+                    val col = LinearLayout(ctx)
+                    col.orientation = LinearLayout.VERTICAL
+                    val t = TextView(ctx)
+                    t.textSize = 16f
+                    t.setTextColor(primary)
+                    t.maxLines = 1
+                    t.ellipsize = TextUtils.TruncateAt.END
+                    val s = TextView(ctx)
+                    s.textSize = 12f
+                    s.setTextColor(secondary)
+                    if (r == null) {
+                        if (recording) {
+                            t.text = "Grabando «${LiveRecorder.name}»"
+                            s.text = "Toca aquí para parar y guardar"
+                        } else {
+                            t.text = "Aún no hay grabaciones"
+                            s.text = "Mantén pulsado un canal › Grabar este canal…"
+                        }
+                    } else {
+                        t.text = title(r.name)
+                        val d = duration(app, r.uri)
+                        s.text = (if (d > 0L) clock(d) + " · " else "") + size(r.bytes) + " · " + stamp(r.name)
+                    }
+                    col.addView(t)
+                    col.addView(s)
+                    row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    return row
+                }
+            }) { _, which ->
+                val r = rows.getOrNull(which)
+                if (r != null) {
+                    actions(act, r)
+                } else if (recording) {
+                    LiveRecorder.stop()
+                    Toast.makeText(app, "Parando y guardando…", Toast.LENGTH_SHORT).show()
+                } else {
+                    dlgNothing()
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .create()
+        dlg.show()
+    }
+
+    private fun dlgNothing() { }
+
+    private fun actions(act: Activity, r: Rec) {
+        val b = AlertDialog.Builder(act)
+        val ic = b.context
+        b.setTitle(title(r.name))
+            .setItems(arrayOf<CharSequence>(
+                CastvIcons.item(ic, R.drawable.ic_tl_video, "Ver"),
+                CastvIcons.item(ic, R.drawable.ic_tl_convert, "Convertir a MP4"),
+                CastvIcons.item(ic, R.drawable.ic_mn_share, "Compartir"),
+                CastvIcons.item(ic, R.drawable.ic_mn_edit, "Cambiar nombre"),
+                CastvIcons.item(ic, R.drawable.ic_vp_delete, "Borrar"))) { _, which ->
+                when (which) {
+                    0, 2 -> {
+                        val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(r.uri, "video/mp2t")
+                                else Intent(Intent.ACTION_SEND).setType("video/mp2t").putExtra(Intent.EXTRA_STREAM, r.uri)
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        try { act.startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir")) }
+                        catch (e: Exception) {
+                            Toast.makeText(act, if (which == 0) "No hay una app que abra .ts: conviértela a MP4" else "No se pudo compartir", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    1 -> RecConvert.show(act, r.uri, r.name)
+                    3 -> rename(act, r)
+                    4 -> delete(act, r)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun rename(act: Activity, r: Rec) {
+        val m = nameRe.find(r.name) ?: return
+        val oldBase = m.groupValues[1]
+        val st = m.groupValues[2]
+        val builder = AlertDialog.Builder(act)
+        val ctx = builder.context
+        val side = (20 * act.resources.displayMetrics.density).toInt()
+        val et = EditText(ctx)
+        et.setText(oldBase)
+        et.setSingleLine(true)
+        et.hint = "Nombre"
+        et.setSelection(et.text.length)
+        val box = LinearLayout(ctx)
+        box.setPadding(side, side / 2, side, 0)
+        box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val dlg = builder
+            .setTitle("Cambiar el nombre")
+            .setMessage("Se guardará como «nombre (grabación $st).ts».")
+            .setView(box)
+            .setPositiveButton("Cambiar") { _, _ ->
+                val nb = et.text.toString().replace(reserved, "_").trim().trimEnd('.', ' ').take(100).trim()
+                if (nb.isEmpty()) { Toast.makeText(act, "Escribe un nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                if (nb == oldBase) { Toast.makeText(act, "Es el mismo nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                val full = "$nb (grabación $st).ts"
+                thread {
+                    val err: String? = try {
+                        val taken = act.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID),
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(full), null)?.use { c -> c.count > 0 } ?: false
+                        if (taken) "Ya hay un archivo llamado «$full»" else {
+                            val v = ContentValues()
+                            v.put(MediaStore.MediaColumns.DISPLAY_NAME, full)
+                            if (act.contentResolver.update(r.uri, v, null, null) <= 0) "No se pudo cambiar el nombre" else null
+                        }
+                    } catch (e: SecurityException) {
+                        "Android no deja cambiar el nombre de este archivo (no lo creó CASTV)"
+                    } catch (e: Exception) {
+                        "No se pudo cambiar el nombre"
+                    }
+                    act.runOnUiThread {
+                        if (act.isFinishing || act.isDestroyed) return@runOnUiThread
+                        Toast.makeText(act, err ?: "Nombre cambiado", Toast.LENGTH_SHORT).show()
+                        show(act)
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dlg.show()
+        et.requestFocus()
+    }
+
+    private fun delete(act: Activity, r: Rec) {
+        AlertDialog.Builder(act)
+            .setTitle("Borrar grabación")
+            .setMessage("«" + title(r.name) + "» (" + size(r.bytes) + ") se borra del teléfono para siempre.")
+            .setPositiveButton("Borrar") { _, _ ->
+                thread {
+                    val err: String? = try {
+                        if (act.contentResolver.delete(r.uri, null, null) > 0) null else "No se pudo borrar"
+                    } catch (e: SecurityException) {
+                        "Android no deja borrar este archivo (no lo creó CASTV)"
+                    } catch (e: Exception) {
+                        "No se pudo borrar"
+                    }
+                    act.runOnUiThread {
+                        if (act.isFinishing || act.isDestroyed) return@runOnUiThread
+                        Toast.makeText(act, err ?: "Grabación borrada", Toast.LENGTH_SHORT).show()
+                        show(act)
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+}

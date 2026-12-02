@@ -2242,6 +2242,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, "Grabar este canal…"))
             acts.add { recordDialog(c) }
         }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mis grabaciones…")); acts.add { Recordings.show(this) }   // [REC-3]
     }
 
     /** [REC-1] Pregunta cuánto grabar y empieza. Se guarda un .ts en Descargas; «Cancelar» de la notificación para y guarda. */

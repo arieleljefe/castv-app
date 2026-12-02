@@ -106,7 +106,9 @@ object LiveRecorder {
                 } else {
                     val file = sink.commit()
                     val mb = total / 1048576
-                    LinkJobNotifier.done(ctx, "Grabación terminada", "$file · $mb MB" + (if (reason.isEmpty()) "" else " · $reason"), sink.savedUri())
+                    val saved = sink.savedUri()
+                    Recordings.noteDuration(ctx, saved, (System.currentTimeMillis() - t0) / 1000)   // [REC-3]
+                    LinkJobNotifier.done(ctx, "Grabación terminada", "$file · $mb MB" + (if (reason.isEmpty()) "" else " · $reason"), saved)
                 }
             } catch (e: Exception) {
                 DebugLog.err("REC cierre", e)

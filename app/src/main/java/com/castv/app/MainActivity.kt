@@ -5608,6 +5608,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opt(R.drawable.ic_mas_link, "Unir videos o audios") { workStart(3) },
             head("CONVERTIR"),
             opt(R.drawable.ic_tl_convert, "Convertidor (MP3, M4A, WAV, MP4)") { workConvertPick() },   // [CONV-1][CONV-2]
+            opt(R.drawable.ic_ch_rec, "Mis grabaciones de canales") { Recordings.show(this) },   // [REC-3] [REC-2]
             opt(R.drawable.ic_vp_mp3, "Video a MP3") { workStart(6) },
             opt(R.drawable.ic_tl_bell, "Tono, notificación o alarma") { workStart(7) },   // [VENT-1]
             opt(R.drawable.ic_tl_convert, "Velocidad del audio (mismo tono)") { workStart(10) },   // [AUD-2]

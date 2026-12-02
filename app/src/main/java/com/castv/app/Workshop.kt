@@ -31,7 +31,8 @@ object Workshop {
         " (reducido)" to "📉 Reducido",
         " (sin audio)" to "🔇 Sin audio",
         " (convertido)" to "🔄 Convertido",   // [CONV-1]
-        " (editado)" to "🎬 Editado"   // [VED-1]
+        " (editado)" to "🎬 Editado",   // [VED-1]
+        " (grabación" to "⏺ Grabación"   // [REC-3] «Canal (grabación fecha).ts»
     )
     private val partRe = Regex(" \\(parte (\\d+) de (\\d+)\\)")
 
