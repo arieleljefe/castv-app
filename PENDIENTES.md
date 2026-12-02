@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v761
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v762
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -9,7 +9,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **PULIDO-TEXTOS-1b:** textos pequeños de Canales (`M3uActivity.kt`: 9f y 10f a 11f) y filas de grupo (`item_group.xml`: 17sp a 16sp). Subido a `main` (commit `17c190b`, build en verde). Probar: Canales y filas de grupo; si algo se corta, volver a 10f.
 - **PULIDO-TEXTOS-1c:** «⋮» de los videos en cuadrícula (`item_video_grid.xml`: 36 a 48 dp, relleno 14 dp). `PULIDO-TEXTOS-1c.patch`. Probar: cuadrícula de videos, tocar el ⋮ de varios.
 - **PULIDO-PRO-1a:** `pulidopro1.patch`. `vlc_muted` claro `#475569` (contraste), botón mezclar 48 dp a 56 dp del borde (menos tapa el nombre) y, en Canales, 👁 y 📤 con ancho justo. Probar: subtítulos en tema claro, botón mezclar en Música, fila de acciones de Canales.
-- Con el «ya funciona» de Ariel: pasar 1a, 1b, 1c y PULIDO-PRO-1a a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
+- **PULIDO-PRO-1b:** `pulidopro2.patch`. Editor de video con etiquetas a 13 sp, iconos 26 dp y «Voltear ↔/↕» en una línea; buscador de Unir/Convertir sin cortarse; `vlc_muted` oscuro `#A3AFBB`. Probar: Editor de video, Taller › Unir y Convertir, tema oscuro.
+- Con el «ya funciona» de Ariel: pasar 1a, 1b, 1c, PULIDO-PRO-1a y PULIDO-PRO-1b a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
@@ -18,9 +19,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **Diálogos y avisos:** unos 280 `AlertDialog.Builder` (no Material) y 174 `Toast` (solo 3 `Snackbar`). Cambiarlos solo si Ariel lo pide con capturas.
 - **Idioma:** `strings.xml` tiene solo 7 textos; para un idioma elegible en Ajustes habrá que mover textos del código al XML.
 
-## 2b. PULIDO-PRO-1: lo que falta (⬜, ya autorizado: «haz lo que tengas que hacer»)
-- Editor de video: etiquetas de una sola línea («Voltear ↔», «Voltear ↕») y chips Textos, Logo, Fundidos y Color más grandes. Diálogos con botones menos pegados. Buscador de «Unir videos» sin cortarse. Flecha «»» del mini reproductor. Contraste en modo oscuro. Auto-ocultar el botón de mezclar al desplazar.
-- Archivos que faltan: `VideoEdit.kt`, `Workshop.kt`, `VideoJoinRe.kt`, `MainActivity.kt`, `res/values-night/colors.xml`, `res/drawable/ic_expand.xml`.
+## 2b. PULIDO-PRO-1: lo que falta (⬜)
+- Botones de diálogos menos pegados (unos 280 `AlertDialog`): solo con «Dale» o captura (R14). Flecha del mini reproductor: `ic_expand` es un chevron normal; esperar a que Ariel diga cuál es.
 
 ## 3. Pulido que solo se hace con captura o con «Dale» expreso (⬜)
 Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y chips de grupo; botones de diálogo con emoji («Xtream», «Desde otro dispositivo (QR)», «Enviar esta lista…»); las 3 pantallas de bienvenida; chips de la barra del reproductor de video y sus mensajes en pantalla; avisos (toasts) con emoji.
