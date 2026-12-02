@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v722
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v723
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -365,3 +365,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - IMG-2 paso 2 · 1 dic · Editor de imágenes: pestañas inferiores con icono vectorial (Recortar, Girar, Color, Texto) y fila de tarjetas con icono por pestaña (proporciones con su forma, girar, voltear, restablecer); muestras de color redondas; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_crop.xml`, `ic_tl_tune.xml`, `ic_tl_text.xml`
 - IMG-2 paso 3 · 1 dic · Editor de imágenes: recorte con asas sobre la foto entera (esquinas, bordes, mover), proporciones fijas (1:1, 4:3, 16:9, 3:4, 9:16), «Libre» y «Enderezar» de -45° a 45° sin esquinas vacías; Ariel: «ya funciona» · `ImageEdit.kt`
 - IMG-2 paso 4 · 1 dic · Editor de imágenes: pestañas Filtros (9 filtros con miniaturas e intensidad) y Tono (exposición, brillo, contraste, saturación, calidez, tinte, nitidez, viñeta, «Restablecer»); todo entra en deshacer, rehacer y «Revertir»; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_filter.xml`
+- IMG-2 paso 5 · 1 dic · Editor de imágenes: pestaña «Dibujar» (pincel y marcador translúcido, colores, grosor, quitar último), pestaña «Ocultar» (zonas difuminadas o pixeladas con intensidad), varios textos (añadir, quitar, elegir y arrastrar, color y tamaño por texto) y botón que muestra el original mientras se mantiene pulsado; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_im_draw.xml`, `ic_im_marker.xml`, `ic_im_hide.xml`, `ic_im_blur.xml`, `ic_im_compare.xml`, `ic_im_add.xml`, `ic_im_trash.xml`
