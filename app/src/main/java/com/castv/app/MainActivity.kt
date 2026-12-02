@@ -5137,6 +5137,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         7 -> "Tono"
         8 -> "Editar video"   // [VED-1]
         9 -> "Video a GIF"   // [VID-2]
+        10 -> "Velocidad del audio"   // [AUD-2]
         else -> "Taller"
     }
 
@@ -5150,6 +5151,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         6 -> R.drawable.ic_vp_mp3
         7 -> R.drawable.ic_tl_bell
         9 -> R.drawable.ic_tl_gif   // [VID-2]
+        10 -> R.drawable.ic_tl_convert   // [AUD-2]
         else -> R.drawable.ic_tl_video
     }
 
@@ -5608,6 +5610,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opt(R.drawable.ic_tl_convert, "Convertidor (MP3, M4A, WAV, MP4)") { workConvertPick() },   // [CONV-1][CONV-2]
             opt(R.drawable.ic_vp_mp3, "Video a MP3") { workStart(6) },
             opt(R.drawable.ic_tl_bell, "Tono, notificación o alarma") { workStart(7) },   // [VENT-1]
+            opt(R.drawable.ic_tl_convert, "Velocidad del audio (mismo tono)") { workStart(10) },   // [AUD-2]
             head("EDITAR"),
             opt(R.drawable.ic_tl_video, "Editor de video") { workStart(8) },   // [VED-1]
             opt(R.drawable.ic_tl_image, "Editor de imágenes") { workImagePick() },   // [IMG-1]
@@ -5669,7 +5672,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9   // [VED-1] [VID-2]
         when {
             needVideo && showingMusic -> showMovies()
-            tool == 7 && !showingMusic -> showMusic()
+            (tool == 7 || tool == 10) && !showingMusic -> showMusic()   // [AUD-2]
             else -> applyFilters()
         }
         toast(workToolLabel(tool) + ": toca el archivo (✕ arriba para cancelar)")
@@ -5712,6 +5715,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             5 -> VideoMute.show(this, uri, item.name)
             8 -> VideoEdit.show(this, uri, item.name)   // [VED-1]
             9 -> VideoClips.gif(this, uri, item.name, 0L)   // [VID-2]
+            10 -> AudioSpeed.show(this, uri, item.name)   // [AUD-2]
             6 -> bulkMp3(listOf(item))
             7 -> {
                 toast("En «Guardar en:» elige Tonos de llamada, Notificaciones o Alarmas")

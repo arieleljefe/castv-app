@@ -176,7 +176,9 @@ object Mp3Converter {
         dest: Int = DEST_DOWNLOADS,   // [TONO-1] Descargas, Tonos de llamada, Notificaciones o Alarmas
         kbps: Int = 0,   // [CONV-1] calidad del MP3 (0 = la de siempre: 192 estéreo, 128 mono)
         forceMono: Boolean = false,   // [CONV-3] true = mezcla izquierdo y derecho en un solo canal
-        gain: Float = 1f   // [CONV-3] multiplica el volumen (1 = sin cambio); lo calcula el convertidor
+        gain: Float = 1f,   // [CONV-3] multiplica el volumen (1 = sin cambio); lo calcula el convertidor
+        fadeInMs: Long = 0L,    // [AUD-1] fundido de entrada al cortar (0 = sin fundido)
+        fadeOutMs: Long = 0L    // [AUD-1] fundido de salida al cortar (0 = sin fundido)
     ): Result {
         if (!running.compareAndSet(false, true)) return Result(false, "Ya hay una conversión en curso")
         val title = cleanTitle(videoName) + suffix
@@ -224,6 +226,8 @@ object Mp3Converter {
             var lastPct = -1
             val rangeEnd = if (endUs > 0L) endUs else totalUs   // [CORTAR-1a] el avance se mide sobre el tramo
             val span = rangeEnd - startUs
+            val fadeInUs = if (span > 0L) minOf(fadeInMs * 1000L, span / 2L) else 0L   // [AUD-1] nunca más de la mitad del tramo cada uno
+            val fadeOutUs = if (span > 0L) minOf(fadeOutMs * 1000L, span / 2L) else 0L
             var reachedEnd = false
 
             while (!outDone) {
@@ -285,11 +289,17 @@ object Mp3Converter {
                                 l = amp(l, gain)
                                 r = amp(r, gain)
                             }
-                            if (startUs > 0L || endUs > 0L) {   // [CORTAR-1a] recorta cuadro por cuadro al tramo pedido
+                            if (startUs > 0L || endUs > 0L || fadeInUs > 0L || fadeOutUs > 0L) {   // [CORTAR-1a] recorta cuadro por cuadro al tramo pedido; [AUD-1] y aplica el fundido
                                 val ft = pts + (fi * 1000000L) / srcHz
                                 fi++
                                 if (ft < startUs) continue
                                 if (endUs > 0L && ft >= endUs) { reachedEnd = true; break }
+                                if (fadeInUs > 0L || fadeOutUs > 0L) {   // [AUD-1] sube al empezar y baja al terminar el tramo
+                                    var g = 1f
+                                    if (fadeInUs > 0L) g = minOf(g, ((ft - startUs).toFloat() / fadeInUs.toFloat()).coerceIn(0f, 1f))
+                                    if (fadeOutUs > 0L && rangeEnd > 0L) g = minOf(g, ((rangeEnd - ft).toFloat() / fadeOutUs.toFloat()).coerceIn(0f, 1f))
+                                    if (g < 1f) { l = amp(l, g); r = amp(r, g) }
+                                }
                             }
                             e.push(l, r)
                         }

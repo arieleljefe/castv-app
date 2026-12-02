@@ -30,6 +30,7 @@ import kotlin.concurrent.thread
 
 /**
  * [CORTAR-1a] ✂️ Cortar audio: saca un tramo (inicio y fin) de una pista o del audio de un video del teléfono y lo
+ * [AUD-1] «Fundido»: al cortar audio se puede subir el volumen al empezar y bajarlo al terminar (1 a 3 s, nunca más de la mitad del tramo).
  * guarda como MP3 nuevo en Descargas; el original no se toca. Usa Mp3Converter con rango (mismo LAME, 192 kbps) y el
  * mismo aviso con % y Cancelar de LinkJobNotifier. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
@@ -245,6 +246,30 @@ object CutAudio {
             dr.addView(sp, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
             box.addView(dr, LinearLayout.LayoutParams(match, wrap))
         }
+        // [AUD-1] Fundido de entrada y de salida: solo al cortar audio (MP3)
+        var fadeIn = 0
+        var fadeOut = 0
+        if (!video) {
+            fun fadeSpinner(label: String, set: (Int) -> Unit) {
+                val fr = LinearLayout(act)
+                fr.orientation = LinearLayout.HORIZONTAL
+                fr.gravity = Gravity.CENTER_VERTICAL
+                val fl = TextView(act)
+                fl.text = label
+                fl.textSize = 16f
+                val fsp = Spinner(act)
+                fsp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, VideoExtras.FADE)
+                fsp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) { set(position) }
+                    override fun onNothingSelected(parent: AdapterView<*>?) { }
+                }
+                fr.addView(fl, LinearLayout.LayoutParams(wrap, wrap))
+                fr.addView(fsp, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
+                box.addView(fr, LinearLayout.LayoutParams(match, wrap))
+            }
+            fadeSpinner("Fundido al empezar") { fadeIn = it }
+            fadeSpinner("Fundido al terminar") { fadeOut = it }
+        }
         val res = TextView(act)
         res.textSize = 14f
         box.addView(res, LinearLayout.LayoutParams(match, wrap))
@@ -345,13 +370,13 @@ object CutAudio {
                 refresh()
             } else {
                 dlg.dismiss()
-                start(act, uri, name, r.first, r.second, video, dest)   // [TONO-1]
+                start(act, uri, name, r.first, r.second, video, dest, fadeIn, fadeOut)   // [TONO-1] [AUD-1]
             }
         }
     }
 
     /** Corta [startMs]..[endMs] y lo guarda en Descargas; avance y Cancelar por notificación (o recuadro si están apagadas). */
-    fun start(act: Activity, uri: Uri, name: String, startMs: Long, endMs: Long, video: Boolean = false, dest: Int = Mp3Converter.DEST_DOWNLOADS) {   // [CORTAR-1b] [TONO-1] dest
+    fun start(act: Activity, uri: Uri, name: String, startMs: Long, endMs: Long, video: Boolean = false, dest: Int = Mp3Converter.DEST_DOWNLOADS, fadeInSec: Int = 0, fadeOutSec: Int = 0) {   // [CORTAR-1b] [TONO-1] dest; [AUD-1] fundidos
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -384,7 +409,7 @@ object CutAudio {
                 }
                 val stop = { cancelFlag.get() || LinkJobNotifier.cancel }
                 if (video) VideoCut.cut(app, uri, name, startMs * 1000L, endMs * 1000L, prog, stop)   // [CORTAR-1b]
-                else Mp3Converter.convert(app, uri, name, prog, stop, startMs * 1000L, endMs * 1000L, " (corte)", dest)   // [TONO-1]
+                else Mp3Converter.convert(app, uri, name, prog, stop, startMs * 1000L, endMs * 1000L, " (corte)", dest, fadeInMs = fadeInSec * 1000L, fadeOutMs = fadeOutSec * 1000L)   // [TONO-1] [AUD-1]
             } catch (e: Throwable) {
                 Mp3Converter.Result(false, "Error: " + e.javaClass.simpleName)
             }
