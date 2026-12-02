@@ -72,6 +72,7 @@ object VideoFrames {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+            .also { it.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act)) }   // [PULIDO-DIALOGOS-1] botón con el color de acento
     }
 
     private fun count(from: Long, to: Long, stepSec: Int): Int = ((to - from - 1L) / (stepSec * 1000L)).toInt() + 1
@@ -93,6 +94,7 @@ object VideoFrames {
             .setNegativeButton("Cancelar", null)
             .create()
         dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Themes.accentNow(act))   // [PULIDO-DIALOGOS-1]
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
             cancelFlag = true
             dlg.setMessage("Cancelando…")

@@ -59,6 +59,7 @@ object AudioSilence {
             .setItems(LABELS) { _, which -> start(act, uri, name, which) }
             .setNegativeButton("Cancelar", null)
             .show()
+            .also { it.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act)) }   // [PULIDO-DIALOGOS-1] botón con el color de acento
     }
 
     /** Dice cuánto silencio se quitó (o que casi no había). */
@@ -141,6 +142,7 @@ object AudioSilence {
             .create()
         if (dlg != null) {
             dlg.show()
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Themes.accentNow(act))   // [PULIDO-DIALOGOS-1]
             dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 cancelFlag = true
                 dlg.setMessage("Cancelando…")
