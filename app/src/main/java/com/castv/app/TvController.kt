@@ -27,19 +27,22 @@ object TvController {
     private const val DEFAULT_CONTROL = "/upnp/control/mingusavtr"
 
     private val locPattern: Pattern =
-        Pattern.compile("LOCATION:\\s*http://([^:/\\s]+):(\\d+)(/\\S*)?", Pattern.CASE_INSENSITIVE)
+        Pattern.compile("LOCATION:\\s*http://([^:/\\s]+)(?::(\\d+))?(/\\S*)?", Pattern.CASE_INSENSITIVE)   // [TV-BUSCAR-1] el puerto es opcional (sin puerto = 80)
 
-    private val ssdpMsg = "M-SEARCH * HTTP/1.1\r\n" +
+    private fun ssdpMsgFor(st: String, mx: Int) = "M-SEARCH * HTTP/1.1\r\n" +
             "HOST: 239.255.255.250:1900\r\n" +
             "MAN: \"ssdp:discover\"\r\n" +
-            "MX: 3\r\n" +
-            "ST: urn:schemas-upnp-org:service:AVTransport:1\r\n\r\n"
+            "MX: $mx\r\n" +
+            "ST: $st\r\n\r\n"
 
-    private fun sendSsdp(socket: DatagramSocket) {
-        val packet = DatagramPacket(
-            ssdpMsg.toByteArray(), ssdpMsg.length,
-            InetSocketAddress("239.255.255.250", 1900)
-        )
+    private const val ST_AVT = "urn:schemas-upnp-org:service:AVTransport:1"
+    private const val ST_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"   // [TV-BUSCAR-1] segunda pregunta, por si una TV no contesta a la primera
+
+    private val ssdpMsg = ssdpMsgFor(ST_AVT, 3)
+
+    private fun sendSsdp(socket: DatagramSocket, msg: String = ssdpMsg) {
+        val bytes = msg.toByteArray()
+        val packet = DatagramPacket(bytes, bytes.size, InetSocketAddress("239.255.255.250", 1900))
         socket.send(packet)
     }
 
@@ -77,7 +80,7 @@ object TvController {
                 val m = locPattern.matcher(text)
                 if (!m.find()) continue
                 val ip = m.group(1) ?: continue
-                val port = m.group(2)?.toIntOrNull() ?: 38400
+                val port = m.group(2)?.toIntOrNull() ?: 80
                 val path = m.group(3) ?: "/"
                 val tv = Tv(ip, ip, port, path)
                 if (preferIp == null || preferIp == ip) {
@@ -112,38 +115,74 @@ object TvController {
         }
     }
 
-    /** Lista todos los aparatos de la red que aceptan reproducir (TVs, bocinas, etc.). */
-    fun scanAll(timeoutMs: Int = 3500): List<Tv> {
-        val found = LinkedHashMap<String, Tv>()
+    /** Lista todos los aparatos de la red que aceptan reproducir (TVs, bocinas, etc.).
+     *  [TV-BUSCAR-1] Antes la pregunta SSDP se mandaba una sola vez (UDP puede perderse), el nombre de cada TV se pedía
+     *  dentro del mismo bucle que escucha (se perdían respuestas) y una TV cuyo LOCATION no traía puerto se descartaba.
+     *  Ahora: se pregunta 3 veces (la última con otro tipo de búsqueda), se escucha primero y los nombres se leen después,
+     *  en paralelo; y cada respuesta queda en el /log («TV BUSCAR: …») para saber quién contestó y quién no. */
+    fun scanAll(timeoutMs: Int = 5000): List<Tv> {
+        class Hit(val ip: String, val port: Int, val path: String, val st: String)
+        val hits = LinkedHashMap<String, Hit>()
+        var replies = 0
+        var noLoc = 0
         val socket = DatagramSocket()
-        socket.soTimeout = 700
+        socket.soTimeout = 300
         try {
-            sendSsdp(socket)
+            val msgs = arrayOf(ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_RENDERER, 2))
             val buf = ByteArray(2048)
             val start = System.currentTimeMillis()
+            var sent = 0
             while (System.currentTimeMillis() - start < timeoutMs) {
+                if (sent < msgs.size && System.currentTimeMillis() - start >= sent * 1000L) {
+                    try { sendSsdp(socket, msgs[sent]) } catch (e: Exception) { DebugLog.err("TV-BUSCAR enviar", e) }
+                    sent++
+                }
                 val resp = DatagramPacket(buf, buf.size)
                 try {
                     socket.receive(resp)
                 } catch (e: java.net.SocketTimeoutException) {
                     continue
                 }
+                replies++
                 val text = String(resp.data, 0, resp.length)
                 val m = locPattern.matcher(text)
-                if (!m.find()) continue
+                if (!m.find()) { noLoc++; continue }
                 val ip = m.group(1) ?: continue
-                if (found.containsKey(ip)) continue
-                val port = m.group(2)?.toIntOrNull() ?: 38400
+                if (hits.containsKey(ip)) continue
+                val port = m.group(2)?.toIntOrNull() ?: 80
                 val path = m.group(3) ?: "/"
-                val xml = fetchDescription("http://$ip:$port$path")
-                val name = if (xml != null) friendlyOf(xml) else null
-                found[ip] = Tv(name ?: ip, ip, port, path)
+                val st = Regex("(?im)^ST:\\s*(\\S+)").find(text)?.groupValues?.get(1) ?: "?"
+                hits[ip] = Hit(ip, port, path, st)
+                DebugLog.add("TV BUSCAR: contestó $ip:$port (${st.substringAfterLast(':', st).take(40)})")
             }
         } catch (e: Exception) {
+            DebugLog.err("TV-BUSCAR", e)
         } finally {
             if (!socket.isClosed) socket.close()
         }
-        return ArrayList(found.values)
+        // Nombres: una descarga por TV, todas a la vez
+        val list = ArrayList(hits.values)
+        val names = arrayOfNulls<String>(list.size)
+        val threads = ArrayList<Thread>()
+        for (i in list.indices) {
+            val h = list[i]
+            val t = Thread {
+                val xml = fetchDescription("http://${h.ip}:${h.port}${h.path}")
+                names[i] = if (xml != null) friendlyOf(xml) else null
+            }
+            t.isDaemon = true
+            t.start()
+            threads.add(t)
+        }
+        for (t in threads) { try { t.join(3500L) } catch (e: InterruptedException) { } }
+        val out = ArrayList<Tv>()
+        for (i in list.indices) {
+            val h = list[i]
+            out.add(Tv(names[i] ?: h.ip, h.ip, h.port, h.path))
+        }
+        DebugLog.add("TV BUSCAR: $replies respuestas, ${out.size} equipos" + (if (noLoc > 0) ", $noLoc sin dirección usable" else "") +
+            (if (out.isNotEmpty()) ": " + out.joinToString(", ") { it.name + " " + it.ip } else ""))
+        return out
     }
 
     private fun fetchDescription(descUrl: String): String? {
