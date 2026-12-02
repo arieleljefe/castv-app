@@ -119,7 +119,8 @@ object TvController {
      *  [TV-BUSCAR-1] Antes la pregunta SSDP se mandaba una sola vez (UDP puede perderse), el nombre de cada TV se pedía
      *  dentro del mismo bucle que escucha (se perdían respuestas) y una TV cuyo LOCATION no traía puerto se descartaba.
      *  Ahora: se pregunta 3 veces (la última con otro tipo de búsqueda), se escucha primero y los nombres se leen después,
-     *  en paralelo; y cada respuesta queda en el /log («TV BUSCAR: …») para saber quién contestó y quién no. */
+     *  en paralelo; y cada respuesta queda en el /log («TV BUSCAR: …») para saber quién contestó y quién no.
+     *  [TV-BUSCAR-2] Además se pregunta directo a cada IP de la red (ver «barrido directo» abajo). */
     fun scanAll(timeoutMs: Int = 5000): List<Tv> {
         class Hit(val ip: String, val port: Int, val path: String, val st: String)
         val hits = LinkedHashMap<String, Hit>()
@@ -129,12 +130,29 @@ object TvController {
         socket.soTimeout = 300
         try {
             val msgs = arrayOf(ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_RENDERER, 2))
+            // [TV-BUSCAR-2] Barrido directo: algunas TVs (comprobado con una de 192.168.100.79) NO contestan a la pregunta
+            // por multicast pero SÍ a la misma pregunta mandada directo a su IP. Se manda a las 254 direcciones de la red del teléfono.
+            val myIp = try { CastvNet.localIpAddress(null) } catch (e: Exception) { null }
+            val prefix = myIp?.substringBeforeLast('.', "")?.takeIf { it.isNotEmpty() }
+            val direct = ssdpMsgFor(ST_AVT, 1).toByteArray()
+            fun sweep() {
+                if (prefix == null) return
+                for (i in 1..254) {
+                    val ip = "$prefix.$i"
+                    if (ip == myIp) continue
+                    try {
+                        socket.send(DatagramPacket(direct, direct.size, InetSocketAddress(java.net.InetAddress.getByName(ip), 1900)))
+                    } catch (e: Exception) { }
+                }
+            }
+            if (prefix == null) DebugLog.add("TV BUSCAR: sin IP del teléfono, no se hace el barrido directo")
             val buf = ByteArray(2048)
             val start = System.currentTimeMillis()
             var sent = 0
             while (System.currentTimeMillis() - start < timeoutMs) {
                 if (sent < msgs.size && System.currentTimeMillis() - start >= sent * 1000L) {
                     try { sendSsdp(socket, msgs[sent]) } catch (e: Exception) { DebugLog.err("TV-BUSCAR enviar", e) }
+                    if (sent == 0 || sent == 2) sweep()
                     sent++
                 }
                 val resp = DatagramPacket(buf, buf.size)
