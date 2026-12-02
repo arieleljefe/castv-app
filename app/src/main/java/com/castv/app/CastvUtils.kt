@@ -57,7 +57,7 @@ object CastvText {
 object CastvNet {
     /** IP del teléfono en la interfaz que realmente llega al TV (no la de datos móviles). */
     fun localIpAddress(tvIp: String?): String? {
-        if (tvIp != null) {
+        if (tvIp != null && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {   // [ERR-RED-1] el truco del socket UDP no va en el hilo principal: ahí se usa la lista de interfaces
             try {
                 DatagramSocket().use { s ->
                     s.connect(InetAddress.getByName(tvIp), 9) // no envía nada
