@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v730
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v731
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -373,3 +373,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - IMG-7 · 1 dic · Taller › «Marca de agua en fotos»: en lote (hasta 40), texto con sombra o logo propio, posición, tamaño, intensidad y color, a «nombre (marca de agua).jpg» al tamaño original; Ariel: «ya funciona» · `ImageTools.kt`, `ic_tl_mark.xml`, `MainActivity.kt`
 - VID-1 · 1 dic · «Foto de este momento»: guarda el cuadro actual a tamaño completo como «nombre (foto m-ss).jpg» en Descargas, desde el reproductor (⋯ › Editar este video…) y desde el Editor de video; Ariel: «ya funciona» · `VideoClips.kt`, `VideoPlayerActivity.kt`, `VideoEdit.kt`
 - VID-2 · 1 dic · «Video a GIF»: Taller › Nuevo proyecto › EDITAR, reproductor y Editor de video; Inicio, Duración (3/5/8/10 s), Ancho (240/320/480 px) y Cuadros (8/10/12 por s); codificador GIF propio (paleta de 252 colores, tramado, LZW), avance «Cuadro n de N» y Cancelar; guarda «nombre (gif).gif» en Descargas; Ariel: «ya funciona» · `VideoClips.kt`, `ic_tl_gif.xml`, `VideoEdit.kt`, `VideoPlayerActivity.kt`, `MainActivity.kt`
+- VID-3 · 1 dic · Editor de video › «Texto sobre el video»: una línea de hasta 40 letras con contorno, arriba/centro/abajo, 3 tamaños, 4 colores, todo el video o primeros 3 s, primeros 5 s o últimos 5 s; `OverlayEffect` con bitmap del tamaño del cuadro; Ariel: «ya funciona» · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_text.xml`
+- VID-4 · 1 dic · Editor de video › «Fundidos»: entrada y salida de 1, 2 o 3 s en imagen (`RgbMatrix`) y sonido (`BaseAudioProcessor`); Ariel: «ya funciona» · `VideoExtras.kt`, `VideoEdit.kt`, `ic_vx_fade.xml`
