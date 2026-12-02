@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v753
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v755
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -396,3 +396,15 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - UNIR-7 · 2 dic · Unir: «Fundido a negro entre clips» (0,5, 1 o 1,5 s; videos, fotos y audios) · `VideoExtras.kt`, `VideoJoinRe.kt`, `MainActivity.kt`
 - SEEK-1 · 2 dic · reproductor: miniatura con la hora al arrastrar la barra (solo videos del teléfono) · `VideoPlayerActivity.kt`
 - DIALOGOS-2 · 2 dic · botones «Cancelar» con acento en «Video a fotos» y «Quitar silencios» (y barras de «Quitar un tramo») · `VideoFrames.kt`, `AudioSilence.kt`, `VideoEdit.kt`
+
+## Lote 15 (2 dic, `v3.67`; Ariel, 2 dic: «ya probé y funciona»)
+- RED-1 · 2 dic · el servidor del teléfono solo atiende a este teléfono, a la TV elegida y a las TV usadas antes (hasta 6 en `net_guard_tvs`); las puertas de QR van antes del filtro; interruptor Ajustes › Emisión al TV › «Proteger el servidor» (`net_guard`, «Sí» por defecto); rechazos en el `/log` como «RED-1: rechazado <IP>»; las URL de la TV no cambian · `NetGuard.kt`, `NetGuardTest.kt`, `MediaServer.kt`, `SettingsActivity.kt`
+- ARRANQUE-1 · 2 dic · las alarmas de grabaciones a una hora, avisos de canal y avisos de programas se vuelven a poner tras reiniciar el teléfono o actualizar la app (`BootReceiver`, `Rearm.all` también al abrir la app); las ya vencidas se quitan · `Rearm.kt`, `AndroidManifest.xml`, `CastvService.kt`, `RecSchedule.kt`, `ChannelAlarm.kt`, `ReminderReceiver.kt`
+- ROBUSTEZ-1 · 2 dic · 14 `!!` quitados (ya no tumban la app) y 19 `catch` vacíos que importan escriben al `/log` solo la clase de la excepción (nunca el mensaje) · `MediaServer.kt`, `VideoJoin.kt`, `ThemeArt.kt`, `ThemeEditorActivity.kt`, `SettingsActivity.kt`, `MainActivity.kt`, `VideoEdit.kt`, `VideoPlayerActivity.kt` y otros
+- VID-10 · 2 dic · Editor de video › «Recortar el encuadre»: proporciones Libre, 1:1, 16:9, 9:16 y 4:3 y cuatro deslizadores; efecto `Crop` de Media3; la vista previa no lo muestra, se ve al guardar · `VideoEdit.kt`
+- DIALOGOS-3 · 2 dic · botones con el acento del tema en los diálogos de texto, logo, fundidos, velocidad del audio y grabaciones · `VideoExtras.kt`, `AudioSpeed.kt`, `Recordings.kt`
+- VID-11 · 2 dic · Editor de video › «Al revés»: tramo de hasta 10 s hacia atrás, sin sonido, a «nombre (al revés).mp4» en Descargas · `VideoReverse.kt`, `ic_vx_reverse.xml`, `VideoEdit.kt`
+- ORDEN-REPO-1 · 2 dic · se quita el puntero huérfano `castv-app` (ahora en `.gitignore`) y el prototipo `castv_app.py` (sigue en el historial de git); las acciones de `build.yml` van fijadas por SHA · `.gitignore`, `build.yml`
+- PRUEBAS-1 · 2 dic · 7 pruebas nuevas (`TvControllerTest` y `TsMuxCrcTest`); funciones de `TvController` y `TsMux` pasan a `internal` · `TvControllerTest.kt`, `TsMuxCrcTest.kt`, `TvController.kt`, `MediaServer.kt`
+- TAG-3.67 · 2 dic · etiqueta `v3.67` publicada (commit `11502cb`) e instalada; incluye RED-1, ARRANQUE-1, ROBUSTEZ-1, VID-10, DIALOGOS-3, VID-11, ORDEN-REPO-1 y PRUEBAS-1 · `build.yml`
+
