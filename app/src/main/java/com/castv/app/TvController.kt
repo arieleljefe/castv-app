@@ -159,7 +159,7 @@ object TvController {
         }
     }
 
-    private fun friendlyOf(xml: String): String? =
+    internal fun friendlyOf(xml: String): String? =
         Regex("<friendlyName>\\s*([^<]*?)\\s*</friendlyName>", RegexOption.IGNORE_CASE)
             .find(xml)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
 
@@ -302,7 +302,7 @@ object TvController {
         }.apply { isDaemon = true }.start()
     }
 
-    private fun xmlEscape(t: String): String =
+    internal fun xmlEscape(t: String): String =
         t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             .replace("\"", "&quot;").replace("'", "&apos;")
 
@@ -373,7 +373,7 @@ $innerXml
         }
     }
 
-    private fun tag(body: String, name: String): String? =
+    internal fun tag(body: String, name: String): String? =
         Regex("<$name>([^<]*)</$name>", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1)
 
     /** PLAYING, PAUSED, STOPPED (incluye NO_MEDIA_PRESENT) o UNKNOWN. */
@@ -387,7 +387,7 @@ $innerXml
         }
     }
 
-    private fun parseTime(t: String?): Int {
+    internal fun parseTime(t: String?): Int {
         if (t == null) return -1
         val parts = t.trim().substringBefore('.').split(":")
         if (parts.size != 3) return -1

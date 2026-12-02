@@ -1046,7 +1046,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     /** [MUS-1] Une un fragmento TS que solo trae video con el de solo audio del mismo momento y devuelve un solo TS
      *  con los dos flujos: PAT y PMT nuevas, el audio cambia de PID si choca con el del video, y los paquetes de los
      *  dos se entrelazan por tiempo (PTS/DTS de las cabeceras PES). Todo en memoria, un fragmento a la vez. */
-    private class TsMux {
+    internal class TsMux {
         private class Es(val type: Int, val pid: Int, val info: ByteArray)
         private class Psi(val tsid: Int, val program: Int, val pmtPid: Int, val pcrPid: Int, val es: List<Es>)
 
@@ -1157,7 +1157,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
 
         /** CRC-32 de MPEG (polinomio 0x04C11DB7, valor inicial 0xFFFFFFFF, sin inversión). */
-        private fun crc32(b: ByteArray, len: Int): Int {
+        internal fun crc32(b: ByteArray, len: Int): Int {
             var crc = -1
             for (i in 0 until len) {
                 crc = crc xor (u(b, i) shl 24)
@@ -1168,7 +1168,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return crc
         }
 
-        private fun withCrc(body: ByteArray): ByteArray {
+        internal fun withCrc(body: ByteArray): ByteArray {
             val out = ByteArray(body.size + 4)
             System.arraycopy(body, 0, out, 0, body.size)
             val c = crc32(body, body.size)
