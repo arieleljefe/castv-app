@@ -176,6 +176,7 @@ data class VideoExtras(
             val dlg = b.create()
             dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
             dlg.show()
+            tintButtons(act, dlg)   // [DIALOGOS-3]
             et.requestFocus()
         }
 
@@ -216,6 +217,7 @@ data class VideoExtras(
             val dlg = b.create()
             dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
             dlg.show()
+            tintButtons(act, dlg)   // [DIALOGOS-3]
             et.requestFocus()
         }
 
@@ -281,7 +283,7 @@ data class VideoExtras(
                 .setView(sc)
                 .setPositiveButton("Listo") { _, _ -> done(cur.withTexts(work)) }
                 .setNegativeButton("Cancelar", null)
-                .show()
+                .create().also { it.show(); tintButtons(act, it) }   // [DIALOGOS-3]
         }
 
         /** [VID-6] Lee la imagen elegida y la reduce (lado mayor de unos 800 px) para que no pese en memoria. null si no se pudo. */
@@ -375,7 +377,16 @@ data class VideoExtras(
                 }
                 .setNegativeButton("Cancelar", null)
             if (cur.hasLogo) b.setNeutralButton("Quitar logo") { _, _ -> done(cur.copy(logo = null)) }
-            b.show()
+            val dlg = b.show()
+            tintButtons(act, dlg)   // [DIALOGOS-3]
+        }
+
+        /** [DIALOGOS-3] Botones de un diálogo con el color de acento (el estándar de Android no lo sigue). */
+        private fun tintButtons(act: Activity, dlg: AlertDialog) {
+            val a = Themes.accentNow(act)
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(a)
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(a)
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(a)
         }
 
         /** [VID-4] Pide el fundido de entrada y el de salida. Cancelar no cambia nada. */
@@ -396,7 +407,7 @@ data class VideoExtras(
                     done(cur.copy(fadeIn = sIn.selectedItemPosition, fadeOut = sOut.selectedItemPosition))
                 }
                 .setNegativeButton("Cancelar", null)
-                .show()
+                .create().also { it.show(); tintButtons(act, it) }   // [DIALOGOS-3]
         }
 
         // ------------------------------------------------------------ Efectos para Media3

@@ -51,7 +51,8 @@ object AudioSpeed {
             .setTitle("Velocidad del audio (el tono se conserva)")
             .setItems(Array(SPEEDS.size) { label(SPEEDS[it]) }) { _, which -> start(act, uri, name, SPEEDS[which]) }
             .setNegativeButton("Cancelar", null)
-            .show()
+            .create()
+            .also { it.show(); it.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act)) }   // [DIALOGOS-3]
     }
 
     private fun finish(app: Context, act: Activity, dlg: AlertDialog?, ok: Boolean, cancelled: Boolean, message: String, savedAs: String, uri: Uri?) {
@@ -126,6 +127,7 @@ object AudioSpeed {
             .create()
         if (dlg != null) {
             dlg.show()
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Themes.accentNow(act))   // [DIALOGOS-3]
             dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 cancelFlag = true
                 dlg.setMessage("Cancelando…")

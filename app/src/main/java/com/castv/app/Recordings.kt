@@ -212,12 +212,20 @@ object Recordings {
                         showScheduled(act)
                     }
                     .setNegativeButton("Cancelar", null)
-                    .show()
+                    .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
             }
             .setNegativeButton("Cerrar", null)
             .create()
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act))
+    }
+
+    /** [DIALOGOS-3] Botones del diálogo con el color de acento. */
+    private fun tint(act: Activity, d: AlertDialog) {
+        val a = Themes.accentNow(act)
+        d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(a)
+        d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(a)
+        d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(a)
     }
 
     private fun actions(act: Activity, r: Rec) {
@@ -246,7 +254,7 @@ object Recordings {
                 }
             }
             .setNegativeButton("Cancelar", null)
-            .show()
+            .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
     }
 
     private fun rename(act: Activity, r: Rec) {
@@ -298,6 +306,7 @@ object Recordings {
             .create()
         dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dlg.show()
+        tint(act, dlg)   // [DIALOGOS-3]
         et.requestFocus()
     }
 
@@ -322,6 +331,6 @@ object Recordings {
                 }
             }
             .setNegativeButton("Cancelar", null)
-            .show()
+            .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
     }
 }
