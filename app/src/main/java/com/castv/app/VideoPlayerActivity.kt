@@ -1344,6 +1344,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val nowMs = System.currentTimeMillis()
         val future = (listOfNotNull(nn.second) + rest).filter { it.start > nowMs }
         if (future.isNotEmpty()) gb.setNeutralButton("⏰ Avisarme") { _, _ -> showRemindPicker(c, future) }
+        // [REC-4b] «⏺ Grabar»: el programa de ahora (desde ya hasta que acabe) o uno que viene (a su hora)
+        val recList = (listOfNotNull(nn.first) + future).filter { it.stop > nowMs }
+        if (recList.isNotEmpty()) gb.setNegativeButton("⏺ Grabar") { _, _ -> showRecPicker(c, recList) }
         gb.show()
         keepControls()
     }
@@ -1359,6 +1362,51 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setNegativeButton("Cerrar", null)
             .show()
         keepControls()
+    }
+
+    /** [REC-4b] Los canales con usuario y clave (Xtream) no se graban (R9). */
+    private fun recBlocked(url: String): Boolean {
+        val u = url.lowercase()
+        return u.startsWith("xtream://") || u.contains("username=") || u.contains("password=") ||
+            Regex("/(live|movie|series)/[^/?]+/[^/?]+/\\d+").containsMatchIn(u)
+    }
+
+    /** [REC-4b] Programas que se pueden grabar: «▶» el de ahora (graba ya), «⏺» el que ya está programado; tocar uno lo programa, o lo quita si ya lo estaba. */
+    private fun showRecPicker(c: M3uChannel, progs: List<Epg.Prog>) {
+        if (recBlocked(c.url)) { toast("Este canal no se puede grabar (lleva usuario y clave)"); return }
+        val nowMs = System.currentTimeMillis()
+        val sched = RecSchedule.find(this, c.url)
+        val labels = progs.map { p ->
+            val mark = if (p.start <= nowMs) "▶ " else if (sched != null && sched.at == p.start) "⏺ " else "      "
+            mark + Epg.hhmm(p.start) + "  " + p.title
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("⏺ Grabar · " + c.name)
+            .setItems(labels) { _, which -> recPick(c, progs[which]) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+        keepControls()
+    }
+
+    private fun recPick(c: M3uChannel, p: Epg.Prog) {
+        val nowMs = System.currentTimeMillis()
+        if (p.start <= nowMs) {   // ya está en el aire: graba desde ahora hasta que acabe (más 2 min de margen)
+            val left = ((p.stop - nowMs) / 60000L).toInt() + 2
+            val err = LiveRecorder.start(applicationContext, c.name, c.url, left)
+            toast(if (err == null) "⏺ Grabando «" + p.title + "» hasta las " + Epg.hhmm(p.stop) else err)
+            return
+        }
+        val old = RecSchedule.find(this, c.url)
+        if (old != null && old.at == p.start) {
+            RecSchedule.cancel(this, old.id)
+            toast("Grabación quitada: " + p.title)
+            return
+        }
+        val mins = (((p.stop - p.start) / 60000L).toInt() + 2).coerceIn(1, 480)
+        if (RecSchedule.schedule(this, c.url, c.name, p.start, mins)) {
+            val warn = if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) "" else " (activa las notificaciones de CASTV para ver el avance)"
+            toast("⏺ Grabo «" + p.title + "» a las " + Epg.hhmm(p.start) + (if (old != null) " (reemplaza la otra de este canal)" else "") + warn)
+        } else toast("No se pudo programar (máx. 10 grabaciones)")
     }
 
     private fun remindToggle(c: M3uChannel, p: Epg.Prog) {
