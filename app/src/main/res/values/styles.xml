@@ -39,6 +39,20 @@
         <item name="colorOnSurface">@color/vlc_text</item>
         <item name="android:textColorPrimary">@color/vlc_text</item>
         <item name="android:textColorSecondary">@color/vlc_muted</item>
+        <!-- [PULIDO-PRO-1c] botones de TODOS los AlertDialog: 48 dp de alto, más aire a los lados y color de acento (la transparencia no se toca, R14) -->
+        <item name="buttonBarButtonStyle">@style/Widget.Castv.DialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Castv.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Castv.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Castv.DialogButton</item>
+    </style>
+    <style name="Widget.Castv.DialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textColor">?attr/castvAccent</item>
     </style>
     <style name="AccentOverlayCyan">
         <item name="castvAccent">@color/accent_cyan</item>
