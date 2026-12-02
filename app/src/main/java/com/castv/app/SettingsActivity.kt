@@ -384,6 +384,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Emisión al TV", "Calidad en TV", tvQualityNames[tvQualityIdx()], { pickTvQuality() }))   // [CALIDAD-1]
         l.add(Entry("Emisión al TV", "TV detectada", tvIp?.toString() ?: "Ninguna todavía", null))
         l.add(Entry("Emisión al TV", "IP del teléfono", CastvNet.localIpAddress(tvIp) ?: "Sin conexión Wi-Fi", null))
+        // [RED-1] interruptor del servidor protegido
+        l.add(Entry("Emisión al TV", "Proteger el servidor",
+            if (netGuardOn()) "Sí: solo este teléfono y la TV elegida pueden pedir videos y canales (toca para cambiar)"
+            else "No: cualquier equipo de tu Wi-Fi puede pedirlos, como antes (toca para cambiar)",
+            { toggleNetGuard() }))
 
         // [AJUSTES-2b] Historial
         val recentLinks = Store.links().count { !it.fav }
@@ -453,7 +458,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Biblioteca" -> "Re-escanear, carpetas ocultas y eliminado (papelera o permanente)"
         "Reproducción" -> "Sin pausa, fundido entre canciones y ecualizador"
         "Control parental" -> "PIN de bloqueo"
-        "Emisión al TV" -> "Salida al abrir, calidad en TV, TV detectada e IP del teléfono"
+        "Emisión al TV" -> "Salida al abrir, calidad en TV, TV detectada, IP del teléfono y protección del servidor"
         "Historial" -> "Enlaces, búsquedas, puntos guardados y canales ocultos"
         "Avanzado" -> "Registro de la app y pruebas"
         "Actualizaciones" -> "Buscar versiones nuevas, instalarlas y avisos"
@@ -1387,6 +1392,16 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // ------------------------------------------------- [UPDATE-2] Aviso al abrir la app
+
+    // [RED-1] Proteger el servidor: la decision la toma NetGuard
+    private fun netGuardOn(): Boolean = NetGuard.isOn(this)
+
+    private fun toggleNetGuard() {
+        val now = !netGuardOn()
+        NetGuard.setOn(this, now)
+        toast(if (now) "🛡️ Servidor protegido: solo este teléfono y la TV elegida" else "🛡️ Servidor abierto, como antes")
+        render()
+    }
 
     private fun updateNotify(): Boolean = prefs().getBoolean("upd_notify", true)
 

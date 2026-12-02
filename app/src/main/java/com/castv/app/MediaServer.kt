@@ -272,6 +272,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri == "/qr" || session.uri.startsWith("/qr/")) return serveQr(session)
         // [QR-2a] puerta temporal para ENVIAR una lista a otro dispositivo; también antes del registro (la clave no queda en el /log)
         if (session.uri == "/send" || session.uri.startsWith("/send/")) return serveSend(session)
+        // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
+        if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        }
         if (session.uri == "/log") {
             if (session.parameters.containsKey("clear")) DebugLog.clear()
             return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", DebugLog.dump())
