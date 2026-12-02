@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v726
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v727
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -369,3 +369,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - IMG-3 · 1 dic · Editor de imágenes: pestaña «Formas» (flecha, línea, círculo, rectángulo y 14 emojis; color y grosor; «Quitar última» y «Borrar todas»; arrastrar dibuja, un emoji se pone con un toque); Ariel: «ya funciona» · `ImageEdit.kt`, `ic_im_arrow.xml`, `ic_im_line.xml`, `ic_im_oval.xml`, `ic_im_rect.xml`, `ic_im_shape.xml`
 - IMG-4 · 1 dic · Taller › «Reducir fotos»: una o varias fotos a «nombre (reducida).jpg» con lado mayor (Original a 800 px) y calidad a elegir, respetando el giro; Ariel: «ya funciona» · `ImageTools.kt`, `MainActivity.kt`
 - IMG-5 · 1 dic · Taller › «Fotos a PDF»: varias fotos en un PDF «nombre (fotos).pdf», con orden por flechas y página A4 con márgenes o sin márgenes; Ariel: «ya funciona» · `ImageTools.kt`, `ic_tl_pdf.xml`, `MainActivity.kt`
+- IMG-6 · 1 dic · Taller › «Collage de fotos»: 2 a 9 fotos en una imagen (cuadrícula, en fila o en columna; bordes sin/fino/medio; fondo blanco o negro; recorte al centro) a «nombre (collage).jpg»; Ariel: «ya funciona» · `ImageTools.kt`, `ic_tl_collage.xml`, `MainActivity.kt`
+- IMG-7 · 1 dic · Taller › «Marca de agua en fotos»: en lote (hasta 40), texto con sombra o logo propio, posición, tamaño, intensidad y color, a «nombre (marca de agua).jpg» al tamaño original; Ariel: «ya funciona» · `ImageTools.kt`, `ic_tl_mark.xml`, `MainActivity.kt`
