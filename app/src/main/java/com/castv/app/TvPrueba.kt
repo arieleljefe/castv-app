@@ -117,9 +117,9 @@ object TvPrueba {
             }
             val url = "http://$phoneIp:${ServerPort.port}/diag/tono.wav"
             val hits0 = MediaServer.diagHits
-            val accepted = TvController.setUriAndPlay(url, "Prueba CASTV", "audio/wav", true)
+            val accepted = TvController.setUriAndPlay(url, "Prueba CASTV", "audio/wav", true, TvReceta.BASE)   // [TV-DIAG-1 C] siempre la normal primero
             val vistos = ArrayList<String>()
-            val sonando = if (accepted) esperarEstado("PLAYING", 10, vistos) else false
+            var sonando = if (accepted) esperarEstado("PLAYING", 10, vistos) else false
             val pidio = MediaServer.diagHits > hits0
             val wavDice = if (f.mimes.isEmpty()) "la TV no informó formatos" else if (f.acepta("wav")) "la TV dice aceptar WAV" else "la TV no dice aceptar WAV"
             val detalleTono = "estados: " + (if (vistos.isEmpty()) "-" else vistos.joinToString(" → ")) +
@@ -131,6 +131,32 @@ object TvPrueba {
             } else {
                 val pista = if (!pidio) " · si no pidió el archivo: revisa «Proteger el servidor» o la red" else ""
                 add(Paso("Tono de prueba", false, detalleTono + pista))
+            }
+
+            // [TV-DIAG-1 C] Buscar receta: si con la forma normal no suena, probar las otras (solo si la TV llegó a pedir el archivo o rechazó el envío)
+            if (!sonando && (pidio || !accepted)) {
+                val probadas = ArrayList<String>()
+                var hallada: TvReceta.Receta? = null
+                for (r in TvReceta.LADDER) {
+                    if (r.id == "base") continue
+                    if (r.alt && r.mimeFor("audio/wav") == "audio/wav") continue
+                    probadas.add(r.id)
+                    val okR = TvController.setUriAndPlay(url, "Prueba CASTV", "audio/wav", true, r)
+                    if (okR && esperarEstado("PLAYING", 6, ArrayList<String>())) { hallada = r; break }
+                }
+                val h = hallada
+                if (h != null) {
+                    TvReceta.guardar(ctx, ip, h.id)
+                    sonando = true
+                    add(Paso("Buscar receta", true, "«" + h.texto + "» (" + h.id + ") hizo sonar el tono; queda guardada para esta TV y se usa al mandarle algo"))
+                } else {
+                    add(Paso("Buscar receta", false, "ninguna de ${probadas.size} recetas hizo sonar el tono (" + probadas.joinToString(", ") + ")"))
+                }
+            } else if (!sonando) {
+                add(Paso("Buscar receta", null, "no se busca: la TV ni siquiera pidió el archivo (es de red o de la protección RED-1, no de formato)"))
+            } else if (TvReceta.aprendida(ctx, ip) != null) {
+                TvReceta.borrar(ctx, ip)
+                add(Paso("Receta guardada", null, "la TV funciona con la receta normal; se borró la receta guardada"))
             }
 
             if (sonando) {

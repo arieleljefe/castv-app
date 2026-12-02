@@ -31,6 +31,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** [TV-DIAG-1b] Veces que una TV ha pedido el tono de prueba (/diag/tono.wav): dice si la TV llegó a pedir el archivo. */
         @Volatile var diagHits = 0
 
+        /** [TV-DIAG-1 C] Contexto de la app mientras el servidor está en marcha (para leer las recetas guardadas desde TvController). */
+        fun appContext(): Context? = try { instance?.context?.applicationContext } catch (e: Exception) { null }
+
         /** [LIVE-FRESCO-1] Cierra el flujo guardado del canal [url] (si lo hay) para que la TV reciba uno nuevo en directo.
          *  Se llama al mandar un canal al TV; sin flujo abierto no hace nada. */
         fun dropLive(url: String) {

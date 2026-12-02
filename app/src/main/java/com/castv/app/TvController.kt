@@ -482,12 +482,49 @@ $innerXml
         return sendSoap("Seek", "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>$target</Target>")
     }
 
-    fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
-        DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)")
+    /** [TV-DIAG-1 C] Manda [mediaUrl] a la TV. Sin [receta]: usa la guardada para esta TV (si hay) o la normal de siempre.
+     *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
+     *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
+    fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
+        if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
+        val ip = tvIp
+        val ctx = MediaServer.appContext()
+        val learned = if (ip != null) TvReceta.aprendida(ctx, ip) else null
+        if (sendOnce(mediaUrl, title, mime, isMusic, learned)) return true
+        if (ip == null || TvProfile.current().id == "clasico") return false
+        if (!isReachable(1500)) return false
+        var tried = 0
+        for (r in TvReceta.LADDER) {
+            if (r.id == "base" || r.id == learned?.id) continue
+            if (r.alt && r.mimeFor(mime) == mime) continue
+            if (tried >= 3) break
+            tried++
+            DebugLog.add("TV RECETA: la TV rechazó el envío; reintento con «${r.id}» (${r.texto})")
+            if (sendOnce(mediaUrl, title, mime, isMusic, r)) {
+                var playing = false
+                for (i in 1..6) {
+                    try { Thread.sleep(1000) } catch (e: InterruptedException) { break }
+                    if (getTransportState() == "PLAYING") { playing = true; break }
+                }
+                if (playing) TvReceta.guardar(ctx, ip, r.id)
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun sendOnce(mediaUrl: String, title: String, mimeIn: String, isMusic: Boolean, r: TvReceta.Receta?): Boolean {
+        val rec = r ?: TvReceta.BASE
+        val mime = rec.mimeFor(mimeIn)
+        DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)" + (if (rec.id != "base") " receta=${rec.id}" else ""))
         val upnpClass = if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
         val op = if (mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda
-        val protocolInfo = "http-get:*:$mime:DLNA.ORG_OP=$op;DLNA.ORG_CI=0;" +
+        val protocolInfo = when (rec.proto) {   // [TV-DIAG-1 C] «full» = lo de siempre
+            "simple" -> "http-get:*:$mime:*"
+            "op00" -> "http-get:*:$mime:DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+            else -> "http-get:*:$mime:DLNA.ORG_OP=$op;DLNA.ORG_CI=0;" +
                 "DLNA.ORG_FLAGS=01700000000000000000000000000000"
+        }
         // DIDL bien formado y escapado UNA sola vez al meterlo en el SOAP
         val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
                 "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
@@ -501,7 +538,7 @@ $innerXml
         if (diag) DebugLog.add("TV protocolInfo enviado: $protocolInfo")
         val inner = "<InstanceID>0</InstanceID>" +
                 "<CurrentURI>${xmlEscape(mediaUrl)}</CurrentURI>" +
-                "<CurrentURIMetaData>${xmlEscape(didl)}</CurrentURIMetaData>"
+                "<CurrentURIMetaData>${if (rec.didl == "none") "" else xmlEscape(didl)}</CurrentURIMetaData>"
 
         // Stop previo: evita que el TV se quede con la URI/caché anterior
         sendSoap("Stop", "<InstanceID>0</InstanceID>")
@@ -520,7 +557,7 @@ $innerXml
             DebugLog.add("TV rechazó SetAVTransportURI (mime=$mime)")   // [COMPAT-TV-1]
             return false
         }
-        Thread.sleep(800)
+        Thread.sleep(rec.waitMs)   // [TV-DIAG-1 C] 800 ms en la receta normal
         val okPlay = sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
         if (diag) {   // [COMPAT-TV-1]
             if (!okPlay) DebugLog.add("TV rechazó Play (mime=$mime)") else watchAfterPlay()

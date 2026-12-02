@@ -282,7 +282,7 @@ class NetScanActivity : CastvActivity() {
                 out.setTextIsSelectable(true)
                 out.setPadding(dp(2), dp(8), dp(2), 0)
                 out.visibility = View.GONE
-                val saved = listOfNotNull(TvFicha.loadFicha(this, d.ip), TvFicha.loadTest(this, d.ip)).joinToString("\n\n")
+                val saved = listOfNotNull(TvFicha.loadFicha(this, d.ip), TvFicha.loadTest(this, d.ip), recetaTexto(d.ip)).joinToString("\n\n")
                 if (saved.isNotEmpty()) showOut(out, d.ip, saved)
 
                 val row2 = LinearLayout(this)
@@ -348,6 +348,9 @@ class NetScanActivity : CastvActivity() {
     private fun fullReport(): String =
         report + extras.entries.joinToString("") { "\n" + it.key + ":\n" + it.value + "\n" }
 
+    private fun recetaTexto(ip: String): String? =
+        TvReceta.aprendida(this, ip)?.let { "Receta guardada para esta TV: " + it.texto + " (" + it.id + ")" }
+
     private fun showOut(out: TextView, ip: String, text: String) {
         out.text = text
         out.visibility = View.VISIBLE
@@ -384,7 +387,8 @@ class NetScanActivity : CastvActivity() {
                 "La prueba se interrumpió"
             }
             val ficha = TvFicha.loadFicha(this, d.ip)
-            val all = if (ficha != null) ficha + "\n\n" + fin else fin
+            val rect = recetaTexto(d.ip)
+            val all = (if (ficha != null) ficha + "\n\n" + fin else fin) + (if (rect != null) "\n\n" + rect else "")
             runOnUiThread {
                 testing = false
                 if (!isFinishing && !isDestroyed) showOut(out, d.ip, all)
