@@ -9,7 +9,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Handler
@@ -19,7 +21,11 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -36,6 +42,8 @@ import kotlin.concurrent.thread
  * calidad que se elijan (se respeta el giro de la foto; si tenía transparencia queda sobre blanco). El original no se toca.
  * [IMG-5] Fotos a PDF: varias fotos, en el orden que se elija (flechas arriba y abajo), a un solo PDF en Descargas como
  * «nombre (fotos).pdf», con páginas A4 con márgenes o del tamaño de cada foto.
+ * [IMG-6] Collage: de 2 a 9 fotos en una sola imagen (cuadrícula, fila o columna, con borde y fondo) a «nombre (collage).jpg».
+ * [IMG-7] Marca de agua en lote: texto o logo propio, posición, tamaño e intensidad, a «nombre (marca de agua).jpg» con el tamaño original.
  * Mismo candado (Mp3Converter.running) que el resto de conversiones y descargas. No guarda ni escribe en el /log nombres ni enlaces (R9).
  */
 object ImageTools {
@@ -464,6 +472,388 @@ object ImageTools {
                     SavedFile.offer(act, "📄", name, uri)
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------ IMG-6 Collage
+
+    private const val MAX_COLLAGE = 9
+
+    fun collage(act: Activity, uris: List<Uri>) {
+        if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
+        if (uris.size < 2) {
+            Toast.makeText(act.applicationContext, "Elige al menos 2 fotos para el collage", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (busy()) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (uris.size > MAX_COLLAGE) Toast.makeText(act.applicationContext, "Máximo $MAX_COLLAGE fotos en un collage: se toman las primeras", Toast.LENGTH_LONG).show()
+        val pics = picsOf(act.applicationContext, uris.take(MAX_COLLAGE))
+        val dens = act.resources.displayMetrics.density
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+
+        val box = LinearLayout(act)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (4 * dens).toInt())
+        val head = TextView(act)
+        head.text = pics.size.toString() + " fotos en una sola imagen, en el orden en que las elegiste. Cada foto se recorta al centro."
+        head.textSize = 14f
+        box.addView(head, LinearLayout.LayoutParams(match, wrap))
+        val layRow = spinnerRow(act, "Disposición", arrayOf("Cuadrícula", "En fila", "En columna"), 0)
+        val gapRow = spinnerRow(act, "Bordes", arrayOf("Sin borde", "Fino", "Medio"), 1)
+        val bgRow = spinnerRow(act, "Fondo", arrayOf("Blanco", "Negro"), 0)
+        box.addView(layRow.first, LinearLayout.LayoutParams(match, wrap).apply { topMargin = (12 * dens).toInt() })
+        box.addView(gapRow.first, LinearLayout.LayoutParams(match, wrap))
+        box.addView(bgRow.first, LinearLayout.LayoutParams(match, wrap))
+        val scroll = ScrollView(act)
+        scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
+        val dlg = AlertDialog.Builder(act)
+            .setTitle("Collage de fotos")
+            .setView(scroll)
+            .setPositiveButton("Crear", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val lay = layRow.second.selectedItemPosition
+            val gap = gapRow.second.selectedItemPosition
+            val dark = bgRow.second.selectedItemPosition == 1
+            dlg.dismiss()
+            runCollage(act, pics, lay, gap, dark)
+        }
+    }
+
+    private fun runCollage(act: Activity, pics: List<Pic>, layout: Int, gapIdx: Int, dark: Boolean) {
+        if (!Mp3Converter.running.compareAndSet(false, true)) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val app = act.applicationContext
+        val n = pics.size
+        var cols = 1
+        var rows = n
+        if (layout == 1) {
+            cols = n
+            rows = 1
+        } else if (layout == 0) {
+            cols = 1
+            while (cols * cols < n) cols++
+            rows = (n + cols - 1) / cols
+        }
+        val cell = if (layout == 0 || n <= 4) 800 else 500
+        val gap = if (gapIdx == 1) cell / 50 else if (gapIdx == 2) cell / 20 else 0
+        val outW = cols * cell + (cols + 1) * gap
+        val outH = rows * cell + (rows + 1) * gap
+        val dlg = progressDialog(act, "Collage de fotos", "Preparando… 1 de $n")
+        thread {
+            var placed = 0
+            var fail = 0
+            var cancelled = false
+            var savedAs = ""
+            var savedUri: Uri? = null
+            var error = ""
+            var sink: Mp3Converter.Sink? = null
+            var out: Bitmap? = null
+            try {
+                val o = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                out = o
+                val c = Canvas(o)
+                c.drawColor(if (dark) Color.BLACK else Color.WHITE)
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                for ((i, p) in pics.withIndex()) {
+                    if (cancelFlag) { cancelled = true; break }
+                    say(act, dlg, "Foto " + (i + 1) + " de " + n + "…")
+                    val b = try { load(app, p.uri, 1600) } catch (e: Throwable) { null }
+                    if (b == null) { fail++; continue }
+                    val col = i % cols
+                    val row = i / cols
+                    val l = gap + col * (cell + gap)
+                    val t = gap + row * (cell + gap)
+                    val sc = maxOf(cell.toFloat() / b.width.toFloat(), cell.toFloat() / b.height.toFloat())
+                    val sw = cell.toFloat() / sc
+                    val sh = cell.toFloat() / sc
+                    val src = Rect(
+                        ((b.width - sw) / 2f).toInt().coerceAtLeast(0),
+                        ((b.height - sh) / 2f).toInt().coerceAtLeast(0),
+                        ((b.width + sw) / 2f).toInt().coerceAtMost(b.width),
+                        ((b.height + sh) / 2f).toInt().coerceAtMost(b.height))
+                    c.drawBitmap(b, src, RectF(l.toFloat(), t.toFloat(), (l + cell).toFloat(), (t + cell).toFloat()), paint)
+                    b.recycle()
+                    placed++
+                }
+                if (!cancelled && placed > 0) {
+                    say(act, dlg, "Guardando el collage…")
+                    val bos = ByteArrayOutputStream()
+                    o.compress(Bitmap.CompressFormat.JPEG, 92, bos)
+                    val s = Mp3Converter.openSink(app, Mp3Converter.cleanTitle(pics[0].name) + " (collage).jpg", "image/jpeg")
+                    sink = s
+                    s.stream.write(bos.toByteArray())
+                    s.stream.flush()
+                    savedAs = s.commit()
+                    savedUri = s.savedUri()
+                    sink = null
+                }
+            } catch (e: Throwable) {
+                error = "Error: " + e.javaClass.simpleName
+                try { sink?.abort() } catch (x: Exception) { }
+            } finally {
+                try { out?.recycle() } catch (e: Exception) { }
+            }
+            val name = savedAs
+            val uri = savedUri
+            main.post {
+                Mp3Converter.running.set(false)
+                try { dlg.dismiss() } catch (e: Exception) { }
+                if (cancelled) {
+                    Toast.makeText(app, "Cancelado", Toast.LENGTH_SHORT).show()
+                } else if (name.isEmpty()) {
+                    Toast.makeText(app, "No se pudo crear el collage" + (if (error.isNotEmpty()) " ($error)" else ": revisa que sean fotos y que haya espacio libre"), Toast.LENGTH_LONG).show()
+                } else if (act.isFinishing || act.isDestroyed) {
+                    Toast.makeText(app, "Collage guardado en Descargas", Toast.LENGTH_LONG).show()
+                } else {
+                    if (fail > 0) Toast.makeText(app, fail.toString() + " foto(s) no se pudieron leer y quedaron fuera", Toast.LENGTH_LONG).show()
+                    SavedFile.offer(act, "🧩", name, uri)
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ IMG-7 Marca de agua
+
+    /** Hace cada foto en una copia JPG; [encode] devuelve los bytes de una foto, [cleanup] se llama al terminar. */
+    private fun runBatch(act: Activity, title: String, doing: String, doneText: String, icon: String, pics: List<Pic>,
+                         suffix: String, cleanup: () -> Unit, encode: (Pic) -> ByteArray) {
+        if (!Mp3Converter.running.compareAndSet(false, true)) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val app = act.applicationContext
+        val dlg = progressDialog(act, title, "Preparando… 1 de " + pics.size)
+        thread {
+            var ok = 0
+            var fail = 0
+            var lastName = ""
+            var lastUri: Uri? = null
+            var cancelled = false
+            for ((i, p) in pics.withIndex()) {
+                if (cancelFlag) { cancelled = true; break }
+                say(act, dlg, doing + " " + (i + 1) + " de " + pics.size + "…")
+                var sink: Mp3Converter.Sink? = null
+                try {
+                    val bytes = encode(p)
+                    val s = Mp3Converter.openSink(app, Mp3Converter.cleanTitle(p.name) + suffix + ".jpg", "image/jpeg")
+                    sink = s
+                    s.stream.write(bytes)
+                    s.stream.flush()
+                    lastName = s.commit()
+                    lastUri = s.savedUri()
+                    sink = null
+                    ok++
+                } catch (e: Throwable) {
+                    fail++
+                    try { sink?.abort() } catch (x: Exception) { }
+                }
+            }
+            try { cleanup() } catch (e: Throwable) { }
+            val total = pics.size
+            val name = lastName
+            val uri = lastUri
+            main.post {
+                Mp3Converter.running.set(false)
+                try { dlg.dismiss() } catch (e: Exception) { }
+                if (act.isFinishing || act.isDestroyed) {
+                    Toast.makeText(app, if (ok > 0) "$doneText guardadas en Descargas" else "No se pudo completar", Toast.LENGTH_LONG).show()
+                } else if (cancelled) {
+                    Toast.makeText(app, "Cancelado" + (if (ok > 0) " ($ok ya guardadas en Descargas)" else ""), Toast.LENGTH_LONG).show()
+                } else if (ok == 0) {
+                    Toast.makeText(app, "No se pudo completar: revisa que sean fotos y que haya espacio libre", Toast.LENGTH_LONG).show()
+                } else if (total == 1) {
+                    SavedFile.offer(act, icon, name, uri)
+                } else {
+                    val text = ok.toString() + " de " + total + " fotos con $doneText, guardadas en Descargas" +
+                        (if (fail > 0) "\n" + fail + " no se pudieron hacer" else "")
+                    AlertDialog.Builder(act)
+                        .setTitle(title)
+                        .setMessage(text)
+                        .setPositiveButton("Listo", null)
+                        .setNeutralButton("📂 Ubicación") { _, _ ->
+                            if (!SavedFile.openFolder(act)) Toast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                        }
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** [pickLogo] abre el selector para una sola imagen y llama a lo que reciba con la elegida. */
+    fun watermark(act: Activity, uris: List<Uri>, pickLogo: ((Uri) -> Unit) -> Unit) {
+        if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
+        if (busy()) {
+            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (uris.size > MAX_FILES) Toast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
+        val app = act.applicationContext
+        val pics = picsOf(app, uris)
+        val dens = act.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        var logoUri: Uri? = null
+
+        val box = LinearLayout(act)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val head = TextView(act)
+        head.text = (if (pics.size == 1) "1 foto" else pics.size.toString() + " fotos") + ". Se guarda una copia con la marca; la original no se toca."
+        head.textSize = 14f
+        box.addView(head, LinearLayout.LayoutParams(match, wrap))
+
+        val group = RadioGroup(act)
+        val rbText = RadioButton(act)
+        rbText.id = 201
+        rbText.text = "Texto"
+        rbText.textSize = 16f
+        val rbLogo = RadioButton(act)
+        rbLogo.id = 202
+        rbLogo.text = "Logo propio"
+        rbLogo.textSize = 16f
+        group.addView(rbText)
+        group.addView(rbLogo)
+        group.check(201)
+        box.addView(group, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+
+        val etText = EditText(act)
+        etText.hint = "Texto de la marca"
+        etText.setText("© ")
+        etText.setSingleLine(true)
+        box.addView(etText, LinearLayout.LayoutParams(match, wrap))
+        val logoBox = LinearLayout(act)
+        logoBox.orientation = LinearLayout.VERTICAL
+        val logoLb = TextView(act)
+        logoLb.text = "Sin logo elegido. Funciona mejor con un PNG con fondo transparente."
+        logoLb.textSize = 13f
+        val bLogo = Button(act)
+        bLogo.text = "Elegir logo…"
+        bLogo.isAllCaps = false
+        bLogo.setOnClickListener {
+            pickLogo { u ->
+                logoUri = u
+                logoLb.text = (picsOf(app, listOf(u)).firstOrNull()?.name ?: "logo") + " elegido"
+            }
+        }
+        logoBox.addView(bLogo, LinearLayout.LayoutParams(wrap, wrap))
+        logoBox.addView(logoLb, LinearLayout.LayoutParams(match, wrap))
+        box.addView(logoBox, LinearLayout.LayoutParams(match, wrap))
+
+        val posRow = spinnerRow(act, "Posición", arrayOf("Abajo a la derecha", "Abajo a la izquierda", "Arriba a la derecha", "Arriba a la izquierda", "Centro"), 0)
+        val sizeRow = spinnerRow(act, "Tamaño", arrayOf("Pequeño", "Medio · ideal", "Grande"), 1)
+        val alphaRow = spinnerRow(act, "Intensidad", arrayOf("Suave", "Media · ideal", "Fuerte"), 1)
+        val colorRow = spinnerRow(act, "Color", arrayOf("Blanco", "Negro"), 0)
+        box.addView(posRow.first, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        box.addView(sizeRow.first, LinearLayout.LayoutParams(match, wrap))
+        box.addView(alphaRow.first, LinearLayout.LayoutParams(match, wrap))
+        box.addView(colorRow.first, LinearLayout.LayoutParams(match, wrap))
+        fun refresh() {
+            val isText = group.checkedRadioButtonId == 201
+            etText.visibility = if (isText) android.view.View.VISIBLE else android.view.View.GONE
+            colorRow.first.visibility = if (isText) android.view.View.VISIBLE else android.view.View.GONE
+            logoBox.visibility = if (isText) android.view.View.GONE else android.view.View.VISIBLE
+        }
+        group.setOnCheckedChangeListener { _, _ -> refresh() }
+        refresh()
+
+        val scroll = ScrollView(act)
+        scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
+        val dlg = AlertDialog.Builder(act)
+            .setTitle("Marca de agua")
+            .setView(scroll)
+            .setPositiveButton("Poner marca", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val isText = group.checkedRadioButtonId == 201
+            val text = etText.text.toString().trim()
+            val logo = logoUri
+            if (isText && text.isEmpty()) {
+                Toast.makeText(app, "Escribe el texto de la marca", Toast.LENGTH_SHORT).show()
+            } else if (!isText && logo == null) {
+                Toast.makeText(app, "Elige el logo", Toast.LENGTH_SHORT).show()
+            } else {
+                val pos = posRow.second.selectedItemPosition
+                val pct = floatArrayOf(0.15f, 0.25f, 0.40f)[sizeRow.second.selectedItemPosition.coerceIn(0, 2)]
+                val alpha = intArrayOf(90, 150, 220)[alphaRow.second.selectedItemPosition.coerceIn(0, 2)]
+                val black = colorRow.second.selectedItemPosition == 1
+                dlg.dismiss()
+                runMark(act, pics, if (isText) text else null, if (isText) null else logo, pos, pct, alpha, black)
+            }
+        }
+    }
+
+    private fun runMark(act: Activity, pics: List<Pic>, text: String?, logoUri: Uri?, pos: Int, pct: Float, alpha: Int, black: Boolean) {
+        val app = act.applicationContext
+        val logoLazy = lazy { if (logoUri != null) load(app, logoUri, 800) else null }
+        runBatch(act, "Marca de agua", "Marcando", "marca de agua", "💧", pics, " (marca de agua)",
+            { if (logoLazy.isInitialized()) { try { logoLazy.value?.recycle() } catch (e: Exception) { } } }) { p ->
+            val raw = load(app, p.uri, 0) ?: throw IllegalStateException("no se pudo leer")
+            var bmp = flat(raw)
+            if (!bmp.isMutable) {
+                val m = bmp.copy(Bitmap.Config.ARGB_8888, true) ?: throw IllegalStateException("sin memoria")
+                bmp.recycle()
+                bmp = m
+            }
+            val w = bmp.width.toFloat()
+            val h = bmp.height.toFloat()
+            val margin = w * 0.03f
+            val target = w * pct
+            val cv = Canvas(bmp)
+            var bw = 0f
+            var bh = 0f
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val logo = logoLazy.value
+            if (logo != null && text == null) {
+                bw = target
+                bh = bw * logo.height.toFloat() / logo.width.toFloat()
+                if (bh > h * 0.5f) {
+                    bh = h * 0.5f
+                    bw = bh * logo.width.toFloat() / logo.height.toFloat()
+                }
+            } else if (text != null) {
+                paint.typeface = Typeface.DEFAULT_BOLD
+                paint.textSize = 100f
+                val w100 = paint.measureText(text)
+                var ts = if (w100 > 0f) 100f * target / w100 else 40f
+                ts = ts.coerceAtMost(h * 0.15f).coerceAtLeast(12f)
+                paint.textSize = ts
+                bw = paint.measureText(text)
+                val fm = paint.fontMetrics
+                bh = fm.descent - fm.ascent
+                val base = if (black) Color.BLACK else Color.WHITE
+                val shade = if (black) Color.WHITE else Color.BLACK
+                paint.color = base
+                paint.alpha = alpha
+                paint.setShadowLayer(ts * 0.08f, 0f, 0f, Color.argb(alpha, Color.red(shade), Color.green(shade), Color.blue(shade)))
+            }
+            var l = w - margin - bw
+            var t = h - margin - bh
+            if (pos == 1) { l = margin }
+            else if (pos == 2) { t = margin }
+            else if (pos == 3) { l = margin; t = margin }
+            else if (pos == 4) { l = (w - bw) / 2f; t = (h - bh) / 2f }
+            if (text != null) {
+                cv.drawText(text, l, t - paint.fontMetrics.ascent, paint)
+            } else if (logo != null) {
+                paint.alpha = alpha
+                cv.drawBitmap(logo, null, RectF(l, t, l + bw, t + bh), paint)
+            }
+            val bos = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 92, bos)
+            bmp.recycle()
+            bos.toByteArray()
         }
     }
 }

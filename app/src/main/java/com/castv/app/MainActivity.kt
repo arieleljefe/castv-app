@@ -4762,7 +4762,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
     private val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
     private val reqImgTool = 4723     // [IMG-4] [IMG-5] elegir fotos para reducirlas o pasarlas a PDF
-    private var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF
+    private var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
+    private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
+    private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
     private var photoSeq = 0L                        // [UNIR-6] contador para los ids negativos
     private var photoSink: ((List<MediaItem>) -> Unit)? = null   // [UNIR-6] quien espera las fotos elegidas
@@ -5609,6 +5611,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opt(R.drawable.ic_tl_image, "Editor de imágenes") { workImagePick() },   // [IMG-1]
             opt(R.drawable.ic_tl_reduce, "Reducir fotos") { workImagesPick(4) },   // [IMG-4]
             opt(R.drawable.ic_tl_pdf, "Fotos a PDF") { workImagesPick(5) },   // [IMG-5]
+            opt(R.drawable.ic_tl_collage, "Collage de fotos") { workImagesPick(6) },   // [IMG-6]
+            opt(R.drawable.ic_tl_mark, "Marca de agua en fotos") { workImagesPick(7) },   // [IMG-7]
             opt(R.drawable.ic_tl_reduce, "Reducir el peso de un video") { workStart(4) },
             opt(R.drawable.ic_vol_off, "Quitar el audio de un video") { workStart(5) },
             head("DESDE UN ENLACE"),
@@ -5902,6 +5906,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 .setType("image/*")
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqImgTool)
         } catch (e: Exception) {
+            toast("No se pudo abrir el selector de archivos")
+        }
+    }
+
+    /** [IMG-7] Elige el logo de la marca de agua (una sola imagen) y se lo da a [cb]. */
+    @Suppress("DEPRECATION")
+    private fun workLogoPick(cb: (Uri) -> Unit) {
+        logoSink = cb
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*"), reqLogo)
+        } catch (e: Exception) {
+            logoSink = null
             toast("No se pudo abrir el selector de archivos")
         }
     }
@@ -6965,10 +6983,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val u = data?.data
                 if (resultCode == RESULT_OK && u != null) ImageEdit.open(this, u)
             }
-            reqImgTool -> {   // [IMG-4] [IMG-5]
+            reqLogo -> {   // [IMG-7]
+                val sink = logoSink
+                logoSink = null
+                val u = data?.data
+                if (resultCode == RESULT_OK && u != null && sink != null) sink(u)
+            }
+            reqImgTool -> {   // [IMG-4] [IMG-5] [IMG-6] [IMG-7]
                 if (resultCode == RESULT_OK && data != null) {
                     val got = ImageTools.urisFrom(data)
-                    if (got.isNotEmpty()) { if (imgToolMode == 5) ImageTools.toPdf(this, got) else ImageTools.reduce(this, got) }
+                    if (got.isNotEmpty()) {
+                        when (imgToolMode) {
+                            5 -> ImageTools.toPdf(this, got)
+                            6 -> ImageTools.collage(this, got)
+                            7 -> ImageTools.watermark(this, got) { cb -> workLogoPick(cb) }
+                            else -> ImageTools.reduce(this, got)
+                        }
+                    }
                 }
             }
             reqPhotos -> {   // [UNIR-6] fotos para unir: una o varias
