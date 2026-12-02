@@ -62,6 +62,8 @@ import kotlin.concurrent.thread
  * de la vista se ven desde Android 7; el resultado guardado no depende de eso.
  * [VED-2 paso 3] Pantalla grande, velocidad en una sola píldora, Girar/Voltear/Revertir con iconos vectoriales `ic_tl_*` y título sin emoji;
  * los fondos siguen translúcidos (R14). El guardado con Media3 no cambia.
+ * [VID-3] [VID-4] Herramientas «Texto» (una línea sobre el video, con posición, tamaño, color y momento) y «Fundidos» (entrada y salida de
+ * 1 a 3 s, en imagen y sonido); los efectos están en VideoExtras.kt y van antes del de velocidad.
  * Mismo candado (Mp3Converter.running) y avisos (LinkJobNotifier) que el resto. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -186,6 +188,7 @@ object VideoEdit {
         var flipH = false
         var flipV = false
         var speed = 1f
+        var ex = VideoExtras()                        // [VID-3] [VID-4] texto y fundidos
         var live = false                              // [VED-2] true cuando el video ya se puede reproducir en la vista previa
         var playing = false
         var player: android.media.MediaPlayer? = null
@@ -280,6 +283,15 @@ object VideoEdit {
         clipRow.addView(tGif, LinearLayout.LayoutParams(0, wrap, 1f))
         clipRow.addView(android.view.View(act), LinearLayout.LayoutParams(0, wrap, 1f))
         box.addView(clipRow, LinearLayout.LayoutParams(match, wrap))
+        // [VID-3] [VID-4] Texto sobre el video y fundidos de entrada y salida
+        val tText = tool("Texto sobre\nel video", "Poner un texto sobre el video")
+        val tFade = tool("Fundidos", "Fundido de entrada y de salida")
+        val extraRow = LinearLayout(act)
+        extraRow.orientation = LinearLayout.HORIZONTAL
+        extraRow.addView(tText, LinearLayout.LayoutParams(0, wrap, 1f))
+        extraRow.addView(tFade, LinearLayout.LayoutParams(0, wrap, 1f))
+        extraRow.addView(android.view.View(act), LinearLayout.LayoutParams(0, wrap, 1f))
+        box.addView(extraRow, LinearLayout.LayoutParams(match, wrap))
 
         // Velocidad: una sola píldora con las seis velocidades
         val spLb = TextView(act)
@@ -314,7 +326,7 @@ object VideoEdit {
 
         fun startMs(): Long = startBar.progress * 100L
         fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
-        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f
+        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any
 
         fun updateTime() {   // [VED-2] posición dentro del tramo elegido
             val pos = if (live) vv.currentPosition.toLong() else startMs()
@@ -351,6 +363,8 @@ object VideoEdit {
             paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
             paintTool(tGif, R.drawable.ic_tl_gif, false)   // [VID-2]
+            paintTool(tText, R.drawable.ic_vx_text, ex.hasText)   // [VID-3]
+            paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val out = ((endMs() - startMs()) / speed).toLong()
             val parts = ArrayList<String>()
@@ -359,7 +373,9 @@ object VideoEdit {
             if (flipH) parts.add("volteado ↔")
             if (flipV) parts.add("volteado ↕")
             if (speed != 1f) parts.add("a " + speedLabel(speed))
-            res.text = if (!changed()) "Elige el tramo, el giro o la velocidad. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
+            if (ex.hasText) parts.add("con texto")
+            if (ex.hasFade) parts.add("con fundido")
+            res.text = if (!changed()) "Elige el tramo, el giro, la velocidad, un texto o los fundidos. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
             else "Quedará de " + fmt(out) + " · " + parts.joinToString(", ") + ". Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad."
         }
 
@@ -463,8 +479,17 @@ object VideoEdit {
             if (playing) pausePlay(false)
             VideoClips.gif(act, uri, name, startMs())
         }
+        tText.setOnClickListener {   // [VID-3]
+            if (playing) pausePlay(false)
+            VideoExtras.askText(act, ex) { ex = it; refresh() }
+        }
+        tFade.setOnClickListener {   // [VID-4]
+            if (playing) pausePlay(false)
+            VideoExtras.askFade(act, ex) { ex = it; refresh() }
+        }
         bReset.setOnClickListener {   // [VED-2 paso 3] vuelve a como estaba el video: tramo completo, sin giro, volteo ni velocidad
             rot = 0; flipH = false; flipV = false; speed = 1f
+            ex = VideoExtras()   // [VID-3] [VID-4]
             startBar.progress = 0
             endBar.progress = n
             strip.startPos = 0
@@ -507,8 +532,9 @@ object VideoEdit {
                 val fh = flipH
                 val fv = flipV
                 val sp = speed
+                val xs = ex
                 dlg.dismiss()
-                start(act, uri, name, m, s, e, r, fh, fv, sp)
+                start(act, uri, name, m, s, e, r, fh, fv, sp, xs)
             }
         }
     }
@@ -571,7 +597,7 @@ object VideoEdit {
     }
 
     private fun start(act: Activity, uri: Uri, name: String, m: VideoReduce.Meta, startMs: Long, endMs: Long,
-                      rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float) {
+                      rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras = VideoExtras()) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -612,7 +638,12 @@ object VideoEdit {
                     .setRotationDegrees(((360 - rotCw) % 360).toFloat())
                     .build())
             }
+            // [VID-3] [VID-4] texto y fundido, ya con el giro puesto y antes de la velocidad (tiempo del video original)
+            val upright = rotCw % 180 == 0
+            val outMs = ((endMs - startMs) / speed).toLong()
+            videoEffects.addAll(VideoExtras.videoEffects(ex, if (upright) m.w else m.h, if (upright) m.h else m.w, outMs, speed))
             val audioEffects = ArrayList<AudioProcessor>()
+            audioEffects.addAll(VideoExtras.audioEffects(ex, outMs, speed))
             if (speed != 1f) {
                 videoEffects.add(SpeedChangeEffect(speed))
                 val sonic = SonicAudioProcessor()
