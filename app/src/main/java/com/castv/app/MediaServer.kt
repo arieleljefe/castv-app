@@ -1445,7 +1445,14 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val ent = others.next()
                 if (ent.key != token && ent.value.clients.get() == 0) { ent.value.close(); others.remove() }
             }
-            h = LiveHub(openLiveStream(target)) { openLiveStream(target) }   // [RECUP-1] el 2.º es para reabrir
+            val prof = TvProfile.current()   // [COMPAT-TV-1b] cada TV tiene su forma: la clásica (Hisense) queda igual
+            DebugLog.add("  LIVE2 perfil de TV: ${prof.id} (${prof.reason})")
+            h = if (prof.quickStart) {
+                liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..2) it else 0 }   // [CALIDAD-1]
+                LiveHub(LiveHlsStream(target), true, prof.fillAfterMs) { openLiveStream(target) }
+            } else {
+                LiveHub(openLiveStream(target), false, prof.fillAfterMs) { openLiveStream(target) }   // [RECUP-1] el 2.º es para reabrir
+            }
             h.start()
             hubs[token] = h
             DebugLog.add("  LIVE2 flujo nuevo del canal")
@@ -1457,7 +1464,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
     /** Baja el canal (LiveHlsStream) en un hilo propio y guarda los bytes en un buffer circular numerado desde 0,
      *  como si fuera un archivo. Varias conexiones de la TV leen del mismo buffer, cada una desde su posición. */
-    private class LiveHub(first: LiveHlsStream, private val opener: () -> LiveHlsStream) {
+    private class LiveHub(
+        first: LiveHlsStream,
+        private val prepareFirst: Boolean,     // [COMPAT-TV-1b] true = la lista se lee en el hilo del hub (la TV recibe respuesta al instante)
+        private val fillAfterMs: Long,         // [COMPAT-TV-1b] segundos sin datos antes de rellenar con paquetes nulos (según el perfil de la TV)
+        private val opener: () -> LiveHlsStream
+    ) {
         @Volatile private var src: LiveHlsStream = first   // [RECUP-1] se cambia al reabrir el origen
         private val cap = 16 * 1024 * 1024            // bytes que se conservan atrás
         private val look = 6L * 1024 * 1024           // cuánto se adelanta a lo ya entregado a la TV
@@ -1478,7 +1490,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private val fillMaxMs = 40_000L    // [REFUERZO-1] tope del relleno (también mientras se reconecta); pasado esto ya no se rellena
 
         // [HUECOS-TS-1] si el origen no da datos, se rellena con paquetes TS nulos para que la TV no cierre la conexión
-        private val fillAfterMs = 5_000L    // la TV se quita a los ~10 s sin datos (Ariel, 26 nov): hay que rellenar antes
+        // [COMPAT-TV-1b] fillAfterMs ya no es fijo: viene del perfil de la TV (clásico 5 s, rápido 1 s)
+        private val firstStallMs = 30_000L  // [COMPAT-TV-1b] perfil rápido: el primer dato puede tardar (lista + primer fragmento); no se reabre antes
+        @Volatile private var preparing = false
+        @Volatile private var gotData = false
         private val fillPackets = 64        // 64 x 188 = 12 032 bytes por segundo de hueco
         private var filling = false         // solo lo toca el vigilante
         private var fillLogged = false      // solo se anota el hueco si pasa de 10 s (los de 5-7 s entre fragmentos normales no)
@@ -1591,7 +1606,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     while (!closed && !ended) {
                         try { Thread.sleep(1000) } catch (_: InterruptedException) {}
                         if (closed || ended) continue
-                        if (reconnecting) {   // [REFUERZO-1] mientras se reconecta el origen también se rellena (antes la TV se quedaba sin bytes y quitaba el canal)
+                        if (reconnecting || preparing) {   // [COMPAT-TV-1b] también mientras se prepara la primera lista; [REFUERZO-1] mientras se reconecta el origen también se rellena (antes la TV se quedaba sin bytes y quitaba el canal)
                             val idleR = System.currentTimeMillis() - lastProduce
                             if (clients.get() > 0 && idleR > fillAfterMs && idleR <= fillMaxMs) {
                                 if (!filling) { filling = true; fillLogged = false; fillBytes = 0L; fillT0 = System.currentTimeMillis() }
@@ -1605,7 +1620,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         }
                         // [HUECOS-TS-1] sin datos del origen: relleno hasta que el atasco ([REFUERZO-1] 12 s) reabre el origen
                         val idle = System.currentTimeMillis() - lastProduce
-                        if (!braked && clients.get() > 0 && idle > fillAfterMs && idle <= stallMs) {
+                        val limit = if (prepareFirst && !gotData) firstStallMs else stallMs   // [COMPAT-TV-1b]
+                        if (!braked && clients.get() > 0 && idle > fillAfterMs && idle <= limit) {
                             if (!filling) { filling = true; fillLogged = false; fillBytes = 0L; fillT0 = System.currentTimeMillis() }
                             val ok = fillNulls(fillPackets)
                             if (ok) fillBytes += fillPackets * 188L
@@ -1618,9 +1634,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             filling = false
                             if (fillLogged) DebugLog.add("  HUECO: fin del relleno (${fillBytes / 1000} KB en ${(System.currentTimeMillis() - fillT0) / 1000} s; conexiones de la TV: ${clients.get()})")
                         }
-                        if (!braked && clients.get() > 0 && System.currentTimeMillis() - lastProduce > stallMs) {
+                        if (!braked && clients.get() > 0 && System.currentTimeMillis() - lastProduce > limit) {
                             MediaServer.lastLiveStallMs = System.currentTimeMillis()   // [AUTO-REENVIO-1]
-                            DebugLog.add("  LIVE2 atasco: sin datos ${stallMs / 1000} s, se reabre el canal")
+                            DebugLog.add("  LIVE2 atasco: sin datos ${limit / 1000} s, se reabre el canal")
                             lastProduce = System.currentTimeMillis()
                             src.close()
                         }
@@ -1637,6 +1653,25 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val t = Thread {
                 val tmp = ByteArray(32768)
                 try {
+                    if (prepareFirst) {   // [COMPAT-TV-1b] la TV ya tiene respuesta; la lista se lee ahora y el vigilante rellena mientras tanto
+                        lastProduce = System.currentTimeMillis()
+                        preparing = true
+                        try {
+                            try {
+                                src.prepare()
+                            } catch (e: LiveUnsupported) {
+                                throw e
+                            } catch (e: Exception) {
+                                DebugLog.add("  LIVE falló al preparar (${e.javaClass.simpleName}: ${e.message}): se reintenta una vez")
+                                try { src.close() } catch (_: Exception) {}
+                                try { Thread.sleep(500) } catch (_: InterruptedException) {}
+                                src = opener()
+                            }
+                        } catch (e: Exception) {
+                            DebugLog.add("  LIVE no se pudo preparar: ${e.javaClass.simpleName}: ${e.message}")
+                            close()
+                        } finally { preparing = false }
+                    }
                     while (!closed) {
                         if (idleTooLong()) {
                             DebugLog.add("  LIVE2 canal sin clientes por 3 min: se cierra")
@@ -1675,6 +1710,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         // [RECUP-1] datos buenos: se anota y, tras 30 s seguidos, se reinicia el contador de intentos
                         val tNow = System.currentTimeMillis()
                         lastProduce = tNow
+                        gotData = true   // [COMPAT-TV-1b]
                         if (recovering) { recovering = false; DebugLog.add("  LIVE2 recuperado: llegan datos otra vez") }
                         if (attempts > 0) {
                             if (goodSince == 0L) goodSince = tNow
