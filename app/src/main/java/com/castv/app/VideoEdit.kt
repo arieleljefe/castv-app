@@ -296,8 +296,9 @@ object VideoEdit {
         // [VID-1] [VID-2] Foto del cuadro de la vista previa y GIF desde el inicio del tramo
         val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
         val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
+        val tFrames = tool("Video a\nfotos", "Sacar fotos del tramo cada cierto tiempo")   // [VID-8]
         section("Sacar de este video")
-        toolRow(tPhoto, tGif)
+        toolRow(tPhoto, tGif, tFrames)
 
         // Velocidad: una sola píldora con las seis velocidades
         section("Velocidad")
@@ -366,6 +367,7 @@ object VideoEdit {
             paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
             paintTool(tGif, R.drawable.ic_tl_gif, false)   // [VID-2]
+            paintTool(tFrames, R.drawable.ic_tl_image, false)   // [VID-8]
             paintTool(tText, R.drawable.ic_vx_text, ex.hasText)   // [VID-3]
             paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
@@ -483,6 +485,10 @@ object VideoEdit {
         tGif.setOnClickListener {   // [VID-2]
             if (playing) pausePlay(false)
             VideoClips.gif(act, uri, name, startMs())
+        }
+        tFrames.setOnClickListener {   // [VID-8] fotos del tramo elegido
+            if (playing) pausePlay(false)
+            VideoFrames.show(act, uri, name, startMs(), endMs())
         }
         tText.setOnClickListener {   // [VID-3] [VID-7]
             if (playing) pausePlay(false)

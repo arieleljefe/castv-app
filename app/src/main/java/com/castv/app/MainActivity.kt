@@ -5138,6 +5138,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         8 -> "Editar video"   // [VED-1]
         9 -> "Video a GIF"   // [VID-2]
         10 -> "Velocidad del audio"   // [AUD-2]
+        11 -> "Quitar silencios"   // [AUD-3]
+        12 -> "Video a fotos"   // [VID-8]
         else -> "Taller"
     }
 
@@ -5152,6 +5154,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         7 -> R.drawable.ic_tl_bell
         9 -> R.drawable.ic_tl_gif   // [VID-2]
         10 -> R.drawable.ic_tl_convert   // [AUD-2]
+        11 -> R.drawable.ic_tl_cut   // [AUD-3]
+        12 -> R.drawable.ic_tl_image   // [VID-8]
         else -> R.drawable.ic_tl_video
     }
 
@@ -5612,10 +5616,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opt(R.drawable.ic_vp_mp3, "Video a MP3") { workStart(6) },
             opt(R.drawable.ic_tl_bell, "Tono, notificación o alarma") { workStart(7) },   // [VENT-1]
             opt(R.drawable.ic_tl_convert, "Velocidad del audio (mismo tono)") { workStart(10) },   // [AUD-2]
+            opt(R.drawable.ic_tl_cut, "Quitar silencios del audio") { workStart(11) },   // [AUD-3]
             head("EDITAR"),
             opt(R.drawable.ic_tl_video, "Editor de video") { workStart(8) },   // [VED-1]
             opt(R.drawable.ic_tl_image, "Editor de imágenes") { workImagePick() },   // [IMG-1]
             opt(R.drawable.ic_tl_gif, "Video a GIF") { workStart(9) },   // [VID-2]
+            opt(R.drawable.ic_tl_image, "Video a fotos") { workStart(12) },   // [VID-8]
             opt(R.drawable.ic_tl_reduce, "Reducir fotos") { workImagesPick(4) },   // [IMG-4]
             opt(R.drawable.ic_tl_pdf, "Fotos a PDF") { workImagesPick(5) },   // [IMG-5]
             opt(R.drawable.ic_tl_collage, "Collage de fotos") { workImagesPick(6) },   // [IMG-6]
@@ -5670,10 +5676,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupReturn = null
         resetFilters()
         viewMode = ViewMode.ALL
-        val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9   // [VED-1] [VID-2]
+        val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9 || tool == 12   // [VED-1] [VID-2] [VID-8]
         when {
             needVideo && showingMusic -> showMovies()
-            (tool == 7 || tool == 10) && !showingMusic -> showMusic()   // [AUD-2]
+            (tool == 7 || tool == 10 || tool == 11) && !showingMusic -> showMusic()   // [AUD-2] [AUD-3]
             else -> applyFilters()
         }
         toast(workToolLabel(tool) + ": toca el archivo (✕ arriba para cancelar)")
@@ -5682,7 +5688,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Se tocó un archivo con una herramienta elegida en el Taller. */
     private fun workPicked(item: MediaItem) {
         val tool = workTool ?: return
-        if (item.isMusic && (tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9)) {
+        if (item.isMusic && (tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9 || tool == 12)) {   // [VID-8]
             toast("Esta herramienta es para videos")
             return
         }
@@ -5717,6 +5723,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             8 -> VideoEdit.show(this, uri, item.name)   // [VED-1]
             9 -> VideoClips.gif(this, uri, item.name, 0L)   // [VID-2]
             10 -> AudioSpeed.show(this, uri, item.name)   // [AUD-2]
+            11 -> AudioSilence.show(this, uri, item.name)   // [AUD-3]
+            12 -> VideoFrames.show(this, uri, item.name, 0L, 0L)   // [VID-8]
             6 -> bulkMp3(listOf(item))
             7 -> {
                 toast("En «Guardar en:» elige Tonos de llamada, Notificaciones o Alarmas")
@@ -6253,7 +6261,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [TALLER-2] «Usar con otra herramienta»: el mismo archivo (la 1.ª parte, si hay varias) sin volver a buscarlo. */
     private fun workReuse(p: Workshop.Project) {
         val item = p.parts[0]
-        val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8, 9)   // [VED-1] [VID-2]
+        val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8, 9, 12)   // [VED-1] [VID-2] [VID-8]
         val bldRu = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
         val icRu = bldRu.context
         bldRu
