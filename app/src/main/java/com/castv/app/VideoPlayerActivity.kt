@@ -848,11 +848,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     if (!fromUser) return
                     val dur = try { video.duration } catch (e: Exception) { -1 }
                     if (dur > 0) tvPos.text = fmt((dur.toLong() * p / 1000).toInt())
+                    if (dur > 0) thumbMove(dur.toLong() * p / 1000L)   // [SEEK-1]
                     keepControls()
                 }
-                override fun onStartTrackingTouch(sb: SeekBar) { dragging = true }
+                override fun onStartTrackingTouch(sb: SeekBar) { dragging = true; thumbStart() }
                 override fun onStopTrackingTouch(sb: SeekBar) {
                     dragging = false
+                    thumbStop()   // [SEEK-1]
                     val dur = try { video.duration } catch (e: Exception) { -1 }
                     if (dur > 0) video.seekTo((dur.toLong() * sb.progress / 1000).toInt())
                     keepControls()
@@ -898,6 +900,93 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         root.addView(bottomBar, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+
+        // [SEEK-1] miniatura del momento al arrastrar la barra (solo videos del teléfono); sobre la barra, centrada
+        val tb = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+        }
+        val tImg = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = GradientDrawable().apply { setColor(0xFF000000.toInt()); setStroke(dp(1), acc); cornerRadius = dp(6).toFloat() }
+        }
+        val tLb = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+            setShadowLayer(6f, 0f, 0f, 0xFF000000.toInt())
+        }
+        tb.addView(tImg, LinearLayout.LayoutParams(dp(160), dp(90)))
+        tb.addView(tLb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(tb, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(170) })
+        seekThumbBox = tb
+        seekThumb = tImg
+        seekThumbLb = tLb
+    }
+
+    // ------------------------------------------------------------ [SEEK-1] miniatura al arrastrar la barra
+
+    private var seekThumbBox: LinearLayout? = null
+    private var seekThumb: ImageView? = null
+    private var seekThumbLb: TextView? = null
+    private var thumbUri: Uri? = null
+    @Volatile private var thumbGen = 0
+    @Volatile private var thumbBusy = false
+    @Volatile private var thumbWantMs = -1L
+
+    /** Empieza el arrastre: solo con videos del teléfono (los enlaces y canales en vivo no tienen fotogramas que leer). */
+    private fun thumbStart() {
+        thumbGen++
+        thumbUri = null
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) return
+        thumbUri = try { Uri.parse(cur.uriString) } catch (e: Exception) { null }
+    }
+
+    /** El dedo está en [ms]: se enseña la hora y se pide el fotograma (un lector en un hilo; si el dedo sigue moviéndose, pide el último). */
+    private fun thumbMove(ms: Long) {
+        val u = thumbUri ?: return
+        seekThumbBox?.visibility = View.VISIBLE
+        seekThumbLb?.text = fmt(ms.toInt())
+        thumbWantMs = ms
+        if (thumbBusy) return
+        thumbBusy = true
+        val gen = thumbGen
+        val app = applicationContext
+        Thread {
+            val mr = android.media.MediaMetadataRetriever()
+            var ready = false
+            try {
+                mr.setDataSource(app, u)
+                ready = true
+            } catch (e: Throwable) { }
+            try {
+                while (ready && gen == thumbGen) {
+                    val want = thumbWantMs
+                    var bmp: android.graphics.Bitmap? = null
+                    try {
+                        bmp = if (Build.VERSION.SDK_INT >= 27) mr.getScaledFrameAtTime(want * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
+                        else mr.getFrameAtTime(want * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } catch (e: Throwable) { }
+                    val shown = bmp
+                    runOnUiThread { if (gen == thumbGen && shown != null) seekThumb?.setImageBitmap(shown) }
+                    if (thumbWantMs == want) break   // el dedo se quedó quieto: ya está el último
+                }
+            } catch (e: Throwable) { }
+            try { mr.release() } catch (e: Exception) { }
+            thumbBusy = false
+        }.start()
+    }
+
+    /** Soltó la barra: se esconde la miniatura. */
+    private fun thumbStop() {
+        thumbGen++
+        thumbUri = null
+        seekThumbBox?.visibility = View.GONE
+        seekThumb?.setImageDrawable(null)
     }
 
     // Teclas multimedia (audífonos, teclado): el VideoView solo las atendía con MediaController
