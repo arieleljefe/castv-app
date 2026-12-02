@@ -28,6 +28,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** [LIVE-FRESCO-1] El servidor en marcha (para cerrar flujos de canales desde fuera). */
         @Volatile private var instance: MediaServer? = null
 
+        /** [TV-DIAG-1b] Veces que una TV ha pedido el tono de prueba (/diag/tono.wav): dice si la TV llegó a pedir el archivo. */
+        @Volatile var diagHits = 0
+
         /** [LIVE-FRESCO-1] Cierra el flujo guardado del canal [url] (si lo hay) para que la TV reciba uno nuevo en directo.
          *  Se llama al mandar un canal al TV; sin flujo abierto no hace nada. */
         fun dropLive(url: String) {
@@ -284,6 +287,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 "de ${session.headers["remote-addr"] ?: "?"} ua=${session.headers["user-agent"] ?: "-"}")
         try {
             val parts = session.uri.trim('/').split("/")
+            // [TV-DIAG-1b] /diag/tono.wav: tono de prueba generado en el teléfono (para «Probar esta TV»)
+            if (parts.size == 2 && parts[0] == "diag" && parts[1] == "tono.wav") return serveTono(session)
             // [Etapa 13-A.2] /relay/<base64 del enlace>.mp4
             // [Etapa 13-A.3] la extensión dice qué se pide: mp4, m3u8 (lista HLS), ts/m4s (trozos), key…
             if (parts.size == 2 && parts[0] == "relay") return serveRelay(session,
@@ -1851,6 +1856,55 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val n = read(one, 0, 1)
             return if (n <= 0) -1 else (one[0].toInt() and 0xff)
         }
+    }
+
+    /** [TV-DIAG-1b] Sirve el tono de prueba (WAV en memoria) con Range y HEAD, como los demás archivos. */
+    private fun serveTono(session: IHTTPSession): Response {
+        diagHits++
+        val data = TvPrueba.tono()
+        val total = data.size.toLong()
+        var start = 0L
+        var end = total - 1
+        var partial = false
+        val range = session.headers["range"]
+        if (range != null && range.startsWith("bytes=")) {
+            val spec = range.removePrefix("bytes=").substringBefore(",").trim()
+            val s = spec.substringBefore("-")
+            val e = spec.substringAfter("-", "")
+            try {
+                if (s.isEmpty()) {
+                    start = maxOf(0L, total - e.toLong())
+                } else {
+                    start = s.toLong()
+                    if (e.isNotEmpty()) end = minOf(e.toLong(), total - 1)
+                }
+                partial = true
+            } catch (_: NumberFormatException) {
+                start = 0; end = total - 1; partial = false
+            }
+            if (partial && (start >= total || start > end)) {
+                val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+                r.addHeader("Content-Range", "bytes */$total")
+                return r
+            }
+        }
+        val length = end - start + 1
+        DebugLog.add("  -> DIAG tono ${if (partial) "206" else "200"} bytes $start-$end de $total")
+        val status = if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val response: Response
+        if (session.method == Method.HEAD) {
+            response = newFixedLengthResponse(status, "audio/wav", "")
+            response.addHeader("Content-Length", length.toString())
+        } else {
+            response = newFixedLengthResponse(status, "audio/wav",
+                ByteArrayInputStream(data, start.toInt(), length.toInt()), length)
+        }
+        response.addHeader("Accept-Ranges", "bytes")
+        if (partial) response.addHeader("Content-Range", "bytes $start-$end/$total")
+        response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org",
+            "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
     }
 
     private fun serveFile(session: IHTTPSession, uri: Uri, mime: String): Response {

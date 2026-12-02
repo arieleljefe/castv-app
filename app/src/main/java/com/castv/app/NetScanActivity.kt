@@ -37,6 +37,8 @@ class NetScanActivity : CastvActivity() {
     @Volatile private var cancelled = false
     private var running = false
     private var report = ""
+    private var testing = false   // [TV-DIAG-1b] una sola prueba de TV a la vez
+    private val extras = LinkedHashMap<String, String>()   // [TV-DIAG-1] ficha y prueba que se ven en pantalla, por IP (van en Copiar/Compartir)
 
     private var txtColor = Color.BLACK
     private var mutedColor = Color.GRAY
@@ -270,6 +272,33 @@ class NetScanActivity : CastvActivity() {
             if (d.dlna) clp.marginStart = dp(8)
             row.addView(copy, clp)
             box.addView(row)
+
+            // [TV-DIAG-1] ficha y prueba de las TVs DLNA
+            if (d.dlna) {
+                val out = TextView(this)
+                out.textSize = 12f
+                out.typeface = Typeface.MONOSPACE
+                out.setTextColor(txtColor)
+                out.setTextIsSelectable(true)
+                out.setPadding(dp(2), dp(8), dp(2), 0)
+                out.visibility = View.GONE
+                val saved = listOfNotNull(TvFicha.loadFicha(this, d.ip), TvFicha.loadTest(this, d.ip)).joinToString("\n\n")
+                if (saved.isNotEmpty()) showOut(out, d.ip, saved)
+
+                val row2 = LinearLayout(this)
+                row2.orientation = LinearLayout.HORIZONTAL
+                row2.setPadding(0, dp(6), 0, 0)
+                val fichaBtn = pill("Ficha de la TV", false) { readFicha(d, out) }
+                fichaBtn.textSize = 13f
+                row2.addView(fichaBtn)
+                val probar = pill("Probar esta TV", true) { runTest(d, out) }
+                probar.textSize = 13f
+                val plp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                plp.marginStart = dp(8)
+                row2.addView(probar, plp)
+                box.addView(row2)
+                box.addView(out)
+            }
         }
 
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -310,6 +339,55 @@ class NetScanActivity : CastvActivity() {
             } catch (e: Exception) {
                 DebugLog.err("BARRIDO usar TV", e)
                 runOnUiThread { toast("No se pudo elegir esa TV") }
+            }
+        }.start()
+    }
+
+    // ------------------------------------------------------------------ [TV-DIAG-1] ficha y prueba
+
+    private fun fullReport(): String =
+        report + extras.entries.joinToString("") { "\n" + it.key + ":\n" + it.value + "\n" }
+
+    private fun showOut(out: TextView, ip: String, text: String) {
+        out.text = text
+        out.visibility = View.VISIBLE
+        extras[ip] = text
+    }
+
+    /** Lee la ficha de la TV (UPnP + formatos que dice aceptar) y la deja en pantalla. No cambia la TV elegida. */
+    private fun readFicha(d: NetScan.Device, out: TextView) {
+        showOut(out, d.ip, "Leyendo la ficha de ${d.ip}…")
+        Thread {
+            val f = try { TvFicha.read(d.ip, d.dlnaPort, d.dlnaPath) } catch (e: Exception) { DebugLog.err("FICHA TV", e); null }
+            if (f != null) TvFicha.save(this, f)
+            val txt = if (f == null) "No se pudo leer la ficha" else (TvFicha.loadFicha(this, d.ip) ?: f.texto())
+            runOnUiThread { if (!isFinishing && !isDestroyed) showOut(out, d.ip, txt) }
+        }.start()
+    }
+
+    /** Prueba paso a paso (ver TvPrueba). La TV probada queda elegida como salida, igual que con «Usar como TV». */
+    private fun runTest(d: NetScan.Device, out: TextView) {
+        if (testing) { toast("Ya hay una prueba en marcha"); return }
+        testing = true
+        val nm = d.name.ifEmpty { d.ip }
+        showOut(out, d.ip, "Probando $nm… se oirá un tono suave en la TV unos segundos.")
+        Thread {
+            val sb = StringBuilder()
+            val fin = try {
+                TvPrueba.run(this, nm, d.ip, d.dlnaPort, d.dlnaPath) { paso ->
+                    sb.append(paso.linea()).append('\n')
+                    val txt = "Probando $nm…\n$sb"
+                    runOnUiThread { if (!isFinishing && !isDestroyed) showOut(out, d.ip, txt) }
+                }
+            } catch (e: Exception) {
+                DebugLog.err("PRUEBA TV", e)
+                "La prueba se interrumpió"
+            }
+            val ficha = TvFicha.loadFicha(this, d.ip)
+            val all = if (ficha != null) ficha + "\n\n" + fin else fin
+            runOnUiThread {
+                testing = false
+                if (!isFinishing && !isDestroyed) showOut(out, d.ip, all)
             }
         }.start()
     }
@@ -355,7 +433,7 @@ class NetScanActivity : CastvActivity() {
         if (report.isEmpty()) { toast("Primero barre la red"); return }
         try {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Barrido CASTV", report))
+            cm.setPrimaryClip(ClipData.newPlainText("Barrido CASTV", fullReport()))
             toast("📋 Lista copiada")
         } catch (e: Exception) {
             toast("No se pudo copiar")
@@ -366,7 +444,7 @@ class NetScanActivity : CastvActivity() {
         if (report.isEmpty()) { toast("Primero barre la red"); return }
         try {
             startActivity(Intent.createChooser(
-                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report),
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, fullReport()),
                 "Compartir lista"))
         } catch (e: Exception) {
             toast("No se pudo abrir el selector para compartir")
