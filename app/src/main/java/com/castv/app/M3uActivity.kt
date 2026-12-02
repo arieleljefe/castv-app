@@ -2243,6 +2243,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             acts.add { recordDialog(c) }
         }
         opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mis grabaciones…")); acts.add { Recordings.show(this) }   // [REC-3]
+        if (alarmAllowed(c)) {   // [REC-4]
+            val rs = RecSchedule.find(this, c.url)
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, if (rs == null) "Grabar a una hora…" else "Grabación a las ${alarmHhmm(rs.at)} (quitar)"))
+            acts.add { recAtMenu(c) }
+        }
     }
 
     /** [REC-1] Pregunta cuánto grabar y empieza. Se guarda un .ts en Descargas; «Cancelar» de la notificación para y guarda. */
@@ -2256,6 +2261,38 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     val err = LiveRecorder.start(applicationContext, c.name, c.url, mins[which])
                     if (err != null) toast(err)
                     else Toast.makeText(this, "Grabando. Se guarda en Descargas; para parar, toca «Cancelar» en la notificación.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** [REC-4] Sin grabación programada: pide la hora (si ya pasó hoy, es mañana) y cuánto grabar. Con una programada: la quita. */
+    private fun recAtMenu(c: M3uChannel) {
+        if (!alarmAllowed(c)) return
+        val cur = RecSchedule.find(this, c.url)
+        if (cur != null) { RecSchedule.cancel(this, cur.id); toast("Grabación programada quitada"); return }
+        val now = java.util.Calendar.getInstance()
+        android.app.TimePickerDialog(this, { _, h, m ->
+            val t = java.util.Calendar.getInstance()
+            t.set(java.util.Calendar.HOUR_OF_DAY, h); t.set(java.util.Calendar.MINUTE, m)
+            t.set(java.util.Calendar.SECOND, 0); t.set(java.util.Calendar.MILLISECOND, 0)
+            if (t.timeInMillis <= System.currentTimeMillis() + 30000L) t.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            recAtDuration(c, t.timeInMillis)
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
+    }
+
+    /** [REC-4] Segundo paso: cuánto grabar desde la hora elegida. */
+    private fun recAtDuration(c: M3uChannel, at: Long) {
+        val labels = arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas")
+        val mins = intArrayOf(15, 30, 60, 120)
+        AlertDialog.Builder(this)
+            .setTitle("¿Cuánto grabar desde las ${alarmHhmm(at)}?")
+            .setItems(labels) { _, which ->
+                if (which in mins.indices) {
+                    if (RecSchedule.schedule(this, c.url, c.name, at, mins[which]))
+                        Toast.makeText(this, "Grabo «${c.name}» desde las ${alarmHhmm(at)} (${labels[which]}). Deja el teléfono encendido y a CASTV sin ahorro de batería.", Toast.LENGTH_LONG).show()
+                    else toast("No se pudo programar (máximo 10)")
                 }
             }
             .setNegativeButton("Cancelar", null)

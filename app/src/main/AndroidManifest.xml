@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- [REC-4] grabaciones programadas: el servicio en primer plano que graba mientras la app está en segundo plano -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- [UPDATE-1] instalar la actualización descargada -->
@@ -96,6 +98,16 @@
         <!-- [CANAL-HORA-1] aviso de un canal a una hora elegida -->
         <receiver
             android:name=".ChannelAlarmReceiver"
+            android:exported="false" />
+
+        <!-- [REC-4] hora de una grabación programada y el servicio que graba -->
+        <receiver
+            android:name=".RecAlarmReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".RecService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <!-- [DESCARGA-BG-1] botón «Cancelar» de la notificación de descarga / conversión -->
