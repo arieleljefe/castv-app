@@ -298,8 +298,9 @@ object VideoEdit {
         val tText = tool("Textos", "Poner textos sobre el video")
         val tLogo = tool("Logo", "Poner un logo o marca de agua")
         val tFade = tool("Fundidos", "Fundido de entrada y de salida")
+        val tColor = tool("Color", "Brillo, contraste y saturación")   // [VID-9]
         section("Añadir al video")
-        toolRow(tText, tLogo, tFade)
+        toolRow(tText, tLogo, tFade, tColor)
         // [VID-1] [VID-2] Foto del cuadro de la vista previa y GIF desde el inicio del tramo
         val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
         val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
@@ -386,6 +387,7 @@ object VideoEdit {
             paintTool(tText, R.drawable.ic_vx_text, ex.hasText)   // [VID-3]
             paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
+            paintTool(tColor, R.drawable.ic_vx_color, ex.hasColor)   // [VID-9]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val kept = (endMs() - startMs()) - cuts.sumOf { it.second - it.first }   // [VID-5] [VID-5b]
             val out = (kept / speed).toLong()
@@ -400,6 +402,7 @@ object VideoEdit {
             if (ex.hasText) parts.add(if (ex.texts().size > 1) "con " + ex.texts().size + " textos" else "con texto")   // [VID-7]
             if (ex.hasLogo) parts.add("con logo")   // [VID-6]
             if (ex.hasFade) parts.add("con fundido")
+            if (ex.hasColor) parts.add("con color ajustado")   // [VID-9]
             res.text = if (!changed()) "Elige el tramo, el giro, la velocidad, textos, un logo o los fundidos. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
             else "Quedará de " + fmt(out) + " · " + parts.joinToString(", ") + ". Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad."
         }
@@ -525,6 +528,10 @@ object VideoEdit {
         tLogo.setOnClickListener {   // [VID-6]
             if (playing) pausePlay(false)
             VideoExtras.askLogo(act, ex) { ex = it; refresh() }
+        }
+        tColor.setOnClickListener {   // [VID-9]
+            if (playing) pausePlay(false)
+            VideoExtras.askColor(act, ex) { ex = it; refresh() }
         }
         tFade.setOnClickListener {   // [VID-4]
             if (playing) pausePlay(false)

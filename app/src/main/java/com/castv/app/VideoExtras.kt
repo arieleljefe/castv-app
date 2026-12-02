@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.text.InputFilter
 import android.view.Gravity
@@ -17,6 +18,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -27,6 +29,9 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.RgbMatrix
@@ -69,12 +74,16 @@ data class VideoExtras(
     val logo: Bitmap? = null,                 // [VID-6] imagen del logo (ya reducida)
     val logoPos: Int = 3,                     // 0 arriba izq., 1 arriba der., 2 abajo izq., 3 abajo der.
     val logoSize: Int = 1,                    // 0 pequeño, 1 mediano, 2 grande
-    val logoAlpha: Int = 0                    // 0 normal, 1 suave, 2 muy suave
+    val logoAlpha: Int = 0,                   // 0 normal, 1 suave, 2 muy suave
+    val bright: Int = 0,                      // [VID-9] brillo, de -100 a 100 (0 = sin cambio)
+    val contrast: Int = 0,                    // [VID-9] contraste, de -100 a 100
+    val sat: Int = 0                          // [VID-9] saturación, de -100 a 100
 ) {
     val hasText: Boolean get() = text.isNotBlank() || more.any { it.text.isNotBlank() }
     val hasFade: Boolean get() = fadeIn > 0 || fadeOut > 0
     val hasLogo: Boolean get() = logo != null
-    val any: Boolean get() = hasText || hasFade || hasLogo
+    val hasColor: Boolean get() = bright != 0 || contrast != 0 || sat != 0   // [VID-9]
+    val any: Boolean get() = hasText || hasFade || hasLogo || hasColor
 
     /** [VID-7] Todos los textos con contenido, en orden. */
     fun texts(): List<TextItem> {
@@ -445,6 +454,7 @@ data class VideoExtras(
          */
         fun videoEffects(ex: VideoExtras, w: Int, h: Int, outMs: Long, speed: Float): List<Effect> {
             val list = ArrayList<Effect>()
+            list.addAll(colorEffects(ex))   // [VID-9] primero el color, para que el texto y el logo no se tiñan
             val overlays = ArrayList<TextureOverlay>()
             for (t in ex.texts()) {   // [VID-7] cada texto con su momento
                 val fromOut = when (t.whenIdx) {
@@ -469,6 +479,65 @@ data class VideoExtras(
                 list.add(FadeMatrix(inUs, outUs, totalUs))
             }
             return list
+        }
+
+        /** [VID-9] Brillo, contraste y saturación con los efectos de Media3 (de -100 a 100; el brillo llega a la mitad de su rango). Vacío si no hay ajuste. */
+        fun colorEffects(ex: VideoExtras): List<Effect> {
+            val l = ArrayList<Effect>()
+            if (ex.bright != 0) l.add(Brightness(ex.bright.coerceIn(-100, 100) / 200f))
+            if (ex.contrast != 0) l.add(Contrast(ex.contrast.coerceIn(-100, 100) / 100f))
+            if (ex.sat != 0) l.add(HslAdjustment.Builder().adjustSaturation(ex.sat.coerceIn(-100, 100).toFloat()).build())
+            return l
+        }
+
+        /** [VID-9] «Color»: tres deslizadores de -100 a 100 (brillo, contraste y saturación). La vista previa no muestra el color: se ve en el video guardado. */
+        fun askColor(act: Activity, cur: VideoExtras, done: (VideoExtras) -> Unit) {
+            if (act.isFinishing || act.isDestroyed) return
+            val dp = act.resources.displayMetrics.density
+            val accent = Themes.accentNow(act)
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+            val note = TextView(act)
+            note.text = "La vista previa no muestra el color: se ve en el video guardado."
+            note.textSize = 12f
+            box.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val bars = ArrayList<SeekBar>()
+            fun slider(label: String, v: Int) {
+                val t = TextView(act)
+                t.textSize = 14f
+                fun paint(p: Int) { t.text = label + ": " + (p - 100) }
+                paint(v.coerceIn(-100, 100) + 100)
+                box.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = (12 * dp).toInt() })
+                val sb = SeekBar(act)
+                sb.max = 200
+                sb.progress = v.coerceIn(-100, 100) + 100
+                sb.progressTintList = ColorStateList.valueOf(accent)
+                sb.thumbTintList = ColorStateList.valueOf(accent)
+                sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { paint(p) }
+                    override fun onStartTrackingTouch(s: SeekBar?) { }
+                    override fun onStopTrackingTouch(s: SeekBar?) { }
+                })
+                bars.add(sb)
+                box.addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            slider("Brillo", cur.bright)
+            slider("Contraste", cur.contrast)
+            slider("Saturación", cur.sat)
+            val b = AlertDialog.Builder(act)
+                .setTitle("Color")
+                .setView(box)
+                .setPositiveButton("Listo") { _, _ ->
+                    done(cur.copy(bright = bars[0].progress - 100, contrast = bars[1].progress - 100, sat = bars[2].progress - 100))
+                }
+                .setNegativeButton("Cancelar", null)
+            if (cur.hasColor) b.setNeutralButton("Quitar ajustes") { _, _ -> done(cur.copy(bright = 0, contrast = 0, sat = 0)) }
+            val dlg = b.show()
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
         }
 
         /** Efectos de audio: el fundido (va antes del de velocidad). Vacío si no hay fundido. */
