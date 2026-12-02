@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v776
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v779
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -36,7 +36,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
 
 ## 4. Otras ideas anotadas (⬜)
-- **TV-DIAG-1 A y B 🧪 (`TV-DIAG-1.patch`; C y D siguen ⬜ sin «Dale»):** la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
+- **TV-DIAG-1 A, B, C-1 y C-2 🧪 (A y B ya aplicadas; C en `TV-DIAG-C.patch`; etiqueta `v3.71` pedida; D otros protocolos sigue ⬜ sin «Dale»):** ficha y prueba de TV, recetas por TV y reintento al ser rechazado. Probar al final con las dos TVs (ver changelog). la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
