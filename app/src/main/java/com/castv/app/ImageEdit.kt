@@ -10,8 +10,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -54,6 +56,9 @@ import kotlin.concurrent.thread
  * «Enderezar» con ángulo de -45 a 45 grados (la foto se amplía lo justo para no dejar esquinas vacías).
  * [IMG-2 paso 4] Pestaña «Filtros» con miniaturas (9 filtros e intensidad) y pestaña «Tono» ampliada: exposición, calidez,
  * tinte, nitidez y viñeta, además de brillo, contraste y saturación.
+ * [IMG-2 paso 5] Pestaña «Dibujar» (pincel y marcador con el dedo), pestaña «Ocultar» (zonas difuminadas o pixeladas),
+ * varios textos (se eligen tocándolos y se arrastran) y un botón para comparar con el original mientras se mantiene pulsado.
+ * Los trazos, las zonas y los textos se guardan en fracciones del marco ya recortado.
  */
 object ImageEdit {
     private const val MAX_SIDE = 2560
@@ -80,19 +85,22 @@ object ImageEdit {
         var tint = 100         // tinte (100 = sin cambio; más = magenta, menos = verde)
         var sharp = 0          // nitidez (0 a 100)
         var vig = 0            // viñeta (0 a 100)
-        var text = ""
-        var textColor = Color.WHITE
-        var textSize = 8
-        var tx = 0.5f
-        var ty = 0.85f
+        var strokes: List<Stroke> = emptyList()    // [IMG-2 paso 5] trazos a mano (listas que no se modifican: se reemplazan)
+        var regions: List<Region> = emptyList()    // zonas difuminadas o pixeladas
+        var texts: List<TextItem> = emptyList()    // textos sobre la foto
+        var fx = 50                                // intensidad de las zonas (0 a 100)
 
         fun set(o: State) {
             rot = o.rot; flipH = o.flipH; flipV = o.flipV
             cl = o.cl; cr = o.cr; ct = o.ct; cb = o.cb; ang = o.ang
             bright = o.bright; contrast = o.contrast; sat = o.sat
             filter = o.filter; fstr = o.fstr; expo = o.expo; warm = o.warm; tint = o.tint; sharp = o.sharp; vig = o.vig
-            text = o.text; textColor = o.textColor; textSize = o.textSize; tx = o.tx; ty = o.ty
+            strokes = o.strokes; regions = o.regions; texts = o.texts; fx = o.fx
         }
+
+        /** Todo lo que cambia la foto de fondo (sin trazos ni textos): sirve para saber si hay que rehacer la vista con zonas. */
+        fun baseKey(): String =
+            "$cl|$cr|$ct|$cb|$ang|$bright|$contrast|$sat|$filter|$fstr|$expo|$warm|$tint|$vig|$fx|${regions.hashCode()}"
 
         fun copy(): State { val o = State(); o.set(this); return o }
 
@@ -102,8 +110,17 @@ object ImageEdit {
                 bright == o.bright && contrast == o.contrast && sat == o.sat &&
                 filter == o.filter && fstr == o.fstr && expo == o.expo && warm == o.warm && tint == o.tint &&
                 sharp == o.sharp && vig == o.vig &&
-                text == o.text && textColor == o.textColor && textSize == o.textSize && tx == o.tx && ty == o.ty
+                strokes == o.strokes && regions == o.regions && texts == o.texts && fx == o.fx
     }
+
+    /** [IMG-2 paso 5] Un trazo: color (con su transparencia), grosor como fracción del lado menor y puntos x,y en fracciones del marco. */
+    private class Stroke(val color: Int, val w: Float, val pts: FloatArray)
+
+    /** Una zona rectangular (fracciones del marco); modo 0 = difuminar, 1 = pixelar. */
+    private class Region(val l: Float, val t: Float, val r: Float, val b: Float, val mode: Int)
+
+    /** Un texto: posición del centro en fracciones del marco; tamaño en porcentaje del lado menor. */
+    private data class TextItem(val text: String, val color: Int, val size: Int, val x: Float, val y: Float)
 
     /** La foto con el giro y el volteo ya aplicados (el original no se modifica). Primero voltea y después gira. */
     private fun turned(src: Bitmap, rot: Int, fh: Boolean, fv: Boolean): Bitmap {
@@ -230,8 +247,127 @@ object ImageEdit {
     private fun cropW(src: Bitmap, st: State): Int = (src.width * (1f - st.cl - st.cr)).toInt().coerceAtLeast(1)
     private fun cropH(src: Bitmap, st: State): Int = (src.height * (1f - st.ct - st.cb)).toInt().coerceAtLeast(1)
 
-    /** Dibuja el resultado (recorte, color y texto) dentro de `dst`. Lo usan la vista previa y el guardado. */
+    /** Dibuja el resultado (recorte, color, zonas ocultas, trazos y textos) dentro de `dst`. Lo usan el modo recorte y el guardado. */
     private fun paintTo(c: Canvas, src: Bitmap, st: State, dst: RectF) {
+        if (st.regions.isEmpty()) {
+            paintBase(c, src, st, dst)
+        } else {
+            val b = renderBase(src, st, dst.width().toInt().coerceAtLeast(1), dst.height().toInt().coerceAtLeast(1))
+            c.drawBitmap(b, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        paintOver(c, st, dst)
+    }
+
+    /** La foto de fondo ya con las zonas difuminadas o pixeladas, en un bitmap de w por h. */
+    private fun renderBase(src: Bitmap, st: State, w: Int, h: Int): Bitmap {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        paintBase(Canvas(out), src, st, RectF(0f, 0f, w.toFloat(), h.toFloat()))
+        for (r in st.regions) hideRegion(out, r, st.fx)
+        return out
+    }
+
+    /** Difumina (modo 0) o pixela (modo 1) un rectángulo del bitmap; `level` va de 0 a 100. */
+    private fun hideRegion(img: Bitmap, r: Region, level: Int) {
+        val w = img.width
+        val h = img.height
+        val x0 = (r.l * w).toInt().coerceIn(0, w - 1)
+        val y0 = (r.t * h).toInt().coerceIn(0, h - 1)
+        val x1 = (r.r * w).toInt().coerceIn(x0 + 1, w)
+        val y1 = (r.b * h).toInt().coerceIn(y0 + 1, h)
+        val rw = x1 - x0
+        val rh = y1 - y0
+        if (rw < 2 || rh < 2) return
+        val block = (minOf(w, h) * (0.012f + level.coerceIn(0, 100) / 100f * 0.05f)).toInt().coerceAtLeast(3)
+        val tw = (rw / block).coerceAtLeast(1)
+        val th = (rh / block).coerceAtLeast(1)
+        val part = Bitmap.createBitmap(img, x0, y0, rw, rh)
+        var small = part
+        while (small.width / 2 >= tw && small.height / 2 >= th && small.width > 2 && small.height > 2) {
+            small = Bitmap.createScaledBitmap(small, small.width / 2, small.height / 2, true)
+        }
+        small = Bitmap.createScaledBitmap(small, tw, th, true)
+        val big = Bitmap.createScaledBitmap(small, rw, rh, r.mode == 0)
+        Canvas(img).drawBitmap(big, x0.toFloat(), y0.toFloat(), null)
+    }
+
+    /** Trazos y textos, por encima de la foto. */
+    private fun paintOver(c: Canvas, st: State, dst: RectF) {
+        for (s in st.strokes) drawStroke(c, s, dst)
+        for (t in st.texts) drawText(c, t, dst)
+    }
+
+    /** Dibuja un trazo (una sola curva, así la transparencia del marcador no se acumula). */
+    private fun drawStroke(c: Canvas, s: Stroke, dst: RectF) {
+        val n = s.pts.size / 2
+        if (n == 0) return
+        val wpx = s.w * minOf(dst.width(), dst.height())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = s.color
+        if (n == 1) {
+            p.style = Paint.Style.FILL
+            c.drawCircle(dst.left + s.pts[0] * dst.width(), dst.top + s.pts[1] * dst.height(), wpx / 2f, p)
+            return
+        }
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = wpx
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
+        val path = Path()
+        var px = dst.left + s.pts[0] * dst.width()
+        var py = dst.top + s.pts[1] * dst.height()
+        path.moveTo(px, py)
+        for (i in 1 until n) {
+            val x = dst.left + s.pts[2 * i] * dst.width()
+            val y = dst.top + s.pts[2 * i + 1] * dst.height()
+            path.quadTo(px, py, (px + x) / 2f, (py + y) / 2f)
+            px = x
+            py = y
+        }
+        path.lineTo(px, py)
+        c.drawPath(path, p)
+    }
+
+    private fun textPaint(t: TextItem, dst: RectF): Paint {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.textSize = minOf(dst.width(), dst.height()) * t.size / 100f
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.color = t.color
+        return p
+    }
+
+    /** Dibuja un texto con borde de contraste, centrado en su posición. */
+    private fun drawText(c: Canvas, t: TextItem, dst: RectF) {
+        val txt = t.text.trim()
+        if (txt.isEmpty()) return
+        val fill = textPaint(t, dst)
+        val edge = Paint(fill)
+        edge.style = Paint.Style.STROKE
+        edge.strokeWidth = fill.textSize * 0.12f
+        val lum = Color.red(t.color) * 0.3f + Color.green(t.color) * 0.59f + Color.blue(t.color) * 0.11f
+        edge.color = if (lum > 140f) Color.BLACK else Color.WHITE
+        val fm = fill.fontMetrics
+        val x = dst.left + dst.width() * t.x
+        val y = dst.top + dst.height() * t.y - (fm.ascent + fm.descent) / 2f
+        c.drawText(txt, x, y, edge)
+        c.drawText(txt, x, y, fill)
+    }
+
+    /** Rectángulo que ocupa un texto dentro de `dst` (null si está vacío). */
+    private fun textBox(t: TextItem, dst: RectF): RectF? {
+        val txt = t.text.trim()
+        if (txt.isEmpty()) return null
+        val p = textPaint(t, dst)
+        val half = p.measureText(txt) / 2f
+        val fm = p.fontMetrics
+        val hh = (fm.descent - fm.ascent) / 2f
+        val cx = dst.left + dst.width() * t.x
+        val cy = dst.top + dst.height() * t.y
+        return RectF(cx - half, cy - hh, cx + half, cy + hh)
+    }
+
+    /** Recorte, color y viñeta (sin zonas, trazos ni textos). */
+    private fun paintBase(c: Canvas, src: Bitmap, st: State, dst: RectF) {
         val l = (src.width * st.cl).toInt().coerceIn(0, src.width - 1)
         val t = (src.height * st.ct).toInt().coerceIn(0, src.height - 1)
         val r = (l + cropW(src, st)).coerceAtMost(src.width)
@@ -268,30 +404,12 @@ object ImageEdit {
                 intArrayOf(0x00000000, 0x00000000, alpha shl 24), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
             c.drawRect(dst, vp)
         }
-        val txt = st.text.trim()
-        if (txt.isEmpty()) return
-        val size = minOf(dst.width(), dst.height()) * st.textSize / 100f
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        fill.textSize = size
-        fill.textAlign = Paint.Align.CENTER
-        fill.typeface = Typeface.DEFAULT_BOLD
-        fill.color = st.textColor
-        val edge = Paint(fill)
-        edge.style = Paint.Style.STROKE
-        edge.strokeWidth = size * 0.12f
-        val lum = Color.red(st.textColor) * 0.3f + Color.green(st.textColor) * 0.59f + Color.blue(st.textColor) * 0.11f
-        edge.color = if (lum > 140f) Color.BLACK else Color.WHITE
-        val fm = fill.fontMetrics
-        val x = dst.left + dst.width() * st.tx
-        val y = dst.top + dst.height() * st.ty - (fm.ascent + fm.descent) / 2f
-        c.drawText(txt, x, y, edge)
-        c.drawText(txt, x, y, fill)
     }
 
     /** Vista previa: muestra el resultado ya girado, recortado y con color; en modo recorte muestra la foto entera con asas. */
     private class EditView(ctx: Context, val st: State, var bmp: Bitmap, val onDown: () -> Unit, val onChange: () -> Unit, val onUp: () -> Unit) : View(ctx) {
         private var dst = RectF()
-        var cropMode = false
+        var tool = 0             // pestaña activa: 0 recortar, 1 girar, 2 filtros, 3 tono, 4 dibujar, 5 ocultar, 6 texto
         var sharp: Bitmap? = null   // [IMG-2 paso 4] vista previa con nitidez (reducida), si hay
         var lock = 0f            // proporción fija (ancho entre alto); 0 si es libre
         private var drag = 0     // 0 nada, 1 mover, 2 a 5 esquinas, 6 a 9 bordes
@@ -300,16 +418,105 @@ object ImageEdit {
         private val dn = ctx.resources.displayMetrics.density
         private val minFrac = 0.08f
 
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            if (cropMode) { drawCrop(canvas); return }
-            val w = cropW(bmp, st).toFloat()
-            val h = cropH(bmp, st).toFloat()
+        // [IMG-2 paso 5]
+        var orig: Bitmap? = null         // la foto tal como se abrió, para comparar
+        var showOrig = false             // mientras es true se ve el original
+        var penColor = 0xFFE53935.toInt()
+        var penW = 0.016f                // grosor del pincel (fracción del lado menor)
+        var marker = false               // marcador: más ancho y translúcido
+        var hideMode = 0                 // 0 difuminar, 1 pixelar
+        var sel = -1                     // texto elegido (índice en st.texts), -1 si no hay
+        var onSelect: () -> Unit = { }   // avisa a los controles cuando se elige otro texto
+        private val live = ArrayList<Float>()      // trazo en curso
+        private var liveRect: RectF? = null        // zona en curso (en pantalla)
+        private var hx = 0f
+        private var hy = 0f
+        private var offX = 0f
+        private var offY = 0f
+        private var fxBmp: Bitmap? = null          // fondo con zonas ocultas, guardado mientras no cambie
+        private var fxKey = ""
+
+        private fun fitRect(w: Float, h: Float): RectF {
             val sc = minOf(width / w, height / h)
             val dw = w * sc
             val dh = h * sc
-            dst = RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
-            paintTo(canvas, sharp ?: bmp, st, dst)
+            return RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (showOrig) { drawOriginal(canvas); return }
+            if (tool == 0) { drawCrop(canvas); return }
+            dst = fitRect(cropW(bmp, st).toFloat(), cropH(bmp, st).toFloat())
+            val src = sharp ?: bmp
+            if (st.regions.isEmpty()) {
+                fxBmp = null
+                paintBase(canvas, src, st, dst)
+            } else {
+                val pw = dst.width().toInt().coerceAtLeast(1)
+                val ph = dst.height().toInt().coerceAtLeast(1)
+                val key = st.baseKey() + "|" + System.identityHashCode(src) + "|" + pw + "|" + ph
+                var b = fxBmp
+                if (b == null || key != fxKey) {
+                    b = try { renderBase(src, st, pw, ph) } catch (e: Throwable) { null }
+                    fxBmp = b
+                    fxKey = key
+                }
+                if (b != null) canvas.drawBitmap(b, null, dst, Paint(Paint.FILTER_BITMAP_FLAG)) else paintBase(canvas, src, st, dst)
+            }
+            paintOver(canvas, st, dst)
+            if (tool == 4 && live.isNotEmpty()) drawStroke(canvas, Stroke(penColorNow(), penWidthNow(), live.toFloatArray()), dst)
+            if (tool == 5) drawLiveRect(canvas)
+            if (tool == 6 && sel in st.texts.indices) {
+                val box = textBox(st.texts[sel], dst)
+                if (box != null) {
+                    val pad = 6f * dn
+                    box.inset(-pad, -pad)
+                    val o = Paint(Paint.ANTI_ALIAS_FLAG)
+                    o.style = Paint.Style.STROKE
+                    o.color = Color.WHITE
+                    o.strokeWidth = dn * 1.5f
+                    o.pathEffect = DashPathEffect(floatArrayOf(8f * dn, 6f * dn), 0f)
+                    canvas.drawRoundRect(box, 6f * dn, 6f * dn, o)
+                }
+            }
+        }
+
+        private fun penColorNow(): Int = if (marker) ColorUtils.setAlphaComponent(penColor, 120) else penColor
+        private fun penWidthNow(): Float = if (marker) penW * 2.2f else penW
+
+        /** Mientras se mantiene pulsado el botón de comparar: la foto original, entera y sin cambios. */
+        private fun drawOriginal(canvas: Canvas) {
+            val o = orig ?: return
+            val r = fitRect(o.width.toFloat(), o.height.toFloat())
+            canvas.drawBitmap(o, null, r, Paint(Paint.FILTER_BITMAP_FLAG))
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+            tp.textSize = 14f * dn
+            tp.color = Color.WHITE
+            tp.typeface = Typeface.DEFAULT_BOLD
+            val label = "Original"
+            val pad = 8f * dn
+            val fm = tp.fontMetrics
+            val x0 = r.left + 10f * dn
+            val y0 = r.top + 10f * dn
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+            bg.color = 0xAA000000.toInt()
+            canvas.drawRoundRect(RectF(x0, y0, x0 + tp.measureText(label) + 2f * pad, y0 + (fm.descent - fm.ascent) + 2f * pad), 12f * dn, 12f * dn, bg)
+            canvas.drawText(label, x0 + pad, y0 + pad - fm.ascent, tp)
+        }
+
+        /** Rectángulo de la zona que se está marcando con el dedo. */
+        private fun drawLiveRect(canvas: Canvas) {
+            val r = liveRect ?: return
+            val f = Paint()
+            f.color = 0x33FFFFFF
+            canvas.drawRect(r, f)
+            val o = Paint(Paint.ANTI_ALIAS_FLAG)
+            o.style = Paint.Style.STROKE
+            o.color = Color.WHITE
+            o.strokeWidth = dn * 1.5f
+            o.pathEffect = DashPathEffect(floatArrayOf(8f * dn, 6f * dn), 0f)
+            canvas.drawRect(r, o)
         }
 
         private fun cropRect(): RectF = RectF(
@@ -317,15 +524,12 @@ object ImageEdit {
             dst.right - dst.width() * st.cr, dst.bottom - dst.height() * st.cb)
 
         private fun drawCrop(canvas: Canvas) {
-            val w = bmp.width.toFloat()
-            val h = bmp.height.toFloat()
-            val sc = minOf(width / w, height / h)
-            val dw = w * sc
-            val dh = h * sc
-            dst = RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f)
+            dst = fitRect(bmp.width.toFloat(), bmp.height.toFloat())
             val full = st.copy()
             full.cl = 0f; full.cr = 0f; full.ct = 0f; full.cb = 0f
-            full.text = ""
+            full.strokes = emptyList()
+            full.regions = emptyList()
+            full.texts = emptyList()
             paintTo(canvas, bmp, full, dst)
             val r = cropRect()
             val shade = Paint()
@@ -468,16 +672,133 @@ object ImageEdit {
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            if (cropMode) return cropTouch(e)
-            if (st.text.isBlank() || dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
-            if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
-                parent?.requestDisallowInterceptTouchEvent(true)
-                if (e.actionMasked == MotionEvent.ACTION_DOWN) onDown()   // un arrastre = un paso del historial
-                st.tx = ((e.x - dst.left) / dst.width()).coerceIn(0f, 1f)
-                st.ty = ((e.y - dst.top) / dst.height()).coerceIn(0f, 1f)
-                invalidate()
-                onChange()
-                return true
+            if (showOrig) return true
+            if (tool == 0) return cropTouch(e)
+            if (dst.width() <= 0f || dst.height() <= 0f) return super.onTouchEvent(e)
+            if (tool == 4) return penTouch(e)
+            if (tool == 5) return hideTouch(e)
+            if (tool == 6) return textTouch(e)
+            return super.onTouchEvent(e)
+        }
+
+        private fun fracX(x: Float): Float = ((x - dst.left) / dst.width()).coerceIn(0f, 1f)
+        private fun fracY(y: Float): Float = ((y - dst.top) / dst.height()).coerceIn(0f, 1f)
+
+        /** Dibujar: un dedo = un trazo = un paso del historial. */
+        private fun penTouch(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    onDown()
+                    live.clear()
+                    live.add(fracX(e.x))
+                    live.add(fracY(e.y))
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (live.isEmpty()) return false
+                    val nx = fracX(e.x)
+                    val ny = fracY(e.y)
+                    val dx = (nx - live[live.size - 2]) * dst.width()
+                    val dy = (ny - live[live.size - 1]) * dst.height()
+                    if (dx * dx + dy * dy >= 4f * dn * dn) {
+                        live.add(nx)
+                        live.add(ny)
+                        invalidate()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (live.isEmpty()) return false
+                    if (e.actionMasked == MotionEvent.ACTION_UP) {
+                        st.strokes = st.strokes + Stroke(penColorNow(), penWidthNow(), live.toFloatArray())
+                    }
+                    live.clear()
+                    invalidate()
+                    onChange()
+                    onUp()   // si no cambió nada (gesto cancelado), quita el paso
+                    return true
+                }
+            }
+            return true
+        }
+
+        /** Ocultar: se arrastra un rectángulo y al soltar queda difuminado o pixelado. */
+        private fun hideTouch(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    onDown()
+                    hx = e.x.coerceIn(dst.left, dst.right)
+                    hy = e.y.coerceIn(dst.top, dst.bottom)
+                    liveRect = RectF(hx, hy, hx, hy)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (liveRect == null) return false
+                    val x = e.x.coerceIn(dst.left, dst.right)
+                    val y = e.y.coerceIn(dst.top, dst.bottom)
+                    liveRect = RectF(minOf(hx, x), minOf(hy, y), maxOf(hx, x), maxOf(hy, y))
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val r = liveRect ?: return false
+                    liveRect = null
+                    if (e.actionMasked == MotionEvent.ACTION_UP && r.width() > 16f * dn && r.height() > 16f * dn) {
+                        st.regions = st.regions + Region(fracX(r.left), fracY(r.top), fracX(r.right), fracY(r.bottom), hideMode)
+                    }
+                    invalidate()
+                    onChange()
+                    onUp()   // si la zona era muy pequeña, quita el paso
+                    return true
+                }
+            }
+            return true
+        }
+
+        /** Qué texto está bajo el dedo (el de más arriba), o -1. */
+        private fun hitText(x: Float, y: Float): Int {
+            val m = 14f * dn
+            for (i in st.texts.indices.reversed()) {
+                val b = textBox(st.texts[i], dst) ?: continue
+                b.inset(-m, -m)
+                if (b.contains(x, y)) return i
+            }
+            return -1
+        }
+
+        /** Texto: tocar uno lo elige y arrastrarlo lo mueve. */
+        private fun textTouch(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val i = hitText(e.x, e.y)
+                    if (i < 0) return false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    onDown()   // un arrastre = un paso del historial
+                    val t = st.texts[i]
+                    offX = dst.left + dst.width() * t.x - e.x
+                    offY = dst.top + dst.height() * t.y - e.y
+                    if (sel != i) { sel = i; onSelect() }
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (sel !in st.texts.indices) return false
+                    val nx = fracX(e.x + offX)
+                    val ny = fracY(e.y + offY)
+                    val k = sel
+                    st.texts = st.texts.mapIndexed { j, t -> if (j == k) t.copy(x = nx, y = ny) else t }
+                    invalidate()
+                    onChange()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    onUp()   // si solo se tocó, quita el paso
+                    return true
+                }
             }
             return true
         }
@@ -573,6 +894,9 @@ object ImageEdit {
         var sharpKey = ""
         var sharpWant = ""
         var thumb: Bitmap = thumbOf(first)
+        var tColor = Color.WHITE        // [IMG-2 paso 5] color y tamaño con que nace el próximo texto
+        var tSize = 8
+        var markText: (Int) -> Unit = { }   // marca el color del texto elegido (se asigna más abajo)
 
         fun changed(): Boolean = !st.same(State())
 
@@ -664,6 +988,15 @@ object ImageEdit {
             setOnClickListener { onClick() }
         }
 
+        /** Marca (con un borde del acento) la tarjeta elegida. */
+        fun hl(v: View, on: Boolean) {
+            v.background = GradientDrawable().apply {
+                setColor(0xFF2A2A2A.toInt())
+                cornerRadius = dp(act, 14).toFloat()
+                setStroke(dp(act, 2), if (on) accent else Color.TRANSPARENT)
+            }
+        }
+
         fun cards(vararg v: View): View = android.widget.HorizontalScrollView(act).apply {
             isHorizontalScrollBarEnabled = false
             val r = LinearLayout(act)
@@ -705,6 +1038,14 @@ object ImageEdit {
         }
 
         view = EditView(act, st, cur, { snap() }, { topFn() }, { snapCheck() })
+        view.orig = first
+
+        /** Cambia el texto elegido (si hay). */
+        fun setSel(f: (TextItem) -> TextItem) {
+            val i = view.sel
+            if (i < 0 || i >= st.texts.size) return
+            st.texts = st.texts.mapIndexed { k, t -> if (k == i) f(t) else t }
+        }
 
         // ---- Controles (se crean primero; el historial los sincroniza)
         val bl = bar(80, 0) { st.cl = it / 100f; if (st.cl + st.cr > 0.9f) st.cl = 0.9f - st.cr }
@@ -727,9 +1068,11 @@ object ImageEdit {
         val bSharp = bar(100, 0) { st.sharp = it }
         val bVig = bar(100, 0) { st.vig = it }
         val bFstr = bar(100, 100) { st.fstr = it }
-        val bText = bar(27, st.textSize - 3) { st.textSize = it + 3 }
+        val bFx = bar(100, 50) { st.fx = it }
+        val bPen = bar(100, 26) { v -> view.penW = 0.003f + v / 100f * 0.05f }
+        val bText = bar(27, tSize - 3) { v -> tSize = v + 3; setSel { t -> t.copy(size = v + 3) } }
         val input = EditText(act).apply {
-            hint = "Escribe el texto"
+            hint = "Escribe o añade un texto"
             setHintTextColor(0xFF888888.toInt())
             setTextColor(Color.WHITE)
             setSingleLine(true)
@@ -739,8 +1082,16 @@ object ImageEdit {
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     if (syncing) return
+                    val v = s?.toString() ?: ""
+                    val has = view.sel in st.texts.indices
+                    if (!has && v.isBlank()) return
                     if (!typing) { snap(); typing = true }   // escribir seguido = un paso del historial
-                    st.text = s?.toString() ?: ""
+                    if (has) {
+                        setSel { t -> t.copy(text = v) }
+                    } else {
+                        st.texts = st.texts + TextItem(v, tColor, tSize, 0.5f, 0.5f)   // escribir sin texto elegido crea uno
+                        view.sel = st.texts.size - 1
+                    }
                     view.invalidate()
                     topFn()
                 }
@@ -765,10 +1116,15 @@ object ImageEdit {
             bVig.progress = st.vig
             bFstr.progress = st.fstr
             markFilters()
-            bText.progress = st.textSize - 3
-            if (input.text.toString() != st.text) {
+            bFx.progress = st.fx
+            if (view.sel >= st.texts.size) view.sel = st.texts.size - 1
+            val selT = st.texts.getOrNull(view.sel)
+            bText.progress = (selT?.size ?: tSize) - 3
+            markText(selT?.color ?: tColor)
+            val want = selT?.text ?: ""
+            if (input.text.toString() != want) {
                 syncing = true
-                input.setText(st.text)
+                input.setText(want)
                 syncing = false
                 typing = false
             }
@@ -1001,43 +1357,139 @@ object ImageEdit {
             label("Viñeta"), bVig
         )
 
-        // ---- Texto
-        fun swatch(color: Int) = View(act).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(color)
-                setStroke(dp(act, 1), 0x66FFFFFF)
+        // ---- Colores (los comparten Dibujar y Texto): fila de muestras con la elegida marcada
+        val palette = intArrayOf(Color.WHITE, Color.BLACK, 0xFFFFD600.toInt(), 0xFFE53935.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), accent)
+        fun swatchRow(pick: (Int) -> Unit): Pair<View, (Int) -> Unit> {
+            val dots = ArrayList<View>()
+            val row = LinearLayout(act)
+            row.orientation = LinearLayout.HORIZONTAL
+            fun mark(chosen: Int) {
+                for ((k, d) in dots.withIndex()) {
+                    val c = palette[k]
+                    val on = c == chosen
+                    val ring = if (on) (if (ColorUtils.calculateLuminance(c) > 0.5) 0xFF555555.toInt() else Color.WHITE) else 0x66FFFFFF
+                    d.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(c)
+                        setStroke(dp(act, if (on) 3 else 1), ring)
+                    }
+                    d.scaleX = if (on) 1.15f else 1f
+                    d.scaleY = if (on) 1.15f else 1f
+                }
             }
-            setOnClickListener { snap(); st.textColor = color; redraw() }
-        }
-        val swatches = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            for (c in intArrayOf(Color.WHITE, Color.BLACK, 0xFFFFD600.toInt(), 0xFFE53935.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), accent)) {
+            for (c in palette) {
+                val d = View(act)
+                d.setOnClickListener { pick(c); mark(c) }
                 val lp = LinearLayout.LayoutParams(dp(act, 40), dp(act, 40))
                 lp.setMargins(0, dp(act, 6), dp(act, 8), 0)
-                addView(swatch(c), lp)
+                row.addView(d, lp)
+                dots.add(d)
             }
+            return Pair(row, { chosen: Int -> mark(chosen) })
         }
-        val textPanel = scroll(
-            input,
-            swatches,
-            label("Tamaño del texto"), bText,
-            label("Arrastra el texto sobre la foto para moverlo.")
+
+        // ---- Dibujar (pincel y marcador con el dedo; cada trazo es un paso del historial)
+        var markPen: () -> Unit = { }
+        val penCard = card(ico(R.drawable.ic_im_draw), "Pincel") { view.marker = false; markPen() }
+        val markerCard = card(ico(R.drawable.ic_im_marker), "Marcador") { view.marker = true; markPen() }
+        markPen = { hl(penCard, !view.marker); hl(markerCard, view.marker) }
+        val penRow = swatchRow { c -> view.penColor = c }
+        val drawPanel = scroll(
+            cards(
+                penCard,
+                markerCard,
+                card(ico(R.drawable.ic_tl_reset), "Quitar último") {
+                    if (st.strokes.isNotEmpty()) { snap(); st.strokes = st.strokes.dropLast(1); redraw() }
+                },
+                card(ico(R.drawable.ic_im_trash), "Borrar todo") {
+                    if (st.strokes.isNotEmpty()) { snap(); st.strokes = emptyList(); redraw() }
+                }
+            ),
+            label("Color"), penRow.first,
+            label("Grosor"), bPen,
+            label("Dibuja con el dedo sobre la foto. «Quitar último» borra el último trazo.")
         )
 
-        val panels = listOf(cropPanel, turnPanel, filterPanel, tonePanel, textPanel)
-        val tabNames = listOf("Recortar", "Girar", "Filtros", "Tono", "Texto")
-        val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_filter, R.drawable.ic_tl_tune, R.drawable.ic_tl_text)
+        // ---- Ocultar (zonas difuminadas o pixeladas)
+        var markHide: () -> Unit = { }
+        val blurCard = card(ico(R.drawable.ic_im_blur), "Difuminar") { view.hideMode = 0; markHide() }
+        val pixelCard = card(ico(R.drawable.ic_im_hide), "Pixelar") { view.hideMode = 1; markHide() }
+        markHide = { hl(blurCard, view.hideMode == 0); hl(pixelCard, view.hideMode == 1) }
+        val hidePanel = scroll(
+            cards(
+                blurCard,
+                pixelCard,
+                card(ico(R.drawable.ic_tl_reset), "Quitar última") {
+                    if (st.regions.isNotEmpty()) { snap(); st.regions = st.regions.dropLast(1); redraw() }
+                },
+                card(ico(R.drawable.ic_im_trash), "Quitar todas") {
+                    if (st.regions.isNotEmpty()) { snap(); st.regions = emptyList(); redraw() }
+                }
+            ),
+            label("Intensidad (vale para todas las zonas)"), bFx,
+            label("Arrastra un rectángulo sobre lo que quieras ocultar: caras, matrículas, datos.")
+        )
+
+        // ---- Texto (varios; se elige uno tocándolo y se arrastra para moverlo)
+        val textRow = swatchRow { c ->
+            tColor = c
+            if (view.sel in st.texts.indices) { snap(); setSel { t -> t.copy(color = c) }; redraw() }
+        }
+        markText = textRow.second
+        val textPanel = scroll(
+            cards(
+                card(ico(R.drawable.ic_im_add), "Añadir") {
+                    snap()
+                    st.texts = st.texts + TextItem("Texto", tColor, tSize, 0.5f, 0.5f)
+                    view.sel = st.texts.size - 1
+                    syncUi()
+                    redraw()
+                    input.requestFocus()
+                    input.selectAll()
+                },
+                card(ico(R.drawable.ic_im_trash), "Quitar") {
+                    val i = view.sel
+                    if (i in st.texts.indices) {
+                        snap()
+                        st.texts = st.texts.filterIndexed { k, _ -> k != i }
+                        view.sel = st.texts.size - 1
+                        syncUi()
+                        redraw()
+                    }
+                }
+            ),
+            input,
+            textRow.first,
+            label("Tamaño del texto"), bText,
+            label("Toca un texto para elegirlo y arrástralo para moverlo.")
+        )
+        view.onSelect = { syncUi() }
+        markPen()
+        penRow.second(view.penColor)
+        markHide()
+        textRow.second(tColor)
+
+        val panels = listOf(cropPanel, turnPanel, filterPanel, tonePanel, drawPanel, hidePanel, textPanel)
+        val tabNames = listOf("Recortar", "Girar", "Filtros", "Tono", "Dibujar", "Ocultar", "Texto")
+        val tabIcons = intArrayOf(R.drawable.ic_tl_crop, R.drawable.ic_tl_rotate, R.drawable.ic_tl_filter, R.drawable.ic_tl_tune,
+            R.drawable.ic_im_draw, R.drawable.ic_im_hide, R.drawable.ic_tl_text)
         val tabs = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(0xFF181818.toInt())
+        }
+        // Con 7 pestañas ya no caben todas: la fila se desliza y deja ver media pestaña como pista
+        val tabW = (act.resources.displayMetrics.widthPixels / 5.5f).toInt()
+        val tabsScroll = android.widget.HorizontalScrollView(act).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(0xFF181818.toInt())
+            addView(tabs)
         }
         val tabViews = ArrayList<TextView>()
         val tabImgs = ArrayList<ImageView>()
         fun pick(i: Int) {
             panel.removeAllViews()
             panel.addView(panels[i])
-            view.cropMode = (i == 0)
+            view.tool = i
             view.invalidate()
             for ((k, t) in tabViews.withIndex()) {
                 val on = k == i
@@ -1064,7 +1516,7 @@ object ImageEdit {
             }
             tabViews.add(t)
             tabImgs.add(img)
-            tabs.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabs.addView(col, LinearLayout.LayoutParams(tabW, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
         // ---- Barra superior: deshacer, rehacer, Revertir y Guardar
@@ -1134,13 +1586,32 @@ object ImageEdit {
                 .show()
         }
 
+        // [IMG-2 paso 5] Botón de comparar: mientras se mantiene pulsado se ve la foto original
+        val bCompare = circle(R.drawable.ic_im_compare, "Comparar con el original (mantén pulsado)") { }
+        bCompare.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0x99000000.toInt())
+        }
+        bCompare.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { view.showOrig = true; view.invalidate(); true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { view.showOrig = false; view.invalidate(); true }
+                else -> true
+            }
+        }
+        val stage = FrameLayout(act)
+        stage.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val cmpLp = FrameLayout.LayoutParams(dp(act, 44), dp(act, 44), Gravity.TOP or Gravity.END)
+        cmpLp.setMargins(0, dp(act, 8), dp(act, 8), 0)
+        stage.addView(bCompare, cmpLp)
+
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF101010.toInt())
             fitsSystemWindows = true
             addView(top)
-            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(tabs)
+            addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(tabsScroll)
             addView(panel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(act, 210)))
         }
         pick(0)
