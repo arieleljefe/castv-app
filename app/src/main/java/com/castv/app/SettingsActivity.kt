@@ -417,7 +417,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
 
         // [AJUSTES-2c] Avanzado: registro de la app
-        l.add(Entry("Avanzado", "Ver registro", "Eventos de la app y del servidor, para diagnosticar fallos", { showLog() }))
+        l.add(Entry("Avanzado", "Ver registro", "En vivo, con filtros y búsqueda; copiar y compartir (para diagnosticar fallos)",   // [DEV-LOG-1]
+            { startActivity(Intent(this, DevLogActivity::class.java)) }))
         l.add(Entry("Avanzado", "Limpiar registro", "Borra el registro actual", { confirmClearLog() }))
         // [AVANZADO-1] las tres pruebas de IA se juntan en una sola entrada (siguen existiendo: [IA-1] [IA-2a] [IA-2b])
         l.add(Entry("Avanzado", "Pruebas de IA…",

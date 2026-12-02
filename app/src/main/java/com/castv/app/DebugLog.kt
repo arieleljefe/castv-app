@@ -10,6 +10,10 @@ object DebugLog {
     private val lines = LinkedList<String>()
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
+    // [DEV-LOG-1] Contador que sube con cada línea nueva o al limpiar: la pantalla Desarrollador solo se redibuja si cambió.
+    @Volatile private var ver = 0L
+    fun version(): Long = ver
+
     // [LOG-1] Ocultar claves antes de guardar cada línea.
     private const val OCULTO = "[OCULTO]"
     private const val NAMES =
@@ -79,6 +83,7 @@ object DebugLog {
         val safe = redact(msg)
         lines.addLast(fmt.format(Date()) + " " + safe)
         while (lines.size > 400) lines.removeFirst()
+        ver++
         android.util.Log.d("CASTV", safe)
     }
 
@@ -103,7 +108,7 @@ object DebugLog {
         if (lines.isEmpty()) "(sin registros todavia)\n" else lines.joinToString("\n") + "\n"
 
     @Synchronized
-    fun clear() { lines.clear(); errSeen.clear() }
+    fun clear() { lines.clear(); errSeen.clear(); ver++ }
 }
 
 /** Estado del servidor HTTP interno (puerto 8000). */

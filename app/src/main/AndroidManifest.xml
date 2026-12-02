@@ -68,6 +68,12 @@
             android:name=".AboutActivity"
             android:exported="false" />
 
+        <!-- [DEV-LOG-1] Ajustes › Avanzado › Ver registro: registro en vivo -->
+        <activity
+            android:name=".DevLogActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".CastvService"
             android:foregroundServiceType="mediaPlayback"
