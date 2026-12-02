@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v720
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v722
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -363,3 +363,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - VED-2 paso 3 · 1 dic · Editor de video: pantalla grande, velocidad en una sola píldora (0.5× a 2×), Girar/Voltear con iconos arriba, «Revertir» arriba, Ver/Pausa con iconos, título sin emoji · `VideoEdit.kt`, `ic_tl_rotate`, `ic_tl_flip_h`, `ic_tl_flip_v`, `ic_tl_reset`, `ic_tl_play`, `ic_tl_pause`.
 - IMG-2 paso 1 · 1 dic · Editor de imágenes con historial: deshacer, rehacer y «Revertir» (hasta 40 pasos; un arrastre o un texto seguido = un paso), giro y volteo como parte del estado (el original no se modifica), barra superior con botones redondos y «Guardar» en píldora con el acento, ventana que cubre la franja de arriba; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_redo.xml`
 - IMG-2 paso 2 · 1 dic · Editor de imágenes: pestañas inferiores con icono vectorial (Recortar, Girar, Color, Texto) y fila de tarjetas con icono por pestaña (proporciones con su forma, girar, voltear, restablecer); muestras de color redondas; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_crop.xml`, `ic_tl_tune.xml`, `ic_tl_text.xml`
+- IMG-2 paso 3 · 1 dic · Editor de imágenes: recorte con asas sobre la foto entera (esquinas, bordes, mover), proporciones fijas (1:1, 4:3, 16:9, 3:4, 9:16), «Libre» y «Enderezar» de -45° a 45° sin esquinas vacías; Ariel: «ya funciona» · `ImageEdit.kt`
+- IMG-2 paso 4 · 1 dic · Editor de imágenes: pestañas Filtros (9 filtros con miniaturas e intensidad) y Tono (exposición, brillo, contraste, saturación, calidez, tinte, nitidez, viñeta, «Restablecer»); todo entra en deshacer, rehacer y «Revertir»; Ariel: «ya funciona» · `ImageEdit.kt`, `ic_tl_filter.xml`
