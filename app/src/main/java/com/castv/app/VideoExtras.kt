@@ -2,18 +2,24 @@ package com.castv.app
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.net.Uri
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.media3.common.C
 import androidx.media3.common.Effect
@@ -36,9 +42,21 @@ import java.nio.ByteBuffer
  *    pone con OverlayEffect; fuera de su momento el bitmap se pinta con alfa 0.
  *  - Fundidos: entrada y salida de 1, 2 o 3 s. El video se oscurece con un RgbMatrix (matriz diagonal que cambia con el tiempo) y el sonido
  *    baja o sube con un AudioProcessor propio (PCM de 16 bits; si el audio viene en otro formato se deja pasar sin fundido).
+ * [VID-7] Hasta 4 textos, cada uno con su posición, tamaño, color y momento (el primero vive en los campos de siempre y los demás en [more]).
+ * [VID-6] Logo o marca de agua: una imagen elegida por la persona, en una esquina, con tamaño y transparencia; se dibuja en un bitmap del tamaño
+ * del cuadro como el texto. La imagen se reduce al elegirla y no se guarda en ningún sitio.
  * Los tiempos de los efectos se miden desde el primer cuadro que llega (así no importa si Media3 empieza en 0 o en el inicio del tramo) y los
  * efectos van ANTES del de velocidad, es decir, en tiempo del video original: por eso los segundos del resultado se multiplican por la velocidad.
  */
+/** [VID-7] Un texto sobre el video con su aspecto y su momento. */
+data class TextItem(
+    val text: String,
+    val pos: Int = 2,
+    val size: Int = 1,
+    val color: Int = 0,
+    val whenIdx: Int = 0
+)
+
 data class VideoExtras(
     val text: String = "",
     val pos: Int = 2,        // 0 arriba, 1 centro, 2 abajo
@@ -46,11 +64,32 @@ data class VideoExtras(
     val color: Int = 0,      // 0 blanco, 1 amarillo, 2 celeste, 3 negro
     val whenIdx: Int = 0,    // 0 todo, 1 primeros 3 s, 2 primeros 5 s, 3 últimos 5 s
     val fadeIn: Int = 0,     // segundos: 0, 1, 2 o 3
-    val fadeOut: Int = 0
+    val fadeOut: Int = 0,
+    val more: List<TextItem> = emptyList(),   // [VID-7] textos 2 a 4
+    val logo: Bitmap? = null,                 // [VID-6] imagen del logo (ya reducida)
+    val logoPos: Int = 3,                     // 0 arriba izq., 1 arriba der., 2 abajo izq., 3 abajo der.
+    val logoSize: Int = 1,                    // 0 pequeño, 1 mediano, 2 grande
+    val logoAlpha: Int = 0                    // 0 normal, 1 suave, 2 muy suave
 ) {
-    val hasText: Boolean get() = text.isNotBlank()
+    val hasText: Boolean get() = text.isNotBlank() || more.any { it.text.isNotBlank() }
     val hasFade: Boolean get() = fadeIn > 0 || fadeOut > 0
-    val any: Boolean get() = hasText || hasFade
+    val hasLogo: Boolean get() = logo != null
+    val any: Boolean get() = hasText || hasFade || hasLogo
+
+    /** [VID-7] Todos los textos con contenido, en orden. */
+    fun texts(): List<TextItem> {
+        val l = ArrayList<TextItem>()
+        if (text.isNotBlank()) l.add(TextItem(text, pos, size, color, whenIdx))
+        for (t in more) if (t.text.isNotBlank()) l.add(t)
+        return l
+    }
+
+    /** [VID-7] Pone esta lista de textos (máx. [MAX_TEXTS]) y deja lo demás como está. */
+    fun withTexts(l: List<TextItem>): VideoExtras {
+        val c = l.filter { it.text.isNotBlank() }.take(MAX_TEXTS)
+        val f = c.firstOrNull() ?: return copy(text = "", more = emptyList())
+        return copy(text = f.text, pos = f.pos, size = f.size, color = f.color, whenIdx = f.whenIdx, more = c.drop(1))
+    }
 
     companion object {
         val POS = arrayOf("Arriba", "Centro", "Abajo")
@@ -58,6 +97,12 @@ data class VideoExtras(
         val COLOR = arrayOf("Blanco", "Amarillo", "Celeste", "Negro")
         val WHEN = arrayOf("Todo el video", "Primeros 3 s", "Primeros 5 s", "Últimos 5 s")
         val FADE = arrayOf("Sin fundido", "1 segundo", "2 segundos", "3 segundos")
+        val LOGO_POS = arrayOf("Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha")
+        val LOGO_SIZE = arrayOf("Pequeño", "Mediano", "Grande")
+        val LOGO_ALPHA = arrayOf("Normal", "Suave", "Muy suave")
+        const val MAX_TEXTS = 4
+        private val LOGO_SIZES = floatArrayOf(0.14f, 0.22f, 0.32f)   // ancho del logo respecto al lado corto del cuadro
+        private val LOGO_ALPHAS = intArrayOf(255, 180, 100)
         private val COLORS = intArrayOf(Color.WHITE, Color.rgb(255, 214, 10), Color.rgb(100, 210, 255), Color.BLACK)
         private val SIZES = floatArrayOf(0.05f, 0.075f, 0.11f)   // alto del texto respecto al lado corto del cuadro
 
@@ -119,6 +164,205 @@ data class VideoExtras(
             et.requestFocus()
         }
 
+        /** [VID-7] Un texto: pide el texto y cómo se ve. [done] recibe el texto nuevo, o null si se quitó. Cancelar no llama a [done]. */
+        private fun editText(act: Activity, cur: TextItem?, done: (TextItem?) -> Unit) {
+            if (act.isFinishing || act.isDestroyed) return
+            val dp = act.resources.displayMetrics.density
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+            val et = EditText(act)
+            et.setText(cur?.text ?: "")
+            et.setSingleLine(true)
+            et.hint = "Texto (hasta 40 letras)"
+            et.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(40))
+            et.setSelection(et.text.length)
+            box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val sPos = spinner(act, POS, cur?.pos ?: 2)
+            val sSize = spinner(act, SIZE, cur?.size ?: 1)
+            val sCol = spinner(act, COLOR, cur?.color ?: 0)
+            val sWhen = spinner(act, WHEN, cur?.whenIdx ?: 0)
+            labelled(act, "Posición", sPos, box)
+            labelled(act, "Tamaño", sSize, box)
+            labelled(act, "Color", sCol, box)
+            labelled(act, "Cuándo se ve", sWhen, box)
+            val sc = android.widget.ScrollView(act)
+            sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val b = AlertDialog.Builder(act)
+                .setTitle(if (cur == null) "Texto nuevo" else "Editar texto")
+                .setView(sc)
+                .setPositiveButton("Poner") { _, _ ->
+                    val t = et.text.toString().trim()
+                    if (t.isEmpty()) done(null)
+                    else done(TextItem(t, sPos.selectedItemPosition, sSize.selectedItemPosition, sCol.selectedItemPosition, sWhen.selectedItemPosition))
+                }
+                .setNegativeButton("Cancelar", null)
+            if (cur != null) b.setNeutralButton("Quitar este texto") { _, _ -> done(null) }
+            val dlg = b.create()
+            dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dlg.show()
+            et.requestFocus()
+        }
+
+        /** [VID-7] Lista de textos del video (hasta [MAX_TEXTS]): tocar uno lo edita; «Agregar texto» pone otro. «Listo» entrega la lista. */
+        fun askTexts(act: Activity, cur: VideoExtras, done: (VideoExtras) -> Unit) {
+            if (act.isFinishing || act.isDestroyed) return
+            val dp = act.resources.displayMetrics.density
+            val work = ArrayList<TextItem>(cur.texts())
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+            val listBox = LinearLayout(act)
+            listBox.orientation = LinearLayout.VERTICAL
+            box.addView(listBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val addBtn = Button(act)
+            addBtn.text = "＋ Agregar texto"
+            addBtn.isAllCaps = false
+            box.addView(addBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (8 * dp).toInt() })
+            fun rebuild() {
+                listBox.removeAllViews()
+                if (work.isEmpty()) {
+                    val e = TextView(act)
+                    e.text = "Aún no hay textos. Puedes poner hasta $MAX_TEXTS, cada uno con su lugar y su momento."
+                    e.textSize = 14f
+                    listBox.addView(e, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                for (i in work.indices) {
+                    val t = work[i]
+                    val row = TextView(act)
+                    row.text = "«" + t.text + "»\n" + POS[t.pos.coerceIn(0, 2)] + " · " + SIZE[t.size.coerceIn(0, 2)] + " · " +
+                        COLOR[t.color.coerceIn(0, 3)] + " · " + WHEN[t.whenIdx.coerceIn(0, 3)]
+                    row.textSize = 14f
+                    row.setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+                    val bg = android.graphics.drawable.GradientDrawable()
+                    bg.setColor(Color.argb(40, 128, 128, 128))   // translúcido a propósito (R14)
+                    bg.cornerRadius = 12 * dp
+                    row.background = bg
+                    row.isClickable = true
+                    row.contentDescription = "Editar el texto " + t.text
+                    row.setOnClickListener {
+                        editText(act, t) { n ->
+                            if (n == null) work.removeAt(i) else work[i] = n
+                            rebuild()
+                        }
+                    }
+                    listBox.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { topMargin = (6 * dp).toInt() })
+                }
+                addBtn.visibility = if (work.size >= MAX_TEXTS) android.view.View.GONE else android.view.View.VISIBLE
+            }
+            addBtn.setOnClickListener {
+                editText(act, null) { n ->
+                    if (n != null && work.size < MAX_TEXTS) work.add(n)
+                    rebuild()
+                }
+            }
+            rebuild()
+            val sc = android.widget.ScrollView(act)
+            sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            AlertDialog.Builder(act)
+                .setTitle("Textos sobre el video")
+                .setView(sc)
+                .setPositiveButton("Listo") { _, _ -> done(cur.withTexts(work)) }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
+        /** [VID-6] Lee la imagen elegida y la reduce (lado mayor de unos 800 px) para que no pese en memoria. null si no se pudo. */
+        private fun decodeLogo(act: Activity, uri: Uri): Bitmap? {
+            return try {
+                val o = BitmapFactory.Options()
+                o.inJustDecodeBounds = true
+                act.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                var s = 1
+                while (maxOf(o.outWidth, o.outHeight) / s > 800) s *= 2
+                val o2 = BitmapFactory.Options()
+                o2.inSampleSize = s
+                act.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
+            } catch (e: Throwable) {
+                null
+            }
+        }
+
+        /** [VID-6] Abre el selector de imágenes del teléfono desde cualquier pantalla (ActivityResultRegistry, sin tocar la pantalla). */
+        private fun pickImage(act: Activity, cb: (Bitmap?) -> Unit) {
+            val ca = act as? androidx.activity.ComponentActivity
+            if (ca == null) {
+                cb(null)
+                return
+            }
+            val holder = arrayOfNulls<androidx.activity.result.ActivityResultLauncher<Array<String>>>(1)
+            val callback = androidx.activity.result.ActivityResultCallback<Uri?> { uri ->
+                try { holder[0]?.unregister() } catch (e: Exception) { }
+                if (uri != null) cb(decodeLogo(act, uri))
+            }
+            try {
+                holder[0] = ca.activityResultRegistry.register(
+                    "castv_logo_" + System.nanoTime(),
+                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    callback)
+                holder[0]?.launch(arrayOf("image/*"))
+            } catch (e: Throwable) {
+                cb(null)
+            }
+        }
+
+        /** [VID-6] Pide el logo (imagen, esquina, tamaño y transparencia). Cancelar no cambia nada. */
+        fun askLogo(act: Activity, cur: VideoExtras, done: (VideoExtras) -> Unit) {
+            if (act.isFinishing || act.isDestroyed) return
+            val dp = act.resources.displayMetrics.density
+            val picked = arrayOfNulls<Bitmap>(1)
+            picked[0] = cur.logo
+            val box = LinearLayout(act)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+            val prev = ImageView(act)
+            prev.scaleType = ImageView.ScaleType.FIT_CENTER
+            prev.setImageBitmap(picked[0])
+            prev.contentDescription = "Vista del logo elegido"
+            box.addView(prev, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (96 * dp).toInt()))
+            val pick = Button(act)
+            pick.isAllCaps = false
+            fun pickLabel() { pick.text = if (picked[0] == null) "Elegir imagen…" else "Cambiar imagen…" }
+            pickLabel()
+            pick.setOnClickListener {
+                pickImage(act) { bmp ->
+                    if (bmp != null) {
+                        picked[0] = bmp
+                        prev.setImageBitmap(bmp)
+                        pickLabel()
+                    } else {
+                        Toast.makeText(act.applicationContext, "No pude abrir esa imagen", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            box.addView(pick, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val sPos = spinner(act, LOGO_POS, cur.logoPos.coerceIn(0, 3))
+            val sSize = spinner(act, LOGO_SIZE, cur.logoSize.coerceIn(0, 2))
+            val sAlpha = spinner(act, LOGO_ALPHA, cur.logoAlpha.coerceIn(0, 2))
+            labelled(act, "Esquina", sPos, box)
+            labelled(act, "Tamaño", sSize, box)
+            labelled(act, "Transparencia", sAlpha, box)
+            val sc = android.widget.ScrollView(act)
+            sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val b = AlertDialog.Builder(act)
+                .setTitle("Logo o marca de agua")
+                .setView(sc)
+                .setPositiveButton("Poner") { _, _ ->
+                    val lg = picked[0]
+                    if (lg == null) {
+                        Toast.makeText(act.applicationContext, "Elige primero una imagen", Toast.LENGTH_SHORT).show()
+                    } else {
+                        done(cur.copy(logo = lg, logoPos = sPos.selectedItemPosition, logoSize = sSize.selectedItemPosition,
+                            logoAlpha = sAlpha.selectedItemPosition))
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+            if (cur.hasLogo) b.setNeutralButton("Quitar logo") { _, _ -> done(cur.copy(logo = null)) }
+            b.show()
+        }
+
         /** [VID-4] Pide el fundido de entrada y el de salida. Cancelar no cambia nada. */
         fun askFade(act: Activity, cur: VideoExtras, done: (VideoExtras) -> Unit) {
             if (act.isFinishing || act.isDestroyed) return
@@ -143,7 +387,7 @@ data class VideoExtras(
         // ------------------------------------------------------------ Efectos para Media3
 
         /** Dibuja el texto en un bitmap transparente del tamaño del cuadro final (ancho × alto ya con el giro). */
-        private fun renderText(ex: VideoExtras, w: Int, h: Int): Bitmap {
+        private fun renderText(ex: TextItem, w: Int, h: Int): Bitmap {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -175,6 +419,24 @@ data class VideoExtras(
             return bmp
         }
 
+        /** [VID-6] Dibuja el logo en una esquina de un bitmap transparente del tamaño del cuadro final. */
+        private fun renderLogo(ex: VideoExtras, logo: Bitmap, w: Int, h: Int): Bitmap {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val side = minOf(w, h).toFloat()
+            var k = side * LOGO_SIZES[ex.logoSize.coerceIn(0, 2)] / logo.width.toFloat()
+            k = minOf(k, side * 0.4f / logo.height.toFloat())   // nunca más alto que el 40 % del lado corto
+            val lw = logo.width * k
+            val lh = logo.height * k
+            val margin = side * 0.04f
+            val left = if (ex.logoPos == 0 || ex.logoPos == 2) margin else w - margin - lw
+            val top = if (ex.logoPos == 0 || ex.logoPos == 1) margin else h - margin - lh
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            p.alpha = LOGO_ALPHAS[ex.logoAlpha.coerceIn(0, 2)]
+            c.drawBitmap(logo, null, RectF(left, top, left + lw, top + lh), p)
+            return bmp
+        }
+
         private fun clampFade(sec: Int, outMs: Long): Long = minOf(sec * 1000L, outMs / 2L).coerceAtLeast(0L)
 
         /**
@@ -183,20 +445,23 @@ data class VideoExtras(
          */
         fun videoEffects(ex: VideoExtras, w: Int, h: Int, outMs: Long, speed: Float): List<Effect> {
             val list = ArrayList<Effect>()
-            if (ex.hasText) {
-                val fromOut = when (ex.whenIdx) {
+            val overlays = ArrayList<TextureOverlay>()
+            for (t in ex.texts()) {   // [VID-7] cada texto con su momento
+                val fromOut = when (t.whenIdx) {
                     3 -> maxOf(0L, outMs - 5000L)
                     else -> 0L
                 }
-                val toUs = when (ex.whenIdx) {
+                val toUs = when (t.whenIdx) {
                     1 -> (3000f * speed * 1000f).toLong()
                     2 -> (5000f * speed * 1000f).toLong()
                     else -> Long.MAX_VALUE
                 }
                 val fromUs = (fromOut * speed * 1000f).toLong()
-                val overlay = TextTimed(renderText(ex, w, h), fromUs, toUs)
-                list.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
+                overlays.add(TextTimed(renderText(t, w, h), fromUs, toUs))
             }
+            val lg = ex.logo
+            if (lg != null) overlays.add(TextTimed(renderLogo(ex, lg, w, h), 0L, Long.MAX_VALUE))   // [VID-6] todo el video
+            if (overlays.isNotEmpty()) list.add(OverlayEffect(ImmutableList.copyOf(overlays)))
             if (ex.hasFade) {
                 val inUs = (clampFade(ex.fadeIn, outMs) * speed * 1000f).toLong()
                 val outUs = (clampFade(ex.fadeOut, outMs) * speed * 1000f).toLong()

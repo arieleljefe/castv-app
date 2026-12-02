@@ -266,38 +266,41 @@ object VideoEdit {
         box.addView(spanRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
         box.addView(strip, LinearLayout.LayoutParams(match, dp(56)).apply { topMargin = dp(6) })
 
-        // Giro y volteo (icono arriba, nombre debajo)
-        val rotRow = LinearLayout(act)
-        rotRow.orientation = LinearLayout.HORIZONTAL
+        // [VID-5..7] Herramientas en secciones: título pequeño con el color de acento y filas de hasta 4 (icono arriba, nombre debajo)
+        fun section(title: String) {
+            val t = TextView(act)
+            t.text = title.uppercase(java.util.Locale.ROOT)
+            t.textSize = 11f
+            t.letterSpacing = 0.08f
+            t.setTextColor(accent)
+            box.addView(t, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(14) })
+        }
+        fun toolRow(vararg tools: TextView) {
+            val row = LinearLayout(act)
+            row.orientation = LinearLayout.HORIZONTAL
+            for (t in tools) row.addView(t, LinearLayout.LayoutParams(0, wrap, 1f))
+            for (k in tools.size until 4) row.addView(View(act), LinearLayout.LayoutParams(0, wrap, 1f))
+            box.addView(row, LinearLayout.LayoutParams(match, wrap))
+        }
         val tRot = tool("Girar\n90°", "Girar 90 grados")
         val tFh = tool("Voltear\nizq.–der.", "Voltear de izquierda a derecha")
         val tFv = tool("Voltear\narriba–abajo", "Voltear de arriba a abajo")
-        for (t in arrayOf(tRot, tFh, tFv)) rotRow.addView(t, LinearLayout.LayoutParams(0, wrap, 1f))
-        box.addView(rotRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+        section("Girar y voltear")
+        toolRow(tRot, tFh, tFv)
+        // [VID-3] [VID-4] [VID-6] [VID-7] Textos, logo y fundidos
+        val tText = tool("Textos", "Poner textos sobre el video")
+        val tLogo = tool("Logo", "Poner un logo o marca de agua")
+        val tFade = tool("Fundidos", "Fundido de entrada y de salida")
+        section("Añadir al video")
+        toolRow(tText, tLogo, tFade)
         // [VID-1] [VID-2] Foto del cuadro de la vista previa y GIF desde el inicio del tramo
         val tPhoto = tool("Foto de\neste momento", "Guardar una foto del cuadro que se ve")
         val tGif = tool("Hacer un\nGIF", "Hacer un GIF desde el inicio del tramo")
-        val clipRow = LinearLayout(act)
-        clipRow.orientation = LinearLayout.HORIZONTAL
-        clipRow.addView(tPhoto, LinearLayout.LayoutParams(0, wrap, 1f))
-        clipRow.addView(tGif, LinearLayout.LayoutParams(0, wrap, 1f))
-        clipRow.addView(android.view.View(act), LinearLayout.LayoutParams(0, wrap, 1f))
-        box.addView(clipRow, LinearLayout.LayoutParams(match, wrap))
-        // [VID-3] [VID-4] Texto sobre el video y fundidos de entrada y salida
-        val tText = tool("Texto sobre\nel video", "Poner un texto sobre el video")
-        val tFade = tool("Fundidos", "Fundido de entrada y de salida")
-        val extraRow = LinearLayout(act)
-        extraRow.orientation = LinearLayout.HORIZONTAL
-        extraRow.addView(tText, LinearLayout.LayoutParams(0, wrap, 1f))
-        extraRow.addView(tFade, LinearLayout.LayoutParams(0, wrap, 1f))
-        extraRow.addView(android.view.View(act), LinearLayout.LayoutParams(0, wrap, 1f))
-        box.addView(extraRow, LinearLayout.LayoutParams(match, wrap))
+        section("Sacar de este video")
+        toolRow(tPhoto, tGif)
 
         // Velocidad: una sola píldora con las seis velocidades
-        val spLb = TextView(act)
-        spLb.text = "Velocidad"
-        spLb.textSize = 14f
-        box.addView(spLb, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(10) })
+        section("Velocidad")
         val pill = LinearLayout(act)
         pill.orientation = LinearLayout.HORIZONTAL
         val pillBg = GradientDrawable()
@@ -364,6 +367,7 @@ object VideoEdit {
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
             paintTool(tGif, R.drawable.ic_tl_gif, false)   // [VID-2]
             paintTool(tText, R.drawable.ic_vx_text, ex.hasText)   // [VID-3]
+            paintTool(tLogo, R.drawable.ic_vx_logo, ex.hasLogo)   // [VID-6]
             paintTool(tFade, R.drawable.ic_vx_fade, ex.hasFade)   // [VID-4]
             bReset.visibility = if (changed()) View.VISIBLE else View.INVISIBLE
             val out = ((endMs() - startMs()) / speed).toLong()
@@ -373,9 +377,10 @@ object VideoEdit {
             if (flipH) parts.add("volteado ↔")
             if (flipV) parts.add("volteado ↕")
             if (speed != 1f) parts.add("a " + speedLabel(speed))
-            if (ex.hasText) parts.add("con texto")
+            if (ex.hasText) parts.add(if (ex.texts().size > 1) "con " + ex.texts().size + " textos" else "con texto")   // [VID-7]
+            if (ex.hasLogo) parts.add("con logo")   // [VID-6]
             if (ex.hasFade) parts.add("con fundido")
-            res.text = if (!changed()) "Elige el tramo, el giro, la velocidad, un texto o los fundidos. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
+            res.text = if (!changed()) "Elige el tramo, el giro, la velocidad, textos, un logo o los fundidos. Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad; el original no se toca."
             else "Quedará de " + fmt(out) + " · " + parts.joinToString(", ") + ". Se vuelve a comprimir (H.264): tarda y se pierde algo de calidad."
         }
 
@@ -479,9 +484,13 @@ object VideoEdit {
             if (playing) pausePlay(false)
             VideoClips.gif(act, uri, name, startMs())
         }
-        tText.setOnClickListener {   // [VID-3]
+        tText.setOnClickListener {   // [VID-3] [VID-7]
             if (playing) pausePlay(false)
-            VideoExtras.askText(act, ex) { ex = it; refresh() }
+            VideoExtras.askTexts(act, ex) { ex = it; refresh() }
+        }
+        tLogo.setOnClickListener {   // [VID-6]
+            if (playing) pausePlay(false)
+            VideoExtras.askLogo(act, ex) { ex = it; refresh() }
         }
         tFade.setOnClickListener {   // [VID-4]
             if (playing) pausePlay(false)
