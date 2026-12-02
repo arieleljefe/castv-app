@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v764
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v765
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **COMPAT-TV-1a:** `COMPAT-TV-1a.patch` (`TvController.kt`). Las TCL del amigo no traen ruta en el `Location` del SSDP y la app las descartaba; ahora la ruta es opcional. Probar en su casa: Modo TV debe listar «Sala familiar» y «Centro»; mandar video o canal, pausa y adelantar. Si falla, pasar el `/log`.
 - **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
 - **PULIDO-TEXTOS-1b:** textos pequeños de Canales (`M3uActivity.kt`: 9f y 10f a 11f) y filas de grupo (`item_group.xml`: 17sp a 16sp). Subido a `main` (commit `17c190b`, build en verde). Probar: Canales y filas de grupo; si algo se corta, volver a 10f.
 - **PULIDO-TEXTOS-1c:** «⋮» de los videos en cuadrícula (`item_video_grid.xml`: 36 a 48 dp, relleno 14 dp). `PULIDO-TEXTOS-1c.patch`. Probar: cuadrícula de videos, tocar el ⋮ de varios.
@@ -35,7 +36,6 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
 ## 5. En pausa o descartado (no tocar)
-- ⏳ **COMPAT-TV-1:** adaptar la app a otras TV (la del amigo). Espera a que Ariel pruebe allá y pase el `/log`. No sugerirlo hasta que él lo diga.
 - **Clave al azar en las URL de la TV:** sin hacer (RED-1 ya filtra por dirección). No tocar sin que Ariel lo pida.
 - ⛔ Ver «Descartado» del changelog: Android Auto y Android TV, libvlc y ffmpeg, subtítulos con IA (cerrado), catch-up, Chromecast y AirPlay, DRM.
 
