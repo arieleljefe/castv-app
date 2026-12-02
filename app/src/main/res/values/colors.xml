@@ -7,7 +7,7 @@
     <color name="vlc_surface">#FFFFFF</color>
     <color name="vlc_surface2">#E6ECF2</color>
     <color name="vlc_text">#0B0F14</color>
-    <color name="vlc_muted">#5B6B7A</color>
+    <color name="vlc_muted">#475569</color>   <!-- [PULIDO-PRO-1] más oscuro: subtítulos y ayudas se leen mejor sobre la imagen de fondo -->
     <color name="vlc_nav">#CBD5E1</color>
     <color name="vlc_stroke">#CBD5E1</color>
     <color name="vlc_playing_bg">#D9F3F8</color>

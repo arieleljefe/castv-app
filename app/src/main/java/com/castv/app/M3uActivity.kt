@@ -267,11 +267,18 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             b.maxLines = 1
             b.setPadding(dp(6), dp(8), dp(6), dp(8))
             (b.layoutParams as LinearLayout.LayoutParams).apply {
-                width = 0
-                weight = 1f
+                if (b === hiddenBtn) {   // [PULIDO-PRO-1] 👁 es solo un icono: no reparte el ancho a partes iguales, deja sitio a los textos
+                    width = ViewGroup.LayoutParams.WRAP_CONTENT
+                    weight = 0f
+                    rightMargin = dp(4)
+                } else {
+                    width = 0
+                    weight = 1f
+                }
             }
             row1.addView(b)
         }
+        hiddenBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
         (hiddenBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = 0   // [CANALES-2]
         iconLabel(favBtn, R.drawable.ic_star_border, "Favs")   // [ICONOS-2]
         favBtn.setOnLongClickListener { favStartMenu(); true }   // [FAV-INICIO-1]
@@ -282,10 +289,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         exportBtn.contentDescription = "Exportar favoritos como .m3u"
         exportBtn.textSize = 13f
         exportBtn.maxLines = 1
-        exportBtn.setPadding(dp(6), dp(8), dp(6), dp(8))
-        (exportBtn.layoutParams as LinearLayout.LayoutParams).apply {
-            width = 0
-            weight = 1f
+        exportBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
+        (exportBtn.layoutParams as LinearLayout.LayoutParams).apply {   // [PULIDO-PRO-1] también solo icono: ancho justo
+            width = ViewGroup.LayoutParams.WRAP_CONTENT
+            weight = 0f
+            rightMargin = dp(4)
         }
         exportBtn.visibility = View.GONE
         row1.addView(exportBtn, 0)   // [CANALES-2] 📤 va primero en la fila (solo se ve con ★ Favs)
