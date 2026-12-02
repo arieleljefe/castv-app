@@ -58,8 +58,8 @@
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnNowFav"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:minWidth="0dp"
             android:padding="0dp"
@@ -69,21 +69,21 @@
 
         <ImageButton
             android:id="@+id/btnQuick"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Reproducir o pausar"
-            android:padding="8dp"
+            android:padding="10dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_play_w" />
 
         <ImageButton
             android:id="@+id/btnExpand"
-            android:layout_width="36dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Mostrar controles"
-            android:padding="6dp"
+            android:padding="10dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_expand" />
     </LinearLayout>
@@ -177,7 +177,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnBack10"
             android:layout_width="56dp"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:minWidth="0dp"
             android:padding="0dp"
@@ -189,11 +189,11 @@
 
         <ImageButton
             android:id="@+id/btnMute"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Silencio"
-            android:padding="8dp"
+            android:padding="10dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_vol_on" />
 
@@ -210,7 +210,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnFwd10"
             android:layout_width="56dp"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:minWidth="0dp"
             android:padding="0dp"
@@ -230,22 +230,22 @@
         <ImageButton
             android:id="@+id/btnShuffle"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Mezclar"
-            android:padding="11dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_shuffle" />
 
         <ImageButton
             android:id="@+id/btnPrev"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Anterior"
-            android:padding="11dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_prev" />
 
@@ -263,33 +263,33 @@
         <ImageButton
             android:id="@+id/btnStop"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Detener"
-            android:padding="11dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_stop" />
 
         <ImageButton
             android:id="@+id/btnNext"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Siguiente"
-            android:padding="11dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_next" />
 
         <ImageButton
             android:id="@+id/btnAuto"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/ctrl_off"
             android:contentDescription="Auto-avance"
-            android:padding="11dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_repeat" />
     </LinearLayout>
