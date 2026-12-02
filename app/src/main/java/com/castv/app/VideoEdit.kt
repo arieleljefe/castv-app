@@ -37,6 +37,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Crop
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.transformer.Composition
@@ -192,6 +193,7 @@ object VideoEdit {
         var flipV = false
         var speed = 1f
         var ex = VideoExtras()                        // [VID-3] [VID-4] texto y fundidos
+        var crop: FloatArray? = null                  // [VID-10] encuadre: fracción quitada por lado [izq, arriba, der, abajo]; null = sin recorte
         var cuts: List<Pair<Long, Long>> = emptyList()   // [VID-5] [VID-5b] tramos a quitar del medio (ms del video original), en orden y sin cruzarse
         var live = false                              // [VED-2] true cuando el video ya se puede reproducir en la vista previa
         var playing = false
@@ -290,8 +292,9 @@ object VideoEdit {
         val tFh = tool("Voltear\nizq.–der.", "Voltear de izquierda a derecha")
         val tFv = tool("Voltear\narriba–abajo", "Voltear de arriba a abajo")
         val tCut = tool("Quitar un\ntramo", "Quitar un tramo del medio del video")   // [VID-5]
+        val tCrop = tool("Recortar el\nencuadre", "Quitar bordes o acercar una zona del cuadro")   // [VID-10]
         section("Recortar")
-        toolRow(tCut)
+        toolRow(tCut, tCrop)
         section("Girar y voltear")
         toolRow(tRot, tFh, tFv)
         // [VID-3] [VID-4] [VID-6] [VID-7] Textos, logo y fundidos
@@ -340,7 +343,7 @@ object VideoEdit {
 
         fun startMs(): Long = startBar.progress * 100L
         fun endMs(): Long = if (endBar.progress >= n) m.durMs else endBar.progress * 100L
-        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || ex.hasAudioMix || cuts.isNotEmpty()
+        fun changed(): Boolean = startMs() > 0L || endMs() < m.durMs - 100L || rot != 0 || flipH || flipV || speed != 1f || ex.any || ex.hasAudioMix || cuts.isNotEmpty() || crop != null
 
         fun updateTime() {   // [VED-2] posición dentro del tramo elegido
             val pos = if (live) vv.currentPosition.toLong() else startMs()
@@ -381,6 +384,7 @@ object VideoEdit {
             }
             paintTool(tRot, R.drawable.ic_tl_rotate, rot != 0)
             paintTool(tCut, R.drawable.ic_tl_cut, cuts.isNotEmpty())   // [VID-5]
+            paintTool(tCrop, R.drawable.ic_tl_crop, crop != null)   // [VID-10]
             paintTool(tFh, R.drawable.ic_tl_flip_h, flipH)
             paintTool(tFv, R.drawable.ic_tl_flip_v, flipV)
             paintTool(tPhoto, R.drawable.ic_tl_image, false)   // [VID-1]
@@ -398,6 +402,7 @@ object VideoEdit {
             if (startMs() > 0L || endMs() < m.durMs - 100L) parts.add("recortado")
             if (cuts.size == 1) parts.add("sin lo que va de " + fmt(cuts[0].first) + " a " + fmt(cuts[0].second))   // [VID-5]
             else if (cuts.size > 1) parts.add("sin " + cuts.size + " tramos")   // [VID-5b]
+            crop?.let { val sz = cropSize(m, it); parts.add("encuadre " + sz.first + "×" + sz.second) }   // [VID-10]
             if (rot != 0) parts.add("girado $rot°")
             if (flipH) parts.add("volteado ↔")
             if (flipV) parts.add("volteado ↕")
@@ -510,6 +515,10 @@ object VideoEdit {
             val here = if (live) vv.currentPosition.toLong() else startMs()
             askCut(act, startMs(), endMs(), here, cuts) { cuts = it; refresh() }
         }
+        tCrop.setOnClickListener {   // [VID-10]
+            if (playing) pausePlay(false)
+            askCrop(act, uri, m, startMs(), crop) { crop = it; refresh() }
+        }
         tRot.setOnClickListener { rot = (rot + 90) % 360; refresh() }
         tFh.setOnClickListener { flipH = !flipH; refresh() }
         tFv.setOnClickListener { flipV = !flipV; refresh() }
@@ -548,6 +557,7 @@ object VideoEdit {
         bReset.setOnClickListener {   // [VED-2 paso 3] vuelve a como estaba el video: tramo completo, sin giro, volteo ni velocidad
             rot = 0; flipH = false; flipV = false; speed = 1f
             cuts = emptyList()   // [VID-5]
+            crop = null   // [VID-10]
             ex = VideoExtras()   // [VID-3] [VID-4]
             startBar.progress = 0
             endBar.progress = n
@@ -593,8 +603,9 @@ object VideoEdit {
                 val sp = speed
                 val xs = ex
                 val cs = cuts   // [VID-5] [VID-5b]
+                val cr = crop   // [VID-10]
                 dlg.dismiss()
-                start(act, uri, name, m, s, e, r, fh, fv, sp, xs, cs)
+                start(act, uri, name, m, s, e, r, fh, fv, sp, xs, cs, cr)
             }
         }
     }
@@ -603,9 +614,10 @@ object VideoEdit {
 
     /** Las piezas del mismo video que quedan entre los tramos quitados, cada una con sus efectos propios (los de audio guardan estado y no se comparten). */
     private fun cutComposition(uri: Uri, m: VideoReduce.Meta, startMs: Long, endMs: Long, cutList: List<Pair<Long, Long>>,
-                               rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras, outMs: Long): Composition {
+                               rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras, outMs: Long, crop: FloatArray? = null): Composition {
         fun piece(a: Long, b: Long): EditedMediaItem {
             val v = ArrayList<Effect>()
+            if (crop != null) v.add(cropEffect(crop))   // [VID-10] primero: se mide sobre el cuadro original
             if (flipH || flipV) {
                 v.add(ScaleAndRotateTransformation.Builder()
                     .setScale(if (flipH) -1f else 1f, if (flipV) -1f else 1f)
@@ -658,9 +670,10 @@ object VideoEdit {
         }
         if (ex.any) {   // texto, logo y fundidos sobre el resultado ya unido (tiempo de salida: velocidad 1)
             val upright = rotCw % 180 == 0
+            val cs = if (crop != null) cropSize(m, crop) else Pair(m.w, m.h)   // [VID-10] el texto y el logo se miden sobre el cuadro ya recortado
             cb.setEffects(Effects(
                 VideoExtras.audioEffects(ex, outMs, 1f),
-                VideoExtras.videoEffects(ex, if (upright) m.w else m.h, if (upright) m.h else m.w, outMs, 1f)
+                VideoExtras.videoEffects(ex, if (upright) cs.first else cs.second, if (upright) cs.second else cs.first, outMs, 1f)
             ))
         }
         return cb.build()
@@ -791,6 +804,124 @@ object VideoEdit {
 
     // ------------------------------------------------------------ Trabajo
 
+    // ------------------------------------------------------------ [VID-10] Recortar el encuadre
+
+    /** Tamaño (par) que queda tras quitar las fracciones [izq, arriba, der, abajo] del cuadro original. */
+    private fun cropSize(m: VideoReduce.Meta, c: FloatArray): Pair<Int, Int> {
+        val w = (((1f - c[0] - c[2]) * m.w).toInt() / 2 * 2).coerceAtLeast(16)
+        val h = (((1f - c[1] - c[3]) * m.h).toInt() / 2 * 2).coerceAtLeast(16)
+        return Pair(w, h)
+    }
+
+    /** Efecto de Media3 (coordenadas de -1 a 1: izquierda, derecha, abajo, arriba). */
+    private fun cropEffect(c: FloatArray): Effect = Crop(-1f + 2f * c[0], 1f - 2f * c[2], -1f + 2f * c[3], 1f - 2f * c[1])
+
+    /** Diálogo del encuadre: fotograma con lo quitado oscurecido, proporciones y cuatro deslizadores (0 a 60 % por lado). */
+    private fun askCrop(act: Activity, uri: Uri, m: VideoReduce.Meta, atMs: Long, cur: FloatArray?, onDone: (FloatArray?) -> Unit) {
+        val dens = act.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val accent = Themes.accentNow(act)
+        val c = cur?.copyOf() ?: floatArrayOf(0f, 0f, 0f, 0f)
+        val box = LinearLayout(act)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val pv = CropPreview(act)
+        pv.c = c
+        val ph = minOf((act.resources.displayMetrics.heightPixels * 0.34f).toInt(), dp(300))
+        box.addView(pv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ph))
+        val info = TextView(act)
+        info.textSize = 13f
+        box.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        val names = arrayOf("Quitar a la izquierda", "Quitar arriba", "Quitar a la derecha", "Quitar abajo")
+        val bars = ArrayList<SeekBar>()
+        val labels = ArrayList<TextView>()
+        var busy = false
+        fun sync() {
+            busy = true
+            for (i in 0..3) {
+                bars[i].progress = Math.round(c[i] * 100f)
+                labels[i].text = names[i] + ": " + Math.round(c[i] * 100f) + " %"
+            }
+            busy = false
+            val sz = cropSize(m, c)
+            info.text = "Queda de " + sz.first + " × " + sz.second + " px" + (if (c.all { it <= 0.001f }) " (sin recorte)" else "")
+            pv.invalidate()
+        }
+        fun setRatio(rw: Int, rh: Int) {   // centrado, lo más grande que cabe
+            val target = rw.toFloat() / rh.toFloat()
+            val src = m.w.toFloat() / m.h.toFloat()
+            if (target < src) {
+                val k = target / src
+                c[0] = (1f - k) / 2f; c[2] = (1f - k) / 2f; c[1] = 0f; c[3] = 0f
+            } else {
+                val k = src / target
+                c[1] = (1f - k) / 2f; c[3] = (1f - k) / 2f; c[0] = 0f; c[2] = 0f
+            }
+            sync()
+        }
+        val presets = LinearLayout(act)
+        presets.orientation = LinearLayout.HORIZONTAL
+        fun chip(label: String, onTap: () -> Unit) {
+            val t = TextView(act)
+            t.text = label
+            t.textSize = 13f
+            t.gravity = Gravity.CENTER
+            t.setTextColor(accent)
+            t.setPadding(0, dp(10), 0, dp(10))
+            t.isClickable = true
+            t.setOnClickListener { onTap() }
+            presets.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        chip("Libre") { for (i in 0..3) c[i] = 0f; sync() }
+        chip("1:1") { setRatio(1, 1) }
+        chip("16:9") { setRatio(16, 9) }
+        chip("9:16") { setRatio(9, 16) }
+        chip("4:3") { setRatio(4, 3) }
+        box.addView(presets, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        for (i in 0..3) {
+            val lb = TextView(act)
+            lb.textSize = 12f
+            labels.add(lb)
+            box.addView(lb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            val sb = SeekBar(act)
+            sb.max = 60
+            sb.progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            sb.thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (busy || !fromUser) return
+                    val opp = if (i < 2) i + 2 else i - 2   // izq↔der y arriba↔abajo: siempre queda al menos el 20 %
+                    c[i] = minOf(p / 100f, 0.8f - c[opp])
+                    sync()
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) { }
+                override fun onStopTrackingTouch(s: SeekBar?) { }
+            })
+            bars.add(sb)
+            box.addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        sync()
+        thread {   // el fotograma del inicio del tramo, sin girar ni voltear
+            val bmp = frameAt(act.applicationContext, uri, atMs * 1000L, m)
+            Handler(Looper.getMainLooper()).post { if (bmp != null && !act.isFinishing && !act.isDestroyed) { pv.bmp = bmp; pv.invalidate() } }
+        }
+        val scroll = ScrollView(act)
+        scroll.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val dlg = AlertDialog.Builder(act)
+            .setTitle("Recortar el encuadre")
+            .setView(scroll)
+            .setPositiveButton("Aplicar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent)
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent)
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dlg.dismiss()
+            onDone(if (c.all { it <= 0.001f }) null else c)
+        }
+    }
+
     private fun finish(app: Context, act: Activity, dlg: AlertDialog?, ok: Boolean, cancelled: Boolean, message: String, savedAs: String, uri: Uri?) {
         Mp3Converter.running.set(false)
         if (dlg != null) { try { dlg.dismiss() } catch (e: Exception) { } }
@@ -848,7 +979,7 @@ object VideoEdit {
 
     private fun start(act: Activity, uri: Uri, name: String, m: VideoReduce.Meta, startMs: Long, endMs: Long,
                       rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras = VideoExtras(),
-                      cuts: List<Pair<Long, Long>> = emptyList()) {
+                      cuts: List<Pair<Long, Long>> = emptyList(), crop: FloatArray? = null) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -879,6 +1010,7 @@ object VideoEdit {
         try {
             // Efectos de video, en este orden: volteo, giro y velocidad
             val videoEffects = ArrayList<Effect>()
+            if (crop != null) videoEffects.add(cropEffect(crop))   // [VID-10] primero: se mide sobre el cuadro original
             if (flipH || flipV) {
                 videoEffects.add(ScaleAndRotateTransformation.Builder()
                     .setScale(if (flipH) -1f else 1f, if (flipV) -1f else 1f)
@@ -895,7 +1027,8 @@ object VideoEdit {
             val hasCut = cutList.isNotEmpty() || ex.hasMusic   // [AUD-4] con música también se usa la Composition (las piezas y la secuencia de música)
             val keptMs = (endMs - startMs) - cutList.sumOf { it.second - it.first }
             val outMs = (keptMs / speed).toLong()
-            if (!hasCut) videoEffects.addAll(VideoExtras.videoEffects(ex, if (upright) m.w else m.h, if (upright) m.h else m.w, outMs, speed))
+            val csz = if (crop != null) cropSize(m, crop) else Pair(m.w, m.h)   // [VID-10]
+            if (!hasCut) videoEffects.addAll(VideoExtras.videoEffects(ex, if (upright) csz.first else csz.second, if (upright) csz.second else csz.first, outMs, speed))
             val audioEffects = ArrayList<AudioProcessor>()
             if (!hasCut) audioEffects.addAll(VideoExtras.gain(ex.origVol))   // [AUD-4]
             if (!hasCut) audioEffects.addAll(VideoExtras.audioEffects(ex, outMs, speed))
@@ -915,7 +1048,7 @@ object VideoEdit {
                 .setEffects(Effects(audioEffects, videoEffects))
                 .build()
             // [VID-5] con tramo quitado se exporta una Composition de dos piezas (efectos nuevos por pieza)
-            val cutComp: Composition? = if (hasCut) cutComposition(uri, m, startMs, endMs, cutList, rotCw, flipH, flipV, speed, ex, outMs) else null
+            val cutComp: Composition? = if (hasCut) cutComposition(uri, m, startMs, endMs, cutList, rotCw, flipH, flipV, speed, ex, outMs, crop) else null
             // Calidad parecida a la original (entre 1 y 12 Mbps)
             val srcBps = m.sizeBytes * 8L * 1000L / maxOf(1L, m.durMs)
             val vBps = (srcBps * 9L / 10L).coerceIn(1_000_000L, 12_000_000L)
@@ -1065,5 +1198,38 @@ private class TrimStrip(ctx: Context, private val n: Int, private val minSpan: I
             }
         }
         return true
+    }
+}
+
+/** [VID-10] Fotograma con el recuadro del encuadre: lo que se quita queda oscurecido. */
+private class CropPreview(ctx: Context) : View(ctx) {
+    var bmp: Bitmap? = null
+    var c: FloatArray = floatArrayOf(0f, 0f, 0f, 0f)   // izq, arriba, der, abajo (fracciones)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dst = RectF()
+
+    override fun onDraw(cv: Canvas) {
+        val b = bmp ?: return
+        val s = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
+        val w = b.width * s
+        val h = b.height * s
+        val x0 = (width - w) / 2f
+        val y0 = (height - h) / 2f
+        dst.set(x0, y0, x0 + w, y0 + h)
+        cv.drawBitmap(b, null, dst, null)
+        val l = x0 + c[0] * w
+        val t = y0 + c[1] * h
+        val r = x0 + w - c[2] * w
+        val bt = y0 + h - c[3] * h
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(150, 0, 0, 0)
+        cv.drawRect(x0, y0, x0 + w, t, p)
+        cv.drawRect(x0, bt, x0 + w, y0 + h, p)
+        cv.drawRect(x0, t, l, bt, p)
+        cv.drawRect(r, t, x0 + w, bt, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2f * resources.displayMetrics.density
+        p.color = Color.WHITE
+        cv.drawRect(l, t, r, bt, p)
     }
 }
