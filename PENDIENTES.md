@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v813
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v814
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **VERSION-6 🧪 (parche `VERSION-6.patch`, `build.yml`):** Acerca de ya no muestra «(build N)»: solo `3.78`. Luego, etiqueta `v3.79` (R12) con el build de `main` en verde.
 - **ACERCA-3 🧪 (parche `ACERCA-3.patch`):** Ajustes › Acerca de abre directo la pantalla de Acerca de (logo, versión, redes…), sin otra lista dentro; la Guía de inicio es una fila de esa pantalla. `SettingsActivity.kt`, `AboutActivity.kt`. (ACERCA-2 ⛔ descartado por Ariel.)
 - **DEV-ICONOS-2 🧪:** Desarrollo › Registro: el botón dice «Pausar»/«Seguir» sin emoji y se resalta en pausa.
 - **LISTAS-INT-1 🧪:** Más › Biblioteca › «Recién añadidas» (últimos 30 días) y «Nunca reproducidas»: lista con artista/duración/fecha, tocar reproduce, «Reproducir todo» reproduce desde la primera. Funciona en música y en video.
