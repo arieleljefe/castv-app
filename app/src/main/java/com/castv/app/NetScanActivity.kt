@@ -92,6 +92,9 @@ class NetScanActivity : CastvActivity() {
         val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         blp.setMargins(dp(12), 0, dp(12), dp(4))
         root.addView(scanBtn, blp)
+        val docLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        docLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(pill("¿No aparece tu TV?", false) { TvDoctor.open(this) { } }, docLp)   // [DOCTOR-TV-1]
 
         progressView = TextView(this)
         progressView.textSize = 12f
