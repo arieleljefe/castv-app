@@ -32,7 +32,8 @@ class SmbClient(private val host: String) : RemoteFs {
         props.setProperty("jcifs.resolveOrder", "DNS")
         val base = BaseContext(PropertyConfiguration(props))
         val (dominio, usuario) = splitUser(user)
-        ctx = if (usuario.isEmpty()) base.withGuestCredentials()
+        // [SMB-2] sin usuario se entra de invitado (usuario GUEST sin clave); `withGuestCredentials` no existe en jcifs-ng 2.1.10
+        ctx = if (usuario.isEmpty()) base.withCredentials(NtlmPasswordAuthenticator("", "GUEST", ""))
         else base.withCredentials(NtlmPasswordAuthenticator(dominio, usuario, pass))
     }
 
