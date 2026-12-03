@@ -43,6 +43,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val sectionBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { showSection(null) }
     }
+    private val renderSearch = Runnable { render() }   // [ORG-2] repintado diferido de la búsqueda
     private var unlocked = false   // [PARENTAL-1] PIN ya escrito en esta sesión de Ajustes
     private var txtColor = Color.BLACK
     private var mutedColor = Color.GRAY
@@ -172,7 +173,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString().orEmpty()
                 clearBtn.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE   // [BUSCAR-X-1]
-                render()
+                // [ORG-2] `render()` reconstruye todas las opciones (lee preferencias, TVs guardadas, etc.): al escribir se
+                // espera 150 ms a la última letra en vez de repintar con cada tecla; al borrar todo se repinta ya.
+                content.removeCallbacks(renderSearch)
+                if (query.isEmpty()) render() else content.postDelayed(renderSearch, 150)
             }
         })
         val searchLp = LinearLayout.LayoutParams(

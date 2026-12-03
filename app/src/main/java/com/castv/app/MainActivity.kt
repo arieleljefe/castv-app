@@ -1842,7 +1842,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    /** Rellena las opciones del menú principal (las usan el ⋮ y la hoja "Más"). */
+    /** Rellena las opciones de la hoja "Más" (el ⋮ de arriba abre Ajustes, no un menú). */
     private fun fillMainMenu(menu: Menu) {
         menu.add(0, 1, 0, "Ordenar: " + sortMode.label.removePrefix("↕ "))
         menu.add(0, 2, 1, when {
@@ -3066,7 +3066,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         else setStatus("🚀 Enviando enlace al TV…")
         thread {
             if (TvController.tvIp == null) {
-                runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa ⋮ › Elegir TV.") }
+                runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV.") }
                 return@thread
             }
             val live = isHls(url)   // [LIVE-1b] canal en vivo: el teléfono lo entrega como un solo flujo TS (/live)
@@ -3276,7 +3276,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         thread {
             val phoneIp = getLocalIpAddress()
             if (TvController.tvIp == null) {
-                runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa ⋮ › Elegir TV.") }
+                runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV.") }
                 return@thread
             }
             if (phoneIp == null) {
@@ -3291,7 +3291,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             playStartedAt = SystemClock.elapsedRealtime()
             runOnUiThread {
                 setStatus(
-                    if (!ok) "❌ No se pudo enviar al TV. ¿Está encendido y en el mismo Wi-Fi? Revisa ⋮ › Elegir TV."
+                    if (!ok) "❌ No se pudo enviar al TV. ¿Está encendido y en el mismo Wi-Fi? Revisa Más › Elegir TV."
                     else if (resumeAt > 0) "⏩ Retomando en ${fmt(resumeAt)}"
                     else "✅ Reproduciendo en el TV"
                 )
