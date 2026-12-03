@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v816
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v817
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **DOCTOR-TV-1 🧪 (`DOCTOR-TV-1.patch`):** «¿No aparece tu TV?» en «¿A qué TV?», en el aviso de «No se encontró ninguna TV» y en Desarrollo › Red y TVs.
+- **Plan aprobado (3 dic), en orden:** FTP-1 (teléfono como servidor), FTP-2 («Mis dispositivos» en tarjetas, celulares y PC), SMB y Wake-on-LAN si convienen y, de último, Cámaras con libvlc (permitido solo ahí).
 - **DEV-PRO-3 🧪 (`DEV-PRO-3.patch`):** Desarrollo › Red y TVs: filtros Todos/TVs/Cámaras/Otros, puertos con nombre, punto de estado y orden por actividad. `NetScanActivity.kt`.
 - **VERSION-6 🧪 (parche `VERSION-6.patch`, `build.yml`):** Acerca de ya no muestra «(build N)»: solo `3.78`. Luego, etiqueta `v3.79` (R12) con el build de `main` en verde.
 - **ACERCA-3 🧪 (parche `ACERCA-3.patch`):** Ajustes › Acerca de abre directo la pantalla de Acerca de (logo, versión, redes…), sin otra lista dentro; la Guía de inicio es una fila de esa pantalla. `SettingsActivity.kt`, `AboutActivity.kt`. (ACERCA-2 ⛔ descartado por Ariel.)
