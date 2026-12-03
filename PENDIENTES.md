@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v811
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v812
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **ACERCA-2 🧪 (parche `ACERCA-2.patch`):** Ajustes › Acerca de ya no abre otro «Acerca de»: la lista trae Versión, Guía de inicio, Código fuente, Enviar comentarios, Redes de Ariel, Librerías y Autor y licencia. `AboutActivity` queda sin usar. `SettingsActivity.kt`.
 - **DEV-ICONOS-2 🧪:** Desarrollo › Registro: el botón dice «Pausar»/«Seguir» sin emoji y se resalta en pausa.
 - **LISTAS-INT-1 🧪:** Más › Biblioteca › «Recién añadidas» (últimos 30 días) y «Nunca reproducidas»: lista con artista/duración/fecha, tocar reproduce, «Reproducir todo» reproduce desde la primera. Funciona en música y en video.
 - **PARTES-2 🧪:** dividir un video; el aviso de partes muestra «Parte N» y «peso · duración» alineados, el total, y tocar una parte la abre (ya no hay «Abrir 1.ª»; sí «Cerrar», «Carpeta» y «Compartir»).
@@ -17,7 +18,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **ONDA-2 🧪 (parche `CORTAR-4.patch`):** en el cortador, tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, con rayas en la onda). Va después de ONDA-1. `CutAudio.kt`, `CutWave.kt`.
 - **ONDA-3 🧪:** cortador: botón «▶ Oír el final» (últimos 3 s del tramo, para comprobar el corte y el fundido de salida). Renombra las etiquetas del código. `CutAudio.kt`.
 - **ONDA-4 🧪:** cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`.
-- **Etiqueta:** Ariel (3 dic): no etiquetar hasta terminar los parches visuales y de lógica; luego subir y probar todo de golpe (mayor publicada: `v3.77`).
+- **Etiqueta:** Ariel (3 dic): no etiquetar hasta terminar los parches visuales y de lógica; luego subir y probar todo de golpe (mayor publicada: `v3.78`).
 - **CAMARAS-1 ⏳ (en pausa, Ariel 3 dic: «pausar cámara hasta nuevo aviso»; parches `CAMARAS-1` a `CAMARAS-5`):** lista, añadir y editar funcionan. El directo de la Yoosee (`.8`) NO abre: Media3 1.3.1 no lee su SDP (`missing sprop-vps` en `/onvif1`; `NullPointerException` en el hilo del lector en `/onvif2`, que cerraba la app; CAMARAS-5 lo evita). Opciones al retomar: libvlc solo en Cámaras (+15–25 MB), libvlc descargable, lector propio, arreglar el SDP, o probar otra marca. No tocar sin que Ariel lo pida.
 - **⬜ Siguiente:** nada aprobado; Cámaras en pausa (⏳). Elegir de §2 a §4 (con «Dale» o con capturas).
 
