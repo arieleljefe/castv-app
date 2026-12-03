@@ -63,6 +63,15 @@ object TvPrueba {
         return false
     }
 
+    /** [TV-DIAG-1 C-3] Espera a que la TV deje de estar en [estado] (hasta [maxSeg] s). */
+    private fun esperarDeja(estado: String, maxSeg: Int): Boolean {
+        for (i in 1..maxSeg) {
+            if (TvController.getTransportState() != estado) return true
+            try { Thread.sleep(1000) } catch (e: InterruptedException) { return false }
+        }
+        return false
+    }
+
     /** Hace la prueba completa (llamar desde un hilo de fondo). [onPaso] se llama al acabar cada paso. Devuelve el texto final. */
     fun run(ctx: Context, nombre: String, ip: String, port: Int, path: String, onPaso: (Paso) -> Unit): String {
         val pasos = ArrayList<Paso>()
@@ -116,18 +125,28 @@ object TvPrueba {
                 return cerrar(ctx, ip, pasos)
             }
             val url = "http://$phoneIp:${ServerPort.port}/diag/tono.wav"
+            // [TV-DIAG-1 C-3] parar lo que la TV ya estuviera reproduciendo: si no, «PLAYING» puede ser de antes
+            try { TvController.stop() } catch (e: Exception) { }
+            esperarDeja("PLAYING", 5)
             val hits0 = MediaServer.diagHits
             val accepted = TvController.setUriAndPlay(url, "Prueba CASTV", "audio/wav", true, TvReceta.BASE)   // [TV-DIAG-1 C] siempre la normal primero
             val vistos = ArrayList<String>()
             var sonando = if (accepted) esperarEstado("PLAYING", 10, vistos) else false
-            val pidio = MediaServer.diagHits > hits0
+            var pidio = MediaServer.diagHits > hits0
+            var esp = 0
+            while (!pidio && esp < 6) {   // [TV-DIAG-1 C-3] dar hasta 3 s a que la TV pida el archivo
+                try { Thread.sleep(500) } catch (e: InterruptedException) { break }
+                pidio = MediaServer.diagHits > hits0
+                esp++
+            }
             val wavDice = if (f.mimes.isEmpty()) "la TV no informó formatos" else if (f.acepta("wav")) "la TV dice aceptar WAV" else "la TV no dice aceptar WAV"
             val detalleTono = "estados: " + (if (vistos.isEmpty()) "-" else vistos.joinToString(" → ")) +
                 " · la TV " + (if (pidio) "pidió" else "NO pidió") + " el archivo · " + wavDice
             if (!accepted) {
                 add(Paso("Tono de prueba", false, "la TV rechazó SetAVTransportURI o Play (ver registro). $wavDice"))
             } else if (sonando) {
-                add(Paso("Tono de prueba", true, detalleTono))
+                if (pidio) add(Paso("Tono de prueba", true, detalleTono))
+                else add(Paso("Tono de prueba", null, detalleTono + " · no se vio que la TV pidiera el archivo (el estado puede ser de antes)"))
             } else {
                 val pista = if (!pidio) " · si no pidió el archivo: revisa «Proteger el servidor» o la red" else ""
                 add(Paso("Tono de prueba", false, detalleTono + pista))
@@ -161,11 +180,18 @@ object TvPrueba {
 
             if (sonando) {
                 // 7. La posición avanza
-                val p1 = TvController.getPositionInfo()?.first ?: -1
+                val p1i = TvController.getPositionInfo()
+                val p1 = p1i?.first ?: -1
                 try { Thread.sleep(2500) } catch (e: InterruptedException) { }
-                val p2 = TvController.getPositionInfo()?.first ?: -1
-                add(Paso("La posición avanza", if (p1 < 0 || p2 < 0) null else p2 > p1,
-                    if (p1 < 0 || p2 < 0) "la TV no informa la posición" else "de ${p1}s a ${p2}s"))
+                val p2i = TvController.getPositionInfo()
+                val p2 = p2i?.first ?: -1
+                // [TV-DIAG-1 C-3] algunas TVs (p. ej. Windows Media Player) dan posición y duración sin sentido: «sin dato», no fallo
+                val durCorta = (p2i?.second?.toInt() ?: 0) <= 1
+                val sinDato = p1 < 0 || p2 < 0 || (p2 == p1 && durCorta)
+                add(Paso("La posición avanza", if (sinDato) null else p2 > p1,
+                    if (p1 < 0 || p2 < 0) "la TV no informa la posición"
+                    else if (sinDato) "de ${p1}s a ${p2}s: esta TV no informa bien la posición (no es grave)"
+                    else "de ${p1}s a ${p2}s"))
 
                 // 8. Pausa y continuar
                 val pOk = TvController.pause()
