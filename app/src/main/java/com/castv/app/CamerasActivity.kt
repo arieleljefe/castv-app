@@ -1,0 +1,359 @@
+package com.castv.app
+
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+
+/**
+ * [CAMARAS-1] Más › Cámaras: lista de cámaras RTSP (las que halló el barrido de red u otras). Tocar una abre el directo.
+ * Los datos viven en `castv_cams` (fuera de los respaldos; la contraseña va cifrada, ver [CamVault]).
+ */
+class CamerasActivity : CastvActivity() {
+
+    private lateinit var list: LinearLayout
+
+    private var txtColor = Color.BLACK
+    private var mutedColor = Color.GRAY
+    private var accent = Color.BLUE
+    private var surface = Color.WHITE
+    private var line = Color.LTGRAY
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Store.init(this)
+        Themes.apply(this)
+
+        txtColor = ContextCompat.getColor(this, R.color.vlc_text)
+        mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
+        accent = Themes.accentNow(this)
+        surface = Themes.color(this, R.attr.castvSurface)
+        line = Themes.color(this, R.attr.castvStroke)
+
+        val night = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Themes.color(this, R.attr.castvRootBg))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(8), dp(8), dp(16), dp(4))
+        val back = TextView(this)
+        back.text = "←"
+        back.textSize = 26f
+        back.setTextColor(txtColor)
+        back.gravity = Gravity.CENTER
+        back.contentDescription = "Atrás"
+        back.setPadding(dp(12), dp(4), dp(12), dp(4))
+        back.setOnClickListener { finish() }
+        header.addView(back)
+        val title = TextView(this)
+        title.text = "Cámaras"
+        title.textSize = 20f
+        title.setTypeface(null, Typeface.BOLD)
+        title.setTextColor(txtColor)
+        header.addView(title)
+        root.addView(header)
+
+        val info = TextView(this)
+        info.textSize = 12f
+        info.setTextColor(mutedColor)
+        info.setPadding(dp(16), 0, dp(16), dp(8))
+        info.text = "Ve en directo tus cámaras de la misma Wi-Fi (RTSP). La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
+        root.addView(info)
+
+        val add = pill("＋ Añadir cámara", true) { editDialog(null, "", "") }
+        val alp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        alp.setMargins(dp(12), 0, dp(12), dp(4))
+        root.addView(add, alp)
+
+        list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(dp(12), dp(8), dp(12), dp(8))
+        val scroll = ScrollView(this)
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        setContentView(root)
+        render()
+
+        // Desde «Usar como cámara» (Barrido de red) o «Añadir cámara…» (Más)
+        if (savedInstanceState == null) {
+            val ip = intent.getStringExtra("add_ip")
+            if (ip != null) list.post { editDialog(null, ip, intent.getStringExtra("add_name") ?: "") }
+            else if (intent.getBooleanExtra("add", false)) list.post { editDialog(null, "", "") }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        list.removeAllViews()
+        val cams = Cameras.all(this)
+        if (cams.isEmpty()) {
+            val t = TextView(this)
+            t.textSize = 14f
+            t.setTextColor(mutedColor)
+            t.setPadding(dp(4), dp(12), dp(4), dp(4))
+            t.text = "Aún no hay cámaras. Pulsa «＋ Añadir cámara» con su IP, o búscalas en Ajustes › Avanzado › Desarrollo › Red y TVs (puerto 554) y toca «Usar como cámara»."
+            list.addView(t)
+            return
+        }
+        for (c in cams) list.addView(card(c))
+    }
+
+    private fun card(c: Cameras.Cam): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val g = GradientDrawable()
+        g.cornerRadius = dp(16).toFloat()
+        g.setColor(surface)
+        g.setStroke(dp(1), line)
+        box.background = g
+
+        val t1 = TextView(this)
+        t1.text = c.name
+        t1.textSize = 16f
+        t1.setTypeface(null, Typeface.BOLD)
+        t1.setTextColor(txtColor)
+        box.addView(t1)
+
+        val t2 = TextView(this)
+        t2.text = c.ip + ":" + c.port + " · " + c.brand + (if (Cameras.hasSub(c)) (if (c.sub) " · ligera" else " · alta") else "")
+        t2.textSize = 12f
+        t2.typeface = Typeface.MONOSPACE
+        t2.setTextColor(mutedColor)
+        box.addView(t2)
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(0, dp(6), 0, 0)
+        val see = pill("Ver", true) { openCam(c) }
+        see.textSize = 13f
+        row.addView(see, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val edit = pill("Editar", false) { editDialog(c, "", "") }
+        edit.textSize = 13f
+        val elp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        elp.marginStart = dp(8)
+        row.addView(edit, elp)
+        val del = pill("Quitar", false) { askRemove(c) }
+        del.textSize = 13f
+        val dlp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        dlp.marginStart = dp(8)
+        row.addView(del, dlp)
+        box.addView(row)
+
+        box.setOnClickListener { openCam(c) }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        box.layoutParams = lp
+        return box
+    }
+
+    private fun openCam(c: Cameras.Cam) {
+        startActivity(Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id))
+    }
+
+    private fun tint(d: AlertDialog) {
+        try {
+            d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
+        } catch (e: Exception) { DebugLog.err("CAMARAS botones", e) }
+    }
+
+    private fun askRemove(c: Cameras.Cam) {
+        val d = AlertDialog.Builder(this)
+            .setTitle("¿Quitar «" + c.name + "»?")
+            .setMessage("Se borra también su contraseña guardada.")
+            .setPositiveButton("Quitar") { _, _ ->
+                val all = Cameras.all(this)
+                all.removeAll { it.id == c.id }
+                Cameras.save(this, all)
+                render()
+            }
+            .setNegativeButton("Cancelar", null)
+            .create()
+        d.setOnShowListener { tint(d) }
+        d.show()
+    }
+
+    /** Añadir (old = null) o editar una cámara. Con contraseña vacía al editar se conserva la anterior. */
+    private fun editDialog(old: Cameras.Cam?, ip0: String, name0: String) {
+        val form = LinearLayout(this)
+        form.orientation = LinearLayout.VERTICAL
+        form.setPadding(dp(20), dp(8), dp(20), 0)
+
+        fun label(t: String) {
+            val v = TextView(this)
+            v.text = t
+            v.textSize = 12f
+            v.setTextColor(mutedColor)
+            v.setPadding(0, dp(10), 0, 0)
+            form.addView(v)
+        }
+        fun field(hintText: String, value: String, type: Int): EditText {
+            val e = EditText(this)
+            e.setHint(hintText)
+            e.setText(value)
+            e.inputType = type
+            e.setSingleLine(true)
+            e.textSize = 15f
+            e.minHeight = dp(48)
+            e.setTextColor(txtColor)
+            e.setHintTextColor(mutedColor)
+            form.addView(e)
+            return e
+        }
+
+        label("Nombre")
+        val etName = field("Cámara del patio", old?.name ?: name0, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        label("IP de la cámara")
+        val etIp = field("192.168.1.20", old?.ip ?: ip0, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        label("Puerto")
+        val etPort = field("554", (old?.port ?: 554).toString(), InputType.TYPE_CLASS_NUMBER)
+        label("Usuario")
+        val etUser = field("admin", old?.user ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        label("Contraseña")
+        val etPass = field(if (old != null && old.pass.isNotEmpty()) "Sin cambios (déjala vacía)" else "Contraseña de la cámara", "",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+
+        var brand = old?.brand ?: Cameras.presets[0].name
+        label("Marca (decide la ruta del video)")
+        val brandBtn = TextView(this)
+        brandBtn.textSize = 15f
+        brandBtn.setTextColor(accent)
+        brandBtn.minHeight = dp(48)
+        brandBtn.gravity = Gravity.CENTER_VERTICAL
+        form.addView(brandBtn)
+        val etPath = field("/ruta/del/video", old?.custom ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        val cbSub = CheckBox(this)
+        cbSub.text = "Usar la calidad ligera (más fluida, H.264)"
+        cbSub.textSize = 14f
+        cbSub.setTextColor(txtColor)
+        cbSub.isChecked = old?.sub ?: false
+        form.addView(cbSub)
+
+        fun refresh() {
+            brandBtn.text = brand + "  ▾"
+            val other = brand == Cameras.OTHER
+            etPath.visibility = if (other) View.VISIBLE else View.GONE
+            cbSub.visibility = if (other) View.GONE else View.VISIBLE
+        }
+        refresh()
+        brandBtn.setOnClickListener {
+            val names = Cameras.presets.map { it.name }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Marca de la cámara")
+                .setItems(names) { _, i -> brand = names[i]; refresh() }
+                .show()
+        }
+
+        val sv = ScrollView(this)
+        sv.addView(form)
+        val d = AlertDialog.Builder(this)
+            .setTitle(if (old == null) "Añadir cámara" else "Editar cámara")
+            .setView(sv)
+            .setPositiveButton("Guardar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        d.setOnShowListener {
+            tint(d)
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val ip = etIp.text.toString().trim()
+                if (!Regex("[A-Za-z0-9._-]+").matches(ip)) {
+                    toast("Escribe la IP de la cámara (por ejemplo 192.168.1.20)")
+                    return@setOnClickListener
+                }
+                val port = etPort.text.toString().trim().toIntOrNull() ?: 554
+                if (port < 1 || port > 65535) {
+                    toast("El puerto debe estar entre 1 y 65535")
+                    return@setOnClickListener
+                }
+                val all = Cameras.all(this)
+                var nm = etName.text.toString().trim()
+                if (nm.isEmpty()) nm = "Cámara " + (all.size + 1)
+                val pwTxt = etPass.text.toString()
+                var sealed = old?.pass ?: ""
+                if (pwTxt.isNotEmpty()) {
+                    val s = CamVault.seal(pwTxt)
+                    if (s == null) {
+                        toast("Este teléfono no pudo guardar la contraseña de forma segura")
+                        return@setOnClickListener
+                    }
+                    sealed = s
+                }
+                val cam = Cameras.Cam(
+                    old?.id ?: Cameras.newId(), nm, ip, port, etUser.text.toString().trim(), sealed,
+                    brand, cbSub.isChecked, etPath.text.toString().trim()
+                )
+                if (old == null) all.add(cam) else {
+                    val i = all.indexOfFirst { it.id == old.id }
+                    if (i >= 0) all[i] = cam else all.add(cam)
+                }
+                Cameras.save(this, all)
+                DebugLog.add("CAMARA: guardada " + Cameras.safeUrl(cam))
+                render()
+                d.dismiss()
+            }
+        }
+        d.show()
+    }
+
+    private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 14f
+        t.gravity = Gravity.CENTER
+        t.minHeight = dp(48)
+        t.setPadding(dp(16), 0, dp(16), 0)
+        val g = GradientDrawable()
+        g.cornerRadius = dp(24).toFloat()
+        if (on) {
+            g.setColor(accent)
+            t.setTextColor(DevUi.onAccent(accent))
+        } else {
+            g.setColor(surface)
+            g.setStroke(dp(1), line)
+            t.setTextColor(txtColor)
+        }
+        t.background = g
+        t.setOnClickListener { onClick() }
+        return t
+    }
+}

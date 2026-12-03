@@ -1886,6 +1886,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
         menu.add(0, 23, 11, "Continuar: " + allItems.count { Store.resumeAt(it) >= 10 })   // [TABS-1]
         menu.add(0, 31, 11, "Re-escanear biblioteca")   // [ORG-1] antes en Ajustes › Biblioteca
+        val nCams = Cameras.count(this)   // [CAMARAS-1]
+        menu.add(0, 34, 11, if (nCams > 0) "Cámaras: $nCams" else "Cámaras")   // [CAMARAS-1]
+        menu.add(0, 35, 11, "Añadir cámara")   // [CAMARAS-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -1948,6 +1951,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             22 -> { groupReturn = null; viewMode = ViewMode.FAVS; applyFilters() }   // [TABS-1]
             23 -> { groupReturn = null; viewMode = ViewMode.RESUME; applyFilters() }   // [TABS-1]
             28 -> cycleGain()   // [VOLUMEN-1]
+            34 -> startActivity(Intent(this, CamerasActivity::class.java))   // [CAMARAS-1]
+            35 -> startActivity(Intent(this, CamerasActivity::class.java).putExtra("add", true))   // [CAMARAS-1]
             29 -> {   // [VIDEO-GRID-1]
                 val on = !RowStyle.grid(this)
                 RowStyle.setGrid(this, on)
@@ -1985,6 +1990,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3, 19))
         groups.add("Biblioteca" to listOf(1, 4, 5, 6, 20, 29, 21, 26, 32, 33, 22, 23, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
         groups.add("Reproductor" to listOf(7, 8, 9, 28))
+        groups.add("Cámaras" to listOf(34, 35))   // [CAMARAS-1] dos opciones: fila completa (R16)
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
         val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
@@ -2046,6 +2052,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
                     29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
                     31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
+                    34 -> R.drawable.ic_mas_camera    // [CAMARAS-1]
+                    35 -> R.drawable.ic_mas_cam_add   // [CAMARAS-1]
                     26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
                     22 -> R.drawable.ic_vp_star   // [TABS-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]

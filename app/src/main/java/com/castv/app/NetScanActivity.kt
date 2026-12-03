@@ -299,6 +299,18 @@ class NetScanActivity : CastvActivity() {
                 use.textSize = 13f
                 row.addView(use, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
+            // [CAMARAS-1] equipos con el puerto 554 (RTSP): cámaras o grabadores
+            val hasCam = d.ports.any { it.toString() == "554" }
+            if (hasCam) {
+                val camBtn = pill("Usar como cámara", !d.dlna) {
+                    startActivity(Intent(this, CamerasActivity::class.java)
+                        .putExtra("add_ip", d.ip).putExtra("add_name", DevUi.nombre(d.name, d.ip)))
+                }
+                camBtn.textSize = 13f
+                val cblp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                if (d.dlna) cblp.marginStart = dp(8)
+                row.addView(camBtn, cblp)
+            }
             val copy = pill("Copiar IP", false) {
                 try {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -308,7 +320,7 @@ class NetScanActivity : CastvActivity() {
             }
             copy.textSize = 13f
             val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            if (d.dlna) clp.marginStart = dp(8)
+            if (d.dlna || hasCam) clp.marginStart = dp(8)   // [CAMARAS-1]
             row.addView(copy, clp)
             box.addView(row)
 

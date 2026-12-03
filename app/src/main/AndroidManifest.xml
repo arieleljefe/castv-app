@@ -79,6 +79,16 @@
             android:name=".NetScanActivity"
             android:exported="false" />
 
+        <!-- [CAMARAS-1] Más › Cámaras: lista y directo RTSP -->
+        <activity
+            android:name=".CamerasActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".CameraViewActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false" />
+
         <!-- [DEV-TABS-1] Desarrollo: servidor y herramientas -->
         <activity
             android:name=".DevToolsActivity"
