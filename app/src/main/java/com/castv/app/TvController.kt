@@ -99,6 +99,17 @@ object TvController {
                 select(fb)
                 return true
             }
+            // [TV-MEMORIA-2] el multicast no encontró nada: hay TVs que no contestan al multicast (la del .79), así que se
+            // pregunta directo a las TVs guardadas; si alguna contesta se elige (la de [preferIp] primero)
+            val mc = MediaServer.appContext()
+            if (mc != null) {
+                val back = TvMemoria.revive(mc, emptySet())
+                val pick = back.firstOrNull { it.ip == preferIp } ?: back.firstOrNull()
+                if (pick != null) {
+                    select(pick)
+                    return true
+                }
+            }
             return false
         } catch (e: Exception) {
             return false
