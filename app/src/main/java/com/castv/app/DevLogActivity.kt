@@ -113,7 +113,7 @@ class DevLogActivity : CastvActivity() {
         back.setOnClickListener { finish() }
         header.addView(back)
         val title = TextView(this)
-        title.text = "Desarrollador · registro"
+        title.text = "Desarrollo · registro"
         title.textSize = 20f
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(txtColor)
@@ -205,6 +205,7 @@ class DevLogActivity : CastvActivity() {
             toast("🧹 Registro limpio")
         })
         root.addView(bar)
+        root.addView(DevTabs.bar(this, 0))   // [DEV-TABS-1]
 
         setContentView(root)
     }

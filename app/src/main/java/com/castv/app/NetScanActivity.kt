@@ -92,7 +92,7 @@ class NetScanActivity : CastvActivity() {
         back.setOnClickListener { finish() }
         header.addView(back)
         val title = TextView(this)
-        title.text = "Barrido de red y TVs"
+        title.text = "Desarrollo · red y TVs"
         title.textSize = 20f
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(txtColor)
@@ -130,6 +130,7 @@ class NetScanActivity : CastvActivity() {
         addBarButton(bar, pill("Copiar informe", false) { copyReport() })
         addBarButton(bar, pill("Compartir informe", false) { shareReport() })
         root.addView(bar)
+        root.addView(DevTabs.bar(this, 1))   // [DEV-TABS-1]
 
         setContentView(root)
         showHistoryOnly()

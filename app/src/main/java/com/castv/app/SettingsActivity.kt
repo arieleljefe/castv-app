@@ -202,16 +202,19 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         unlocked = savedInstanceState?.getBoolean("unlocked") ?: false
         // [UPDATE-2] viene del aviso "Hay una versión nueva" → abre directo la búsqueda de actualización
         val autoUpdate = savedInstanceState == null && intent.getBooleanExtra("autoUpdate", false)
+        val devAi = savedInstanceState == null && intent.getBooleanExtra("dev_ai", false)   // [DEV-TABS-1]
         if (pinSet() && !unlocked) {
             content.visibility = View.INVISIBLE
             askPin("Ajustes bloqueados", exitOnCancel = true) {
                 unlocked = true
                 content.visibility = View.VISIBLE
                 if (autoUpdate) checkUpdate()
+                if (devAi) showIaTests()
             }
         } else {
             unlocked = true
             if (autoUpdate) checkUpdate()
+            if (devAi) showIaTests()
         }
     }
 
@@ -382,6 +385,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val tvIp = TvController.tvIp
         l.add(Entry("Emisión al TV", "Salida al abrir la app", outStartNames[outStartIdx()], { pickOutStart() }))   // [SALIDA-INI-1]
         l.add(Entry("Emisión al TV", "Calidad en TV", tvQualityNames[tvQualityIdx()], { pickTvQuality() }))   // [CALIDAD-1]
+        l.add(Entry("Emisión al TV", "Preguntar a qué TV enviar",   // [TV-ELEGIR-1]
+            if (TvElegir.preguntar(this)) "Sí: cada vez que eliges algo para enviar" else "No: se usa la TV elegida",
+            { TvElegir.cambiarPreguntar(this); render() }))
         l.add(Entry("Emisión al TV", "TV detectada", tvIp?.toString() ?: "Ninguna todavía", null))
         l.add(Entry("Emisión al TV", "IP del teléfono", CastvNet.localIpAddress(tvIp) ?: "Sin conexión Wi-Fi", null))
         // [RED-1] interruptor del servidor protegido
@@ -418,10 +424,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         // [DEV-HUB-1] Avanzado: todo lo de desarrollador en un solo lugar (registro, barrido, TVs guardadas, red, informe, pruebas de IA)
         val nTvsSaved = try { TvMemoria.all(this).size } catch (e: Exception) { 0 }
-        l.add(Entry("Avanzado", "Centro de desarrollador",
-            "Registro en vivo, barrido de red, TVs guardadas, informe completo y pruebas" +
-                (if (nTvsSaved > 0) " · $nTvsSaved TVs guardadas" else ""),
-            { showDevCenter() }))
+        l.add(Entry("Avanzado", "Desarrollo",
+            "Registro, red y TVs, servidor y herramientas" +
+                (if (nTvsSaved > 0) " · " + (if (nTvsSaved == 1) "1 TV guardada" else "$nTvsSaved TVs guardadas") else ""),
+            { startActivity(Intent(this, DevLogActivity::class.java)) }))
 
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",
@@ -1442,34 +1448,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    // ------------------------------------------------- [DEV-HUB-1] Centro de desarrollador
-
-    private fun showDevCenter() {
-        val items = arrayOf(
-            "Registro en vivo",
-            "Barrido de red y TVs guardadas",
-            "Red y servidor",
-            "Copiar informe completo",
-            "Compartir informe completo",
-            "Limpiar registro",
-            "Pruebas de IA…"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Centro de desarrollador")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> startActivity(Intent(this, DevLogActivity::class.java))    // [DEV-LOG-1]
-                    1 -> startActivity(Intent(this, NetScanActivity::class.java))   // [NETSCAN-1] [TV-MEMORIA-1]
-                    2 -> showDevNet()
-                    3 -> copyDevReport()
-                    4 -> shareDevReport()
-                    5 -> confirmClearLog()
-                    else -> showIaTests()                                           // [AVANZADO-1]
-                }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-    }
+    // ------------------------------------------------- [DEV-HUB-1] Desarrollo
 
     /** Teléfono, IP y puerto del servidor, protección RED-1, TV elegida y su perfil. */
     private fun showDevNet() {

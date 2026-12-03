@@ -69,6 +69,9 @@ object TvController {
         val socket = DatagramSocket()
         socket.soTimeout = 1000
         var fallback: Tv? = null
+        // [TV-ELEGIR-1] con una TV preferida no se cambia a otra: solo vale esa IP o la misma TV con IP nueva (UDN y nombre)
+        val prefTv = if (preferIp == null) null else
+            MediaServer.appContext()?.let { c -> TvMemoria.all(c).firstOrNull { it.ip == preferIp } }
         try {
             sendSsdp(socket)
             val buf = ByteArray(2048)
@@ -89,14 +92,17 @@ object TvController {
                 val path = m.group(3) ?: "/"
                 val tv = Tv(ip, ip, port, path)
                 if (preferIp == null || preferIp == ip) {
-                    select(tv)
+                    if (tvIp == null) select(tv)   // si mientras tanto elegiste una a mano, se respeta
                     return true
                 }
-                if (fallback == null) fallback = tv
+                if (prefTv != null && prefTv.udn.isNotEmpty() && fallback == null) {
+                    val xml = fetchDescription("http://$ip:$port$path")
+                    if (xml != null && TvMemoria.udnOf(xml) == prefTv.udn && friendlyOf(xml) == prefTv.name) fallback = tv
+                }
             }
             val fb = fallback
             if (fb != null) {
-                select(fb)
+                if (tvIp == null) select(fb)
                 return true
             }
             // [TV-MEMORIA-2] el multicast no encontró nada: hay TVs que no contestan al multicast (la del .79), así que se
@@ -104,9 +110,9 @@ object TvController {
             val mc = MediaServer.appContext()
             if (mc != null) {
                 val back = TvMemoria.revive(mc, emptySet())
-                val pick = back.firstOrNull { it.ip == preferIp } ?: back.firstOrNull()
+                val pick = if (preferIp == null) back.firstOrNull() else back.firstOrNull { it.ip == preferIp }
                 if (pick != null) {
-                    select(pick)
+                    if (tvIp == null) select(pick)
                     return true
                 }
             }

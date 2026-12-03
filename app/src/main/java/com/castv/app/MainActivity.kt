@@ -781,7 +781,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (!u.userInfo.isNullOrEmpty()) { toast("Los enlaces con usuario y clave no se admiten"); return }
         val opts = ArrayList<String>()
         val acts = ArrayList<() -> Unit>()
-        opts.add("📺 Al TV"); acts.add { playLink(url, true) }
+        opts.add("📺 Al TV"); acts.add { TvElegir.antesDeEnviar(this) { playLink(url, true) } }
         opts.add("📱 En el teléfono"); acts.add { playLink(url, false) }
         if (LinkDownload.check(url) == null) {
             opts.add("🎵 A MP3"); acts.add { runLinkJob(url, true) }
@@ -2318,7 +2318,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 playlist = ArrayList(list)
                 playIndex = idx
                 playingFromQueue = false
-                startPlayback(list[idx], 0)
+                if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0) }
             }
             .setNegativeButton("Cerrar", null)
         val other = if (music) v else m
@@ -2870,7 +2870,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         playIndex = 0
         playingFromQueue = false
         refreshList()
-        startPlayback(playlist[0])
+        if (outPhone) startPlayback(playlist[0]) else TvElegir.antesDeEnviar(this) { startPlayback(playlist[0]) }
     }
 
     /** Video con la salida en "Teléfono": se abre el reproductor a pantalla completa. */
@@ -2897,7 +2897,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("Reproducir enlace")
             .setView(box)
-            .setPositiveButton("📺 Al TV") { _, _ -> playLink(input.text.toString().trim(), true) }
+            .setPositiveButton("📺 Al TV") { _, _ -> val u = input.text.toString().trim(); TvElegir.antesDeEnviar(this) { playLink(u, true) } }
             .setNegativeButton("📱 En el teléfono") { _, _ -> playLink(input.text.toString().trim(), false) }
             .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory() }
             .show()
@@ -3045,7 +3045,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setTitle(l.title)
             .setItems(labels) { _, which ->
                 when (which) {
-                    0 -> playLink(l.url, true)
+                    0 -> TvElegir.antesDeEnviar(this) { playLink(l.url, true) }
                     1 -> playLink(l.url, false)
                     2 -> { Store.toggleLinkFav(l.url); showLinkHistory() }
                     3 -> { Store.removeLink(l.url); showLinkHistory() }
@@ -3379,7 +3379,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("¿Seguir escuchando en el TV?")
             .setMessage("«${prettyTitle(item)}» sonaba en el teléfono (${fmt(pos)}). ¿Pasarla al TV desde ese punto?")
-            .setPositiveButton("Sí, pasar") { _, _ -> startPlayback(item, pos) }
+            .setPositiveButton("Sí, pasar") { _, _ -> TvElegir.antesDeEnviar(this) { startPlayback(item, pos) } }
             .setNegativeButton("No", null)
             .show()
     }
@@ -4761,7 +4761,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             playlist = ArrayList(currentList)
             playIndex = idx
             playingFromQueue = false
-            startPlayback(item, startAt)
+            if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt) }
         }
         if (saved >= 10) {
             val bldRs = AlertDialog.Builder(this)   // [ICONOS-10]
@@ -5786,7 +5786,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         playlist = ArrayList(p.parts)
                         playIndex = 0
                         playingFromQueue = false
-                        startPlayback(p.parts[0])
+                        if (outPhone) startPlayback(p.parts[0]) else TvElegir.antesDeEnviar(this) { startPlayback(p.parts[0]) }
                     }
                     1 -> workShare(p)
                     2 -> workFolder(p)
@@ -6922,7 +6922,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         playlist = ArrayList(currentList)
         playIndex = currentList.indexOfFirst { it.id == first.id }
         playingFromQueue = false
-        startPlayback(first)
+        if (outPhone) startPlayback(first) else TvElegir.antesDeEnviar(this) { startPlayback(first) }
         toast("▶ " + countText(sel.size, "elemento", "elementos") + " en reproducción" +
             (if (rest.isNotEmpty()) " (el resto, en la cola)" else ""))
     }
@@ -7148,7 +7148,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 // 📺 TV desde el reproductor del teléfono: se manda ese video al TV desde el mismo punto
                 // [Etapa 13-A] 📺 desde un enlace: se manda la misma URL al TV
                 if (resultCode == RESULT_OK && data != null && data.hasExtra("tvUrl")) {
-                    playLink(data.getStringExtra("tvUrl") ?: "", true)
+                    val u = data.getStringExtra("tvUrl") ?: ""
+                    TvElegir.antesDeEnviar(this) { playLink(u, true) }
                 } else
                 if (resultCode == RESULT_OK && data != null && data.hasExtra("tvId")) {
                     val id = data.getLongExtra("tvId", 0L)
@@ -7161,7 +7162,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
                     updateOutputButton()
                     playIndex = playlist.indexOfFirst { it.id == id && !it.isMusic }
-                    startPlayback(item, data.getIntExtra("tvPos", 0))
+                    val tvPos = data.getIntExtra("tvPos", 0)
+                    TvElegir.antesDeEnviar(this) { startPlayback(item, tvPos) }
                 }
             }
             reqDeleteOne -> {
@@ -7317,11 +7319,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .create()
         lv.setOnItemClickListener { _, _, position, _ ->
             if (position in queue.indices) {
-                val item = queue.removeAt(position)
-                updateQueueBadge()
-                playingFromQueue = true
-                startPlayback(item)
+                val chosen = queue[position]
                 dialog.dismiss()
+                val go = {
+                    queue.remove(chosen)
+                    updateQueueBadge()
+                    playingFromQueue = true
+                    startPlayback(chosen)
+                }
+                if (outPhone) go() else TvElegir.antesDeEnviar(this) { go() }
             }
         }
         dialog.setOnDismissListener { updateQueueBadge() }
@@ -8041,23 +8047,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- Elegir TV
 
     private fun pickTv() {
-        setStatus("🔎 Buscando dispositivos en la red...")
-        thread {
-            val tvs = TvController.scanAll()
-            runOnUiThread {
-                if (tvs.isEmpty()) {
-                    setStatus("⚠️ No se encontró ningún TV en esta red. ¿Está encendido y en el mismo Wi-Fi?")
-                } else {
-                    val labels = tvs.map { t ->
-                        (if (t.ip == TvController.tvIp) "✓ " else "") + t.name + "  (" + t.ip + ")"
-                    }
-                    setStatus("Elige el dispositivo donde quieres reproducir")
-                    AlertDialog.Builder(this)
-                        .setTitle("Elegir TV")
-                        .setItems(labels.toTypedArray()) { _, which -> connectTv(tvs[which]) }   // [TV-2]
-                        .show()
-                }
-            }
+        // [TV-ELEGIR-1] el mismo selector que al enviar (TVs guardadas, buscar nueva, olvidar)
+        TvElegir.mostrar(this) {
+            tvFails = 0
+            tvOnline = true
+            updateOutputButton()
+            setStatus("✅ TV: " + TvController.tvName.ifEmpty { TvController.tvIp ?: "" })
         }
     }
 

@@ -128,7 +128,7 @@ object TvMemoria {
         val p = if (path.isEmpty()) "/" else path
         val list = loadTvs(ctx)
         var idx = list.indexOfFirst { it.ip == ip }
-        if (idx < 0 && udn.isNotEmpty()) idx = list.indexOfFirst { it.udn == udn }
+        if (idx < 0 && udn.isNotEmpty()) idx = list.indexOfFirst { it.udn == udn && (name.isEmpty() || it.name == name) }   // [TV-ELEGIR-1] dos TVs con el mismo UDN no se pisan
         if (idx >= 0) {
             val o = list[idx]
             if (o.ip != ip) {

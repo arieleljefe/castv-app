@@ -79,6 +79,11 @@
             android:name=".NetScanActivity"
             android:exported="false" />
 
+        <!-- [DEV-TABS-1] Desarrollo: servidor y herramientas -->
+        <activity
+            android:name=".DevToolsActivity"
+            android:exported="false" />
+
         <service
             android:name=".CastvService"
             android:foregroundServiceType="mediaPlayback"

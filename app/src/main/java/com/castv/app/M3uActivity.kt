@@ -3003,7 +3003,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_phone, "En el teléfono"))
         b
             .setTitle(c.name)
-            .setItems(labels) { _, which -> playChannel(c, which == 0) }
+            .setItems(labels) { _, which ->
+                if (which == 0) {
+                    val q = pendingQueue
+                    TvElegir.antesDeEnviar(this) { pendingQueue = q; playChannel(c, true) }
+                } else playChannel(c, false)
+            }
             .show()
     }
 
@@ -3133,7 +3138,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (requestCode == reqPlayer && resultCode == RESULT_OK && data != null && data.hasExtra("tvUrl")) {
             val u = data.getStringExtra("tvUrl") ?: return
             shown.firstOrNull { it.url == u }?.let { Zap.remember(shown, it) }   // [ZAP-2] ⏮ ⏭ también en el TV
-            sendToTv(u, data.getStringExtra("tvName") ?: "Canal")
+            val name = data.getStringExtra("tvName") ?: "Canal"
+            TvElegir.antesDeEnviar(this) { sendToTv(u, name) }
         }
     }
 
