@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v793
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v794
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **Etiqueta:** la última conocida es `v3.73`; la siguiente sería `v3.74`, solo con el «ya funciona» de Ariel y el build verde (R12).
+- **Pendiente de comprobar:** `git log --oneline -8` debe mostrar «TV-ELEGIR-2» (no se sabe si se subió) y `CHANGELOG.md` del repo debe decir v794. Y `grep -rn "Emisión al TV" app/src/main README.md` por textos viejos de «Proteger el servidor» (ahora está en Ajustes › Red).
 - **TV-ELEGIR-2 🧪:** `TV-ELEGIR-2.patch` (solo `TvElegir.kt`). En «¿A qué TV?» las TVs que contestan suben y las que no bajan (una sola vez, al terminar las comprobaciones; la última usada siempre arriba). Probar con una TV apagada.
 - **ORG-3 🧪:** `ORG-3.patch` (solo `M3uActivity.kt`). El aviso «TV no encontrado» de Canales dice «Más › Elegir TV en la pantalla principal». Era el último texto con «⋮ › Elegir TV». Probar: con la TV apagada, mandar un canal desde Canales.
 - **ORG-2 🧪:** `ORG-2.patch`. Avisos de TV dicen «Más › Elegir TV» (no «⋮») y la búsqueda de Ajustes espera 150 ms a la última letra. Probar: escribir en el buscador de Ajustes; un aviso de «TV no encontrado». Ya no quedan textos viejos de «⋮ › Elegir TV» (ORG-3).
