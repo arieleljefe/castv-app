@@ -1,17 +1,19 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v794
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v795
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **Etiqueta:** la última conocida es `v3.73`; la siguiente sería `v3.74`, solo con el «ya funciona» de Ariel y el build verde (R12).
-- **Pendiente de comprobar:** `git log --oneline -8` debe mostrar «TV-ELEGIR-2» (no se sabe si se subió) y `CHANGELOG.md` del repo debe decir v794. Y `grep -rn "Emisión al TV" app/src/main README.md` por textos viejos de «Proteger el servidor» (ahora está en Ajustes › Red).
-- **TV-ELEGIR-2 🧪:** `TV-ELEGIR-2.patch` (solo `TvElegir.kt`). En «¿A qué TV?» las TVs que contestan suben y las que no bajan (una sola vez, al terminar las comprobaciones; la última usada siempre arriba). Probar con una TV apagada.
+- **Etiqueta:** la última es **`v3.74`** (Ariel la publicó; captura de Ajustes › Actualizaciones). La siguiente sería `v3.75`, solo con el «ya funciona» de Ariel y el build verde (R12); comprobar con `git ls-remote` antes de proponerla.
+- **Pendiente de comprobar:** `git log --oneline -6` debe mostrar «DOCS-2», «VISUAL-2» y «VISUAL-5» (Ariel los estaba subiendo) y `CHANGELOG.md` del repo debe decir v795. Ya comprobado: TV-ELEGIR-2 subido (`90bf7d1`) y sin textos viejos de «Proteger el servidor» (queda solo `NetGuard.kt:11`, corregido en DOCS-2).
+- **VISUAL-2/3/4 🧪:** `VISUAL-2.patch` (`M3uActivity.kt`, `VideoPlayerActivity.kt`, `StartGuide.kt`). Chips de Canales y del reproductor a 48 dp, botones −N/+N y ↩ a 48 dp, guía con «n/3» y «Atrás». Probar: Canales (cabecera y barra «ahora»), reproductor de video, Ajustes › Acerca de › «Guía de inicio». Si algo se corta, pasar captura.
+- **VISUAL-5 🧪:** `VISUAL-5.patch` (después de VISUAL-2; `M3uActivity.kt` y `activity_main.xml`). Chip del filtro activo a 48 dp y 13 sp; «Grabar a una hora…» con botones en acento; enlaces QR y Enviar de «Añadir lista M3U» a 48 dp. Probar: abrir una carpeta o artista (chip), Canales › mantener pulsado un canal › «Grabar a una hora…», Canales › ＋ Lista M3U.
+- **DOCS-2 🧪:** `DOCS-2.patch` (solo un comentario de `NetGuard.kt`). Nada que probar en el teléfono; el build en verde basta.
+- **TV-ELEGIR-2 🧪 (subido, `90bf7d1`):** `TV-ELEGIR-2.patch` (solo `TvElegir.kt`). En «¿A qué TV?» las TVs que contestan suben y las que no bajan (una sola vez, al terminar las comprobaciones; la última usada siempre arriba). Probar con una TV apagada.
 - **ORG-3 🧪:** `ORG-3.patch` (solo `M3uActivity.kt`). El aviso «TV no encontrado» de Canales dice «Más › Elegir TV en la pantalla principal». Era el último texto con «⋮ › Elegir TV». Probar: con la TV apagada, mandar un canal desde Canales.
 - **ORG-2 🧪:** `ORG-2.patch`. Avisos de TV dicen «Más › Elegir TV» (no «⋮») y la búsqueda de Ajustes espera 150 ms a la última letra. Probar: escribir en el buscador de Ajustes; un aviso de «TV no encontrado». Ya no quedan textos viejos de «⋮ › Elegir TV» (ORG-3).
 - **ORG-1 🧪 (build en verde):** orden nuevo: «Más» = lo que haces ahora, «Ajustes» = lo que configuras una vez. Más sin Informe, Guía ni Deslizar filas, con «Re-escanear biblioteca»; Ajustes en 4 bloques (Uso, Contenido, TV y red, Sistema), Red con IP, puerto y protección, «Canales ocultos» en Biblioteca, «Deslizar filas» en Interfaz, «Guía de inicio» en Acerca de; fuera «Re-escanear ahora» y «Ecualizador» de Ajustes. Probar: Más (música y video), los 4 bloques, buscar «ecualizador», «deslizar» y «guía», instalación nueva. Mirar el icono de «Re-escanear biblioteca» y `grep -rn "Emisión al TV" app/src/main README.md`.
-- **Etiqueta:** la última es `v3.73`; `VISUAL-1` irá en `v3.74` cuando Ariel lo vea bien.
 - **VISUAL-1 🧪:** `VISUAL-1.patch`. Probar: selector de TV, las 4 pestañas, «Ver u ocultar detalles», tema claro y oscuro.
 - **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
 - **PULIDO-TEXTOS-1b:** textos pequeños de Canales (`M3uActivity.kt`: 9f y 10f a 11f) y filas de grupo (`item_group.xml`: 17sp a 16sp). Subido a `main` (commit `17c190b`, build en verde). Probar: Canales y filas de grupo; si algo se corta, volver a 10f.
@@ -43,12 +45,13 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - ~~Botones de diálogos~~ → hecho como **PULIDO-PRO-1c** (ver §1). Flecha del mini reproductor: `ic_expand` es un chevron normal; esperar a que Ariel diga cuál es.
 
 ## 3. Pulido que solo se hace con captura o con «Dale» expreso (⬜)
+Hecho el 3 dic (🧪, ver §1): chips de Canales y del reproductor, chip `tvFilter`, «Grabar a una hora…», enlaces QR y guía de inicio (VISUAL-2 y VISUAL-5). Siguen pendientes: colores fijos y tamaños de letra (solo con capturas).
 Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y chips de grupo; botones de diálogo con emoji («Xtream», «Desde otro dispositivo (QR)», «Enviar esta lista…»); las 3 pantallas de bienvenida; chips de la barra del reproductor de video y sus mensajes en pantalla; avisos (toasts) con emoji.
 - **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
 
 ## 4. Otras ideas anotadas (⬜)
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
-- **FUENTE-VIVO-1 ⬜ (sin «Dale»):** si un canal muere en emisión, seguir con otra fuente del mismo canal.
+- **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
 - **TV-DIAG-1 A, B, C-1 y C-2 🧪 (A y B ya aplicadas; C en `TV-DIAG-C.patch`; etiqueta `v3.71` borrada por Ariel (sin etiqueta, falta confirmar build verde); D otros protocolos sigue ⬜ sin «Dale»):** ficha y prueba de TV, recetas por TV y reintento al ser rechazado. Probar al final con las dos TVs (ver changelog). la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
