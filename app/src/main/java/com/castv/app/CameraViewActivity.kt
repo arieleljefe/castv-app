@@ -127,12 +127,37 @@ class CameraViewActivity : CastvActivity() {
 
     override fun onStart() {
         super.onStart()
+        guardPlaybackThread()
         if (cam != null) start()
     }
 
     override fun onStop() {
         release()
+        Thread.setDefaultUncaughtExceptionHandler(prevHandler)   // [CAMARAS-5]
         super.onStop()
+    }
+
+    private var prevHandler: Thread.UncaughtExceptionHandler? = null
+
+    /**
+     * [CAMARAS-5] Con la descripción (SDP) de algunas cámaras, el lector RTSP de Media3 1.3.1 falla DENTRO de su hilo
+     * («ExoPlayer:Playback») con una excepción que no se puede atrapar desde el reproductor y cerraba toda la app.
+     * Mientras esta pantalla está visible, ese fallo se convierte en un aviso; cualquier otro error sigue el camino normal.
+     */
+    private fun guardPlaybackThread() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        prevHandler = prev
+        Thread.setDefaultUncaughtExceptionHandler(Thread.UncaughtExceptionHandler { t, e ->
+            if (t.name.startsWith("ExoPlayer") && !isFinishing && !isDestroyed) {
+                DebugLog.add("CAMARA: fallo interno del lector RTSP · " + DebugLog.redact(e.javaClass.simpleName + ": " + (e.message ?: "").replace('\n', ' ').take(100)))
+                runOnUiThread {
+                    release()
+                    showStatus("Esta cámara envía datos que el lector de video de CASTV no entiende (pasa con algunas Yoosee).\nPor ahora no se puede abrir su directo aquí.")
+                }
+            } else {
+                prev?.uncaughtException(t, e)
+            }
+        })
     }
 
     private fun release() {
