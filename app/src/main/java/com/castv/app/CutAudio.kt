@@ -10,6 +10,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.content.Context
 import android.content.Intent
 import android.view.Gravity
 import android.view.View
@@ -32,6 +33,7 @@ import kotlin.concurrent.thread
 /**
  * [CORTAR-1a] ✂️ Cortar audio: saca un tramo (inicio y fin) de una pista o del audio de un video del teléfono y lo
  * [AUD-1] «Fundido»: al cortar audio se puede subir el volumen al empezar y bajarlo al terminar (1 a 3 s, nunca más de la mitad del tramo).
+ * [ONDA-4] Recuerda los fundidos y «Subir el volumen al máximo» de la última vez (preferencias propias `castv_cut`, sin nombres de archivo, R9).
  * [ONDA-3] «▶ Oír el final»: suena solo el último tramo (3 s) para comprobar dónde corta y cómo baja el fundido.
  * [ONDA-2] Tocar o arrastrar la onda mueve el Inicio o el Fin.
  * [ONDA-1] Onda de audio sobre las barras (CutWave) y casilla «Subir el volumen al máximo» (mide el pico del tramo y sube hasta -1 dB, tope +18 dB).
@@ -178,6 +180,7 @@ object CutAudio {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
+        val sp = act.applicationContext.getSharedPreferences("castv_cut", Context.MODE_PRIVATE)   // [ONDA-4]
         val dens = act.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -280,10 +283,10 @@ object CutAudio {
             box.addView(dr, LinearLayout.LayoutParams(match, wrap))
         }
         // [AUD-1] Fundido de entrada y de salida: solo al cortar audio (MP3)
-        var fadeIn = 0
-        var fadeOut = 0
+        var fadeIn = sp.getInt("fi", 0)   // [ONDA-4] lo de la última vez
+        var fadeOut = sp.getInt("fo", 0)
         if (!video) {
-            fun fadeSpinner(label: String, set: (Int) -> Unit) {
+            fun fadeSpinner(label: String, initial: Int, set: (Int) -> Unit) {
                 val fr = LinearLayout(act)
                 fr.orientation = LinearLayout.VERTICAL   // [DIALOGOS-12] la lista a todo el ancho: ya no sale «Sin fundi..»
                 val fl = TextView(act)
@@ -291,6 +294,7 @@ object CutAudio {
                 fl.textSize = 16f
                 val fsp = Spinner(act)
                 fsp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, VideoExtras.FADE)
+                fsp.setSelection(initial.coerceIn(0, VideoExtras.FADE.size - 1))   // [ONDA-4]
                 fsp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) { set(position) }
                     override fun onNothingSelected(parent: AdapterView<*>?) { }
@@ -299,15 +303,16 @@ object CutAudio {
                 fr.addView(fsp, LinearLayout.LayoutParams(match, wrap))
                 box.addView(fr, LinearLayout.LayoutParams(match, wrap))
             }
-            fadeSpinner("Fundido al empezar") { fadeIn = it }
-            fadeSpinner("Fundido al terminar") { fadeOut = it }
+            fadeSpinner("Fundido al empezar", fadeIn) { fadeIn = it }
+            fadeSpinner("Fundido al terminar", fadeOut) { fadeOut = it }
         }
         // [ONDA-1] Subir el volumen al máximo: solo al cortar audio (en video no se recodifica)
-        var normalize = false
+        var normalize = sp.getBoolean("norm", false)   // [ONDA-4]
         if (!video) {
             val nb = CheckBox(act)
             nb.text = "Subir el volumen al máximo (sin distorsionar)"
             nb.textSize = 16f
+            nb.isChecked = normalize
             nb.setOnCheckedChangeListener { _, on -> normalize = on }
             box.addView(nb, LinearLayout.LayoutParams(match, wrap))
             val nh = TextView(act)
@@ -437,6 +442,7 @@ object CutAudio {
                 refresh()
             } else {
                 dlg.dismiss()
+                if (!video) sp.edit().putInt("fi", fadeIn).putInt("fo", fadeOut).putBoolean("norm", normalize).apply()   // [ONDA-4]
                 start(act, uri, name, r.first, r.second, video, dest, fadeIn, fadeOut, normalize)   // [TONO-1] [AUD-1] [ONDA-1]
             }
         }
