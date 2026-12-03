@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v790
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v791
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **ORG-1 🧪:** `ORG-1.patch`. Orden nuevo: «Más» = lo que haces ahora, «Ajustes» = lo que configuras una vez. Más sin Informe, Guía ni Deslizar filas (con «Re-escanear biblioteca» y 3 grupos pares); Ajustes en 4 bloques (Uso, Contenido, TV y red, Sistema), Red con IP, puerto y protección del servidor, «Canales ocultos» en Biblioteca, «Deslizar filas» en Interfaz, «Guía de inicio» en Acerca de; fuera «Re-escanear ahora» y «Ecualizador» de Ajustes. Probar: Más (música y video), los 4 bloques, buscar «ecualizador», «deslizar» y «guía», instalación nueva. Mirar el icono de «Re-escanear biblioteca» (no se pudo dibujar) y `grep -rn "Emisión al TV" app/src/main README.md` por textos viejos.
+- **ORG-2 🧪:** `ORG-2.patch`. Avisos de TV dicen «Más › Elegir TV» (no «⋮») y la búsqueda de Ajustes espera 150 ms a la última letra. Probar: escribir en el buscador de Ajustes; un aviso de «TV no encontrado». Buscar más textos viejos: `grep -rn "⋮ › Elegir TV" app/src/main`.
+- **ORG-1 🧪 (build en verde):** orden nuevo: «Más» = lo que haces ahora, «Ajustes» = lo que configuras una vez. Más sin Informe, Guía ni Deslizar filas, con «Re-escanear biblioteca»; Ajustes en 4 bloques (Uso, Contenido, TV y red, Sistema), Red con IP, puerto y protección, «Canales ocultos» en Biblioteca, «Deslizar filas» en Interfaz, «Guía de inicio» en Acerca de; fuera «Re-escanear ahora» y «Ecualizador» de Ajustes. Probar: Más (música y video), los 4 bloques, buscar «ecualizador», «deslizar» y «guía», instalación nueva. Mirar el icono de «Re-escanear biblioteca» y `grep -rn "Emisión al TV" app/src/main README.md`.
 - **Etiqueta:** la última es `v3.73`; `VISUAL-1` irá en `v3.74` cuando Ariel lo vea bien.
 - **VISUAL-1 🧪:** `VISUAL-1.patch`. Probar: selector de TV, las 4 pestañas, «Ver u ocultar detalles», tema claro y oscuro.
 - **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
