@@ -592,7 +592,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             android.content.res.ColorStateList.valueOf((acc and 0x00FFFFFF) or 0x33000000), cardBg, null)
         card.isClickable = true
         card.isFocusable = true
-        card.setOnClickListener { showSection(name) }
+        card.setOnClickListener {
+            // [ACERCA-3] «Acerca de» abre su pantalla directo (sin otra lista «Acerca de» dentro)
+            if (name == "Acerca de") startActivity(Intent(this, AboutActivity::class.java)) else showSection(name)
+        }
 
         val circle = GradientDrawable()
         circle.shape = GradientDrawable.OVAL

@@ -125,6 +125,9 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // 3) Filas con icono
         val rows = card()
         rows.setPadding(0, dp(4), 0, dp(4))
+        addRow(rows, R.drawable.ic_vp_info, "Guía de inicio", "Tres pantallas para empezar a usar CASTV") {   // [ACERCA-3] antes en la lista de Ajustes
+            StartGuide.show(this, 0)
+        }
         addRow(rows, R.drawable.ic_about_code, "Código fuente", "github.com/arieleljefe/castv-app") {
             openUrl("https://github.com/arieleljefe/castv-app")
         }
