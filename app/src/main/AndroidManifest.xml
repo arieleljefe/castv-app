@@ -95,6 +95,11 @@
             android:foregroundServiceType="dataSync" />
 
         <activity
+            android:name=".DevicesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <activity
             android:name=".CamerasActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
