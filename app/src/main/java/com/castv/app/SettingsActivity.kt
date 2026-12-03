@@ -416,17 +416,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 { toggleTrash() }))
         }
 
-        // [AJUSTES-2c] Avanzado: registro de la app
-        l.add(Entry("Avanzado", "Ver registro", "En vivo, con filtros y búsqueda; copiar y compartir (para diagnosticar fallos)",   // [DEV-LOG-1]
-            { startActivity(Intent(this, DevLogActivity::class.java)) }))
-        l.add(Entry("Avanzado", "Limpiar registro", "Borra el registro actual", { confirmClearLog() }))
-        // [NETSCAN-1] qué equipos hay en tu Wi-Fi (TVs, router…), con puertos y tipo; compara con el barrido anterior
-        l.add(Entry("Avanzado", "Barrido de red", "Busca los equipos de tu Wi-Fi (TVs, router, Chromecast…) con puertos y tipo",
-            { startActivity(Intent(this, NetScanActivity::class.java)) }))
-        // [AVANZADO-1] las tres pruebas de IA se juntan en una sola entrada (siguen existiendo: [IA-1] [IA-2a] [IA-2b])
-        l.add(Entry("Avanzado", "Pruebas de IA…",
-            "Extracción de audio, motor Whisper y transcripción (solo para diagnosticar)",
-            { showIaTests() }))
+        // [DEV-HUB-1] Avanzado: todo lo de desarrollador en un solo lugar (registro, barrido, TVs guardadas, red, informe, pruebas de IA)
+        val nTvsSaved = try { TvMemoria.all(this).size } catch (e: Exception) { 0 }
+        l.add(Entry("Avanzado", "Centro de desarrollador",
+            "Registro en vivo, barrido de red, TVs guardadas, informe completo y pruebas" +
+                (if (nTvsSaved > 0) " · $nTvsSaved TVs guardadas" else ""),
+            { showDevCenter() }))
 
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",
@@ -464,7 +459,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Control parental" -> "PIN de bloqueo"
         "Emisión al TV" -> "Salida al abrir, calidad en TV, TV detectada, IP del teléfono y protección del servidor"
         "Historial" -> "Enlaces, búsquedas, puntos guardados y canales ocultos"
-        "Avanzado" -> "Registro de la app y pruebas"
+        "Avanzado" -> "Registro, red y TVs, informe y pruebas"
         "Actualizaciones" -> "Buscar versiones nuevas, instalarlas y avisos"
         "Respaldo" -> "Exportar o importar"
         "Acerca de" -> "Versión, autor, redes y licencia"
@@ -1444,6 +1439,75 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("📋 Registro copiado")
         } catch (e: Exception) {
             toast("No se pudo copiar el registro (es muy grande)")
+        }
+    }
+
+    // ------------------------------------------------- [DEV-HUB-1] Centro de desarrollador
+
+    private fun showDevCenter() {
+        val items = arrayOf(
+            "Registro en vivo",
+            "Barrido de red y TVs guardadas",
+            "Red y servidor",
+            "Copiar informe completo",
+            "Compartir informe completo",
+            "Limpiar registro",
+            "Pruebas de IA…"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Centro de desarrollador")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> startActivity(Intent(this, DevLogActivity::class.java))    // [DEV-LOG-1]
+                    1 -> startActivity(Intent(this, NetScanActivity::class.java))   // [NETSCAN-1] [TV-MEMORIA-1]
+                    2 -> showDevNet()
+                    3 -> copyDevReport()
+                    4 -> shareDevReport()
+                    5 -> confirmClearLog()
+                    else -> showIaTests()                                           // [AVANZADO-1]
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    /** Teléfono, IP y puerto del servidor, protección RED-1, TV elegida y su perfil. */
+    private fun showDevNet() {
+        val txt = try { DevReport.resumen(this) } catch (e: Exception) { "No se pudo leer el estado de la red" }
+        val tv = TextView(this)
+        tv.text = txt
+        tv.textSize = 13f
+        tv.typeface = android.graphics.Typeface.MONOSPACE
+        tv.setTextColor(txtColor)
+        tv.setTextIsSelectable(true)
+        tv.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val sv = ScrollView(this)
+        sv.addView(tv)
+        AlertDialog.Builder(this)
+            .setTitle("Red y servidor")
+            .setView(sv)
+            .setPositiveButton("Cerrar", null)
+            .setNeutralButton("Copiar") { _, _ -> copyLog(txt) }
+            .show()
+    }
+
+    private fun copyDevReport() {
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Informe CASTV", DevReport.build(this)))
+            toast("📋 Informe copiado")
+        } catch (e: Exception) {
+            toast("No se pudo copiar el informe")
+        }
+    }
+
+    private fun shareDevReport() {
+        try {
+            startActivity(Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, DevReport.build(this)),
+                "Compartir informe"))
+        } catch (e: Exception) {
+            toast("No se pudo abrir el selector para compartir")
         }
     }
 

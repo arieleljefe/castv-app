@@ -88,6 +88,9 @@ object TvPrueba {
                 add(Paso("Descripción de la TV", false, "no se pudo leer en $ip:$port (¿apagada o en otra red?)"))
                 return cerrar(ctx, ip, pasos)
             }
+            // [TV-MEMORIA-1] la TV probada queda guardada con su fabricante y modelo
+            TvMemoria.remember(ctx, ip, port, path, f.nombre.ifEmpty { nombre },
+                listOf(f.fabricante, f.modelo).filter { it.isNotEmpty() }.joinToString(" "), "", "prueba")
             add(Paso("Ficha de la TV", true,
                 (f.fabricante.ifEmpty { "?" }) + " " + (f.modelo.ifEmpty { "?" }) + " · servicios: " + f.servicios.size + " · formatos: " + f.formatos))
             if (!f.tieneAvt) {

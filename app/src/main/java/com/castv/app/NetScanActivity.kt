@@ -92,7 +92,7 @@ class NetScanActivity : CastvActivity() {
         back.setOnClickListener { finish() }
         header.addView(back)
         val title = TextView(this)
-        title.text = "Barrido de red"
+        title.text = "Barrido de red y TVs"
         title.textSize = 20f
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(txtColor)
@@ -103,7 +103,7 @@ class NetScanActivity : CastvActivity() {
         infoView.textSize = 12f
         infoView.setTextColor(mutedColor)
         infoView.setPadding(dp(16), 0, dp(16), dp(8))
-        infoView.text = "Busca los equipos conectados a tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local."
+        infoView.text = "Busca los equipos de tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local. Todo lo que ve se guarda: una TV que se va y vuelve reaparece sola."
         root.addView(infoView)
 
         scanBtn = pill("Barrer la red", true) { startScan() }
@@ -127,12 +127,17 @@ class NetScanActivity : CastvActivity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setPadding(dp(8), dp(6), dp(8), dp(6))
-        addBarButton(bar, pill("Copiar lista", false) { copyReport() })
-        addBarButton(bar, pill("Compartir lista", false) { shareReport() })
+        addBarButton(bar, pill("Copiar informe", false) { copyReport() })
+        addBarButton(bar, pill("Compartir informe", false) { shareReport() })
         root.addView(bar)
 
         setContentView(root)
         showHistoryOnly()
+        // [TV-MEMORIA-1] al abrir: preguntar directo a las TVs guardadas cuáles siguen en la red (sin barrido)
+        Thread {
+            try { TvMemoria.revive(this, emptySet()) } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
+            runOnUiThread { if (!isFinishing && !isDestroyed && !running && report.isEmpty()) showHistoryOnly() }
+        }.start()
     }
 
     override fun onDestroy() {
@@ -178,6 +183,7 @@ class NetScanActivity : CastvActivity() {
         val news = if (hadBefore) shown.filter { !before.containsKey(it.ip) }.map { it.ip }.toSet() else emptySet()
         val gone = if (hadBefore) before.filter { !nowIps.contains(it.key) } else emptyMap()
         NetScan.save(this, res, news.size, gone.size)
+        try { TvMemoria.rememberScan(this, res) } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }   // [TV-MEMORIA-1] guardar todo el barrido
 
         progressView.text = "${shown.size} equipos en ${res.prefix}.x · ${res.seconds} s" +
             (if (hadBefore) " · 🆕 ${news.size} nuevos · ✖ ${gone.size} ya no aparecen" else " · primer barrido: la próxima vez se compara")
@@ -185,6 +191,7 @@ class NetScanActivity : CastvActivity() {
 
         list.removeAllViews()
         for (d in res.devices) list.addView(card(d, news.contains(d.ip)))
+        addKnownTvs("TVs guardadas que no están ahora", res.devices.map { it.ip }.toSet())   // [TV-MEMORIA-1]
         if (gone.isNotEmpty()) {
             list.addView(sectionTitle("Ya no aparecen (estaban en el barrido anterior)"))
             for ((ip, label) in gone) list.addView(plain("✖ $ip · $label", mutedColor))
@@ -209,7 +216,38 @@ class NetScanActivity : CastvActivity() {
     private fun showHistoryOnly() {
         list.removeAllViews()
         list.addView(plain("Aún no has barrido en esta sesión. Toca «Barrer la red».", mutedColor))
+        addKnownTvs("TVs guardadas", emptySet())   // [TV-MEMORIA-1]
         addHistory()
+    }
+
+    /** [TV-MEMORIA-1] TVs guardadas (menos las de [skip]), con cuándo se vieron por última vez. */
+    private fun addKnownTvs(title: String, skip: Set<String>) {
+        val known = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
+        if (known.isEmpty()) return
+        list.addView(sectionTitle(title))
+        for (k in known) list.addView(knownCard(k))
+    }
+
+    /** Una TV guardada: mismas acciones que una del barrido (Usar como TV, Ficha, Probar), más «Olvidar». */
+    private fun knownCard(k: TvMemoria.Conocida): View {
+        val dev = NetScan.Device(k.ip, listOf(k.port), "TV guardada (DLNA)", k.name, k.info, true, k.port, k.path, false, k.udn)
+        val v = card(dev, false)
+        val box = v as LinearLayout
+        val seen = TextView(this)
+        seen.text = "Vista " + TvMemoria.ago(k.last) + " (" + TvMemoria.fecha(k.last) + ") · " + k.seen + " veces · " + k.via
+        seen.textSize = 12f
+        seen.setTextColor(mutedColor)
+        box.addView(seen, 2)
+        val forget = pill("Olvidar esta TV", false) {
+            TvMemoria.forget(this, k.ip)
+            toast("TV olvidada: " + k.name.ifEmpty { k.ip })
+            (v.parent as? ViewGroup)?.removeView(v)
+        }
+        forget.textSize = 13f
+        val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        flp.topMargin = dp(6)
+        box.addView(forget, flp)
+        return v
     }
 
     private fun addHistory() {
@@ -345,8 +383,9 @@ class NetScanActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ [TV-DIAG-1] ficha y prueba
 
-    private fun fullReport(): String =
-        report + extras.entries.joinToString("") { "\n" + it.key + ":\n" + it.value + "\n" }
+    private fun fullReport(): String =   // [DEV-HUB-1] informe completo de desarrollador + último barrido + fichas y pruebas en pantalla
+        DevReport.build(this) + (if (report.isNotEmpty()) "\n\n— Último barrido (esta sesión) —\n" + report else "") +
+            extras.entries.joinToString("") { "\n" + it.key + ":\n" + it.value + "\n" }
 
     private fun recetaTexto(ip: String): String? =
         TvReceta.aprendida(this, ip)?.let { "Receta guardada para esta TV: " + it.texto + " (" + it.id + ")" }
@@ -434,22 +473,20 @@ class NetScanActivity : CastvActivity() {
     }
 
     private fun copyReport() {
-        if (report.isEmpty()) { toast("Primero barre la red"); return }
         try {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Barrido CASTV", fullReport()))
-            toast("📋 Lista copiada")
+            cm.setPrimaryClip(ClipData.newPlainText("Informe CASTV", fullReport()))
+            toast("📋 Informe copiado")
         } catch (e: Exception) {
             toast("No se pudo copiar")
         }
     }
 
     private fun shareReport() {
-        if (report.isEmpty()) { toast("Primero barre la red"); return }
         try {
             startActivity(Intent.createChooser(
                 Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, fullReport()),
-                "Compartir lista"))
+                "Compartir informe"))
         } catch (e: Exception) {
             toast("No se pudo abrir el selector para compartir")
         }

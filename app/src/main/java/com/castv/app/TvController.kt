@@ -55,6 +55,11 @@ object TvController {
         renderPath = null
         connPath = null
         fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
+        // [TV-MEMORIA-1] recordar toda TV que se elige (para que reaparezca sola al volver a la red)
+        try {
+            val mc = MediaServer.appContext()
+            if (mc != null) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")
+        } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
     }
 
     /** Busca el TV en la red local por SSDP (igual que hicimos con el script ssdp.py),
@@ -181,12 +186,18 @@ object TvController {
         // Nombres: una descarga por TV, todas a la vez
         val list = ArrayList(hits.values)
         val names = arrayOfNulls<String>(list.size)
+        val infos = arrayOfNulls<String>(list.size)   // [TV-MEMORIA-1] fabricante y modelo
+        val udns = arrayOfNulls<String>(list.size)    // [TV-MEMORIA-1] identificador único de la TV
         val threads = ArrayList<Thread>()
         for (i in list.indices) {
             val h = list[i]
             val t = Thread {
                 val xml = fetchDescription("http://${h.ip}:${h.port}${h.path}")
                 names[i] = if (xml != null) friendlyOf(xml) else null
+                if (xml != null) {
+                    infos[i] = TvMemoria.infoOf(xml)
+                    udns[i] = TvMemoria.udnOf(xml)
+                }
             }
             t.isDaemon = true
             t.start()
@@ -198,6 +209,19 @@ object TvController {
             val h = list[i]
             out.add(Tv(names[i] ?: h.ip, h.ip, h.port, h.path))
         }
+        // [TV-MEMORIA-1] guardar lo que contestó y sumar las TVs guardadas que no contestaron al SSDP pero siguen en la red
+        try {
+            val mc = MediaServer.appContext()
+            if (mc != null) {
+                for (i in list.indices) {
+                    val h = list[i]
+                    TvMemoria.remember(mc, h.ip, h.port, h.path, names[i] ?: "", infos[i] ?: "", udns[i] ?: "", "búsqueda")
+                }
+                val vistas = HashSet<String>()
+                for (t in out) vistas.add(t.ip)
+                out.addAll(TvMemoria.revive(mc, vistas))
+            }
+        } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
         DebugLog.add("TV BUSCAR: $replies respuestas, ${out.size} equipos" + (if (noLoc > 0) ", $noLoc sin dirección usable" else "") +
             (if (out.isNotEmpty()) ": " + out.joinToString(", ") { it.name + " " + it.ip } else ""))
         return out

@@ -35,7 +35,8 @@ object NetScan {
         val dlna: Boolean,
         val dlnaPort: Int,
         val dlnaPath: String,
-        val isPhone: Boolean
+        val isPhone: Boolean,
+        val udn: String = ""   // [TV-MEMORIA-1] identificador único UPnP (reconoce una TV aunque cambie de IP)
     ) {
         val label: String get() = name.ifEmpty { type }
     }
@@ -163,6 +164,7 @@ object NetScan {
         val names = ConcurrentHashMap<String, String>()
         val manus = ConcurrentHashMap<String, String>()
         val models = ConcurrentHashMap<String, String>()
+        val udns = ConcurrentHashMap<String, String>()   // [TV-MEMORIA-1]
         val threads = ArrayList<Thread>()
         for ((ip, loc) in locs) {
             val m = RE_URL.find(loc) ?: continue
@@ -173,6 +175,7 @@ object NetScan {
                     tag(xml, "friendlyName")?.let { names[ip] = it }
                     tag(xml, "manufacturer")?.let { manus[ip] = it }
                     tag(xml, "modelName")?.let { models[ip] = it }
+                    tag(xml, "UDN")?.let { udns[ip] = it }
                 }
             }
             t.isDaemon = true
@@ -205,7 +208,7 @@ object NetScan {
             val sv = synchronized(lock) { server[ip] } ?: ""
             val detail = listOf(manu, model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { sv.take(40) }
             val type = classify(ip, isPhone, ports, dlna)
-            devices.add(Device(ip, ports, type, names[ip] ?: "", detail, dlna, dPort, dPath, isPhone))
+            devices.add(Device(ip, ports, type, names[ip] ?: "", detail, dlna, dPort, dPath, isPhone, udns[ip] ?: ""))
         }
         val secs = ((System.currentTimeMillis() - t0) / 1000L).toInt()
         val shown = devices.filter { !it.isPhone }
