@@ -1,17 +1,21 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v799
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v801
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **TALLER-PARTES-1 🧪:** dividir un video; el aviso final debe verse entero, con sus botones.
-- **TALLER-EDITOR-4 🧪:** Editor de video en vertical: dar a «Ver» y bajar por las herramientas; probar también Cortar audio, Logo y Música.
-- **DETALLES-1 🧪:** Ajustes › Avanzado › Desarrollo (registro y servidor) y elegir una herramienta del Taller.
-- **DIALOGOS-12 🧪:** Cortar audio (fundidos), Unir («＋ Añadir fotos») y Respaldo de mis fondos.
-- **TALLER-ICONOS-1 🧪:** iconos de Velocidad, Quitar silencios y Video a fotos.
-- **TOP-FILAS-1 🧪:** Más › Lo más visto, música y videos; tocar una fila debe reproducir.
-- **Etiqueta:** la última es **`v3.76`** (instalada); la siguiente sería `v3.77`.
+Nada. Ariel, 3 dic: «Ya funciona ✅ todo» (TALLER-PARTES-1, TALLER-EDITOR-4, DETALLES-1, DIALOGOS-12, TALLER-ICONOS-1 y TOP-FILAS-1 pasaron a `HISTORIAL`, bloque `v3.77`).
+- **Etiqueta:** la última confirmada es `v3.76`; la siguiente es `v3.77` (comprobar con `git ls-remote` si ya se publicó, R12).
+
+## 1b. Hallazgos del video de la interfaz (3 dic, 01:50, `v3.77`; Ariel: «tú mandas») (⬜, R17: sin pedir «Dale»; faltan los archivos, R5)
+Revisados 7 videos y la captura de «7 partes». Comprobado en `HISTORIAL` (R13): ninguno existe todavía. Lo demás se ve bien y coherente (Taller, Ajustes, Canales, Desarrollo, selector de TV).
+- **PARTES-2 ⬜:** diálogo «N partes en Descargas» (`VideoSplit.kt`): pesos alineados a la derecha en columna, peso total y duración por parte, y tocar una parte la abre (hoy solo «Abrir 1.ª», «Carpeta» y «Compartir»).
+- **AVISO-FIJO-1 ⬜:** la línea de estado de arriba («Buscando TVs en la red…», «La música y los videos se verán en el teléfono») mide ~9 sp y, al aparecer, empuja todo el contenido hacia abajo (salto visto en el Taller). Pasarla a la pastilla de AVISO-MINI-1 o reservarle el sitio. `MainActivity.kt`, `activity_main.xml`.
+- **DEV-ICONOS-1 ⬜:** Desarrollo (pestañas de abajo, filas de Servidor y de Herramientas) usa emojis (📒 🛰 💻 🧰 📺 🔄 📋 📤 🧹 🧠) mientras el resto de la app ya usa iconos vectoriales. Cambiarlos por `ic_*` (R14 intacto). `DevTabs.kt`, `DevUi.kt`, `DevToolsActivity.kt`.
+- **CARPETA-3 ⬜:** el diálogo «Carpeta» con una sola carpeta muestra «Todas (325)» y «Music (325)» repetidos; con una sola, no preguntar o ocultar «Todas». `MainActivity.kt`.
+- **Opcional, sin hacer:** Ajustes › Avanzado tiene una sola entrada («Desarrollo»); podría abrir Desarrollo directo.
+- **Descartado tras mirar (no es fallo):** chips «Guía», «Revisar» y «Favs» de Canales (margen y separación correctos).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
