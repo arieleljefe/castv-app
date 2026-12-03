@@ -445,11 +445,19 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Respaldo", "Respaldo de mis fondos",   // [TEMAS-10]
             "Mi imagen y Mis fondos en un .zip aparte", { showFondosBackup() }))
 
-        l.add(Entry("Acerca de", "Acerca de CASTV", "Versión, redes y contacto, librerías y licencia",
-            { startActivity(Intent(this, AboutActivity::class.java)) }))   // [ACERCA-1]
+        // [ACERCA-2] el contenido de AboutActivity sube a esta sección (antes había un «Acerca de» dentro de otro)
+        l.add(Entry("Acerca de", "Versión", versionText() + " · compilada el " + BuildConfig.BUILD_DATE, null))
         l.add(Entry("Acerca de", "Guía de inicio", "Tres pantallas para empezar a usar CASTV",   // [ORG-1] antes en Más
             { StartGuide.show(this, 0) }))
-        l.add(Entry("Acerca de", "Versión", versionText(), null))
+        l.add(Entry("Acerca de", "Código fuente", "github.com/arieleljefe/castv-app",
+            { openUrlAbout("https://github.com/arieleljefe/castv-app") }))
+        l.add(Entry("Acerca de", "Enviar comentarios", "Escríbele a Ariel por WhatsApp",
+            { openUrlAbout("https://wa.me/18094480441?text=" + Uri.encode("Hola Ariel, te escribo desde la app CASTV: ")) }))
+        l.add(Entry("Acerca de", "Redes de Ariel", "Facebook, Instagram, TikTok y WhatsApp",
+            { showSocialsAbout() }))
+        l.add(Entry("Acerca de", "Librerías", "Las que usa CASTV y su licencia",
+            { showLibsAbout() }))
+        l.add(Entry("Acerca de", "Autor y licencia", "© 2026 Ariel De Jesus Bueno · Todos los derechos reservados", null))
         return l
     }
 
@@ -660,6 +668,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val t = norm(title)
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
+            // [ACERCA-2]
+            "codigo fuente" to R.drawable.ic_about_code, "comentarios" to R.drawable.ic_about_chat,
+            "redes de" to R.drawable.ic_mas_link, "librerias" to R.drawable.ic_about_book,
+            "autor y licencia" to R.drawable.ic_about_person,
             "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
             "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
@@ -729,6 +741,46 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         box.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(box)
+    }
+
+    /** [ACERCA-2] Funciones que vivían en AboutActivity, ahora aquí (AboutActivity queda sin usar a propósito: vuelta fácil). */
+    private fun openUrlAbout(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            toast("No se pudo abrir el enlace")
+        }
+    }
+
+    private fun showLibsAbout() {
+        AlertDialog.Builder(this)
+            .setTitle("Librerías")
+            .setMessage(
+                "AndroidX Core KTX · Apache-2.0\n" +
+                "AndroidX Media · Apache-2.0\n" +
+                "AndroidX AppCompat · Apache-2.0\n" +
+                "AndroidX ConstraintLayout · Apache-2.0\n" +
+                "Material Components for Android · Apache-2.0\n" +
+                "NanoHTTPD 2.3.1 · BSD de 3 cláusulas")
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showSocialsAbout() {
+        val items = arrayOf("Facebook", "Instagram", "TikTok", "WhatsApp: +1 (809) 448-0441")
+        AlertDialog.Builder(this)
+            .setTitle("Creado por Ariel De Jesus Bueno")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> openUrlAbout(MainActivity.FB_URL)
+                    1 -> openUrlAbout(MainActivity.IG_URL)
+                    2 -> openUrlAbout(MainActivity.TT_URL)
+                    3 -> openUrlAbout("https://wa.me/18094480441?text=" +
+                        Uri.encode("Hola Ariel, vi tu app CASTV y está excelente!"))
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     private fun versionText(): String = try {
