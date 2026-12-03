@@ -25,6 +25,7 @@ class FtpServer(
     private val pass: String,
     private val roots: LinkedHashMap<String, File>,
     private val inbox: String,
+    private val full: Boolean,   // [FTP-2] control total: borrar, renombrar, crear carpetas, subir y reemplazar
     private val onEvent: (String) -> Unit
 ) {
     private var server: ServerSocket? = null
@@ -86,6 +87,7 @@ class FtpServer(
         private var logged = false
         private var passive: ServerSocket? = null
         private var rest = 0L
+        private var renameFrom: File? = null
 
         private fun reply(s: String) {
             out.write((s + "\r\n").toByteArray(Charsets.UTF_8))
@@ -165,7 +167,9 @@ class FtpServer(
                 }
                 "RETR" -> send(arg)
                 "STOR" -> receive(arg)
-                "DELE", "RMD", "MKD", "XMKD", "RNFR", "RNTO", "APPE" -> reply("550 No permitido en CASTV")
+                "DELE", "RMD", "XRMD", "MKD", "XMKD", "RNFR", "RNTO" ->
+                    if (full) change(cmd, arg) else reply("550 Activa «Control total» en el teléfono")
+                "APPE" -> reply("550 No permitido en CASTV")
                 else -> reply("502 No disponible (usa modo pasivo)")
             }
         }
@@ -198,6 +202,30 @@ class FtpServer(
                 cwd = p
                 reply("250 OK")
             } else reply("550 No existe esa carpeta")
+        }
+
+        /** Archivo que se puede cambiar: nunca una carpeta compartida en sí. */
+        private fun editable(arg: String): File? {
+            val p = parts(arg)
+            return if (p.size < 2) null else fileOf(p)
+        }
+
+        private fun change(cmd: String, arg: String) {
+            val f = editable(arg)
+            if (f == null) { reply("550 No permitido ahí"); return }
+            when (cmd) {
+                "DELE" -> if (f.isFile && f.delete()) { onEvent("Borrado: " + f.name); reply("250 Borrado") } else reply("550 No se pudo borrar")
+                // File.delete() solo quita carpetas vacías
+                "RMD", "XRMD" -> if (f.isDirectory && f.delete()) { onEvent("Carpeta borrada: " + f.name); reply("250 Borrada") } else reply("550 La carpeta no está vacía o no se puede borrar")
+                "MKD", "XMKD" -> if (f.mkdir()) reply("257 \"" + arg.replace("\"", "\"\"") + "\"") else reply("550 No se pudo crear")
+                "RNFR" -> if (f.exists()) { renameFrom = f; reply("350 Falta el nombre nuevo") } else reply("550 No existe")
+                "RNTO" -> {
+                    val old = renameFrom
+                    renameFrom = null
+                    if (old != null && !f.exists() && old.renameTo(f)) { onEvent("Renombrado: " + f.name); reply("250 Renombrado") }
+                    else reply("550 No se pudo renombrar")
+                }
+            }
         }
 
         private fun closePassive() {
@@ -276,8 +304,27 @@ class FtpServer(
             }
         }
 
+        /** Con control total: sube a cualquier carpeta compartida; reemplaza solo cuando la copia llegó entera. */
+        private fun receiveFull(arg: String) {
+            val target = editable(arg)
+            val dir = target?.parentFile
+            if (target == null || dir == null || !dir.isDirectory || target.isDirectory) { reply("550 No se puede subir ahí"); return }
+            val part = try { File.createTempFile(".castv", ".part", dir) } catch (e: IOException) { reply("550 Android no deja escribir ahí"); return }
+            var done = false
+            try {
+                withData { d ->
+                    part.outputStream().use { d.getInputStream().copyTo(it, 65536) }
+                    if (!part.renameTo(target)) throw IOException("no se pudo guardar")
+                    done = true
+                }
+            } finally {
+                if (done) onEvent("Recibido: " + target.name) else part.delete()
+            }
+        }
+
         private fun receive(arg: String) {
             rest = 0L
+            if (full) { receiveFull(arg); return }
             val p = parts(arg)
             val dir = if (p.size == 2 && p[0] == inbox) roots[inbox] else null
             if (dir == null) { reply("550 Solo se puede subir dentro de /$inbox"); return }

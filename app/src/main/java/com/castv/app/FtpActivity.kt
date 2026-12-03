@@ -2,12 +2,15 @@ package com.castv.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
+import android.provider.Settings
+import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -16,21 +19,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import java.io.File
-import java.security.SecureRandom
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-/** [FTP-1] Más › «Compartir con PC»: enciende el servidor FTP del teléfono mientras esta pantalla siga abierta. */
+/** [FTP-1] Más › «Compartir con PC»: enciende y apaga el servidor FTP del teléfono ([FtpService]). */
 class FtpActivity : CastvActivity() {
 
-    private var server: FtpServer? = null
     private lateinit var estado: TextView
     private lateinit var datos: TextView
     private lateinit var actividad: TextView
     private lateinit var boton: Button
-    private var direccion = ""
+    private lateinit var totalBox: CheckBox
+    private lateinit var permiso: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,16 +80,18 @@ class FtpActivity : CastvActivity() {
 
         boton = Button(this)
         DevUi.pill(boton)
-        boton.setOnClickListener { if (server == null) encender() else apagar() }
+        boton.setOnClickListener {
+            if (FtpService.encendido) FtpService.apagar(this) else FtpService.encender(this, totalBox.isChecked)
+        }
         body.addView(boton)
         val copiar = Button(this)
         copiar.text = "Copiar dirección"
         DevUi.pill(copiar)
         copiar.setOnClickListener {
-            if (direccion.isEmpty()) aviso("Primero enciende el servidor")
+            if (!FtpService.encendido) aviso("Primero enciende el servidor")
             else try {
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("FTP", direccion))
+                cm.setPrimaryClip(ClipData.newPlainText("FTP", FtpService.direccion))
                 aviso("Dirección copiada")
             } catch (e: Exception) { aviso("No se pudo copiar") }
         }
@@ -99,10 +99,21 @@ class FtpActivity : CastvActivity() {
         clp.topMargin = dp(8)
         body.addView(copiar, clp)
 
+        totalBox = CheckBox(this)
+        totalBox.text = "Control total: borrar, renombrar, crear carpetas y reemplazar"
+        totalBox.setTextColor(txt)
+        totalBox.minHeight = dp(48)
+        body.addView(totalBox)
+        permiso = Button(this)
+        permiso.text = "Permitir ver todos los archivos"
+        DevUi.pill(permiso)
+        permiso.setOnClickListener { pedirTodos() }
+        body.addView(permiso)
+
         val ayuda = texto(13f, muted)
         ayuda.text = "En la PC: escribe la dirección en el Explorador de archivos (o usa FileZilla en modo pasivo).\n" +
-            "Para enviar al teléfono, copia dentro de «Recibidos». CASTV no borra ni reemplaza nada.\n" +
-            "FTP no cifra: úsalo solo en tu Wi-Fi. Se apaga al salir de esta pantalla."
+            "Sin «Control total» solo se puede subir a «Recibidos» y nada se borra ni se reemplaza.\n" +
+            "Sigue encendido al salir (aviso fijo con «Apagar») y se apaga solo a las 4 horas. FTP no cifra: úsalo solo en tu Wi-Fi."
         ayuda.setPadding(0, dp(12), 0, dp(12))
         body.addView(ayuda)
         actividad = texto(12f, muted)
@@ -112,78 +123,41 @@ class FtpActivity : CastvActivity() {
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        pintarApagado()
     }
 
-    override fun onDestroy() {
-        server?.stop()
-        server = null
-        super.onDestroy()
+    override fun onResume() {
+        super.onResume()
+        FtpService.alCambiar = { if (!isDestroyed) pintar() }
+        pintar()
+    }
+
+    override fun onPause() {
+        FtpService.alCambiar = null
+        super.onPause()
     }
 
     private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    private fun pintarApagado() {
-        direccion = ""
-        estado.text = "○ Apagado"
-        datos.text = "Al encenderlo verás aquí la dirección, el usuario y la clave."
-        boton.text = "Encender"
+    private fun pintar() {
+        val on = FtpService.encendido
+        estado.text = if (on) "● Encendido" + (if (FtpService.control) " · control total" else "") else "○ Apagado"
+        datos.text = if (on) "Dirección: " + FtpService.direccion + "\nUsuario: castv\nClave: " + FtpService.clave +
+            "\n\nLos archivos que envíes a «Recibidos» llegan a:\n" + FtpService.recibidos
+        else FtpService.fallo.ifEmpty { "Al encenderlo verás aquí la dirección, el usuario y la clave." }
+        boton.text = if (on) "Apagar" else "Encender"
+        totalBox.isEnabled = !on
+        if (on) totalBox.isChecked = FtpService.control
+        permiso.visibility = if (Build.VERSION.SDK_INT >= 30 && !FtpService.todosLosArchivos() && !on) View.VISIBLE else View.GONE
+        actividad.text = FtpService.actividad.joinToString("\n")
     }
 
-    /** Carpeta de llegada: Download/CASTV si Android deja escribir ahí; si no, la carpeta propia de la app. */
-    private fun carpetaRecibidos(): File {
-        val publica = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "CASTV")
-        val sirve = try {
-            publica.mkdirs()
-            val prueba = File.createTempFile("castv", ".tmp", publica)
-            prueba.delete()
-            true
-        } catch (e: Exception) { false }
-        if (sirve) return publica
-        val propia = File(getExternalFilesDir(null) ?: filesDir, "Recibidos")
-        propia.mkdirs()
-        return propia
-    }
-
-    private fun encender() {
-        val ip = try { CastvNet.localIpAddress(null) } catch (e: Exception) { null }
-        if (ip == null) { aviso("Conecta el teléfono a un Wi-Fi"); return }
-        val recibidos = carpetaRecibidos()
-        val carpetas = LinkedHashMap<String, File>()
-        for ((nombre, tipo) in listOf(
-            "Musica" to Environment.DIRECTORY_MUSIC, "Videos" to Environment.DIRECTORY_MOVIES,
-            "Camara" to Environment.DIRECTORY_DCIM, "Descargas" to Environment.DIRECTORY_DOWNLOADS)) {
-            val f = Environment.getExternalStoragePublicDirectory(tipo)
-            if (f.isDirectory) carpetas[nombre] = f
+    private fun pedirTodos() {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            catch (e2: Exception) { aviso("Ábrelo en Ajustes de Android › Acceso a todos los archivos") }
         }
-        carpetas["Recibidos"] = recibidos
-        val clave = (100000 + SecureRandom().nextInt(900000)).toString()
-        val s = FtpServer(ip, "castv", clave, carpetas, "Recibidos") { m ->
-            DebugLog.add("FTP: $m")
-            runOnUiThread { if (!isDestroyed) anotar(m) }
-        }
-        val puerto = s.start()
-        if (puerto == null) { aviso("No se pudo abrir el servidor"); return }
-        server = s
-        direccion = "ftp://$ip:$puerto"
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        estado.text = "● Encendido"
-        datos.text = "Dirección: $direccion\nUsuario: castv\nClave: $clave\n\nLos archivos que envíes llegan a:\n" +
-            recibidos.absolutePath +
-            (if (Build.VERSION.SDK_INT >= 30) "\n\nAndroid puede ocultar en estas carpetas archivos que no sean de audio o video." else "")
-        boton.text = "Apagar"
-    }
-
-    private fun apagar() {
-        server?.stop()
-        server = null
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        pintarApagado()
-    }
-
-    private fun anotar(m: String) {
-        val hora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        actividad.text = (listOf("$hora  $m") + actividad.text.toString().split('\n').filter { it.isNotEmpty() })
-            .take(30).joinToString("\n")
     }
 }

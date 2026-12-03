@@ -19,6 +19,9 @@
     <!-- [UPDATE-1] instalar la actualización descargada -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- [FTP-2] opcional: solo si el usuario quiere compartir todo el teléfono por FTP -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
     <application
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
@@ -85,6 +88,11 @@
             android:name=".FtpActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <service
+            android:name=".FtpService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <activity
             android:name=".CamerasActivity"
