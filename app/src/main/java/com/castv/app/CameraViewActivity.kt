@@ -201,8 +201,9 @@ class CameraViewActivity : CastvActivity() {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    DebugLog.add("CAMARA: error " + error.errorCodeName)
-                    showStatus(explain(error))
+                    val det = detail(error)   // [CAMARAS-2] sin usuario ni clave (DebugLog.redact)
+                    DebugLog.add("CAMARA: error " + error.errorCodeName + " · " + det)
+                    showStatus(explain(error) + "\n\n" + error.errorCodeName.removePrefix("ERROR_CODE_") + "\n" + det)
                 }
             })
             p.setVideoSurfaceView(surface)
@@ -220,11 +221,27 @@ class CameraViewActivity : CastvActivity() {
         }
     }
 
+    /** [CAMARAS-2] Cadena de causas (clase y mensaje corto) para ver qué pasó; pasa por `DebugLog.redact`. */
+    private fun detail(e: Throwable): String {
+        val sb = StringBuilder()
+        var t: Throwable? = e
+        var n = 0
+        while (t != null && n < 4) {
+            if (sb.isNotEmpty()) sb.append(" ← ")
+            sb.append(t.javaClass.simpleName)
+            val m = t.message
+            if (!m.isNullOrEmpty()) sb.append(": ").append(m.replace('\n', ' ').take(100))
+            t = t.cause
+            n++
+        }
+        return DebugLog.redact(sb.toString())
+    }
+
     /** Mensaje claro según el error; nunca incluye la dirección con usuario y clave. */
     private fun explain(e: PlaybackException): String {
-        val m = ((e.message ?: "") + " " + (e.cause?.message ?: "")).lowercase()
+        val m = detail(e).lowercase()
         return when {
-            m.contains("401") || m.contains("unauthorized") ->
+            m.contains("401") || m.contains("unauthorized") || m.contains("authenticat") ->
                 "Usuario o contraseña incorrectos.\nCámbialos en Más › Cámaras › Editar."
             m.contains("404") || m.contains("not found") ->
                 "La cámara no tiene esa ruta.\nCambia la marca o usa «Otra ruta» en Editar."
