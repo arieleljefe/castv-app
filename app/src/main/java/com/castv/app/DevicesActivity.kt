@@ -32,6 +32,7 @@ import java.net.Socket
 /**
  * [FTP-3] Más › «Mis equipos»: tarjetas de celulares y PC con servidor FTP. Explorar, bajar (a Download/CASTV) y subir.
  * Las claves se guardan cifradas ([CamVault]) en `castv_devices`, que no entra en el respaldo de CASTV.
+ * [FTP-4] Varios archivos: mantener pulsado un elemento para elegir (carpetas incluidas, se bajan completas) y «Descargar»; subir varios a la vez con avance total.
  * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
  */
@@ -46,8 +47,12 @@ class DevicesActivity : CastvActivity() {
     private var ruta = "/"
     private var turno = 0                  // descarta respuestas de una carpeta que ya no se mira
     @Volatile private var enCurso: RemoteFs? = null
+    private var sel: MutableSet<String>? = null      // [FTP-4] null = sin elegir; si no, nombres elegidos en esta carpeta
+    private var vista: List<FtpClient.Entry> = emptyList()
+    @Volatile private var detalle = ""               // [FTP-4] «3 de 12 · » delante del avance
+    @Volatile private var totalVivo = 0L             // [FTP-4] total de bytes cuando se conoce después de empezar
 
-    private val elegir = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) subir(uri) }
+    private val elegir = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) subir(uris) }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
@@ -91,6 +96,7 @@ class DevicesActivity : CastvActivity() {
             override fun handleOnBackPressed() {
                 val e = actual
                 if (e == null) finish()
+                else if (sel != null) { sel = null; mostrar(e, ruta, vista) }
                 else if (ruta == "/") tarjetas()
                 else abrir(e, ruta.substringBeforeLast('/').ifEmpty { "/" })
             }
@@ -163,6 +169,7 @@ class DevicesActivity : CastvActivity() {
 
     private fun tarjetas() {
         actual = null
+        sel = null
         val mio = ++turno
         list.removeAllViews()
         barra.removeAllViews()
@@ -295,6 +302,7 @@ class DevicesActivity : CastvActivity() {
     private fun abrir(e: Equipo, path: String) {
         actual = e
         ruta = path
+        sel = null
         val mio = ++turno
         list.removeAllViews()
         barra.removeAllViews()
@@ -346,15 +354,38 @@ class DevicesActivity : CastvActivity() {
     private fun peso(b: Long): String = android.text.format.Formatter.formatShortFileSize(this, b)
 
     private fun mostrar(e: Equipo, path: String, files: List<FtpClient.Entry>) {
+        vista = files
+        val s = sel
         list.removeAllViews()
         barra.removeAllViews()
-        estado.text = e.name + " · " + path + " · " + files.size + " elementos" + (if (files.size > 500) " (se ven 500)" else "")
+        estado.text = e.name + " · " + path + " · " + files.size + " elementos" + (if (files.size > 500) " (se ven 500)" else "") +
+            (if (s != null) " · " + s.size + " elegidos" else if (files.isNotEmpty()) " · mantén pulsado para elegir varios" else "")
         for (f in files.take(500)) {
-            if (f.dir) tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, null)
-            else tarjeta(f.name, peso(f.size) + " · toca para descargar", { confirmarBajada(e, unir(path, f.name), f) }, null)
+            if (s != null) {
+                val marca = if (s.contains(f.name)) "✅ " else "⬜ "
+                tarjeta(marca + (if (f.dir) "📁 " else "") + f.name, if (f.dir) "Carpeta · se baja completa" else peso(f.size),
+                    { if (!s.remove(f.name)) s.add(f.name); mostrar(e, path, files) }, null)
+            } else if (f.dir) {
+                tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, { sel = mutableSetOf(f.name); mostrar(e, path, files) })
+            } else {
+                tarjeta(f.name, peso(f.size) + " · toca para descargar", { confirmarBajada(e, unir(path, f.name), f) },
+                    { sel = mutableSetOf(f.name); mostrar(e, path, files) })
+            }
         }
-        if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir un archivo aquí") { elegir.launch(arrayOf("*/*")) }
-        boton(barra, "Volver a mis equipos") { tarjetas() }
+        if (s != null) {
+            boton(barra, if (s.isEmpty()) "Descargar (elige algo)" else "Descargar " + s.size + " elegidos") {
+                if (s.isEmpty()) aviso("Toca los elementos que quieras bajar") else bajarVarios(e, path, files.filter { s.contains(it.name) }, files)
+            }
+            val todos = files.take(500)
+            boton(barra, if (s.size < todos.size) "Elegir todo" else "Quitar la selección") {
+                if (s.size < todos.size) todos.forEach { s.add(it.name) } else s.clear()
+                mostrar(e, path, files)
+            }
+            boton(barra, "Cancelar la selección") { sel = null; mostrar(e, path, files) }
+        } else {
+            if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
+            boton(barra, "Volver a mis equipos") { tarjetas() }
+        }
     }
 
     // ------------------------------------------------------------------ transferencias
@@ -382,6 +413,8 @@ class DevicesActivity : CastvActivity() {
             .setNegativeButton("Cancelar") { _, _ -> cancelado = true; enCurso?.close() }
             .show()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        detalle = ""
+        totalVivo = 0L
         Thread {
             var ultimo = 0L
             val fin = try {
@@ -392,7 +425,8 @@ class DevicesActivity : CastvActivity() {
                         val ahora = System.currentTimeMillis()
                         if (ahora - ultimo > 300) {
                             ultimo = ahora
-                            val t = peso(hecho) + (if (total > 0) " de " + peso(total) + " · " + (hecho * 100 / total) + " %" else "")
+                            val tot = if (totalVivo > 0) totalVivo else total
+                            val t = detalle + peso(hecho) + (if (tot > 0) " de " + peso(tot) + " · " + minOf(100L, hecho * 100 / tot) + " %" else "")
                             runOnUiThread { dialog.setMessage(t) }
                         }
                     }
@@ -412,39 +446,98 @@ class DevicesActivity : CastvActivity() {
         }.start()
     }
 
+    /** Baja un archivo a [dir]/[rel] (con subcarpetas si [rel] las trae) sin pisar nada: si existe, añade « (2)». Devuelve el archivo creado. */
+    private fun bajarUno(c: RemoteFs, remoto: String, rel: String, size: Long, dir: File, avance: (Long) -> Unit): File {
+        val partes = RutasRemotas.partir(rel)
+        var carpeta = dir
+        for (p in partes.dropLast(1)) carpeta = File(carpeta, p)
+        carpeta.mkdirs()
+        val limpio = partes.lastOrNull() ?: "archivo"
+        val dot = limpio.lastIndexOf('.')
+        val stem = if (dot > 0) limpio.substring(0, dot) else limpio
+        val ext = if (dot > 0) limpio.substring(dot) else ""
+        var target = File(carpeta, limpio)
+        var n = 2
+        while (target.exists()) { target = File(carpeta, "$stem ($n)$ext"); n++ }
+        var done = false
+        try {
+            target.outputStream().use { c.download(remoto, it, avance) }
+            if (size > 0 && target.length() != size) throw java.io.IOException("incompleto")
+            done = true
+        } finally {
+            if (!done) target.delete()
+        }
+        return target
+    }
+
     private fun confirmarBajada(e: Equipo, path: String, f: FtpClient.Entry) {
         AlertDialog.Builder(this)
             .setTitle(f.name)
             .setMessage("¿Descargar " + peso(f.size) + " a este teléfono?")
             .setPositiveButton("Descargar") { _, _ ->
                 transferir("Descargando " + f.name, f.size, { c, avance ->
-                    // el nombre viene de otro equipo: sin separadores ni puntos al principio
-                    val limpio = f.name.replace('/', '_').replace('\\', '_').trimStart('.').ifEmpty { "archivo" }
-                    val dir = carpetaBajadas()
-                    val dot = limpio.lastIndexOf('.')
-                    val stem = if (dot > 0) limpio.substring(0, dot) else limpio
-                    val ext = if (dot > 0) limpio.substring(dot) else ""
-                    var target = File(dir, limpio)
-                    var n = 2
-                    while (target.exists()) { target = File(dir, "$stem ($n)$ext"); n++ }
-                    var done = false
-                    try {
-                        target.outputStream().use { c.download(path, it, avance) }
-                        if (f.size > 0 && target.length() != f.size) throw java.io.IOException("incompleto")
-                        done = true
-                    } finally {
-                        if (!done) target.delete()
-                    }
-                    "Guardado en " + target.absolutePath
+                    val t = bajarUno(c, path, RutasRemotas.limpio(f.name), f.size, carpetaBajadas(), avance)
+                    "Guardado en " + t.absolutePath
                 }, e) { }
             }
             .setNegativeButton("Cancelar", null)
             .show()
     }
 
-    private fun subir(uri: Uri) {
-        val e = actual ?: return
-        val path = ruta
+    // ------------------------------------------------------------------ varios archivos (FTP-4)
+
+    private class Item(val remoto: String, val rel: String, val size: Long)
+
+    /** Junta los archivos de lo elegido; las carpetas se recorren enteras (hasta 8 niveles y 2000 archivos). */
+    private fun juntar(c: RemoteFs, base: String, elegidos: List<FtpClient.Entry>, rel: String, out: MutableList<Item>, nivel: Int) {
+        for (f in elegidos) {
+            if (out.size >= 2000) throw java.io.IOException("Son más de 2000 archivos; elige menos")
+            val remoto = unir(base, f.name)
+            val nombre = RutasRemotas.limpio(f.name, if (f.dir) "carpeta" else "archivo")
+            val r = if (rel.isEmpty()) nombre else "$rel/$nombre"
+            if (f.dir) {
+                if (nivel < 8) juntar(c, remoto, c.list(remoto), r, out, nivel + 1)
+            } else out.add(Item(remoto, r, f.size))
+        }
+    }
+
+    private fun bajarVarios(e: Equipo, path: String, elegidos: List<FtpClient.Entry>, todos: List<FtpClient.Entry>) {
+        val carpetas = elegidos.count { it.dir }
+        AlertDialog.Builder(this)
+            .setTitle("Descargar " + elegidos.size + " elementos")
+            .setMessage(if (carpetas > 0) "Las carpetas se bajan completas, con lo que tengan dentro. Se guarda en Download/CASTV. ¿Seguir?"
+                else "Se guardan en Download/CASTV. ¿Seguir?")
+            .setPositiveButton("Descargar") { _, _ ->
+                sel = null
+                transferir("Descargando " + elegidos.size + " elementos", 0L, { c, avance ->
+                    detalle = "Buscando archivos… "
+                    avance(0L)
+                    val items = ArrayList<Item>()
+                    juntar(c, path, elegidos, "", items, 0)
+                    if (items.isEmpty()) return@transferir "No hay archivos que bajar"
+                    totalVivo = items.sumOf { it.size }
+                    val dir = carpetaBajadas()
+                    var hechos = 0L
+                    for ((i, item) in items.withIndex()) {
+                        detalle = (i + 1).toString() + " de " + items.size + " · "
+                        val base = hechos
+                        try {
+                            val t = bajarUno(c, item.remoto, item.rel, item.size, dir) { x -> avance(base + x) }
+                            hechos += t.length()
+                        } catch (x: Exception) {
+                            if (x.message == "cancelado") throw x
+                            DebugLog.err("EQUIPOS varios", x)
+                            return@transferir "Se bajaron " + i + " de " + items.size + ". Falló «" + item.rel + "»: " + (x.message ?: "error")
+                        }
+                    }
+                    "Listo: " + items.size + (if (items.size == 1) " archivo" else " archivos") + " (" + peso(hechos) + ") en " + dir.absolutePath
+                }, e) { if (actual === e && ruta == path) mostrar(e, path, todos) }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun nombreYPeso(uri: Uri): Pair<String, Long> {
         var name = "archivo"
         var size = 0L
         try {
@@ -457,15 +550,37 @@ class DevicesActivity : CastvActivity() {
                 }
             }
         } catch (x: Exception) { DebugLog.err("EQUIPOS nombre", x) }
-        val limpio = name.replace('/', '_').replace('\\', '_')
-        transferir("Subiendo $limpio", size, { c, avance ->
-            val destino = unir(path, limpio)
-            if (c.exists(destino)) "Ya hay un archivo con ese nombre; no se reemplazó"
-            else {
+        return RutasRemotas.limpio(name) to size
+    }
+
+    private fun subir(uris: List<Uri>) {
+        val e = actual ?: return
+        val path = ruta
+        transferir(if (uris.size == 1) "Subiendo un archivo" else "Subiendo " + uris.size + " archivos", 0L, { c, avance ->
+            val datos = uris.map { nombreYPeso(it) }
+            totalVivo = datos.sumOf { it.second }
+            var hechos = 0L
+            var subidos = 0
+            val yaEstaban = ArrayList<String>()
+            for ((i, uri) in uris.withIndex()) {
+                val nombre = datos[i].first
+                val size = datos[i].second
+                detalle = if (uris.size > 1) (i + 1).toString() + " de " + uris.size + " · " else ""
+                val destino = unir(path, nombre)
+                if (c.exists(destino)) {
+                    yaEstaban.add(nombre)
+                    hechos += size
+                    continue
+                }
+                val base = hechos
                 val source = contentResolver.openInputStream(uri) ?: throw java.io.IOException("sin acceso")
-                source.use { c.upload(destino, it, avance) }
-                "Subido: $limpio"
+                source.use { c.upload(destino, it) { x -> avance(base + x) } }
+                hechos += size
+                subidos++
             }
+            if (uris.size == 1 && subidos == 1) "Subido: " + datos[0].first
+            else if (subidos == 0) "Ya hay archivos con esos nombres; no se reemplazó nada"
+            else "Subidos: " + subidos + (if (yaEstaban.isNotEmpty()) " · ya estaban " + yaEstaban.size + " (no se reemplazaron)" else "")
         }, e) { if (actual === e && ruta == path) abrir(e, path) }
     }
 }
