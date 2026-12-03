@@ -203,7 +203,7 @@ class DevLogActivity : CastvActivity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setPadding(dp(8), dp(6), dp(8), dp(6))
-        pauseBtn = pill("⏸ Pausar", false) { togglePause() }
+        pauseBtn = pill("Pausar", false) { togglePause() }
         addBarButton(bar, pauseBtn)
         addBarButton(bar, pill("Copiar", false) { copyShown() })
         addBarButton(bar, pill("Compartir", false) { shareShown() })
@@ -273,7 +273,7 @@ class DevLogActivity : CastvActivity() {
 
     private fun togglePause() {
         paused = !paused
-        pauseBtn.text = if (paused) "▶ Seguir" else "⏸ Pausar"
+        pauseBtn.text = if (paused) "Seguir" else "Pausar"   // [DEV-ICONOS-2] sin emoji; el chip resaltado indica la pausa
         styleChip(pauseBtn, paused)
         if (paused) toast("En pausa: ya puedes seleccionar texto")
         else refresh(true)

@@ -1,16 +1,19 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v802
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v803
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **DEV-ICONOS-2 🧪:** Desarrollo › Registro: el botón dice «Pausar»/«Seguir» sin emoji y se resalta en pausa.
+- **LISTAS-INT-1 🧪:** Más › Biblioteca › «Recién añadidas» (últimos 30 días) y «Nunca reproducidas»: lista con artista/duración/fecha, tocar reproduce, «Reproducir todo» reproduce desde la primera. Funciona en música y en video.
 - **PARTES-2 🧪:** dividir un video; el aviso de partes muestra «Parte N» y «peso · duración» alineados, el total, y tocar una parte la abre (ya no hay «Abrir 1.ª»; sí «Cerrar», «Carpeta» y «Compartir»).
 - **AVISO-FIJO-1 🧪:** los avisos de estado («Buscando TV…», «Enviando al TV…», errores) salen como pastilla encima del mini reproductor; la pantalla ya no se mueve.
 - **DEV-ICONOS-1 🧪:** Ajustes › Avanzado › Desarrollo: pestañas de abajo y botones de Servidor y Herramientas con iconos vectoriales en el color del tema (sin emojis).
 - **CARPETA-3 🧪:** con una sola carpeta, Más › Carpetas no abre el recuadro y avisa «Todo está en una sola carpeta».
 - **Etiqueta:** `v3.77` instalada; la siguiente sería `v3.78` (comprobar con `git ls-remote`, R12).
-- **Opcional, sin hacer:** Ajustes › Avanzado tiene una sola entrada («Desarrollo»); podría abrir Desarrollo directo. Los botones «Pausar»/«Copiar» de Registro y Barrido de red (`DevLogActivity.kt`, `NetScanActivity.kt`) aún llevan emoji: faltan esos archivos.
+- ~~Avanzado → Desarrollo directo~~ ya abría el registro. Emoji de toasts en Registro/Barrido: se dejan a propósito.
+- **⬜ Siguiente:** normalizar volumen a archivo y onda de audio en el cortador (Taller).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).

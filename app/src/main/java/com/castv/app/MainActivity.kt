@@ -1881,6 +1881,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (!showingMusic) menu.add(0, 29, 11, "Videos en cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada"))   // [VIDEO-GRID-1]
         menu.add(0, 21, 11, "Lo más visto")   // [TOP-1]
         menu.add(0, 26, 11, "Tu resumen")   // [RESUMEN-1]
+        menu.add(0, 32, 11, "Recién añadidas")   // [LISTAS-INT-1]
+        menu.add(0, 33, 11, "Nunca reproducidas")   // [LISTAS-INT-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
         menu.add(0, 23, 11, "Continuar: " + allItems.count { Store.resumeAt(it) >= 10 })   // [TABS-1]
         menu.add(0, 31, 11, "Re-escanear biblioteca")   // [ORG-1] antes en Ajustes › Biblioteca
@@ -1940,6 +1942,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 updateIncogBadge()   // [INCOG-2]
             }
             21 -> showTop()   // [TOP-1]
+            32 -> showSmartList(true)    // [LISTAS-INT-1]
+            33 -> showSmartList(false)   // [LISTAS-INT-1]
             26 -> showSummary()   // [RESUMEN-1]
             22 -> { groupReturn = null; viewMode = ViewMode.FAVS; applyFilters() }   // [TABS-1]
             23 -> { groupReturn = null; viewMode = ViewMode.RESUME; applyFilters() }   // [TABS-1]
@@ -1979,7 +1983,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
         // Cada grupo queda con un número par de opciones para que las filas de 2 columnas no dejen huecos.
         groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3, 19))
-        groups.add("Biblioteca" to listOf(1, 4, 5, 6, 20, 29, 21, 26, 22, 23, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
+        groups.add("Biblioteca" to listOf(1, 4, 5, 6, 20, 29, 21, 26, 32, 33, 22, 23, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
         groups.add("Reproductor" to listOf(7, 8, 9, 28))
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
@@ -2037,6 +2041,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
                     20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
                     21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
+                    32 -> R.drawable.ic_mas_timer   // [LISTAS-INT-1]
+                    33 -> R.drawable.ic_mn_visibility   // [LISTAS-INT-1]
                     28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
                     29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
                     31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
@@ -2125,6 +2131,58 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
             }
         }
+    }
+
+    // ------------------------------------------- [LISTAS-INT-1] Listas inteligentes
+
+    /** [LISTAS-INT-1] Más › «Recién añadidas» (últimos 30 días, lo más nuevo primero) y «Nunca reproducidas»
+     *  (sin ninguna reproducción guardada, las más nuevas primero). Usa lo que ya está cargado en la pestaña actual
+     *  (música o video); no escanea de nuevo ni guarda nada. Tocar una la reproduce; «Reproducir todo» pone la lista en cola. */
+    private fun showSmartList(recent: Boolean) {
+        val hide = hiddenFolderSet()
+        val base = allItems.filter { it.folder !in hide }.distinctBy { Store.key(it) }
+        val limit = System.currentTimeMillis() / 1000L - 30L * 86400L
+        val found = (if (recent) base.filter { it.dateAdded >= limit } else base.filter { Store.playCount(it) <= 0 })
+            .sortedByDescending { it.dateAdded }
+        val kind = if (showingMusic) "canciones" else "videos"
+        val title = if (recent) "Recién añadidas" else "Nunca reproducidas"
+        if (found.isEmpty()) {
+            toast(if (recent) "No hay $kind añadidos en los últimos 30 días" else "Ya reproduciste todos tus $kind")
+            return
+        }
+        val shown = found.take(100)
+        val titles = shown.mapIndexed { i, p -> "${i + 1}. ${topTitle(p)}" }
+        val details = shown.map { p ->
+            val d = if (p.dateAdded > 0) java.text.SimpleDateFormat("d MMM", java.util.Locale("es")).format(java.util.Date(p.dateAdded * 1000L)) else ""
+            val t = if (p.durationSec > 0) fmt(p.durationSec) else ""
+            listOf(if (showingMusic) p.artist else "", t, d).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+        val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, titles) {
+            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
+                val row = super.getView(position, convertView, parent)
+                row.findViewById<android.widget.TextView>(android.R.id.text1)?.apply {
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                row.findViewById<android.widget.TextView>(android.R.id.text2)?.apply {
+                    text = details[position]
+                    alpha = 0.7f
+                }
+                return row
+            }
+        }
+        val go = { idx: Int ->
+            playlist = ArrayList(shown)
+            playIndex = idx
+            playingFromQueue = false
+            if (outPhone) startPlayback(shown[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(shown[idx], 0) }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title + " · " + (if (found.size == 1) "1" else "${found.size}"))
+            .setAdapter(ad) { _, idx -> go(idx) }
+            .setPositiveButton("Reproducir todo") { _, _ -> go(0) }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     // ------------------------------------------- [RESUMEN-1] Tu resumen
