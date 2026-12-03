@@ -241,6 +241,8 @@ class CameraViewActivity : CastvActivity() {
     private fun explain(e: PlaybackException): String {
         val m = detail(e).lowercase()
         return when {
+            m.contains("sprop") ->   // [CAMARAS-3] H.265 sin los datos de arranque en la descripción (SDP): Media3 1.3.1 no lo admite
+                "La cámara conectó bien, pero envía H.265 sin los datos que esta app necesita.\nProbaré mejor con la calidad ligera, o pon la cámara en H.264 en su app."
             m.contains("401") || m.contains("unauthorized") || m.contains("authenticat") ->
                 "Usuario o contraseña incorrectos.\nCámbialos en Más › Cámaras › Editar."
             m.contains("404") || m.contains("not found") ->

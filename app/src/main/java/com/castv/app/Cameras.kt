@@ -34,6 +34,7 @@ object Cameras {
         Preset("Reolink", "/h264Preview_01_main", "/h264Preview_01_sub"),
         Preset("Uniview", "/media/video1", "/media/video2"),
         Preset("Foscam", "/videoMain", "/videoSub"),
+        Preset("Yoosee", "/onvif1", "/onvif2"),   // [CAMARAS-3] actívalo en la app Yoosee: Conectar grabador NVR › Activar conexión
         Preset("Genérica (/1)", "/1", "/2"),
         Preset("Genérica (/11)", "/11", "/12"),
         Preset("Sin ruta", "", ""),
