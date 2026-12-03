@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v786
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v788
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -408,4 +408,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - ORDEN-REPO-1 · 2 dic · se quita el puntero huérfano `castv-app` (ahora en `.gitignore`) y el prototipo `castv_app.py` (sigue en el historial de git); las acciones de `build.yml` van fijadas por SHA · `.gitignore`, `build.yml`
 - PRUEBAS-1 · 2 dic · 7 pruebas nuevas (`TvControllerTest` y `TsMuxCrcTest`); funciones de `TvController` y `TsMux` pasan a `internal` · `TvControllerTest.kt`, `TsMuxCrcTest.kt`, `TvController.kt`, `MediaServer.kt`
 - TAG-3.67 · 2 dic · etiqueta `v3.67` publicada (commit `11502cb`) e instalada; incluye RED-1, ARRANQUE-1, ROBUSTEZ-1, VID-10, DIALOGOS-3, VID-11, ORDEN-REPO-1 y PRUEBAS-1 · `build.yml`
-
+- TV-ELEGIR-1 · 2 dic · selector «¿A qué TV?» al enviar; la reconexión no cambia de TV · `TvElegir.kt`, `TvController.kt`, `MainActivity.kt`, `M3uActivity.kt`.
+- DEV-TABS-1 · 2 dic · Ajustes › Avanzado › «Desarrollo» con pestañas abajo · `DevTabs.kt`, `DevToolsActivity.kt`, `SettingsActivity.kt`.
