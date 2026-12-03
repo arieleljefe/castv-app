@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v814
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v815
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **DEV-PRO-1 🧪 (`DEV-PRO-1.patch`):** Desarrollo › Registro: botón «Marca» y filtro «Desde la marca», números en los chips, aviso «↓ N nuevas», A− y A+, colores por tipo y contador de errores arriba. `DebugLog` cuenta líneas y errores; «0 con fallo» ya no sale en rojo. `DebugLog.kt`, `DevUi.kt`, `DevLogActivity.kt`.
+- **DEV-PRO-2 🧪 (`DEV-PRO-2.patch`, va con DEV-PRO-1):** Desarrollo › Servidor: semáforo, «Diagnóstico rápido» (Wi-Fi, servidor, TV con milisegundos, UPnP, registro) y tarjetas de conexión, teléfono y registro que se refrescan solas; Herramientas con explicación en cada botón y «Copiar solo los errores»; encabezado común en Red y TVs. `DevToolsActivity.kt`, `NetScanActivity.kt`, `ic_dev_pulse.xml`.
 - **VERSION-6 🧪 (parche `VERSION-6.patch`, `build.yml`):** Acerca de ya no muestra «(build N)»: solo `3.78`. Luego, etiqueta `v3.79` (R12) con el build de `main` en verde.
 - **ACERCA-3 🧪 (parche `ACERCA-3.patch`):** Ajustes › Acerca de abre directo la pantalla de Acerca de (logo, versión, redes…), sin otra lista dentro; la Guía de inicio es una fila de esa pantalla. `SettingsActivity.kt`, `AboutActivity.kt`. (ACERCA-2 ⛔ descartado por Ariel.)
 - **DEV-ICONOS-2 🧪:** Desarrollo › Registro: el botón dice «Pausar»/«Seguir» sin emoji y se resalta en pausa.
@@ -39,6 +41,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1:** ✅ terminado (VISUAL-5: «Grabar a una hora…» con acento).
 
 ## 4. Otras ideas anotadas (⬜)
+- **DEV-PRO-3 ⬜ (sin «Dale»):** Desarrollo › Red y TVs: filtros por tipo (TVs, cámaras, otros), nombres de puertos (80 web, 554 RTSP, 38400 DLNA…), punto de estado y orden por actividad. Pedir `NetScan.kt` solo si hace falta latencia por equipo.
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
 - **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
