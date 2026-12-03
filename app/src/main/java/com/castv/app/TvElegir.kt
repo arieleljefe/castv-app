@@ -45,6 +45,7 @@ object TvElegir {
         val guardadas = try { TvMemoria.all(act) } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
         val filas = guardadas.sortedByDescending { it.ip == ultima }
             .map { Fila(TvController.Tv(it.name.ifEmpty { it.ip }, it.ip, it.port, it.path), "comprobando…") }
+            .toMutableList()   // [TV-ELEGIR-2] la lista se reordena cuando se sabe quién contesta
         if (filas.isEmpty()) {
             buscar(act, alElegir)
             return
@@ -93,7 +94,7 @@ object TvElegir {
         return marco
     }
 
-    private fun abrir(act: Activity, filas: List<Fila>, ultima: String?, alElegir: () -> Unit) {
+    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alElegir: () -> Unit) {
         val builder = AlertDialog.Builder(act)
         val ad = object : BaseAdapter() {
             override fun getCount(): Int = filas.size
@@ -120,6 +121,7 @@ object TvElegir {
             true
         }
         // cuáles contestan ahora (en segundo plano, sin frenar la elección)
+        val pendientes = java.util.concurrent.atomic.AtomicInteger(filas.count { it.estado == "comprobando…" })   // [TV-ELEGIR-2]
         for (i in filas.indices) {
             val f = filas[i]
             if (f.estado != "comprobando…") continue
@@ -129,10 +131,17 @@ object TvElegir {
                     true
                 } catch (e: Exception) { false }
                 act.runOnUiThread {
-                    if (dialog.isShowing) {
-                        f.estado = if (ok) "🟢 disponible" else "⚪ no contesta"
-                        ad.notifyDataSetChanged()
+                    f.estado = if (ok) "🟢 disponible" else "⚪ no contesta"
+                    val ultimaComprobacion = pendientes.decrementAndGet() == 0
+                    if (!dialog.isShowing) return@runOnUiThread
+                    if (ultimaComprobacion) {
+                        // [TV-ELEGIR-2] ya se sabe quién contesta: las disponibles suben (la última usada sigue arriba).
+                        // Se reordena UNA sola vez, al terminar todas las comprobaciones, para que las filas no salten mientras se elige.
+                        val orden = filas.sortedWith(compareByDescending<Fila> { it.tv.ip == ultima }.thenByDescending { it.estado.startsWith("🟢") })
+                        filas.clear()
+                        filas.addAll(orden)
                     }
+                    ad.notifyDataSetChanged()
                 }
             }.start()
         }
@@ -161,7 +170,7 @@ object TvElegir {
                         .show()
                 } else {
                     val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
-                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }, ultima, alElegir)
+                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alElegir)
                 }
             }
         }.start()
