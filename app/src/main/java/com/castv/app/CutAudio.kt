@@ -203,6 +203,7 @@ object CutAudio {
             et.setSelectAllOnFocus(true)
             val here = Button(act)
             here.text = "Aquí"
+            DevUi.pill(here)
             here.setOnClickListener { et.setText(fmt(posMs())) }
             r.addView(lb, LinearLayout.LayoutParams(dp(64), wrap))
             r.addView(et, LinearLayout.LayoutParams(0, wrap, 1f))
@@ -317,6 +318,7 @@ object CutAudio {
         // [CORTAR-2] ▶ Oír el tramo: antes pausa lo que suene en CASTV (si quien abrió el recuadro lo pidió)
         val play = Button(act)
         play.text = "▶ Oír el tramo"
+        DevUi.pill(play)
         val preview = Preview(act, uri) { ok ->
             play.text = "▶ Oír el tramo"
             if (!ok) Toast.makeText(act.applicationContext, "No se pudo oír el tramo", Toast.LENGTH_SHORT).show()

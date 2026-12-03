@@ -59,7 +59,7 @@ object VideoFrames {
             Toast.makeText(app, "El tramo es muy corto", Toast.LENGTH_SHORT).show()
             return
         }
-        val items = Array(STEPS.size) { i -> LABELS[i] + " · " + count(from, to, STEPS[i]) + " fotos" }
+        val items = Array(STEPS.size) { i -> val c = count(from, to, STEPS[i]); LABELS[i] + " · " + c + (if (c == 1) " foto" else " fotos") }
         AlertDialog.Builder(act)
             .setTitle("Video a fotos")
             .setItems(items) { _, which ->

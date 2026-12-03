@@ -202,6 +202,13 @@ object VideoEdit {
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        // [TALLER-EDITOR-4] En vertical, la vista previa y la tira quedan fijas arriba: el video (VideoView) no se recorta
+        // dentro de un ScrollView y se dibujaba encima del título. En horizontal todo sigue con scroll.
+        val portrait = dm.heightPixels > dm.widthPixels
+        val fixedTop = if (portrait) LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        } else box
 
         // [VED-2 paso 3] «Revertir» arriba: deshace tramo, giro, volteo y velocidad (solo se ve si hay algo que deshacer)
         val bReset = TextView(act)
@@ -219,23 +226,23 @@ object VideoEdit {
         topRow.orientation = LinearLayout.HORIZONTAL
         topRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         topRow.addView(bReset, LinearLayout.LayoutParams(wrap, wrap))
-        box.addView(topRow, LinearLayout.LayoutParams(match, wrap))
+        fixedTop.addView(topRow, LinearLayout.LayoutParams(match, wrap))
 
         // Vista previa cuadrada y grande: el fotograma cabe entero aunque se gire
-        val side = minOf(dm.widthPixels - dp(40), (dm.heightPixels * 0.42f).toInt())
+        val side = minOf(dm.widthPixels - dp(40), (dm.heightPixels * (if (portrait) 0.28f else 0.42f)).toInt())
         val holder = FrameLayout(act)
         val img = ImageView(act)
         img.scaleType = ImageView.ScaleType.FIT_CENTER
         holder.addView(img, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
         val vv = VideoView(act)   // [VED-2] encima del fotograma; si falla se oculta y queda el fotograma
         holder.addView(vv, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
-        box.addView(holder, LinearLayout.LayoutParams(match, side + dp(8)))
+        fixedTop.addView(holder, LinearLayout.LayoutParams(match, side + dp(8)))
         val playRow = LinearLayout(act)   // [VED-2] ▶ y tiempo
         playRow.orientation = LinearLayout.HORIZONTAL
         playRow.gravity = Gravity.CENTER_VERTICAL
         val bPlay = Button(act)
-        bPlay.textSize = 12f
-        bPlay.isAllCaps = false
+        bPlay.textSize = 13f
+        DevUi.pill(bPlay)
         bPlay.compoundDrawablePadding = dp(6)
         fun playUi(on: Boolean) {   // [VED-2 paso 3] icono vectorial en vez de ▶ ⏸
             bPlay.text = if (on) "Pausa" else "Ver"
@@ -247,7 +254,7 @@ object VideoEdit {
         timeLb.setPadding(dp(12), 0, 0, 0)
         playRow.addView(bPlay, LinearLayout.LayoutParams(wrap, wrap))
         playRow.addView(timeLb, LinearLayout.LayoutParams(wrap, wrap))
-        box.addView(playRow, LinearLayout.LayoutParams(match, wrap))
+        fixedTop.addView(playRow, LinearLayout.LayoutParams(match, wrap))
 
         val startLb = TextView(act)
         startLb.textSize = 14f
@@ -269,8 +276,8 @@ object VideoEdit {
         spanRow.orientation = LinearLayout.HORIZONTAL
         spanRow.addView(startLb, LinearLayout.LayoutParams(0, wrap, 1f))
         spanRow.addView(endLb, LinearLayout.LayoutParams(0, wrap, 1.6f))
-        box.addView(spanRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
-        box.addView(strip, LinearLayout.LayoutParams(match, dp(56)).apply { topMargin = dp(6) })
+        fixedTop.addView(spanRow, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+        fixedTop.addView(strip, LinearLayout.LayoutParams(match, dp(56)).apply { topMargin = dp(6) })
 
         // [VID-5..7] Herramientas en secciones: título pequeño con el color de acento y filas de hasta 4 (icono arriba, nombre debajo)
         fun section(title: String) {
@@ -583,7 +590,11 @@ object VideoEdit {
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
         val dlg = AlertDialog.Builder(act)
             .setTitle("Editar video")
-            .setView(scroll)
+            .setView(if (portrait) LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(fixedTop, LinearLayout.LayoutParams(match, wrap))
+                addView(scroll, LinearLayout.LayoutParams(match, 0, 1f))
+            } else scroll)
             .setPositiveButton("Guardar", null)
             .setNegativeButton("Cancelar", null)
             .create()

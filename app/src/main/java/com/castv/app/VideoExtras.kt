@@ -234,7 +234,7 @@ data class VideoExtras(
             box.addView(listBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val addBtn = Button(act)
             addBtn.text = "＋ Agregar texto"
-            addBtn.isAllCaps = false
+            DevUi.pill(addBtn)
             box.addView(addBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (8 * dp).toInt() })
             fun rebuild() {
@@ -340,7 +340,7 @@ data class VideoExtras(
             prev.contentDescription = "Vista del logo elegido"
             box.addView(prev, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (96 * dp).toInt()))
             val pick = Button(act)
-            pick.isAllCaps = false
+            DevUi.pill(pick)
             fun pickLabel() { pick.text = if (picked[0] == null) "Elegir imagen…" else "Cambiar imagen…" }
             pickLabel()
             pick.setOnClickListener {
@@ -554,7 +554,7 @@ data class VideoExtras(
             box.orientation = LinearLayout.VERTICAL
             box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
             val pick = Button(act)
-            pick.isAllCaps = false
+            DevUi.pill(pick)
             fun pickLabel() { pick.text = if (picked[0] == null) "Elegir música…" else "Música: " + pickedName[0] + " (cambiar)" }
             pickLabel()
             pick.setOnClickListener {

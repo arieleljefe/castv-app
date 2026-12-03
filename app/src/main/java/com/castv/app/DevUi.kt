@@ -1,8 +1,11 @@
 package com.castv.app
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.widget.Button
 
 /** [VISUAL-1] Piezas visuales comunes de Desarrollo y del selector de TV. Respeta el fondo y la transparencia del tema. */
 object DevUi {
@@ -21,6 +24,21 @@ object DevUi {
         g.setColor(Themes.color(ctx, R.attr.castvSurface))
         g.setStroke(d.toInt().coerceAtLeast(1), Themes.color(ctx, R.attr.castvStroke))
         return g
+    }
+
+    /** [TALLER-EDITOR-4] Botón redondeado con la superficie y el borde del tema, en vez del gris de Android. */
+    fun pill(b: Button) {
+        val d = b.resources.displayMetrics.density
+        val accent = Themes.accentNow(b.context)
+        val shape = card(b.context)
+        shape.cornerRadius = 24 * d
+        b.background = RippleDrawable(ColorStateList.valueOf((accent and 0x00FFFFFF) or 0x33000000), shape, null)
+        b.setTextColor(accent)
+        b.stateListAnimator = null
+        b.isAllCaps = false
+        b.minHeight = (48 * d).toInt()
+        b.minimumHeight = (48 * d).toInt()
+        b.setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0)
     }
 
     /** Nombre de la TV sin la IP repetida entre paréntesis. */
