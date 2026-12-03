@@ -5556,74 +5556,120 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** «＋ Nuevo proyecto»: elegir la herramienta. */
-    private fun workNew() {   // [TALLER-MENU-1] agrupado, textos cortos e iconos vectoriales
+    private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado (antes: una lista larga de 20 filas)
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
-        class Opt(val head: String?, val icon: Int, val label: String, val act: () -> Unit)
-        fun head(t: String) = Opt(t, 0, "") { }
-        fun opt(icon: Int, label: String, act: () -> Unit) = Opt(null, icon, label, act)
-        val opts = listOf(
-            head("CORTAR Y UNIR"),
-            opt(R.drawable.ic_tl_cut, "Cortar (audio o video)") { workStart(1) },
-            opt(R.drawable.ic_tl_split, "Dividir un video") { workStart(2) },   // [VENT-1]
-            opt(R.drawable.ic_mas_link, "Unir videos o audios") { workStart(3) },
-            head("CONVERTIR"),
-            opt(R.drawable.ic_tl_convert, "Convertidor (MP3, M4A, WAV, MP4)") { workConvertPick() },   // [CONV-1][CONV-2]
-            opt(R.drawable.ic_ch_rec, "Mis grabaciones de canales") { Recordings.show(this) },   // [REC-3] [REC-2]
-            opt(R.drawable.ic_vp_mp3, "Video a MP3") { workStart(6) },
-            opt(R.drawable.ic_tl_bell, "Tono, notificación o alarma") { workStart(7) },   // [VENT-1]
-            opt(R.drawable.ic_tl_convert, "Velocidad del audio (mismo tono)") { workStart(10) },   // [AUD-2]
-            opt(R.drawable.ic_tl_cut, "Quitar silencios del audio") { workStart(11) },   // [AUD-3]
-            head("EDITAR"),
-            opt(R.drawable.ic_tl_video, "Editor de video") { workStart(8) },   // [VED-1]
-            opt(R.drawable.ic_tl_image, "Editor de imágenes") { workImagePick() },   // [IMG-1]
-            opt(R.drawable.ic_tl_gif, "Video a GIF") { workStart(9) },   // [VID-2]
-            opt(R.drawable.ic_tl_image, "Video a fotos") { workStart(12) },   // [VID-8]
-            opt(R.drawable.ic_tl_reduce, "Reducir fotos") { workImagesPick(4) },   // [IMG-4]
-            opt(R.drawable.ic_tl_pdf, "Fotos a PDF") { workImagesPick(5) },   // [IMG-5]
-            opt(R.drawable.ic_tl_collage, "Collage de fotos") { workImagesPick(6) },   // [IMG-6]
-            opt(R.drawable.ic_tl_mark, "Marca de agua en fotos") { workImagesPick(7) },   // [IMG-7]
-            opt(R.drawable.ic_tl_reduce, "Reducir el peso de un video") { workStart(4) },
-            opt(R.drawable.ic_vol_off, "Quitar el audio de un video") { workStart(5) },
-            head("DESDE UN ENLACE"),
-            opt(R.drawable.ic_mn_download, "Enlace a MP3 o descarga") { askLinkToMp3() })
-        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
-        ta.recycle()
+        var dlg: AlertDialog? = null
+        class Card(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
+        class Sec(val title: String, val cards: List<Card>)
+        val secs = listOf(
+            Sec("CORTAR Y UNIR", listOf(
+                Card(R.drawable.ic_tl_cut, "Cortar", "Un tramo de audio o video") { workStart(1) },
+                Card(R.drawable.ic_tl_split, "Dividir video", "Partirlo en varias partes") { workStart(2) },   // [VENT-1]
+                Card(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) })),
+            Sec("CONVERTIR", listOf(
+                Card(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },   // [CONV-1][CONV-2]
+                Card(R.drawable.ic_ch_rec, "Mis grabaciones", "Canales que grabaste") { Recordings.show(this) },   // [REC-3] [REC-2]
+                Card(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
+                Card(R.drawable.ic_tl_bell, "Tono o alarma", "Para el teléfono") { workStart(7) },   // [VENT-1]
+                Card(R.drawable.ic_tl_convert, "Velocidad", "Del audio, sin cambiar el tono") { workStart(10) },   // [AUD-2]
+                Card(R.drawable.ic_tl_cut, "Quitar silencios", "Del audio") { workStart(11) })),   // [AUD-3]
+            Sec("EDITAR", listOf(
+                Card(R.drawable.ic_tl_video, "Editor de video", "Recortar, texto, color y más") { workStart(8) },   // [VED-1]
+                Card(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() },   // [IMG-1]
+                Card(R.drawable.ic_tl_gif, "Video a GIF", "Una animación corta") { workStart(9) },   // [VID-2]
+                Card(R.drawable.ic_tl_image, "Video a fotos", "Cuadros del video") { workStart(12) },   // [VID-8]
+                Card(R.drawable.ic_tl_reduce, "Reducir fotos", "Que pesen menos") { workImagesPick(4) },   // [IMG-4]
+                Card(R.drawable.ic_tl_pdf, "Fotos a PDF", "Un solo documento") { workImagesPick(5) },   // [IMG-5]
+                Card(R.drawable.ic_tl_collage, "Collage", "Varias fotos en una") { workImagesPick(6) },   // [IMG-6]
+                Card(R.drawable.ic_tl_mark, "Marca de agua", "Tu texto en las fotos") { workImagesPick(7) },   // [IMG-7]
+                Card(R.drawable.ic_tl_reduce, "Reducir video", "Que pese menos") { workStart(4) },
+                Card(R.drawable.ic_vol_off, "Quitar el audio", "Video sin sonido") { workStart(5) })),
+            Sec("DESDE UN ENLACE", listOf(
+                Card(R.drawable.ic_mn_download, "Enlace a MP3", "Pega un enlace y descarga") { askLinkToMp3() })))
         val dens = resources.displayMetrics.density
-        val side = (20 * dens).toInt()
-        val adapter = object : BaseAdapter() {
-            override fun getCount(): Int = opts.size
-            override fun getItem(position: Int): Any = opts[position]
-            override fun getItemId(position: Int): Long = position.toLong()
-            override fun getViewTypeCount(): Int = 2
-            override fun getItemViewType(position: Int): Int = if (opts[position].head != null) 0 else 1
-            override fun areAllItemsEnabled(): Boolean = false
-            override fun isEnabled(position: Int): Boolean = opts[position].head == null
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val o = opts[position]
-                val tv = (convertView as? TextView) ?: TextView(ctx)
-                if (o.head != null) {
-                    tv.text = o.head
-                    tv.textSize = 12f
-                    tv.typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    tv.letterSpacing = 0.1f
-                    tv.setTextColor(accentColor())
-                    tv.setPadding(side, ((if (position == 0) 4 else 16) * dens).toInt(), side, (4 * dens).toInt())
-                } else {
-                    tv.text = CastvIcons.item(ctx, o.icon, o.label)
-                    tv.textSize = 16f
-                    tv.setTextColor(textCol)
-                    tv.setPadding(side, (13 * dens).toInt(), side, (13 * dens).toInt())
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
+        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
+        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
+        ta.recycle()
+        val acc = accentColor()
+        fun card(c: Card): View = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            minimumHeight = dp(96)
+            // [R14] relleno translúcido, como los chips: no se pone fondo sólido
+            val bg = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x22888888)
+                setStroke(dp(1), 0x33888888)
+                cornerRadius = dp(16).toFloat()
+            }
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33888888), bg, null)
+            isClickable = true
+            isFocusable = true
+            contentDescription = c.label + ". " + c.hint
+            val badge = ImageView(ctx).apply {
+                setImageResource(c.icon)
+                setColorFilter(acc)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor((acc and 0x00FFFFFF) or 0x33000000)
+                    cornerRadius = dp(12).toFloat()
                 }
-                return tv
+            }
+            addView(badge, android.widget.LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(TextView(ctx).apply {
+                text = c.label
+                textSize = 14f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(textCol)
+                setPadding(0, dp(8), 0, 0)
+            })
+            addView(TextView(ctx).apply {
+                text = c.hint
+                textSize = 12f
+                setTextColor(subCol)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            setOnClickListener { dlg?.dismiss(); c.act() }
+        }
+        val root = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(8))
+        }
+        for ((i, sec) in secs.withIndex()) {
+            root.addView(TextView(ctx).apply {
+                text = sec.title
+                textSize = 12f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                letterSpacing = 0.1f
+                setTextColor(acc)
+                setPadding(dp(6), dp(if (i == 0) 4 else 18), dp(6), dp(6))
+            })
+            for (pair in sec.cards.chunked(2)) {
+                val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                for (c in pair) {
+                    row.addView(card(c), android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                        setMargins(dp(4), dp(4), dp(4), dp(4))
+                    })
+                }
+                if (pair.size == 1) {   // última fila con una sola tarjeta: hueco del mismo ancho para que no se estire
+                    row.addView(View(ctx), android.widget.LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+                }
+                root.addView(row, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
-        builder
+        val scroll = android.widget.ScrollView(ctx).apply { addView(root) }
+        val d = builder
             .setTitle("＋ Nuevo proyecto")
-            .setAdapter(adapter) { _, which -> opts[which].act() }
+            .setView(scroll)
             .setNegativeButton("Cancelar", null)
-            .show()
+            .create()
+        dlg = d
+        d.show()
     }
 
     /** Lleva a la biblioteca para elegir el archivo (un toque lo usa); «Unir» pide marcar varios con pulsación larga. */
