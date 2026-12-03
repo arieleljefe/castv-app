@@ -5,16 +5,21 @@ Lo lee la IA para no pedir archivos de más. Se actualiza cuando cambia la estru
 ## Pantallas (Activity) y qué hace cada una
 | Archivo | Líneas | Qué es |
 |---|---|---|
-| `MainActivity.kt` | ~4100 | Pantalla principal: pestañas Video/Audio/Cola/Más, mini reproductor, música del teléfono, TV (DLNA), notificación, hoja «Más», ecualizador, `playLink`. Recibe las órdenes `ACT_*` |
-| `VideoPlayerActivity.kt` | ~2000 | Reproductor de video del teléfono (también canales en vivo): gestos, barra propia, PiP, subtítulos, Herramientas, ★ de canal, ⏮ ⏭ por `Zap` |
-| `M3uActivity.kt` | ~1700 | Canales: listas M3U/Xtream, regiones, ánimos, favoritos, Continuar, ocultos, ⚠ salud, 🔎 Revisar, guía EPG, QR, barra del canal en el TV. **Se arma todo por código (sin layout XML)** |
-| `SettingsActivity.kt` | ~1700 | Ajustes (lista de entradas `Entry(sección, título, subtítulo, acción)`, buscador, subpáginas) |
-| `AboutActivity.kt` | ~290 | Acerca de |
+| `MainActivity.kt` | ~8400 | Pantalla principal: pestañas Video/Audio/Cola/Más, mini reproductor, música del teléfono, TV (DLNA), notificación, hoja «Más», ecualizador, `playLink`. Recibe las órdenes `ACT_*` |
+| `VideoPlayerActivity.kt` | ~2500 | Reproductor de video del teléfono (también canales en vivo): gestos, barra propia, PiP, subtítulos, Herramientas, ★ de canal, ⏮ ⏭ por `Zap` |
+| `M3uActivity.kt` | ~3400 | Canales: listas M3U/Xtream, regiones, ánimos, favoritos, Continuar, ocultos, ⚠ salud, 🔎 Revisar, guía EPG, QR, barra del canal en el TV. **Se arma todo por código (sin layout XML)** |
+| `SettingsActivity.kt` | ~2400 | Ajustes (lista de entradas `Entry(sección, título, subtítulo, acción)`, buscador, subpáginas) |
+| `AboutActivity.kt` | ~300 | Acerca de |
 
 ## Servidor, TV y red
 - `MediaServer.kt` (nanohttpd, puerto 8001, rango 8000–8010): `/relay`, `/live` (HLS→TS con buffer 16 MB y recuperación), `/log`, `/qr/<clave>`, `/send/<clave>`.
 - `TvController.kt` (DLNA/UPnP: buscar TV, `setUriAndPlay`, pausa, volumen), `TvSend.kt` (arma el enlace `/relay` o `/live`), `CastvUtils.kt` (`CastvNet.localIpAddress`, textos), `PortDialog.kt`, `CastvService.kt` (aloja el servidor en segundo plano).
 - `Qr.kt` (`QrAdd`, `QrSend`, `QrImage`: QR de un solo uso, 5 min, red local).
+
+## TVs y diagnóstico (2 dic 2026)
+- `TvElegir.kt` (selector «¿A qué TV?»), `TvMemoria.kt` (TVs guardadas, inventario, `DevReport`), `TvFicha.kt`, `TvPrueba.kt`, `TvReceta.kt`, `TvProfile.kt`.
+- `NetGuard.kt` (quién puede pedirle cosas al servidor), `NetScan.kt` (barrido de la red).
+- Desarrollo: `DevLogActivity.kt`, `NetScanActivity.kt`, `DevToolsActivity.kt`, `DevTabs.kt` (pestañas), `DevUi.kt`.
 
 ## Datos
 - `Store.kt`: todo lo guardado (preferencias `castv`, `castv_lib`, `castv_subs`, `castv_stats`, `castv_xt`, `castv_bad`). Métodos `@Synchronized`; si un dato no se puede leer se guarda copia en `castv_bad`.

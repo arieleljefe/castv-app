@@ -4,7 +4,7 @@ Reproductor para Android que **envía tus videos, tu música y tus canales en vi
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: versión **3.52**. Probada con un TV JVC y un Samsung Galaxy S21 Ultra. Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: versión **3.73**. Probada con un Samsung Galaxy S21 Ultra, un TV JVC (Vidaa) y equipos DLNA de Windows (Reproductor de Windows Media). Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
@@ -21,6 +21,12 @@ Creado por **Ariel De Jesus Bueno**.
 - **Editar título, artista y álbum** de una pista, **eliminar** música y videos desde la app (en Android 11 o superior, a la papelera de Android o para siempre) y detectar **duplicados**.
 - Controles en la **notificación**, en la **pantalla de bloqueo**, en un **widget** de inicio y en atajos al mantener pulsado el icono de la app.
 
+### Elegir el TV
+- Al enviar algo la app pregunta **«¿A qué TV?»**: muestra las TVs guardadas, cuál contesta y cuál usaste la última vez, y permite **buscar una nueva** o olvidar una (manteniéndola pulsada). Se puede apagar en Ajustes › Emisión al TV.
+- No pregunta al cambiar con ⏮ ⏭ ni al pasar sola a la siguiente, y la reconexión automática **no salta a otra TV**.
+- Recuerda las TVs que ha visto, también las que no responden a la búsqueda normal de la red.
+- Controla **una TV a la vez**.
+
 ### Canales en vivo (listas M3U)
 - Abre **listas M3U** por enlace o archivo, con un **catálogo** de listas públicas ya incluido (iptv-org) y regiones.
 - Listas **Xtream** con usuario y clave, y listas que llegan desde otro dispositivo por **código QR**.
@@ -29,6 +35,7 @@ Creado por **Ariel De Jesus Bueno**.
 - Buscador en todas tus listas, dictado por voz, chips de ánimo (Relajarme, Cine y series, Deportes, etc.).
 - Los canales en vivo se **recuperan solos** si el origen se corta, y la app busca **otra fuente** del mismo canal si uno falla.
 - ⏮ ⏭ cambian de canal, en el TV y en el teléfono.
+- **Grabar** un canal, en el momento o a una hora.
 
 ### Taller
 Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, dividir, unir, reducir el peso, quitar el audio, convertir a MP3** y descargar un enlace como MP3. Muestra el peso de cada proyecto, permite renombrar, compartir varios a la vez y eliminar.
@@ -38,7 +45,15 @@ Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, divi
 - **Color de acento** a elegir, incluido un **hex exacto**, con aviso si se lee poco; fondos oscuros, ilustrados o una **imagen propia** con desenfoque; «Mis fondos» guarda varias imágenes y puede cambiar de fondo cada día.
 - **Tema automático por hora**, formas, tamaño de texto, filas compactas, iconos y barra inferior configurables.
 
+### Desarrollo (diagnóstico)
+En **Ajustes › Avanzado › Desarrollo**, con cuatro pestañas:
+- **Registro** en vivo, con filtros y buscador.
+- **Red y TVs:** barrido de la red local, ficha y prueba de cada TV.
+- **Servidor:** TV elegida, IP, puerto y protección.
+- **Herramientas:** copiar o compartir el informe completo, limpiar el registro y pruebas de IA.
+
 ### Datos y seguridad
+- **Servidor protegido:** por defecto solo el propio teléfono y la TV elegida pueden pedirle videos y canales.
 - **Respaldo** completo en JSON (manual y automático diario), enviable a otro teléfono por QR. El respaldo no lleva claves en claro.
 - **Bloqueo con PIN** para los canales en vivo, **modo incógnito** y **registro de diagnóstico** (`/log`) que oculta claves.
 - **Actualizaciones desde la app:** Ajustes › Actualizaciones descarga el último Release y comprueba su firma.
@@ -76,8 +91,8 @@ Cada subida a `main` publica un Release `build-<número>` marcado como **Pre-rel
 ## Usar la app
 
 1. Conecta el teléfono y el TV a la misma Wi-Fi y enciende el TV (si solo vas a usar el teléfono, no hace falta el TV).
-2. Pasa la salida a **TV**: la app busca los TV de tu Wi-Fi. Si hay uno, lo usa; si hay varios, eliges.
-3. Toca un video, una canción o un canal: aparece "Reproduciendo en el TV".
+2. Pasa la salida a **TV**: la app busca los TV de tu Wi-Fi.
+3. Toca un video, una canción o un canal, elige el TV y aparece "Reproduciendo en el TV".
 4. Controla con la barra inferior, la notificación, la pantalla de bloqueo o el widget.
 5. Para ver o escuchar en el propio teléfono, toca el icono de salida (TV / teléfono).
 6. Para eliminar: mantén pulsada una fila, marca las que quieras y toca **Eliminar** (o usa ⋮ en una fila).
@@ -146,8 +161,8 @@ Al subir a `main`, GitHub pasa las pruebas y compila el APK nuevo automáticamen
 Al subir una **etiqueta** que empiece con `v`, GitHub compila el APK firmado y lo publica solo en **Releases**:
 
 ```
-git tag v3.49
-git push origin v3.49
+git tag v3.74
+git push origin v3.74
 ```
 
 (Usa un número nuevo en cada versión. La app solo ve como actualización las etiquetas que empiezan con `v`.)
@@ -172,7 +187,7 @@ El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.
 | `CHANGELOG_ARCHIVO.md` y `CHANGELOG_REFERENCIA.md` | Notas antiguas y de consulta |
 | `MAPA.md`                 | Arquitectura del código                                  |
 | `VOCABULARIO.md`          | Términos de la app                                       |
-| `castv_app.py`            | Script antiguo en Python (ver aviso abajo)               |
+| `PENDIENTES.md`           | Lo que falta por probar o por hacer                      |
 
 ---
 
@@ -180,13 +195,7 @@ El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.
 
 ### El TV dice "Archivo no compatible"
 
-1. **Puerto ocupado.** Si algo más usa ese puerto (por ejemplo el script `castv_app.py` en Termux), el TV le pide el archivo a ese programa y no a la app. Compruébalo:
-
-   ```
-   curl -i http://127.0.0.1:8000/log
-   ```
-
-   Si la respuesta dice `Server: SimpleHTTP ... Python`, no es la app. Ciérralo con `pkill -f castv_app.py` y reinicia CASTV (Ajustes → Apps → CASTV → Forzar detención).
+1. **Puerto.** La app usa el primer puerto libre entre 8000 y 8010; míralo en Ajustes › Avanzado › Desarrollo › Servidor.
 
 2. **Formato.** Para el TV usa mp3 o mp4 (H.264 + AAC). Comprueba un archivo:
 
@@ -209,7 +218,7 @@ El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.
 ### "Error al enviar al TV"
 
 - Comprueba que teléfono y TV están en la misma red y el TV está encendido.
-- Vuelve a pasar la salida a TV para que busque de nuevo.
+- Toca **Más › Elegir TV** › **Buscar TV nueva**.
 - Genera el **informe de diagnóstico** (Más › Informe de diagnóstico) o mira el registro (siguiente sección).
 
 ### Un canal en vivo se corta
@@ -218,7 +227,7 @@ La app reintenta sola y busca otra fuente del mismo canal. Si pasa seguido, mant
 
 ### Ver el registro de depuración
 
-Con la app abierta, desde Termux (cambia `8000` si la app usa otro puerto de 8000 a 8010):
+Lo más fácil es **Ajustes › Avanzado › Desarrollo › Registro**, dentro de la app. También con la app abierta, desde Termux (cambia `8000` si la app usa otro puerto de 8000 a 8010):
 
 ```
 curl -s http://127.0.0.1:8000/log                # ver todo
@@ -233,16 +242,12 @@ Descarga los logs del run fallido y busca líneas que empiecen con `e: file://`:
 
 ---
 
-## Aviso sobre `castv_app.py`
-
-Es la primera versión del proyecto, hecha en Python para Termux. **No la ejecutes mientras usas la app**: ambas usan el puerto 8000.
-
----
-
 ## Contribuir
 
 Los *issues* y *pull requests* son bienvenidos. Si reportas un problema, incluye el modelo del TV, la versión de Android, la versión de CASTV (Acerca de) y el informe de diagnóstico de la app (Más › Informe de diagnóstico).
 
 ## Licencia
+
+Las librerías de terceros (por ejemplo `whisper.cpp`) conservan sus propias licencias.
 
 Todos los derechos reservados © Ariel De Jesus Bueno. El código está a la vista, pero no se concede permiso para copiarlo, modificarlo ni redistribuirlo sin autorización del autor. Si más adelante quieres que otros puedan reutilizarlo, añade un archivo `LICENSE` (por ejemplo MIT) y cambia esta sección.
