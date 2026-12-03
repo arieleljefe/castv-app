@@ -3068,7 +3068,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         toast("🚀 Enviando al TV…")
         thread {
             if (TvController.tvIp == null) {
-                runOnUiThread { toast("⚠️ TV no encontrado todavía. Espera unos segundos o usa ⋮ › Elegir TV.") }
+                runOnUiThread { toast("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV en la pantalla principal.") }
                 return@thread
             }
             val hls = isHls(url)
