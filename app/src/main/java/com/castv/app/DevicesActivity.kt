@@ -31,10 +31,11 @@ import java.net.Socket
 /**
  * [FTP-3] Más › «Mis equipos»: tarjetas de celulares y PC con servidor FTP. Explorar, bajar (a Download/CASTV) y subir.
  * Las claves se guardan cifradas ([CamVault]) en `castv_devices`, que no entra en el respaldo de CASTV.
+ * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
  */
 class DevicesActivity : CastvActivity() {
 
-    private class Equipo(var name: String, var host: String, var port: Int, var user: String, var pass: String)
+    private class Equipo(var name: String, var host: String, var port: Int, var user: String, var pass: String, var mac: String = "")
 
     private lateinit var list: LinearLayout
     private lateinit var barra: LinearLayout
@@ -146,7 +147,7 @@ class DevicesActivity : CastvActivity() {
             val a = JSONArray(prefs().getString("list", "[]") ?: "[]")
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(Equipo(o.optString("name"), o.optString("host"), o.optInt("port", 2121), o.optString("user"), o.optString("pass")))
+                out.add(Equipo(o.optString("name"), o.optString("host"), o.optInt("port", 2121), o.optString("user"), o.optString("pass"), o.optString("mac")))
             }
         } catch (e: Exception) { DebugLog.err("EQUIPOS leer", e) }
         return out
@@ -154,7 +155,7 @@ class DevicesActivity : CastvActivity() {
 
     private fun guardar(l: List<Equipo>) {
         val a = JSONArray()
-        for (e in l) a.put(JSONObject().put("name", e.name).put("host", e.host).put("port", e.port).put("user", e.user).put("pass", e.pass))
+        for (e in l) a.put(JSONObject().put("name", e.name).put("host", e.host).put("port", e.port).put("user", e.user).put("pass", e.pass).put("mac", e.mac))
         prefs().edit().putString("list", a.toString()).apply()
     }
 
@@ -165,7 +166,7 @@ class DevicesActivity : CastvActivity() {
         barra.removeAllViews()
         val equipos = leer()
         estado.text = if (equipos.isEmpty()) "Añade un equipo. En otro celular: Más › Compartir con PC › Encender."
-        else "Toca para entrar. Mantén pulsado para editar o quitar."
+        else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
         equipos.forEachIndexed { i, e ->
             val dir = e.host + ":" + e.port
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
@@ -184,8 +185,9 @@ class DevicesActivity : CastvActivity() {
         val e = leer().getOrNull(i) ?: return
         AlertDialog.Builder(this)
             .setTitle(e.name)
-            .setItems(arrayOf("Editar", "Quitar")) { _, w ->
-                if (w == 0) editar(i)
+            .setItems(arrayOf("Encender (Wake-on-LAN)", "Editar", "Quitar")) { _, w ->
+                if (w == 0) encender(e)
+                else if (w == 1) editar(i)
                 else {
                     val l = leer()
                     if (i in l.indices) l.removeAt(i)
@@ -217,6 +219,7 @@ class DevicesActivity : CastvActivity() {
         val usuario = campo("Usuario", e?.user ?: "castv", plano)
         val clave = campo("Clave", if (e == null) "" else CamVault.open(e.pass),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val mac = campo("MAC para encenderlo (opcional, AA:BB:CC:DD:EE:FF)", e?.mac ?: "", plano)
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
@@ -226,10 +229,12 @@ class DevicesActivity : CastvActivity() {
                 val h = host.text.toString().trim().removePrefix("ftp://").substringBefore('/').substringBefore(':')
                 val p = puerto.text.toString().toIntOrNull() ?: 0
                 val sellada = CamVault.seal(clave.text.toString())
+                val m = if (mac.text.isBlank()) WakeOnLan.fromArp(h) else WakeOnLan.format(mac.text.toString())
                 if (h.isEmpty() || p !in 1..65535) aviso("Revisa la IP y el puerto")
+                else if (mac.text.isNotBlank() && m.isEmpty()) aviso("La MAC no es válida: son 12 letras y números, como AA:BB:CC:DD:EE:FF")
                 else {
                     if (sellada == null) aviso("No se pudo cifrar la clave; no se guardó")
-                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "")
+                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m)
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
                     tarjetas()
@@ -237,6 +242,24 @@ class DevicesActivity : CastvActivity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    // ------------------------------------------------------------------ encender (WOL-1)
+
+    private fun encender(e: Equipo) {
+        val mac = WakeOnLan.parse(e.mac)
+        if (mac == null) {
+            aviso("Falta la MAC de " + e.name + ". Mantén pulsada la tarjeta › Editar y escríbela.")
+            return
+        }
+        aviso("Enviando la señal de encendido…")
+        Thread {
+            val ok = try { WakeOnLan.send(e.host, mac) } catch (x: Exception) { DebugLog.err("WOL-1 enviar", x); false }
+            runOnUiThread {
+                if (!isDestroyed) aviso(if (ok) "Señal enviada a " + e.name + ". Si no enciende en un minuto, activa Wake-on-LAN en su BIOS y en la tarjeta de red."
+                    else "No se pudo enviar la señal. ¿Estás conectado al Wi-Fi?")
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------------ explorar
@@ -273,6 +296,7 @@ class DevicesActivity : CastvActivity() {
                     else {
                         estado.text = "No se pudo abrir. ¿Está encendido su servidor y en el mismo Wi-Fi?"
                         boton(barra, "Reintentar") { abrir(e, path) }
+                        if (e.mac.isNotEmpty()) boton(barra, "Encender el equipo") { encender(e) }
                         boton(barra, "Volver a mis equipos") { tarjetas() }
                     }
                 }
