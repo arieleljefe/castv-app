@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v805
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v806
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -13,8 +13,10 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **CARPETA-3 🧪:** con una sola carpeta, Más › Carpetas no abre el recuadro y avisa «Todo está en una sola carpeta».
 - **Etiqueta:** `v3.77` instalada; la siguiente sería `v3.78` (comprobar con `git ls-remote`, R12).
 - ~~Avanzado → Desarrollo directo~~ ya abría el registro. Emoji de toasts en Registro/Barrido: se dejan a propósito.
-- **CORTAR-3 🧪:** Taller › Cortar audio: onda del audio sobre las barras (también al cortar video) y casilla «Subir el volumen al máximo (sin distorsionar)» (mide el pico del tramo y sube hasta −1 dB, tope +18 dB; solo audio). `CutAudio.kt` y `CutWave.kt` nuevo.
-- **CORTAR-4 🧪:** en el cortador, tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, con rayas en la onda). Va después de CORTAR-3. `CutAudio.kt`, `CutWave.kt`.
+- **ONDA-1 🧪 (parche `CORTAR-3.patch`; el ID CORTAR-3 ya existía):** Taller › Cortar audio: onda del audio sobre las barras (también al cortar video) y casilla «Subir el volumen al máximo (sin distorsionar)» (mide el pico del tramo y sube hasta −1 dB, tope +18 dB; solo audio). `CutAudio.kt` y `CutWave.kt` nuevo.
+- **ONDA-2 🧪 (parche `CORTAR-4.patch`):** en el cortador, tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, con rayas en la onda). Va después de ONDA-1. `CutAudio.kt`, `CutWave.kt`.
+- **ONDA-3 🧪:** cortador: botón «▶ Oír el final» (últimos 3 s del tramo, para comprobar el corte y el fundido de salida). Renombra las etiquetas del código. `CutAudio.kt`.
+- **ONDA-4 🧪:** cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`.
 - **⬜ Siguiente:** nada aprobado; elegir de §2 a §4 (con «Dale» o con capturas).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
