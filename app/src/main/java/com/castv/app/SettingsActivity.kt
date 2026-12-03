@@ -955,21 +955,41 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showFondosBackup() {
         val n = FondosBackup.count(this)
-        AlertDialog.Builder(this)
+        // [DIALOGOS-12] Exportar e Importar dentro del recuadro y solo «Cerrar» abajo (antes, tres botones apilados)
+        val b = AlertDialog.Builder(this)
+        val d = resources.displayMetrics.density
+        val box = android.widget.LinearLayout(b.context)
+        box.orientation = android.widget.LinearLayout.VERTICAL
+        box.setPadding((24 * d).toInt(), (12 * d).toInt(), (24 * d).toInt(), 0)
+        fun action(label: String): android.widget.Button {
+            val bt = android.widget.Button(b.context)
+            bt.text = label
+            DevUi.pill(bt)
+            box.addView(bt, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8 * d).toInt() })
+            return bt
+        }
+        val export = action("Exportar…")
+        val bImport = action("Importar…")
+        val dlg = b
             .setTitle("Respaldo de mis fondos")
             .setMessage("Guarda «Mi imagen» y «Mis fondos» ($n imágenes) en un archivo .zip aparte, porque pesan demasiado para ir dentro del respaldo normal.\n\n" +
                 "Al importar se AÑADEN a lo que ya tienes: no se quita ni se cambia nada y las repetidas se saltan.")
-            .setPositiveButton("Exportar…") { _, _ ->
-                if (n == 0) toast("Aún no hay imágenes que guardar")
-                else fondosExport.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/zip"
-                    putExtra(Intent.EXTRA_TITLE, "castv-fondos.zip")
-                })
-            }
-            .setNeutralButton("Importar…") { _, _ -> fondosImport.launch(arrayOf("*/*")) }
+            .setView(box)
             .setNegativeButton("Cerrar", null)
-            .show()
+            .create()
+        export.setOnClickListener {
+            dlg.dismiss()
+            if (n == 0) toast("Aún no hay imágenes que guardar")
+            else fondosExport.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+                putExtra(Intent.EXTRA_TITLE, "castv-fondos.zip")
+            })
+        }
+        bImport.setOnClickListener { dlg.dismiss(); fondosImport.launch(arrayOf("*/*")) }
+        dlg.show()
     }
 
     // [FONDOS-1] Mis fondos: galería de varias imágenes

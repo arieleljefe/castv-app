@@ -253,8 +253,7 @@ object CutAudio {
         if (!video) {
             fun fadeSpinner(label: String, set: (Int) -> Unit) {
                 val fr = LinearLayout(act)
-                fr.orientation = LinearLayout.HORIZONTAL
-                fr.gravity = Gravity.CENTER_VERTICAL
+                fr.orientation = LinearLayout.VERTICAL   // [DIALOGOS-12] la lista a todo el ancho: ya no sale «Sin fundi..»
                 val fl = TextView(act)
                 fl.text = label
                 fl.textSize = 16f
@@ -265,7 +264,7 @@ object CutAudio {
                     override fun onNothingSelected(parent: AdapterView<*>?) { }
                 }
                 fr.addView(fl, LinearLayout.LayoutParams(wrap, wrap))
-                fr.addView(fsp, LinearLayout.LayoutParams(0, wrap, 1f).apply { leftMargin = dp(12) })
+                fr.addView(fsp, LinearLayout.LayoutParams(match, wrap))
                 box.addView(fr, LinearLayout.LayoutParams(match, wrap))
             }
             fadeSpinner("Fundido al empezar") { fadeIn = it }

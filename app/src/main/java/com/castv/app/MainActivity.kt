@@ -5861,12 +5861,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             visibility = View.GONE
         }
         val rows = JoinPickAdapter(chosen)   // [UNIR-MINI-1]
-        val photos = ArrayList<MediaItem>()   // [UNIR-6] fotos añadidas con «＋ Fotos» (van aparte: se unen solas, sin videos)
+        val photos = ArrayList<MediaItem>()   // [UNIR-6] fotos añadidas con «＋ Añadir fotos» (van aparte: se unen solas, sin videos)
         val photosNote = TextView(ctx).apply {
             textSize = 13f
             visibility = View.GONE
         }
         val list = ListView(ctx).apply { adapter = rows }
+        // [DIALOGOS-12] «＋ Añadir fotos» va dentro del recuadro: con tres botones abajo se apilaban
+        val addPhotos = if (showingMusic) null else android.widget.Button(ctx).apply {
+            text = "＋ Añadir fotos"
+            DevUi.pill(this)
+        }
         val fill = {
             rows.items = shown
             rows.notifyDataSetChanged()
@@ -5878,18 +5883,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val side = (16 * resources.displayMetrics.density).toInt()
             setPadding(side, 0, side, 0)
             addView(search)
+            if (addPhotos != null) addView(addPhotos, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(photosNote)
             addView(none)
             addView(list, android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.45f).toInt(), 1f))
+                (resources.displayMetrics.heightPixels * 0.40f).toInt(), 1f))
         }
         val dlg = builder
             .setTitle(if (showingMusic) "🔗 Unir audios" else "🔗 Unir videos")
             .setView(box)
             .setPositiveButton("Siguiente", null)
             .setNegativeButton("Cancelar", null)
-            .apply { if (!showingMusic) setNeutralButton("＋ Fotos", null) }   // [UNIR-6]
             .create()
         val refreshNext = {   // [UNIR-6] el botón y el aviso de fotos
             val total = chosen.size + photos.size
@@ -5921,7 +5927,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         })
         dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {   // [UNIR-6] elegir fotos con el selector del sistema
+        addPhotos?.setOnClickListener {   // [UNIR-6] elegir fotos con el selector del sistema
             photoSink = { added ->
                 val room = VideoJoin.MAX_FILES - photos.size
                 photos.addAll(added.take(maxOf(0, room)))
