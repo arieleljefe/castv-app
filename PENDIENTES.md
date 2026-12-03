@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v782
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v783
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -22,7 +22,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **PULIDO-PRO-1d:** `pulidopro4.patch`. Botón mezclar a 108 dp del borde para no tapar el ＋ de la fila. Probar: Videos con el botón visible, tocar ＋ y ⋮.
 - `MainActivity.kt` 4362 (`textSize = 19f`) = letra de canción, a propósito; no tocar.
 
-- **TV-MEMORIA-1 y DEV-HUB-1 🧪:** `TV-HUB-1.patch` (después de `TV-DIAG-C3.patch`). TVs guardadas (reaparecen solas en Elegir TV), inventario de equipos del barrido, «Centro de desarrollador» en Ajustes › Avanzado e informe completo. Probar: ver el changelog (cómo probar 1 a 4). **TV-MEMORIA-1b ⬜:** `castv_tvmem` a `Backup.FILES` (falta `Backup.kt`).
+- **TV-MEMORIA-1 y DEV-HUB-1 🧪:** `TV-HUB-1.patch` (después de `TV-DIAG-C3.patch`). TVs guardadas (reaparecen solas en Elegir TV), inventario de equipos del barrido, «Centro de desarrollador» en Ajustes › Avanzado e informe completo. Probar: ver el changelog (cómo probar 1 a 4). **TV-MEMORIA-1b 🧪:** `TV-MEMORIA-1b.patch` (solo `Backup.kt`): `castv_tvmem` y `castv_tvficha` en los respaldos. Probar: exportar e importar un respaldo y ver que siguen las TVs guardadas.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
