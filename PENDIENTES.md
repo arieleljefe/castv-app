@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v820
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v821
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **Para retomar (3 dic, 17:29):** probar DEV-PRO-3, DOCTOR-TV-1 y FTP-1 a 3; luego ver en la TV lo de la PC, transferencias de varios archivos, SMB/Wake-on-LAN y, de último, Cámaras con libvlc.
 - **FTP-3 🧪 (`FTP-3.patch`):** Más › Mis dispositivos › «Mis equipos». Sigue: ver en la TV lo de la PC.
 - **FTP-2 🧪 (`FTP-2.patch`):** servidor en segundo plano, control total y todos los archivos. Sigue FTP-3: «Mis dispositivos» en tarjetas.
 - **FTP-1 🧪 (`FTP-1.patch`):** Más › Mis dispositivos › «Compartir con PC».
