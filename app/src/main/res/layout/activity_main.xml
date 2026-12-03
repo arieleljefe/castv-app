@@ -240,9 +240,9 @@
     <TextView
         android:id="@+id/tvFilter"
         android:layout_width="wrap_content"
-        android:layout_height="32dp"
+        android:layout_height="48dp"
         android:layout_marginStart="12dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="2dp"
         android:background="@drawable/bg_chip"
         android:ellipsize="end"
         android:gravity="center_vertical"
@@ -250,7 +250,7 @@
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:textColor="?attr/castvAccent"
-        android:textSize="12sp"
+        android:textSize="13sp"
         android:textStyle="bold"
         android:visibility="gone" />
 

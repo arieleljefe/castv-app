@@ -1204,7 +1204,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         qrLink.text = "📲 Desde otro dispositivo (QR)"
         qrLink.textSize = 15f
         qrLink.setTextColor(accent())
-        qrLink.setPadding(0, dp(16), 0, dp(8))
+        qrLink.setPadding(0, dp(8), 0, dp(8))
+        qrLink.minHeight = dp(56)   // [VISUAL-5] 48 dp de toque y el mismo aire de antes arriba
+        qrLink.gravity = Gravity.CENTER_VERTICAL
         qrLink.setOnClickListener { addDlg?.dismiss(); startQr() }
         box.addView(qrLink)
         val curList = current
@@ -1214,6 +1216,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sendLink.textSize = 15f
             sendLink.setTextColor(accent())
             sendLink.setPadding(0, dp(8), 0, dp(8))
+            sendLink.minHeight = dp(48)   // [VISUAL-5]
+            sendLink.gravity = Gravity.CENTER_VERTICAL
             sendLink.setOnClickListener { addDlg?.dismiss(); sendList(curList) }
             box.addView(sendLink)
         }
@@ -2331,7 +2335,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t.set(java.util.Calendar.SECOND, 0); t.set(java.util.Calendar.MILLISECOND, 0)
             if (t.timeInMillis <= System.currentTimeMillis() + 30000L) t.add(java.util.Calendar.DAY_OF_MONTH, 1)
             recAtDuration(c, t.timeInMillis)
-        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).also { d ->
+            d.show()   // [VISUAL-5] «Grabar a una hora…»: botones con el acento, como los demás diálogos
+            d.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(accent())
+            d.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(accent())
+        }
     }
 
     /** [REC-4] Segundo paso: cuánto grabar desde la hora elegida. */
