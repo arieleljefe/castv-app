@@ -33,6 +33,8 @@ class NetScanActivity : CastvActivity() {
     private lateinit var progressView: TextView
     private lateinit var scanBtn: TextView
     private lateinit var list: LinearLayout
+    private lateinit var filterBar: LinearLayout   // [DEV-PRO-3] Todos, TVs, Cámaras, Otros
+    private var filter = "todos"
 
     @Volatile private var cancelled = false
     private var running = false
@@ -96,6 +98,12 @@ class NetScanActivity : CastvActivity() {
         progressView.setTextColor(mutedColor)
         progressView.setPadding(dp(16), dp(2), dp(16), dp(4))
         root.addView(progressView)
+
+        filterBar = LinearLayout(this)   // [DEV-PRO-3]
+        filterBar.orientation = LinearLayout.HORIZONTAL
+        filterBar.setPadding(dp(8), dp(2), dp(8), dp(2))
+        filterBar.visibility = View.GONE
+        root.addView(filterBar)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
@@ -171,13 +179,25 @@ class NetScanActivity : CastvActivity() {
         infoView.text = "Tu teléfono: ${res.phoneIp}. Toca «Usar como TV» en los equipos DLNA para elegirlos sin pasar por Elegir TV."
 
         list.removeAllViews()
-        for (d in res.devices) list.addView(card(d, news.contains(d.ip)))
+        // [DEV-PRO-3] orden por actividad: TVs, cámaras y el resto; dentro, los nuevos y los de más puertos; el teléfono al final
+        val ordered = res.devices.sortedWith(compareBy<NetScan.Device>(
+            { if (it.isPhone) 3 else when (category(it)) { "tv" -> 0; "cam" -> 1; else -> 2 } },
+            { if (it.dlna) 0 else 1 },
+            { if (news.contains(it.ip)) 0 else 1 },
+            { -it.ports.size },
+            { it.ip.substringAfterLast('.').toIntOrNull() ?: 0 }))
+        for (d in ordered) {
+            val v = card(d, news.contains(d.ip))
+            v.tag = if (d.isPhone) null else category(d)
+            list.addView(v)
+        }
         addKnownTvs("TVs guardadas que no están ahora", res.devices.map { it.ip }.toSet())   // [TV-MEMORIA-1]
         if (gone.isNotEmpty()) {
             list.addView(sectionTitle("Ya no aparecen (estaban en el barrido anterior)"))
             for ((ip, label) in gone) list.addView(plain("✖ $ip · $label", mutedColor))
         }
         addHistory()
+        applyFilter()   // [DEV-PRO-3]
 
         val sb = StringBuilder()
         sb.append("Barrido de red ").append(res.prefix).append(".x · ")
@@ -185,7 +205,7 @@ class NetScanActivity : CastvActivity() {
         for (d in res.devices) {
             sb.append(d.ip).append(" · ").append(d.name.ifEmpty { "(sin nombre)" }).append(" · ").append(d.type)
             if (d.detail.isNotEmpty()) sb.append(" · ").append(d.detail)
-            sb.append(" · puertos: ").append(if (d.ports.isEmpty()) "-" else d.ports.joinToString(","))
+            sb.append(" · puertos: ").append(if (d.ports.isEmpty()) "-" else d.ports.joinToString(", ") { portName(it) })
             if (d.dlna) sb.append(" · DLNA ").append(d.dlnaPort)
             if (news.contains(d.ip)) sb.append(" · NUEVO")
             sb.append('\n')
@@ -195,6 +215,7 @@ class NetScanActivity : CastvActivity() {
     }
 
     private fun showHistoryOnly() {
+        filterBar.visibility = View.GONE   // [DEV-PRO-3] los filtros salen al barrer
         list.removeAllViews()
         list.addView(plain("Aún no has barrido en esta sesión. Toca «Barrer la red».", mutedColor))
         addKnownTvs("TVs guardadas", emptySet())   // [TV-MEMORIA-1]
@@ -205,14 +226,55 @@ class NetScanActivity : CastvActivity() {
     private fun addKnownTvs(title: String, skip: Set<String>) {
         val known = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
         if (known.isEmpty()) return
-        list.addView(sectionTitle(title))
-        for (k in known) list.addView(knownCard(k))
+        val head = sectionTitle(title)
+        head.tag = "tv"   // [DEV-PRO-3]
+        list.addView(head)
+        for (k in known) {
+            val v = knownCard(k)
+            v.tag = "tv"
+            list.addView(v)
+        }
+    }
+
+    // ------------------------------------------------------------------ [DEV-PRO-3] filtros, puertos y estado
+
+    private fun category(d: NetScan.Device): String {
+        val tv = d.dlna || listOf("Chromecast", "Roku", "LG webOS", "Samsung", "TV con DLNA").any { d.type.startsWith(it) }
+        return if (tv) "tv" else if (554 in d.ports) "cam" else "otro"
+    }
+
+    private fun portName(p: Int): String {
+        val n = when (p) {
+            80 -> "web"; 443 -> "web segura"; 8008, 8009 -> "Cast"; 8060 -> "Roku"; 3000 -> "LG"
+            8001, 9197, 55000 -> "Samsung"; 38400, 16502, 16955 -> "DLNA"; 554 -> "RTSP"
+            445 -> "archivos"; 22 -> "SSH"; 5555 -> "ADB"; else -> ""
+        }
+        return if (n.isEmpty()) p.toString() else "$p $n"
+    }
+
+    /** Muestra solo lo del filtro elegido y pone en cada chip cuántas tarjetas hay. */
+    private fun applyFilter() {
+        val views = (0 until list.childCount).map { list.getChildAt(it) }
+        filterBar.removeAllViews()
+        for ((key, name) in listOf("todos" to "Todos", "tv" to "TVs", "cam" to "Cámaras", "otro" to "Otros")) {
+            // las tarjetas son LinearLayout; los títulos de sección no se cuentan
+            val n = views.count { it is LinearLayout && (key == "todos" || it.tag == key) }
+            val chip = pill("$name $n", filter == key) { filter = key; applyFilter() }
+            chip.textSize = 12f
+            chip.setPadding(dp(2), 0, dp(2), 0)
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            lp.marginStart = dp(3)
+            lp.marginEnd = dp(3)
+            filterBar.addView(chip, lp)
+        }
+        filterBar.visibility = View.VISIBLE
+        for (v in views) v.visibility = if (filter == "todos" || v.tag == filter) View.VISIBLE else View.GONE
     }
 
     /** Una TV guardada: mismas acciones que una del barrido (Usar como TV, Ficha, Probar), más «Olvidar». */
     private fun knownCard(k: TvMemoria.Conocida): View {
         val dev = NetScan.Device(k.ip, listOf(k.port), "TV guardada (DLNA)", k.name, k.info, true, k.port, k.path, false, k.udn)
-        val v = card(dev, false)
+        val v = card(dev, false, false)
         val box = v as LinearLayout
         val seen = TextView(this)
         seen.text = "Vista " + TvMemoria.ago(k.last) + " (" + TvMemoria.fecha(k.last) + ") · " + k.seen + " veces · " + k.via
@@ -223,6 +285,7 @@ class NetScanActivity : CastvActivity() {
             TvMemoria.forget(this, k.ip)
             toast("TV olvidada: " + k.name.ifEmpty { k.ip })
             (v.parent as? ViewGroup)?.removeView(v)
+            if (filterBar.visibility == View.VISIBLE) applyFilter()   // [DEV-PRO-3]
         }
         forget.textSize = 13f
         val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -240,7 +303,7 @@ class NetScanActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ tarjetas
 
-    private fun card(d: NetScan.Device, isNew: Boolean): View {
+    private fun card(d: NetScan.Device, isNew: Boolean, present: Boolean = true): View {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -251,7 +314,11 @@ class NetScanActivity : CastvActivity() {
         box.background = g
 
         val t1 = TextView(this)
-        t1.text = (if (d.dlna) "📺 " else "") + DevUi.nombre(d.name, d.ip) + (if (isNew) "  🆕" else "")
+        // [DEV-PRO-3] punto de estado: verde = contestó en este barrido; apagado = guardada, sin ver en este momento
+        val title = android.text.SpannableString("●  " + DevUi.nombre(d.name, d.ip) + (if (isNew) "  🆕" else ""))
+        title.setSpan(android.text.style.ForegroundColorSpan(if (present) DevUi.GREEN else mutedColor), 0, 1, 0)
+        t1.text = title
+        t1.contentDescription = DevUi.nombre(d.name, d.ip) + (if (present) ", en la red" else ", guardada") + (if (isNew) ", nuevo" else "")
         t1.textSize = 16f
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
@@ -265,7 +332,7 @@ class NetScanActivity : CastvActivity() {
 
         if (!d.isPhone) {
             val t3 = TextView(this)
-            t3.text = d.ip + if (d.ports.isEmpty()) " · sin puertos conocidos" else " · puertos " + d.ports.joinToString(", ")
+            t3.text = d.ip + if (d.ports.isEmpty()) " · sin puertos conocidos" else " · " + d.ports.joinToString(" · ") { portName(it) }
             t3.textSize = 12f
             t3.typeface = Typeface.MONOSPACE
             t3.setTextColor(mutedColor)
