@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v779
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v781
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -15,11 +15,14 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **PULIDO-PRO-1c:** `pulidopro3.patch`. Botones de todos los diálogos: 48 dp, más aire y color de acento (un solo estilo en `styles.xml`). Probar: abrir varios diálogos en tema claro y oscuro; si algo se corta, pasar captura.
 - **DEV-LOG-1:** `DEV-LOG-1.patch`. Ajustes › Avanzado › «Ver registro» abre la pantalla «Desarrollador · registro» en vivo (filtros, búsqueda, pausa, copiar, compartir, limpiar, datos de IP y TV). Probar: mandar un canal al TV y ver entrar las líneas; cada filtro; Pausar y seleccionar texto; Copiar y Compartir; Limpiar. Con el «ya funciona» pasarlo a `HISTORIAL`.
 - **NETSCAN-1 (build en verde, #637):** `NETSCAN-1.patch`. Ajustes › Avanzado › «Barrido de red»: lista los equipos de la Wi-Fi (IP, tipo, nombre, puertos), «Usar como TV» en los DLNA, copiar/compartir lista y comparación con barridos anteriores. Probar con las dos TVs encendidas: deben salir «Centro» (.88) y la del .79; usar la del .79 y mandarle video y canal en vivo. Si sale «RED-1: rechazado» en el `/log`, falta `NetGuard.noteTv` (R15).
-- **TV-BUSCAR-2:** `TV-BUSCAR-2.patch`. Barrido directo SSDP a las 254 IP de la red (la TV del .79 solo contesta así, no al multicast). Probar con las dos TVs encendidas: deben salir las dos en Elegir TV; si sale la segunda, mandarle un video y un canal en vivo.
+- **TV-BUSCAR-2 (visto en el `/log`: salen «Centro» y «Sala familiar»; falta el «ya funciona» de Ariel):** `TV-BUSCAR-2.patch`. Barrido directo SSDP a las 254 IP de la red (la TV del .79 solo contesta así, no al multicast). Probar con las dos TVs encendidas: deben salir las dos en Elegir TV; si sale la segunda, mandarle un video y un canal en vivo.
 - **TV-BUSCAR-1:** `TV-BUSCAR-1.patch`. Elegir TV pregunta 3 veces, lee los nombres después y acepta TVs sin puerto en el LOCATION; el `/log` anota «TV BUSCAR». Probar con las dos TVs encendidas: deben salir las dos.
+- **TV-DIAG-1 C-3 🧪:** `TV-DIAG-C3.patch` (solo `TvPrueba.kt`): la prueba para lo que ya suene antes del tono, espera a que la TV pida el archivo y marca «sin dato» (no ❌) si la TV no informa bien la posición. Probar: «Probar esta TV» con la .79 (Sala familiar) y con «Centro».
 - **ERR-RED-1 🧪 (subido, commit `0e6d9ce`):** `CastvNet.localIpAddress` ya no usa el socket UDP en el hilo principal (en `CastvUtils.kt`). Probar: que ya no salga «ERR RED ip-del-telefono» en el `/log`.
 - **PULIDO-PRO-1d:** `pulidopro4.patch`. Botón mezclar a 108 dp del borde para no tapar el ＋ de la fila. Probar: Videos con el botón visible, tocar ＋ y ⋮.
 - `MainActivity.kt` 4362 (`textSize = 19f`) = letra de canción, a propósito; no tocar.
+
+- **TV-MEMORIA-1 ⬜ (pedido de Ariel, 2 dic; «Dale» dado):** el barrido y la búsqueda guardan todo lo visto (IP, nombre, tipo, puertos, ruta DLNA, fabricante/modelo, última vez visto) y una TV conocida reaparece sola en «Elegir TV» al volver a la Wi-Fi (reconsulta directa a las IP guardadas, sin barrido completo); `NetGuard.noteTv` por cada IP (R15); incluir en `Backup.FILES`. Faltan archivos: `TvController.kt`, el del barrido y `SettingsActivity.kt`.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
@@ -36,7 +39,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
 
 ## 4. Otras ideas anotadas (⬜)
-- **TV-DIAG-1 A, B, C-1 y C-2 🧪 (A y B ya aplicadas; C en `TV-DIAG-C.patch`; etiqueta `v3.71` pedida; D otros protocolos sigue ⬜ sin «Dale»):** ficha y prueba de TV, recetas por TV y reintento al ser rechazado. Probar al final con las dos TVs (ver changelog). la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
+- **TV-DIAG-1 A, B, C-1 y C-2 🧪 (A y B ya aplicadas; C en `TV-DIAG-C.patch`; etiqueta `v3.71` borrada por Ariel (sin etiqueta, falta confirmar build verde); D otros protocolos sigue ⬜ sin «Dale»):** ficha y prueba de TV, recetas por TV y reintento al ser rechazado. Probar al final con las dos TVs (ver changelog). la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
