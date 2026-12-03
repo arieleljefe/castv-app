@@ -280,6 +280,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
             { toggleCompact() }))
 
+        l.add(Entry("Interfaz", "Deslizar filas (cola · favorito)",   // [ORG-1] antes en Más
+            if (RowStyle.swipe(this)) "Sí: → añade a la cola, ← marca favorito (en la lista de Pistas y Videos)"
+            else "No: las filas no responden al deslizar", { toggleSwipeRows() }))
+
         l.add(Entry("Interfaz", "Botones grandes (modo sofá)",   // [SOFA-1]
             if (CastvSofa.on(this)) "Sí: botones más grandes en el reproductor de música, el de video y el widget"
             else "No: botones como siempre", { toggleSofa() }))
@@ -308,16 +312,22 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Subtítulos", "Restablecer estilo",
             "Tamaño mediano, texto blanco, fondo semitransparente", { resetSubStyle() }))
 
-        // [RED-1] Red
+        // [RED-1] Red · [ORG-1] todo lo del servidor y la red en un solo lugar
         l.add(Entry("Red", "Avisar con datos móviles",
             if (warnMobile()) "Sí: pregunta antes de reproducir un enlace en el teléfono" else "No",
             { toggleWarnMobile() }))
+        l.add(Entry("Red", "IP del teléfono", CastvNet.localIpAddress(TvController.tvIp) ?: "Sin conexión Wi-Fi", null))
 
         // [PUERTO-1] Puerto real del servidor interno (solo informativo)
         val srvErr = ServerState.error
         l.add(Entry("Red", "Puerto del servidor",
             if (srvErr != null) "Sin puerto libre (se prueba del 8000 al 8010)"
             else "${ServerPort.port} (se busca uno libre del 8000 al 8010)", null))
+        // [RED-1] interruptor del servidor protegido
+        l.add(Entry("Red", "Proteger el servidor",
+            if (netGuardOn()) "Sí: solo este teléfono y la TV elegida pueden pedir videos y canales (toca para cambiar)"
+            else "No: cualquier equipo de tu Wi-Fi puede pedirlos, como antes (toca para cambiar)",
+            { toggleNetGuard() }))
 
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
@@ -345,7 +355,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Video", "Consejos de gestos", "Cómo usar los gestos del reproductor de video", { sendAction("tips") }))   // [NOVEDADES-1]
 
         // [BIBLIO-1] Biblioteca
-        l.add(Entry("Biblioteca", "Re-escanear ahora", "Vuelve a leer tus videos y tu música", { sendAction("rescan") }))
         l.add(Entry("Biblioteca", "Re-escanear al volver a la app",
             if (rescanOnResume()) "Sí: actualiza la lista si pasó más de un minuto"
             else "No: solo al abrir la app o cambiar de pestaña",
@@ -355,19 +364,18 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Biblioteca", "Carpetas ocultas",
             if (hiddenF.isEmpty()) "Ninguna (mantén pulsada una carpeta en el selector 📁 para ocultarla)"
             else "${hiddenF.size} ocultas (toca para elegir cuáles mostrar de nuevo)", onHiddenF))
+        val hidden = Store.hiddenChannels().size
+        val onHidden: (() -> Unit)? = if (hidden == 0) null else ({ confirmUnhideAll(hidden) })
+        l.add(Entry("Biblioteca", "Canales ocultos",
+            if (hidden == 0) "Ninguno" else "$hidden ocultos (tocar para mostrarlos todos)", onHidden))
 
         // [AUDIO-1] Audio
-        val bassOn = prefs().getBoolean("bassOn", false)
         l.add(Entry("Reproducción", "Sin pausa entre canciones",   // [GAPLESS-1]
             if (gaplessOn()) "Sí: la siguiente canción empieza sin silencio (música del teléfono: lista, cola y repetir todo)"
             else "No: como siempre", { toggleGapless() }))
         l.add(Entry("Reproducción", "Fundido entre canciones",   // [GAPLESS-1]
             if (xfadeIdx() == 0) "Apagado"
             else xfadeLabels[xfadeIdx()] + ": una canción baja mientras la otra sube (tiene prioridad sobre «Sin pausa»)", { pickXfade() }))
-
-        l.add(Entry("Reproducción", "Ecualizador (teléfono)",   // [AJUSTES-POCAS-1] antes en «Audio»
-            "Graves reforzados: ${if (bassOn) "Sí" else "No"}. Pon una pista en el teléfono antes de abrirlo",
-            { sendAction("equalizer") }))
 
         // [PARENTAL-1] Control parental
         l.add(Entry("Control parental", "PIN de bloqueo",
@@ -389,12 +397,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (TvElegir.preguntar(this)) "Sí: cada vez que eliges algo para enviar" else "No: se usa la TV elegida",
             { TvElegir.cambiarPreguntar(this); render() }))
         l.add(Entry("Emisión al TV", "TV detectada", tvIp?.toString() ?: "Ninguna todavía", null))
-        l.add(Entry("Emisión al TV", "IP del teléfono", CastvNet.localIpAddress(tvIp) ?: "Sin conexión Wi-Fi", null))
-        // [RED-1] interruptor del servidor protegido
-        l.add(Entry("Emisión al TV", "Proteger el servidor",
-            if (netGuardOn()) "Sí: solo este teléfono y la TV elegida pueden pedir videos y canales (toca para cambiar)"
-            else "No: cualquier equipo de tu Wi-Fi puede pedirlos, como antes (toca para cambiar)",
-            { toggleNetGuard() }))
 
         // [AJUSTES-2b] Historial
         val recentLinks = Store.links().count { !it.fav }
@@ -411,10 +413,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val onResume: (() -> Unit)? = if (resumes == 0) null else ({ confirmClearResume(resumes) })
         l.add(Entry("Historial", "Continuar donde lo dejé",
             if (resumes == 0) "Sin puntos guardados" else "$resumes puntos guardados en videos y canciones", onResume))
-        val hidden = Store.hiddenChannels().size
-        val onHidden: (() -> Unit)? = if (hidden == 0) null else ({ confirmUnhideAll(hidden) })
-        l.add(Entry("Historial", "Canales ocultos",
-            if (hidden == 0) "Ninguno" else "$hidden ocultos (tocar para mostrarlos todos)", onHidden))
 
         if (Build.VERSION.SDK_INT >= 30) {
             l.add(Entry("Biblioteca", "Eliminado",   // [AJUSTES-POCAS-1] antes en «Almacenamiento»
@@ -445,6 +443,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         l.add(Entry("Acerca de", "Acerca de CASTV", "Versión, redes y contacto, librerías y licencia",
             { startActivity(Intent(this, AboutActivity::class.java)) }))   // [ACERCA-1]
+        l.add(Entry("Acerca de", "Guía de inicio", "Tres pantallas para empezar a usar CASTV",   // [ORG-1] antes en Más
+            { StartGuide.show(this, 0) }))
         l.add(Entry("Acerca de", "Versión", versionText(), null))
         return l
     }
@@ -455,20 +455,27 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         render()
     }
 
+    /** [ORG-1] Cómo se agrupan las secciones en la portada de Ajustes. */
+    private val homeBlocks = listOf(
+        "Uso" to listOf("Interfaz", "Subtítulos", "Video", "Reproducción"),
+        "Contenido" to listOf("Biblioteca", "Historial", "Control parental"),
+        "TV y red" to listOf("Emisión al TV", "Red"),
+        "Sistema" to listOf("Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
+
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, botones grandes y vibración"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes y vibración"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
-        "Red" -> "Datos móviles y puerto del servidor"
+        "Red" -> "Datos móviles, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
-        "Biblioteca" -> "Re-escanear, carpetas ocultas y eliminado (papelera o permanente)"
-        "Reproducción" -> "Sin pausa, fundido entre canciones y ecualizador"
+        "Biblioteca" -> "Re-escanear al volver, carpetas y canales ocultos y eliminado (papelera o permanente)"
+        "Reproducción" -> "Sin pausa y fundido entre canciones"
         "Control parental" -> "PIN de bloqueo"
-        "Emisión al TV" -> "Salida al abrir, calidad en TV, TV detectada, IP del teléfono y protección del servidor"
-        "Historial" -> "Enlaces, búsquedas, puntos guardados y canales ocultos"
+        "Emisión al TV" -> "Salida al abrir, calidad en TV, a qué TV enviar y TV detectada"
+        "Historial" -> "Enlaces, búsquedas y puntos guardados"
         "Avanzado" -> "Registro, red y TVs, informe y pruebas"
         "Actualizaciones" -> "Buscar versiones nuevas, instalarlas y avisos"
         "Respaldo" -> "Exportar o importar"
-        "Acerca de" -> "Versión, autor, redes y licencia"
+        "Acerca de" -> "Versión, guía de inicio, autor, redes y licencia"
         else -> null
     }
 
@@ -482,7 +489,21 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         // [AJUSTES-3] portada: una fila por sección (sin buscar y sin sección abierta)
         if (q.isEmpty() && open == null) {
-            for (name in all.map { it.section }.distinct()) homeRow(name, sectionSummary(name))
+            val present = all.map { it.section }.distinct()
+            val shown = HashSet<String>()
+            var first = true
+            for ((block, names) in homeBlocks) {   // [ORG-1] 4 bloques con encabezado
+                val here = names.filter { it in present }
+                if (here.isEmpty()) continue
+                groupHeader(block, first)
+                first = false
+                for (n in here) { homeRow(n, sectionSummary(n)); shown.add(n) }
+            }
+            val rest = present.filter { it !in shown }   // por si algún día se añade una sección sin bloque
+            if (rest.isNotEmpty()) {
+                groupHeader("Otros", first)
+                for (n in rest) homeRow(n, sectionSummary(n))
+            }
             return
         }
 
@@ -635,6 +656,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val t = norm(title)
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
+            "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
             "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
@@ -2255,6 +2277,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         prefs().edit().putBoolean("sofa", now).apply()
         CastvWidget.repaint(applicationContext)
         toast(if (now) "🛋 Botones grandes" else "🛋 Botones como siempre")
+        render()
+    }
+
+    /** [ORG-1] Deslizar una fila para actuar (→ cola, ← favorito). Antes vivía en la hoja Más; es una preferencia, así que va aquí. */
+    private fun toggleSwipeRows() {
+        val on = !RowStyle.swipe(this)
+        RowStyle.setSwipe(this, on)
+        toast(if (on) "↔ Deslizar filas activado: → cola · ← favorito" else "↔ Deslizar filas apagado")
         render()
     }
 

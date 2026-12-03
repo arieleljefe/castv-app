@@ -1874,13 +1874,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 19, 11, "Modo incógnito: " + (if (Store.incognito) "Activado" else "Desactivado"))   // [INCOG-1]
         if (!showingMusic) menu.add(0, 20, 11, "No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos"))   // [NOVISTOS-1]
         if (!showingMusic) menu.add(0, 29, 11, "Videos en cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada"))   // [VIDEO-GRID-1]
-        menu.add(0, 30, 11, "Deslizar filas (cola · favorito): " + (if (RowStyle.swipe(this)) "Activado" else "Apagado"))   // [DESLIZAR-1]
         menu.add(0, 21, 11, "Lo más visto")   // [TOP-1]
         menu.add(0, 26, 11, "Tu resumen")   // [RESUMEN-1]
         menu.add(0, 22, 11, "Favoritos: " + allItems.count { Store.isFav(it) })   // [TABS-1]
         menu.add(0, 23, 11, "Continuar: " + allItems.count { Store.resumeAt(it) >= 10 })   // [TABS-1]
-        menu.add(0, 24, 11, "Informe de diagnóstico")   // [DIAG-1]
-        menu.add(0, 27, 12, "Guía de inicio")   // [BIENVENIDA-1]
+        menu.add(0, 31, 11, "Re-escanear biblioteca")   // [ORG-1] antes en Ajustes › Biblioteca
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -1895,23 +1893,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val pi = packageManager.getPackageInfo(packageName, 0)
             Math.abs(pi.lastUpdateTime - pi.firstInstallTime) < 10_000L
         } catch (e: Exception) { false }
-        if (fresh) showWelcome(0)
-    }
-
-    /** [BIENVENIDA-1] Tres pantallas cortas; también se abre desde Más › «👋 Guía de inicio». */
-    private fun showWelcome(page: Int) {
-        val titles = arrayOf("👋 Bienvenido a CASTV", "📺 Mandar a la TV", "✂️ Taller, canales y más")
-        val texts = arrayOf(
-            "Abajo eliges 🎬 Video o 🎵 Audio. Toca un archivo para reproducirlo; mantenlo pulsado para marcar varios (borrar, añadir a una lista, unir…). Arriba están la búsqueda y las pestañas de la biblioteca.",
-            "El botón del teléfono, arriba, cambia la salida entre Teléfono y TV. Elige tu televisor en Más › «Elegir TV». Con la salida en TV, lo que reproduzcas se manda a la pantalla.",
-            "✂️ La pestaña TALLER corta, une, divide, reduce el peso y convierte videos a MP3. 📡 Canales abre tus listas M3U. «Más» tiene los ajustes, el respaldo y tu resumen. Esta guía vuelve a salir en Más › «Guía de inicio».")
-        val last = page == titles.size - 1
-        val b = AlertDialog.Builder(this)
-            .setTitle(titles[page])
-            .setMessage(texts[page])
-            .setPositiveButton(if (last) "Empezar" else "Siguiente") { _, _ -> if (!last) showWelcome(page + 1) }
-        if (!last) b.setNegativeButton("Saltar", null)
-        b.show()
+        if (fresh) StartGuide.show(this, 0)   // [ORG-1] la guía vive en StartGuide.kt
     }
 
     /** Ejecuta la acción de una opción del menú principal por su id. */
@@ -1956,8 +1938,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             26 -> showSummary()   // [RESUMEN-1]
             22 -> { groupReturn = null; viewMode = ViewMode.FAVS; applyFilters() }   // [TABS-1]
             23 -> { groupReturn = null; viewMode = ViewMode.RESUME; applyFilters() }   // [TABS-1]
-            24 -> showDiagReport()   // [DIAG-1]
-            27 -> showWelcome(0)   // [BIENVENIDA-1]
             28 -> cycleGain()   // [VOLUMEN-1]
             29 -> {   // [VIDEO-GRID-1]
                 val on = !RowStyle.grid(this)
@@ -1965,10 +1945,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast(if (on) "▦ Videos en cuadrícula" else "☰ Videos en lista")
                 if (!showingMusic) applyFilters()
             }
-            30 -> {   // [DESLIZAR-1]
-                val on = !RowStyle.swipe(this)
-                RowStyle.setSwipe(this, on)
-                toast(if (on) "↔ Deslizar filas activado: → cola · ← favorito" else "↔ Deslizar filas apagado")
+            31 -> {   // [ORG-1] antes en Ajustes › Biblioteca › «Re-escanear ahora»
+                toast("🔄 Actualizando la biblioteca…")
+                loadMedia(showingMusic)
             }
             20 -> {   // [NOVISTOS-1]
                 if (showingMusic) toast("«No vistos» solo sirve en videos")
@@ -1992,9 +1971,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
 
         val groups = ArrayList<Pair<String, List<Int>>>()
-        groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3))
-        groups.add("Biblioteca" to listOf(1, 2, 4, 5, 6, 20, 29, 30, 21, 26, 22, 23))   // [VIDEO-GRID-1] 29 · [DESLIZAR-1] 30
-        groups.add("Reproductor" to listOf(7, 8, 9))
+        // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
+        // Cada grupo queda con un número par de opciones para que las filas de 2 columnas no dejen huecos.
+        groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3, 19))
+        groups.add("Biblioteca" to listOf(1, 4, 5, 6, 20, 29, 21, 26, 22, 23, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
+        groups.add("Reproductor" to listOf(7, 8, 9, 28))
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
         val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
@@ -2051,11 +2032,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
                     20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
                     21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
-                    24 -> R.drawable.ic_vp_info   // [ICONOS-MAS-1] Informe de diagnóstico
-                    27 -> R.drawable.ic_vp_info   // [BIENVENIDA-1]
                     28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
                     29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
-                    30 -> R.drawable.ic_mn_queue_add   // [DESLIZAR-1]
+                    31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
                     26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
                     22 -> R.drawable.ic_vp_star   // [TABS-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]
@@ -2115,59 +2094,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         sheet.show()
     }
-
-    // ------------------------------------------- [DIAG-1] Informe de diagnóstico
-
-    /** [DIAG-1] Más › «Informe de diagnóstico»: junta versión, teléfono, TV y las últimas líneas del /log en un texto
-     *  que se comparte o se copia. Tapa las claves más comunes de los enlaces. No cambia nada de lo que se envía. */
-    private fun showDiagReport() {
-        val rep = buildDiagReport()
-        AlertDialog.Builder(this)
-            .setTitle("Informe de diagnóstico")
-            .setMessage("Incluye la versión, el teléfono, el TV y las últimas líneas del registro. Se tapan las claves más comunes de los enlaces, pero revísalo antes de compartirlo.")
-            .setPositiveButton("Compartir") { _, _ ->
-                try {
-                    startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rep), "Compartir informe"))
-                } catch (e: Exception) { toast("No se pudo abrir el selector para compartir") }
-            }
-            .setNeutralButton("Copiar") { _, _ ->
-                try {
-                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("CASTV informe", rep))
-                    toast("📋 Informe copiado")
-                } catch (e: Exception) { toast("No se pudo copiar") }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    private fun buildDiagReport(): String {
-        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
-        val phoneIp = try { getLocalIpAddress() } catch (e: Exception) { null }
-        val sb = StringBuilder()
-        sb.append("CASTV ").append(ver).append('\n')
-        sb.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(") · ")
-            .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
-        sb.append("Teléfono IP: ").append(phoneIp ?: "no detectada").append('\n')
-        sb.append("Salida: ").append(if (outPhone) "Teléfono" else "TV").append('\n')
-        sb.append("TV: ").append(TvController.tvName.ifEmpty { "(sin elegir)" })
-            .append(" · IP ").append(TvController.tvIp ?: "no encontrada")
-            .append(":").append(TvController.tvPort)
-            .append(" · ").append(if (tvOnline) "conectada" else "sin conexión").append('\n')
-        sb.append("Control: ").append(TvController.controlPath)
-            .append(" · render: ").append(TvController.renderPath ?: "-").append('\n')
-        sb.append("Calidad en vivo: ").append(MediaServer.liveQuality).append('\n')
-        sb.append("Incógnito: ").append(if (Store.incognito) "sí" else "no").append("\n\n")
-        sb.append("--- Registro (últimas líneas) ---\n")
-        sb.append(diagMask(DebugLog.dump().lines().takeLast(150).joinToString("\n")))
-        return sb.toString()
-    }
-
-    /** [DIAG-1] Tapa claves en el texto: parámetros como token=, key=, password= y los usuario/clave de rutas Xtream. */
-    private fun diagMask(t: String): String =
-        t.replace(Regex("(?i)([?&;](?:token|key|apikey|api_key|password|pass|pwd|auth|sig|signature|user|username)=)[^&\\s]+"), "\$1•••")
-            .replace(Regex("(?i)(/(?:live|movie|series)/)[^/\\s]+/[^/\\s]+/"), "\$1•••/•••/")
 
     // ------------------------------------------- [TOP-1] Lo más visto
 
@@ -2659,7 +2585,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [DESLIZAR-1] Deslizar una fila para actuar
     // En la lista de Pistas o Videos (no en la cuadrícula): deslizar una fila → a la derecha la añade a la cola, ← a la izquierda
     // la marca o desmarca como favorita. Hay que pasar de 96 dp y el gesto tiene que ser claramente horizontal; la fila acompaña
-    // al dedo y vuelve sola. Se apaga en Más › «Deslizar filas». No actúa al marcar varios ni con una herramienta del Taller.
+    // al dedo y vuelve sola. Se apaga en Ajustes › Interfaz › «Deslizar filas». No actúa al marcar varios ni con una herramienta del Taller.
 
     private fun setupRowSwipe() {
         val d = resources.displayMetrics.density
