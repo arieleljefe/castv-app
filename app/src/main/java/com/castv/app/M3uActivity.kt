@@ -179,12 +179,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         setColorFilter(txtColor)
         contentDescription = desc
         scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(dp(9), dp(9), dp(9), dp(9))
+        setPadding(dp(12), dp(12), dp(12), dp(12))   // [VISUAL-2] 48 dp de toque, el icono mide igual (24 dp)
         val ta = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
         background = ta.getDrawable(0)
         ta.recycle()
         setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))   // [VISUAL-2]
     }
 
     private fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
@@ -193,6 +193,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         textSize = 15f
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(8), dp(14), dp(8))
+        minHeight = dp(48)   // [VISUAL-2] chips de Canales con 48 dp de alto para el dedo
+        minWidth = dp(48)
         background = GradientDrawable().apply {
             setColor(0x33888888)
             cornerRadius = dp(18).toFloat()

@@ -814,6 +814,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(10), dp(14), dp(10))
+        minHeight = dp(48)   // [VISUAL-3]
+        minWidth = dp(48)
         setOnClickListener { onClick(); keepControls() }
     }
 
@@ -895,7 +897,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             visibility = View.GONE
             setOnClickListener { backToPrevChannel(); keepControls() }
         }
-        btnRow.addView(backBtn, LinearLayout.LayoutParams(dp((40 * sf).toInt()), dp((48 * sf).toInt())))
+        btnRow.addView(backBtn, LinearLayout.LayoutParams(dp((48 * sf).toInt()), dp((48 * sf).toInt())))   // [VISUAL-3] 40 a 48 dp
         bottomBar.addView(btnRow)
 
         root.addView(bottomBar, FrameLayout.LayoutParams(
@@ -1193,7 +1195,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         textSize = 15f
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(11), dp(8), dp(11))   // [SALTO-1] compactos de ancho; [BOTONES-2] más altos (~44 dp) para dedo
-        minWidth = dp(40)   // [BOTONES-2]
+        minWidth = dp(48)   // [BOTONES-2] [VISUAL-3] 48 dp
+        minHeight = dp(48)
         background = GradientDrawable().apply {
             setColor(0x99000000.toInt())   // [BOTONES-2] fondo oscuro: se lee sobre videos claros (antes blanco translúcido)
             setStroke(dp(1), 0x44FFFFFF)

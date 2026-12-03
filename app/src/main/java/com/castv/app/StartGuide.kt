@@ -20,10 +20,11 @@ object StartGuide {
         val p = page.coerceIn(0, titles.size - 1)
         val last = p == titles.size - 1
         val b = AlertDialog.Builder(act)
-            .setTitle(titles[p])
+            .setTitle(titles[p] + "  ·  " + (p + 1) + "/" + titles.size)   // [VISUAL-4] en qué pantalla vas
             .setMessage(texts[p])
             .setPositiveButton(if (last) "Empezar" else "Siguiente") { _, _ -> if (!last) show(act, p + 1) }
         if (!last) b.setNegativeButton("Saltar", null)
+        if (p > 0) b.setNeutralButton("Atrás") { _, _ -> show(act, p - 1) }   // [VISUAL-4]
         b.show()
     }
 }
