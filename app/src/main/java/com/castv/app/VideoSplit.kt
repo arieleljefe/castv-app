@@ -562,19 +562,44 @@ object VideoSplit {
     private fun summary(r: SplitResult): String =
         r.names.indices.joinToString("\n") { i -> r.names[i] + (if (r.sizes[i] > 0L) " · " + fmtMb(r.sizes[i]) else "") }
 
+    /** [TALLER-PARTES-1] El nombre una sola vez y una línea corta por parte; si son muchas, la lista hace scroll. */
+    private fun resultView(act: Activity, r: SplitResult): ScrollView {
+        val d = act.resources.displayMetrics.density
+        val box = LinearLayout(act)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), (4 * d).toInt())
+        fun line(s: String, size: Float, alphaValue: Float, top: Int) {
+            val t = TextView(act)
+            t.text = s
+            t.textSize = size
+            t.alpha = alphaValue
+            t.setPadding(0, (top * d).toInt(), 0, 0)
+            box.addView(t)
+        }
+        line(r.names.firstOrNull()?.substringBeforeLast(" (parte") ?: "", 13f, 0.75f, 0)
+        for (i in r.names.indices) {
+            val size = if (r.sizes[i] > 0L) "  ·  " + fmtMb(r.sizes[i]) else ""
+            line("Parte " + (i + 1) + size, 15f, 1f, 8)
+        }
+        if (r.over) line("Ojo: alguna parte pasa el tope (un tramo entre fotogramas clave pesa demasiado).", 13f, 1f, 12)
+        val scroll = ScrollView(act)
+        scroll.addView(box)
+        return scroll
+    }
+
     /** Resultado: Compartir todas las partes (o solo el aviso si Android no dio los archivos). */
     private fun offer(act: Activity, r: SplitResult) {
         if (act.isFinishing || act.isDestroyed) return
         val b = AlertDialog.Builder(act)
             .setTitle("✂️ " + r.names.size + " partes en Descargas")
-            .setMessage(summary(r) + (if (r.over) "\n\nOjo: alguna parte pasa el tope (un tramo entre fotogramas clave pesa demasiado)." else ""))
+            .setView(resultView(act, r))   // [TALLER-PARTES-1] lista compacta
             .setNegativeButton("Cerrar", null)
         if (r.uris.isNotEmpty()) {
-            // [CARPETA-1b] «📂 Ubicación» reemplaza a «Cerrar» (Android solo admite 3 botones; tocar fuera cierra)
-            b.setNegativeButton("📂 Ubicación") { _, _ ->
+            // [CARPETA-1b] «Carpeta» reemplaza a «Cerrar» (Android solo admite 3 botones; tocar fuera cierra)
+            b.setNegativeButton("Carpeta") { _, _ ->
                 if (!SavedFile.openFolder(act)) Toast.makeText(act.applicationContext, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
             }
-            b.setPositiveButton("Compartir todas") { _, _ ->
+            b.setPositiveButton("Compartir") { _, _ ->
                 try {
                     val list = ArrayList<Uri>(r.uris)
                     val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("video/mp4")
@@ -583,7 +608,7 @@ object VideoSplit {
                     act.startActivity(Intent.createChooser(send, "Compartir"))
                 } catch (e: Exception) { DebugLog.add("COMPARTIR: no se pudo compartir (" + e.javaClass.simpleName + ")") }
             }
-            b.setNeutralButton("Abrir la 1.ª") { _, _ ->
+            b.setNeutralButton("Abrir 1.ª") { _, _ ->
                 try {
                     act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(r.uris[0], "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 } catch (e: Exception) {
