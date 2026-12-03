@@ -2223,19 +2223,25 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         raw.forEach { p -> groups.getOrPut(topTitle(p).lowercase()) { ArrayList() }.add(p) }
         val merged = groups.values.sortedByDescending { g -> g.sumOf { Store.playCount(it) } }
         val list = merged.map { it[0] }
-        val labels = merged.mapIndexed { i, g ->
+        // [TOP-FILAS-1] título arriba y, debajo en pequeño, las veces y el tiempo
+        val titles = merged.mapIndexed { i, g -> "${i + 1}. ${topTitle(g[0])}" }
+        val details = merged.map { g ->
             val n = g.sumOf { Store.playCount(it) }
             val w = g.sumOf { Store.watchSec(it) }
-            "${i + 1}. ${topTitle(g[0])}  ·  $n ×" + (if (w > 0) " · ${fmt(w)}" else "")
+            (if (n == 1) "1 vez" else "$n veces") + (if (w > 0) " · ${fmt(w)}" else "")
         }
-        val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+        val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, titles) {
             override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
-                val tv = super.getView(position, convertView, parent)
-                (tv as? android.widget.TextView)?.apply {
+                val row = super.getView(position, convertView, parent)
+                row.findViewById<android.widget.TextView>(android.R.id.text1)?.apply {
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }
-                return tv
+                row.findViewById<android.widget.TextView>(android.R.id.text2)?.apply {
+                    text = details[position]
+                    alpha = 0.7f
+                }
+                return row
             }
         }
         val b = AlertDialog.Builder(this)
