@@ -1,15 +1,18 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v784
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 2 dic 2026 · v786
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **TV-ELEGIR-1 🧪:** `TV-ELEGIR-1.patch`. Selector «¿A qué TV?» al enviar; la reconexión no cambia de TV. Probar: canal, enlace, video y música; con una TV apagada; ⏮ ⏭ sin preguntar. Cubre la idea TV-MEMORIA-3.
+- **DEV-TABS-1 🧪:** (mismo parche) Ajustes › Avanzado › «Desarrollo» con pestañas abajo. Probar: las 4 pestañas, copiar/compartir informe y Pruebas de IA.
 - **PULIDO-TEXTOS-1a:** botones táctiles a 48 dp en `player_bar.xml` e `item_file.xml`. Subido a `main` (commit `6c196ce`, sin etiqueta). Probar: mini reproductor y listas (⋮, ＋, favorito, −10/+10, silencio, mezclar, anterior, detener, siguiente).
 - **PULIDO-TEXTOS-1b:** textos pequeños de Canales (`M3uActivity.kt`: 9f y 10f a 11f) y filas de grupo (`item_group.xml`: 17sp a 16sp). Subido a `main` (commit `17c190b`, build en verde). Probar: Canales y filas de grupo; si algo se corta, volver a 10f.
 - **PULIDO-TEXTOS-1c:** «⋮» de los videos en cuadrícula (`item_video_grid.xml`: 36 a 48 dp, relleno 14 dp). `PULIDO-TEXTOS-1c.patch`. Probar: cuadrícula de videos, tocar el ⋮ de varios.
 - **PULIDO-PRO-1a:** `pulidopro1.patch`. `vlc_muted` claro `#475569` (contraste), botón mezclar 48 dp a 56 dp del borde (menos tapa el nombre) y, en Canales, 👁 y 📤 con ancho justo. Probar: subtítulos en tema claro, botón mezclar en Música, fila de acciones de Canales.
 - **PULIDO-PRO-1b:** `pulidopro2.patch`. Editor de video con etiquetas a 13 sp, iconos 26 dp y «Voltear ↔/↕» en una línea; buscador de Unir/Convertir sin cortarse; `vlc_muted` oscuro `#A3AFBB`. Probar: Editor de video, Taller › Unir y Convertir, tema oscuro.
+- **Etiqueta (3 dic):** Ariel dijo que `v3.71` ya existe y subió a **`v3.72`** (sin confirmar que se publicó: comprobar con `git ls-remote`, R12; la siguiente sería `v3.73`). Todo lo de arriba 🧪 se prueba con esa versión instalada. Con el «ya funciona» se pasa a `HISTORIAL` junto con TV-DIAG-1 C-3, TV-MEMORIA-1, 1b, 2 y DEV-HUB-1.
 - Con el «ya funciona» de Ariel: pasar 1a, 1b, 1c, PULIDO-PRO-1a, 1b, 1c y 1d a `HISTORIAL` y proponer la etiqueta `v3.68` (comprobar antes con `git ls-remote`, R12; la última publicada es `v3.67`).
 
 - **PULIDO-PRO-1c:** `pulidopro3.patch`. Botones de todos los diálogos: 48 dp, más aire y color de acento (un solo estilo en `styles.xml`). Probar: abrir varios diálogos en tema claro y oscuro; si algo se corta, pasar captura.
@@ -40,6 +43,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1 (resto):** solo «Grabar a una hora…» (`M3uActivity.kt`) puede seguir con el color estándar de Android.
 
 ## 4. Otras ideas anotadas (⬜)
+- ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
 - **TV-DIAG-1 A, B, C-1 y C-2 🧪 (A y B ya aplicadas; C en `TV-DIAG-C.patch`; etiqueta `v3.71` borrada por Ariel (sin etiqueta, falta confirmar build verde); D otros protocolos sigue ⬜ sin «Dale»):** ficha y prueba de TV, recetas por TV y reintento al ser rechazado. Probar al final con las dos TVs (ver changelog). la app diagnostica y se ajusta sola a cada TV: ficha (UPnP + `GetProtocolInfo`), «Probar esta TV» con clips de prueba, autoajuste con memoria por perfil, informe compartible y, al final, otros protocolos (Roku, Samsung, LG) solo con TV real. Detalle en el changelog (RETOMAR AQUÍ).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
