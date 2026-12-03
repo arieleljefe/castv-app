@@ -42,6 +42,7 @@ class CamerasActivity : CastvActivity() {
         super.onCreate(savedInstanceState)
         Store.init(this)
         Themes.apply(this)
+        CamCrash.install(this)   // [CAMARAS-4]
 
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
@@ -124,6 +125,7 @@ class CamerasActivity : CastvActivity() {
 
     private fun render() {
         list.removeAllViews()
+        crashCard()   // [CAMARAS-4]
         val cams = Cameras.all(this)
         if (cams.isEmpty()) {
             val t = TextView(this)
@@ -135,6 +137,53 @@ class CamerasActivity : CastvActivity() {
             return
         }
         for (c in cams) list.addView(card(c))
+    }
+
+    /** [CAMARAS-4] Si la app se cerró sola usando las cámaras, muestra el motivo para copiarlo. */
+    private fun crashCard() {
+        val txt = CamCrash.last(this) ?: return
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val g = GradientDrawable()
+        g.cornerRadius = dp(16).toFloat()
+        g.setColor(surface)
+        g.setStroke(dp(1), accent)
+        box.background = g
+        val t1 = TextView(this)
+        t1.text = "⚠ La app se cerró sola la última vez"
+        t1.textSize = 14f
+        t1.setTypeface(null, Typeface.BOLD)
+        t1.setTextColor(txtColor)
+        box.addView(t1)
+        val t2 = TextView(this)
+        t2.text = txt.take(1500)
+        t2.textSize = 11f
+        t2.typeface = Typeface.MONOSPACE
+        t2.setTextColor(mutedColor)
+        t2.setTextIsSelectable(true)
+        t2.setPadding(0, dp(6), 0, dp(6))
+        box.addView(t2)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val copy = pill("Copiar", true) {
+            try {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Cierre", txt))
+                toast("📋 Copiado")
+            } catch (e: Exception) { toast("No se pudo copiar") }
+        }
+        copy.textSize = 13f
+        row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val drop = pill("Descartar", false) { CamCrash.clear(this); render() }
+        drop.textSize = 13f
+        val dl = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        dl.marginStart = dp(8)
+        row.addView(drop, dl)
+        box.addView(row)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        list.addView(box, lp)
     }
 
     private fun card(c: Cameras.Cam): View {

@@ -44,6 +44,7 @@ class CameraViewActivity : CastvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Themes.apply(this)
+        CamCrash.install(this)   // [CAMARAS-4]
         val c = Cameras.find(this, intent.getStringExtra("cam_id"))
         if (c == null) { finish(); return }
         cam = c
