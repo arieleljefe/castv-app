@@ -7,6 +7,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.view.MotionEvent
 import android.view.View
 import java.nio.ByteOrder
 
@@ -187,7 +188,7 @@ object CutWave {
     }
 }
 
-/** [CORTAR-3] Dibuja la onda con el tramo elegido resaltado (fuera del tramo se ve apagada). */
+/** [CORTAR-3] Dibuja la onda con el tramo elegido resaltado (fuera del tramo se ve apagada). [CORTAR-4] Tocar o arrastrar mueve el Inicio o el Fin, el que esté más cerca. */
 class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: Int) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var data: CutWave.Wave? = null
@@ -196,6 +197,31 @@ class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: 
     /** Inicio y fin del tramo, de 0 a 1 sobre la duración total. */
     var startFrac = 0f
     var endFrac = 1f
+
+    /** [CORTAR-4] Quien lo usa recibe (true = Inicio, false = Fin) y la posición tocada de 0 a 1. */
+    var onMove: ((Boolean, Float) -> Unit)? = null
+    private var dragStart = true
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (data == null || width <= 0) return false
+        val f = (e.x / width.toFloat()).coerceIn(0f, 1f)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                dragStart = Math.abs(f - startFrac) <= Math.abs(f - endFrac)
+                onMove?.invoke(dragStart, f)
+            }
+            MotionEvent.ACTION_MOVE -> onMove?.invoke(dragStart, f)
+            MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+            }
+            MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean = super.performClick()
 
     fun setWave(w: CutWave.Wave?) {
         data = w
@@ -228,5 +254,9 @@ class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: 
             val h = (w.peaks[i] / maxPk * (ht - 4f)).coerceAtLeast(2f)
             c.drawRect(i * bw, cy - h / 2f, i * bw + bw * 0.75f, cy + h / 2f, paint)
         }
+        paint.color = hiColor   // [CORTAR-4] rayas de Inicio y Fin
+        paint.alpha = 255
+        c.drawRect(startFrac * wd - 1.5f, 0f, startFrac * wd + 1.5f, ht, paint)
+        c.drawRect(endFrac * wd - 1.5f, 0f, endFrac * wd + 1.5f, ht, paint)
     }
 }

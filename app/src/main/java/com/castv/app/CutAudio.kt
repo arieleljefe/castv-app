@@ -32,6 +32,7 @@ import kotlin.concurrent.thread
 /**
  * [CORTAR-1a] ✂️ Cortar audio: saca un tramo (inicio y fin) de una pista o del audio de un video del teléfono y lo
  * [AUD-1] «Fundido»: al cortar audio se puede subir el volumen al empezar y bajarlo al terminar (1 a 3 s, nunca más de la mitad del tramo).
+ * [CORTAR-4] Tocar o arrastrar la onda mueve el Inicio o el Fin.
  * [CORTAR-3] Onda de audio sobre las barras (CutWave) y casilla «Subir el volumen al máximo» (mide el pico del tramo y sube hasta -1 dB, tope +18 dB).
  * guarda como MP3 nuevo en Descargas; el original no se toca. Usa Mp3Converter con rango (mismo LAME, 192 kbps) y el
  * mismo aviso con % y Cancelar de LinkJobNotifier. No guarda ni escribe en el /log el nombre del archivo (R9).
@@ -186,7 +187,7 @@ object CutAudio {
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
 
         val info = TextView(act)
-        info.text = "Duración total: " + fmt(durationMs) + "\nMueve las barras, escribe los tiempos como m:ss o toca «Aquí» para usar donde va ahora." +
+        info.text = "Duración total: " + fmt(durationMs) + "\nToca o arrastra la onda, mueve las barras, escribe los tiempos como m:ss o toca «Aquí» para usar donde va ahora." +
             (if (video) "\nSin recodificar: el inicio puede adelantarse hasta el fotograma clave anterior." else "")
         info.textSize = 14f
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
@@ -246,6 +247,17 @@ object CutAudio {
         val sbStart = addBar(0)
         val etEnd = row("Fin", fmt(durationMs))
         val sbEnd = addBar(maxSec)
+        // [CORTAR-4] tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, siempre con 1 s de tramo); los campos y las barras se ponen solos
+        wv.onMove = { isStart, frac ->
+            val ms = ((frac.coerceIn(0f, 1f) * durationMs.toFloat()).toLong() / 1000L) * 1000L
+            if (isStart) {
+                val endMs = parse(etEnd.text.toString()) ?: durationMs
+                etStart.setText(fmt(ms.coerceAtMost((endMs - 1000L).coerceAtLeast(0L))))
+            } else {
+                val startMs = parse(etStart.text.toString()) ?: 0L
+                etEnd.setText(fmt(ms.coerceAtLeast(startMs + 1000L).coerceAtMost(durationMs)))
+            }
+        }
 
         // [TONO-1] «Guardar en»: solo para audio y con Android 10 o más (antes no hay MediaStore de sonidos)
         var dest = Mp3Converter.DEST_DOWNLOADS
