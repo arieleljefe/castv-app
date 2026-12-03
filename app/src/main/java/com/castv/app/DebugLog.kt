@@ -14,6 +14,29 @@ object DebugLog {
     @Volatile private var ver = 0L
     fun version(): Long = ver
 
+    // [DEV-PRO-1] Contadores desde que arrancó el registro y última falla: los usan Registro y Servidor (Desarrollo).
+    private var total = 0L
+    private var errCount = 0
+    private var lastErrText = ""
+    private var lastErrAt = 0L
+    private val since = System.currentTimeMillis()
+    private val RE_CERO_FALLOS = Regex("""(^|\D)0 con fallo""")
+
+    /** Línea que se pone a mano para separar una prueba de lo anterior (botón «Marca» de Registro). */
+    const val MARK = "──── MARCA ────"
+    fun mark() = add(MARK)
+
+    /** ¿La línea es un error? La misma regla para el filtro «Errores», los contadores y los colores. Un resumen «0 con fallo» no cuenta. */
+    fun isError(l: String): Boolean {
+        if (l.contains("ninguno falló") || RE_CERO_FALLOS.containsMatchIn(l)) return false
+        return l.contains("ERR") || l.contains("❌") || l.contains("error", ignoreCase = true) || l.contains("fall", ignoreCase = true)
+    }
+
+    data class Stats(val total: Long, val errors: Int, val lastError: String, val lastErrorAt: Long, val since: Long)
+
+    @Synchronized
+    fun stats(): Stats = Stats(total, errCount, lastErrText, lastErrAt, since)
+
     // [LOG-1] Ocultar claves antes de guardar cada línea.
     private const val OCULTO = "[OCULTO]"
     private const val NAMES =
@@ -83,6 +106,12 @@ object DebugLog {
         val safe = redact(msg)
         lines.addLast(fmt.format(Date()) + " " + safe)
         while (lines.size > 400) lines.removeFirst()
+        total++
+        if (isError(safe)) {   // [DEV-PRO-1]
+            errCount++
+            lastErrText = safe.replace('\n', ' ').take(160)
+            lastErrAt = System.currentTimeMillis()
+        }
         ver++
         android.util.Log.d("CASTV", safe)
     }
@@ -108,7 +137,7 @@ object DebugLog {
         if (lines.isEmpty()) "(sin registros todavia)\n" else lines.joinToString("\n") + "\n"
 
     @Synchronized
-    fun clear() { lines.clear(); errSeen.clear(); ver++ }
+    fun clear() { lines.clear(); errSeen.clear(); total = 0L; errCount = 0; lastErrText = ""; lastErrAt = 0L; ver++ }
 }
 
 /** Estado del servidor HTTP interno (puerto 8000). */

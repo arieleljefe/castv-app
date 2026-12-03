@@ -14,10 +14,12 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -49,6 +51,10 @@ class DevLogActivity : CastvActivity() {
     private var lastVer = -1L
     private var shown = ""      // texto que se ve ahora (para copiar y compartir)
     private var ticks = 0
+    private var logSp = 11               // [DEV-PRO-1] tamaño de letra del registro (A− y A+), se recuerda
+    private var lastSelSize = 0          // [DEV-PRO-1] líneas que se veían la última vez (para el aviso «↓ N nuevas»)
+    private var newCount = 0
+    private lateinit var newPill: TextView
 
     private var txtColor = Color.BLACK
     private var mutedColor = Color.GRAY
@@ -56,7 +62,7 @@ class DevLogActivity : CastvActivity() {
     private var surface = Color.WHITE
     private var line = Color.LTGRAY
 
-    private val filters = arrayOf("Todo", "TV", "En vivo", "Errores", "2.º plano")
+    private val filters = arrayOf("Todo", "TV", "En vivo", "Errores", "2.º plano", "Desde la marca")   // [DEV-PRO-1]
 
     private val tick = object : Runnable {
         override fun run() {
@@ -75,6 +81,7 @@ class DevLogActivity : CastvActivity() {
         Store.init(this)
         Themes.apply(this)
 
+        logSp = getSharedPreferences("castv", MODE_PRIVATE).getInt("dev_log_sp", 11).coerceIn(9, 18)   // [DEV-PRO-1]
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
         accent = Themes.accentNow(this)
@@ -98,27 +105,7 @@ class DevLogActivity : CastvActivity() {
             insets
         }
 
-        // Encabezado: ← Desarrollador
-        val header = LinearLayout(this)
-        header.orientation = LinearLayout.HORIZONTAL
-        header.gravity = Gravity.CENTER_VERTICAL
-        header.setPadding(dp(8), dp(8), dp(16), dp(4))
-        val back = TextView(this)
-        back.text = "←"
-        back.textSize = 26f
-        back.setTextColor(txtColor)
-        back.gravity = Gravity.CENTER
-        back.contentDescription = "Atrás"
-        back.setPadding(dp(12), dp(4), dp(12), dp(4))
-        back.setOnClickListener { finish() }
-        header.addView(back)
-        val title = TextView(this)
-        title.text = "Desarrollo · registro"
-        title.textSize = 20f
-        title.setTypeface(null, Typeface.BOLD)
-        title.setTextColor(txtColor)
-        header.addView(title)
-        root.addView(header)
+        root.addView(DevUi.header(this, "Desarrollo · registro", "Lo que hace la app, en directo"))   // [DEV-PRO-1]
 
         // Datos de la conexión
         infoView = TextView(this)
@@ -177,15 +164,23 @@ class DevLogActivity : CastvActivity() {
         slp.setMargins(dp(12), dp(8), dp(12), dp(4))
         root.addView(search, slp)
 
+        // [DEV-PRO-1] fila del contador con letra A− y A+ y la «Marca»
+        val countRow = LinearLayout(this)
+        countRow.orientation = LinearLayout.HORIZONTAL
+        countRow.gravity = Gravity.CENTER_VERTICAL
+        countRow.setPadding(dp(16), 0, dp(8), 0)
         countView = TextView(this)
         countView.textSize = 11f
         countView.setTextColor(mutedColor)
-        countView.setPadding(dp(16), dp(2), dp(16), dp(2))
-        root.addView(countView)
+        countRow.addView(countView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        countRow.addView(tool("A−", "Letra más pequeña") { setLogSp(logSp - 1) })
+        countRow.addView(tool("A+", "Letra más grande") { setLogSp(logSp + 1) })
+        countRow.addView(tool("Marca", "Poner una marca en el registro") { addMark() })
+        root.addView(countRow)
 
         // El registro
         logView = TextView(this)
-        logView.textSize = 11f
+        logView.textSize = logSp.toFloat()   // [DEV-PRO-1]
         logView.typeface = Typeface.MONOSPACE
         logView.setTextColor(txtColor)
         logView.setTextIsSelectable(true)
@@ -195,9 +190,28 @@ class DevLogActivity : CastvActivity() {
         scroll.background = DevUi.card(this)   // [VISUAL-1] panel detrás del registro para leerlo sobre el fondo
         scroll.clipToPadding = true
         scroll.setPadding(0, dp(6), 0, dp(6))
+        // [DEV-PRO-1] aviso flotante «↓ N nuevas» cuando subes a leer y siguen entrando líneas
+        newPill = pill("", true) {
+            newCount = 0
+            newPill.visibility = View.GONE
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        }
+        newPill.visibility = View.GONE
+        newPill.textSize = 13f
+        scroll.viewTreeObserver.addOnScrollChangedListener {
+            if (newCount > 0 && atBottom()) {
+                newCount = 0
+                newPill.visibility = View.GONE
+            }
+        }
+        val frame = FrameLayout(this)
+        frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val plp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+        plp.setMargins(0, 0, dp(10), dp(10))
+        frame.addView(newPill, plp)
         val rlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         rlp.setMargins(dp(12), dp(2), dp(12), 0)
-        root.addView(scroll, rlp)
+        root.addView(frame, rlp)
 
         // Botones de abajo
         val bar = LinearLayout(this)
@@ -231,6 +245,39 @@ class DevLogActivity : CastvActivity() {
     }
 
     // ------------------------------------------------------------------ botones
+
+    /** [DEV-PRO-1] Botón de texto pequeño (A−, A+, Marca) con zona táctil de 48 dp. */
+    private fun tool(text: String, desc: String, onClick: () -> Unit): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 14f
+        t.gravity = Gravity.CENTER
+        t.minWidth = dp(48)
+        t.minHeight = dp(48)
+        t.setTextColor(accent)
+        t.setTypeface(null, Typeface.BOLD)
+        t.contentDescription = desc
+        t.setOnClickListener { onClick() }
+        return t
+    }
+
+    private fun setLogSp(v: Int) {
+        logSp = v.coerceIn(9, 18)
+        logView.textSize = logSp.toFloat()
+        getSharedPreferences("castv", MODE_PRIVATE).edit().putInt("dev_log_sp", logSp).apply()
+    }
+
+    /** Pone una raya en el registro: haz la prueba y toca «Desde la marca» para ver (y copiar) solo lo que pasó después. */
+    private fun addMark() {
+        DebugLog.mark()
+        toast("Marca puesta. Toca «Desde la marca» para ver solo lo que pase después")
+        refresh(true)
+    }
+
+    private fun atBottom(): Boolean {
+        val child = scroll.getChildAt(0) ?: return true
+        return child.bottom - (scroll.height + scroll.scrollY) < dp(48)
+    }
 
     private fun addBarButton(bar: LinearLayout, b: TextView) {
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -301,50 +348,84 @@ class DevLogActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ registro
 
-    private fun isError(l: String): Boolean =
-        l.contains("ERR") || l.contains("error", ignoreCase = true) || l.contains("fall", ignoreCase = true)
+    private fun isError(l: String): Boolean = DebugLog.isError(l)   // [DEV-PRO-1] una sola regla en DebugLog
 
-    private fun matches(l: String): Boolean {
-        val okFilter = when (filter) {
-            1 -> l.contains("TV ") || l.contains("DLNA") || l.contains("SOAP") || l.contains("VOLUMEN")
-            2 -> l.contains("LIVE") || l.contains("HUECO") || l.contains("AUTO-REENVIO")
-            3 -> isError(l)
-            4 -> l.contains("SEGUNDO PLANO")
-            else -> true
-        }
-        return okFilter && (query.isEmpty() || l.contains(query, ignoreCase = true))
+    private fun inFilter(l: String, f: Int): Boolean = when (f) {
+        1 -> l.contains("TV ") || l.contains("DLNA") || l.contains("SOAP") || l.contains("VOLUMEN")
+        2 -> l.contains("LIVE") || l.contains("HUECO") || l.contains("AUTO-REENVIO")
+        3 -> isError(l)
+        4 -> l.contains("SEGUNDO PLANO")
+        else -> true
     }
 
+    private fun matches(l: String): Boolean =
+        inFilter(l, filter) && (query.isEmpty() || l.contains(query, ignoreCase = true))
+
     private fun colorFor(l: String): Int = when {
-        isError(l) -> Color.parseColor("#E5484D")
+        isError(l) -> DevUi.RED
+        l.contains("⚠") || l.contains("RED-1: rechazado") -> DevUi.AMBER
         l.contains("SEGUNDO PLANO") -> mutedColor
+        l.contains("✅") -> DevUi.GREEN
         l.contains("TV ") -> accent
         else -> 0
     }
 
-    /** Redibuja solo si el registro cambió (o si [force]). Si estabas al final, baja solo; si subiste a leer, no te mueve. */
+    /** Redibuja solo si el registro cambió (o si [force]). Si estabas al final, baja solo; si subiste a leer, no te mueve y avisa cuántas líneas nuevas hay. */
     private fun refresh(force: Boolean) {
         val v = try { DebugLog.version() } catch (e: Exception) { -1L }
         if (!force && v == lastVer) return
         lastVer = v
         val all = try { DebugLog.dump().lines() } catch (e: Exception) { emptyList<String>() }
         val src = all.filter { it.isNotBlank() }
-        val sel = src.filter { matches(it) }
 
-        val child = scroll.getChildAt(0)
-        val atBottom = child == null || child.bottom - (scroll.height + scroll.scrollY) < dp(48)
+        // [DEV-PRO-1] números en los chips (TV, En vivo, Errores, 2.º plano): se ve de un vistazo dónde hay actividad
+        for (i in 1..4) {
+            val n = src.count { inFilter(it, i) }
+            val label = filters[i] + (if (n > 0) " " + n else "")
+            if (chips[i].text.toString() != label) chips[i].text = label
+        }
+
+        val markAt = src.indexOfLast { it.contains(DebugLog.MARK) }
+        val base = if (filter == 5) (if (markAt >= 0) src.subList(markAt, src.size) else emptyList<String>()) else src
+        val sel = base.filter { matches(it) }
+
+        val wasBottom = atBottom()
+        val grew = sel.size - lastSelSize
+        lastSelSize = sel.size
 
         val sb = SpannableStringBuilder()
         for (l in sel) {
             val start = sb.length
             sb.append(l).append('\n')
-            val c = colorFor(l)
-            if (c != 0) sb.setSpan(ForegroundColorSpan(c), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val end = sb.length
+            if (l.contains(DebugLog.MARK)) {
+                sb.setSpan(ForegroundColorSpan(accent), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            } else {
+                // la hora (HH:mm:ss) siempre apagada; el resto con el color de su tipo
+                val ts = if (l.length > 8 && l[2] == ':' && l[5] == ':') 8 else 0
+                val c = colorFor(l)
+                if (c != 0) sb.setSpan(ForegroundColorSpan(c), start + ts, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (ts > 0) sb.setSpan(ForegroundColorSpan(mutedColor), start, start + ts, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
         shown = sel.joinToString("\n")
-        logView.text = if (sel.isEmpty()) "(Sin líneas con este filtro)" else sb
-        countView.text = "${sel.size} de ${src.size} líneas" + (if (paused) " · en pausa" else " · en vivo")
-        if (atBottom || force) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        logView.text = when {
+            sel.isNotEmpty() -> sb
+            filter == 5 && markAt < 0 -> "(Aún no hay ninguna marca. Toca «Marca», haz la prueba y vuelve aquí.)"
+            else -> "(Sin líneas con este filtro)"
+        }
+        val total = if (filter == 5) base.size else src.size
+        countView.text = "${sel.size} de $total líneas" + (if (paused) " · en pausa" else " · en vivo")
+        if (wasBottom || force) {
+            newCount = 0
+            newPill.visibility = View.GONE
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        } else if (grew > 0) {
+            newCount += grew
+            newPill.text = "↓ $newCount nuevas"
+            newPill.visibility = View.VISIBLE
+        }
     }
 
     // ------------------------------------------------------------------ datos de la conexión
@@ -366,6 +447,8 @@ class DevLogActivity : CastvActivity() {
         val tvIp = TvController.tvIp
         if (tvIp == null) sb.append(" · sin conexión") else sb.append(" · ").append(tvIp).append(":").append(TvController.tvPort)
         sb.append("\nCalidad en vivo: ").append(DevUi.calidad(MediaServer.liveQuality))
+        val st = DebugLog.stats()   // [DEV-PRO-1]
+        sb.append("\nRegistro: ").append(st.total).append(" líneas · ").append(st.errors).append(if (st.errors == 1) " error" else " errores")
         return sb.toString()
     }
 }
