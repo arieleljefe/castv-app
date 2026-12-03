@@ -80,6 +80,12 @@
             android:exported="false" />
 
         <!-- [CAMARAS-1] Más › Cámaras: lista y directo RTSP -->
+        <!-- [FTP-1] el servidor vive mientras la pantalla; girar no debe apagarlo -->
+        <activity
+            android:name=".FtpActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
         <activity
             android:name=".CamerasActivity"
             android:exported="false"
