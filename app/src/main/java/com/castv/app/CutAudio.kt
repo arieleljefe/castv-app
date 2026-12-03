@@ -32,8 +32,9 @@ import kotlin.concurrent.thread
 /**
  * [CORTAR-1a] ✂️ Cortar audio: saca un tramo (inicio y fin) de una pista o del audio de un video del teléfono y lo
  * [AUD-1] «Fundido»: al cortar audio se puede subir el volumen al empezar y bajarlo al terminar (1 a 3 s, nunca más de la mitad del tramo).
- * [CORTAR-4] Tocar o arrastrar la onda mueve el Inicio o el Fin.
- * [CORTAR-3] Onda de audio sobre las barras (CutWave) y casilla «Subir el volumen al máximo» (mide el pico del tramo y sube hasta -1 dB, tope +18 dB).
+ * [ONDA-3] «▶ Oír el final»: suena solo el último tramo (3 s) para comprobar dónde corta y cómo baja el fundido.
+ * [ONDA-2] Tocar o arrastrar la onda mueve el Inicio o el Fin.
+ * [ONDA-1] Onda de audio sobre las barras (CutWave) y casilla «Subir el volumen al máximo» (mide el pico del tramo y sube hasta -1 dB, tope +18 dB).
  * guarda como MP3 nuevo en Descargas; el original no se toca. Usa Mp3Converter con rango (mismo LAME, 192 kbps) y el
  * mismo aviso con % y Cancelar de LinkJobNotifier. No guarda ni escribe en el /log el nombre del archivo (R9).
  */
@@ -192,7 +193,7 @@ object CutAudio {
         info.textSize = 14f
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
 
-        // [CORTAR-3] onda del audio (se mide en segundo plano; hasta 60 min). Resalta el tramo elegido.
+        // [ONDA-1] onda del audio (se mide en segundo plano; hasta 60 min). Resalta el tramo elegido.
         val accent = android.util.TypedValue()
         val hiColor = if (act.theme.resolveAttribute(android.R.attr.colorAccent, accent, true)) accent.data else 0xFF3F8CFF.toInt()
         val wv = CutWaveView(act, info.currentTextColor, hiColor)
@@ -247,7 +248,7 @@ object CutAudio {
         val sbStart = addBar(0)
         val etEnd = row("Fin", fmt(durationMs))
         val sbEnd = addBar(maxSec)
-        // [CORTAR-4] tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, siempre con 1 s de tramo); los campos y las barras se ponen solos
+        // [ONDA-2] tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, siempre con 1 s de tramo); los campos y las barras se ponen solos
         wv.onMove = { isStart, frac ->
             val ms = ((frac.coerceIn(0f, 1f) * durationMs.toFloat()).toLong() / 1000L) * 1000L
             if (isStart) {
@@ -301,7 +302,7 @@ object CutAudio {
             fadeSpinner("Fundido al empezar") { fadeIn = it }
             fadeSpinner("Fundido al terminar") { fadeOut = it }
         }
-        // [CORTAR-3] Subir el volumen al máximo: solo al cortar audio (en video no se recodifica)
+        // [ONDA-1] Subir el volumen al máximo: solo al cortar audio (en video no se recodifica)
         var normalize = false
         if (!video) {
             val nb = CheckBox(act)
@@ -326,7 +327,7 @@ object CutAudio {
         }
         fun refresh() {
             val r = range()
-            if (r != null) { wv.startFrac = r.first.toFloat() / durationMs.toFloat(); wv.endFrac = r.second.toFloat() / durationMs.toFloat(); wv.invalidate() }   // [CORTAR-3]
+            if (r != null) { wv.startFrac = r.first.toFloat() / durationMs.toFloat(); wv.endFrac = r.second.toFloat() / durationMs.toFloat(); wv.invalidate() }   // [ONDA-1]
             res.text = if (r == null) "Revisa los tiempos: el fin debe ir al menos 1 s después del inicio."
             else "Se guardarán " + fmt(r.second - r.first) + " (de " + fmt(r.first) + " a " + fmt(r.second) + ")."
         }
@@ -363,8 +364,12 @@ object CutAudio {
         val play = Button(act)
         play.text = "▶ Oír el tramo"
         DevUi.pill(play)
+        val playEnd = Button(act)   // [ONDA-3]
+        playEnd.text = "▶ Oír el final"
+        DevUi.pill(playEnd)
         val preview = Preview(act, uri) { ok ->
             play.text = "▶ Oír el tramo"
+            playEnd.text = "▶ Oír el final"
             if (!ok) Toast.makeText(act.applicationContext, "No se pudo oír el tramo", Toast.LENGTH_SHORT).show()
         }
         play.setOnClickListener {
@@ -381,7 +386,23 @@ object CutAudio {
                 }
             }
         }
+        // [ONDA-3] ▶ Oír el final: los últimos 3 s del tramo (o todo el tramo si dura menos)
+        playEnd.setOnClickListener {
+            if (preview.playing) {
+                preview.stop(true)
+            } else {
+                val r = range()
+                if (r == null) {
+                    refresh()
+                } else {
+                    try { hook?.invoke() } catch (e: Exception) { }
+                    playEnd.text = "■ Parar"
+                    preview.start((r.second - 3000L).coerceAtLeast(r.first), r.second)
+                }
+            }
+        }
         box.addView(play, LinearLayout.LayoutParams(match, wrap))
+        box.addView(playEnd, LinearLayout.LayoutParams(match, wrap))
 
         val watcher = object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
@@ -416,13 +437,13 @@ object CutAudio {
                 refresh()
             } else {
                 dlg.dismiss()
-                start(act, uri, name, r.first, r.second, video, dest, fadeIn, fadeOut, normalize)   // [TONO-1] [AUD-1] [CORTAR-3]
+                start(act, uri, name, r.first, r.second, video, dest, fadeIn, fadeOut, normalize)   // [TONO-1] [AUD-1] [ONDA-1]
             }
         }
     }
 
     /** Corta [startMs]..[endMs] y lo guarda en Descargas; avance y Cancelar por notificación (o recuadro si están apagadas). */
-    fun start(act: Activity, uri: Uri, name: String, startMs: Long, endMs: Long, video: Boolean = false, dest: Int = Mp3Converter.DEST_DOWNLOADS, fadeInSec: Int = 0, fadeOutSec: Int = 0, normalize: Boolean = false) {   // [CORTAR-1b] [TONO-1] dest; [AUD-1] fundidos; [CORTAR-3] normalize = subir el volumen al máximo
+    fun start(act: Activity, uri: Uri, name: String, startMs: Long, endMs: Long, video: Boolean = false, dest: Int = Mp3Converter.DEST_DOWNLOADS, fadeInSec: Int = 0, fadeOutSec: Int = 0, normalize: Boolean = false) {   // [CORTAR-1b] [TONO-1] dest; [AUD-1] fundidos; [ONDA-1] normalize = subir el volumen al máximo
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
@@ -455,7 +476,7 @@ object CutAudio {
                 }
                 val prog: (Int) -> Unit = { pct -> progMsg("Cortando… $pct %", pct) }
                 val stop = { cancelFlag.get() || LinkJobNotifier.cancel }
-                var gain = 1f   // [CORTAR-3] primera pasada: medir el pico del tramo y calcular cuánto subir
+                var gain = 1f   // [ONDA-1] primera pasada: medir el pico del tramo y calcular cuánto subir
                 if (!video && normalize) {
                     val pk = CutWave.peakOf(app, uri, startMs * 1000L, endMs * 1000L, stop) { pct -> progMsg("Midiendo el volumen… $pct %", pct) }
                     if (pk > 0) {
@@ -467,7 +488,7 @@ object CutAudio {
                     }
                 }
                 if (video) VideoCut.cut(app, uri, name, startMs * 1000L, endMs * 1000L, prog, stop)   // [CORTAR-1b]
-                else Mp3Converter.convert(app, uri, name, prog, stop, startMs * 1000L, endMs * 1000L, " (corte)", dest, fadeInMs = fadeInSec * 1000L, fadeOutMs = fadeOutSec * 1000L, gain = gain)   // [TONO-1] [AUD-1] [CORTAR-3]
+                else Mp3Converter.convert(app, uri, name, prog, stop, startMs * 1000L, endMs * 1000L, " (corte)", dest, fadeInMs = fadeInSec * 1000L, fadeOutMs = fadeOutSec * 1000L, gain = gain)   // [TONO-1] [AUD-1] [ONDA-1]
             } catch (e: Throwable) {
                 Mp3Converter.Result(false, "Error: " + e.javaClass.simpleName)
             }

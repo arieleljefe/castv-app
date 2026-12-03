@@ -12,7 +12,7 @@ import android.view.View
 import java.nio.ByteOrder
 
 /**
- * [CORTAR-3] Onda de audio y «Subir volumen» del cortador (Taller › Cortar audio).
+ * [ONDA-1] Onda de audio y «Subir volumen» del cortador (Taller › Cortar audio).
  * - [analyze]: decodifica el audio una vez (en un hilo aparte) y saca la altura de unas 400 barras para dibujar la onda.
  * - [peakOf]: mide el pico más alto del tramo elegido; [gainFor] calcula cuánto se puede subir sin distorsionar
  *   (hasta -1 dB, tope +18 dB como «Volumen parejo» del Convertidor).
@@ -188,7 +188,7 @@ object CutWave {
     }
 }
 
-/** [CORTAR-3] Dibuja la onda con el tramo elegido resaltado (fuera del tramo se ve apagada). [CORTAR-4] Tocar o arrastrar mueve el Inicio o el Fin, el que esté más cerca. */
+/** [ONDA-1] Dibuja la onda con el tramo elegido resaltado (fuera del tramo se ve apagada). [ONDA-2] Tocar o arrastrar mueve el Inicio o el Fin, el que esté más cerca. */
 class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: Int) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var data: CutWave.Wave? = null
@@ -198,7 +198,7 @@ class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: 
     var startFrac = 0f
     var endFrac = 1f
 
-    /** [CORTAR-4] Quien lo usa recibe (true = Inicio, false = Fin) y la posición tocada de 0 a 1. */
+    /** [ONDA-2] Quien lo usa recibe (true = Inicio, false = Fin) y la posición tocada de 0 a 1. */
     var onMove: ((Boolean, Float) -> Unit)? = null
     private var dragStart = true
 
@@ -254,7 +254,7 @@ class CutWaveView(ctx: Context, private val barColor: Int, private val hiColor: 
             val h = (w.peaks[i] / maxPk * (ht - 4f)).coerceAtLeast(2f)
             c.drawRect(i * bw, cy - h / 2f, i * bw + bw * 0.75f, cy + h / 2f, paint)
         }
-        paint.color = hiColor   // [CORTAR-4] rayas de Inicio y Fin
+        paint.color = hiColor   // [ONDA-2] rayas de Inicio y Fin
         paint.alpha = 255
         c.drawRect(startFrac * wd - 1.5f, 0f, startFrac * wd + 1.5f, ht, paint)
         c.drawRect(endFrac * wd - 1.5f, 0f, endFrac * wd + 1.5f, ht, paint)
