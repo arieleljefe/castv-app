@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v795
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v797
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -410,3 +410,22 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - TAG-3.67 · 2 dic · etiqueta `v3.67` publicada (commit `11502cb`) e instalada; incluye RED-1, ARRANQUE-1, ROBUSTEZ-1, VID-10, DIALOGOS-3, VID-11, ORDEN-REPO-1 y PRUEBAS-1 · `build.yml`
 - TV-ELEGIR-1 · 2 dic · selector «¿A qué TV?» al enviar; la reconexión no cambia de TV · `TvElegir.kt`, `TvController.kt`, `MainActivity.kt`, `M3uActivity.kt`.
 - DEV-TABS-1 · 2 dic · Ajustes › Avanzado › «Desarrollo» con pestañas abajo · `DevTabs.kt`, `DevToolsActivity.kt`, `SettingsActivity.kt`.
+
+## Lote 16 (3 dic, `v3.74` y `v3.75`; Ariel, 3 dic: «Ya funciona todo»)
+- ORG-1 · 3 dic · orden nuevo de «Más» (acciones) y «Ajustes» (4 bloques: Uso, Contenido, TV y red, Sistema); «Re-escanear biblioteca» en Más; Red con IP, puerto y protección; guía de inicio en Acerca de · `MainActivity.kt`, `SettingsActivity.kt`, `StartGuide.kt`, `ic_mas_refresh.xml`
+- ORG-2 · 3 dic · avisos de TV dicen «Más › Elegir TV»; la búsqueda de Ajustes espera 150 ms a la última letra · `MainActivity.kt`, `SettingsActivity.kt`
+- ORG-3 · 3 dic · último aviso con «⋮ › Elegir TV» corregido en Canales · `M3uActivity.kt`
+- TV-ELEGIR-2 · 3 dic · en «¿A qué TV?» las TVs que contestan suben (una sola vez, al acabar las comprobaciones) · `TvElegir.kt`
+- VISUAL-1 · 2 dic · selector de TV con tarjetas, 4 pestañas de Desarrollo con panel, detalles plegados, `DevUi.kt` nuevo · `TvElegir.kt`, `DevTabs.kt`, `DevUi.kt`
+- DOCS-1 y DOCS-2 · 2 y 3 dic · README y MAPA al día (3.73, selector de TV, Desarrollo); comentario de `NetGuard` con «Ajustes > Red» · `README.md`, `MAPA.md`, `NetGuard.kt`
+- PULIDO-TEXTOS-1a/1b/1c · 2 dic · botones a 48 dp en `player_bar.xml` e `item_file.xml`; textos pequeños de Canales (9f y 10f a 11f) y filas de grupo (17sp a 16sp); «⋮» de la cuadrícula de videos a 48 dp · `player_bar.xml`, `item_file.xml`, `M3uActivity.kt`, `item_group.xml`, `item_video_grid.xml`
+- PULIDO-PRO-1a/1b/1c/1d · 2 dic · contraste de `vlc_muted` (claro y oscuro), editor de video con etiquetas a 13 sp, buscadores de Unir y Convertir, botones de todos los diálogos a 48 dp con acento, botón mezclar a 108 dp del borde · `colors.xml`, `values-night/colors.xml`, `VideoEdit.kt`, `MainActivity.kt`, `styles.xml`, `activity_main.xml`
+- DEV-LOG-1 · 2 dic · Ajustes › Avanzado › «Ver registro»: pantalla «Desarrollador · registro» en vivo (filtros, búsqueda, pausa, copiar, compartir) · `DevLogActivity.kt`, `DebugLog.kt`
+- NETSCAN-1 · 2 dic · Ajustes › Avanzado › «Barrido de red» (equipos de la Wi-Fi, «Usar como TV», comparación con barridos anteriores) · `NetScan.kt`, `NetScanActivity.kt`
+- TV-BUSCAR-1 y TV-BUSCAR-2 · 2 dic · Elegir TV pregunta 3 veces y barre las 254 IP por SSDP directo; salen «Centro» y «Sala familiar» · `TvController.kt`
+- TV-DIAG-1 A, B, C-1, C-2 y C-3 · 2 y 3 dic · ficha de la TV (UPnP + `GetProtocolInfo`), «Probar esta TV» con tono de prueba, recetas por TV con reintento al ser rechazado, prueba más tolerante con la posición · `TvFicha.kt`, `TvPrueba.kt`, `TvReceta.kt`, `TvController.kt`, `NetScanActivity.kt`
+- ERR-RED-1 · 2 dic · `CastvNet.localIpAddress` ya no usa el socket UDP en el hilo principal (commit `0e6d9ce`) · `CastvUtils.kt`
+- TV-MEMORIA-1, 1b, 2 y DEV-HUB-1 · 3 dic · TVs guardadas que reaparecen solas en Elegir TV, inventario del barrido, «Centro de desarrollador» con informe completo, respaldo de `castv_tvmem` y `castv_tvficha`, reconexión directa a las TVs guardadas · `TvMemoria.kt`, `TvController.kt`, `NetScan.kt`, `NetScanActivity.kt`, `SettingsActivity.kt`, `Backup.kt`
+- VISUAL-2/3/4 · 3 dic · chips de Canales y del reproductor a 48 dp, botones −N/+N y ↩ a 48 dp, guía de inicio con «n/3» y «Atrás» · `M3uActivity.kt`, `VideoPlayerActivity.kt`, `StartGuide.kt`
+- VISUAL-5 · 3 dic · chip del filtro activo a 48 dp, «Grabar a una hora…» con botones en acento, enlaces QR y Enviar de «Añadir lista M3U» a 48 dp · `M3uActivity.kt`, `activity_main.xml`
+- TAG-3.74 y TAG-3.75 · 3 dic · etiqueta `v3.74` publicada e instalada (Ajustes › Actualizaciones: «Estás al día»); `v3.75` subida con VISUAL-2 y VISUAL-5 (commit `a0fc055`) · `build.yml`
