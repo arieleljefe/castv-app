@@ -1,14 +1,21 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v797
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v798
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **TALLER-MENU-2 🧪 (`136e214`):** «＋ Nuevo proyecto» en tarjetas por apartado. Probar: scroll y un par de herramientas de cada apartado.
-- **TALLER-MENU-3 🧪 (`920ba49`):** panel de 6 accesos en el Taller vacío. Probar: se ve sin proyectos y desaparece al crear uno.
-- Lo anterior ya es ✅ (Lote 16, `HISTORIAL`).
-- **Etiqueta:** la última es **`v3.75`** (comprobar con `git ls-remote --tags origin | awk '{print $2}' | sed 's#refs/tags/##' | grep -v '\^{}' | grep '^v' | sort -V | tail -3`); la siguiente sería `v3.76`, solo con el «ya funciona» de Ariel y el build verde (R12).
+- **TALLER-PARTES-1 🧪:** dividir un video; el aviso final debe verse entero, con sus botones.
+- **TALLER-EDITOR-4 🧪:** Editor de video en vertical: dar a «Ver» y bajar por las herramientas; probar también Cortar audio, Logo y Música.
+- **DETALLES-1 🧪:** Ajustes › Avanzado › Desarrollo (registro y servidor) y elegir una herramienta del Taller.
+- **Etiqueta:** la última es **`v3.76`** (instalada); la siguiente sería `v3.77`.
+
+## 1b. Visto en el video del 3 dic, sin tocar (⬜)
+- Cortar audio: «Sin fundi..» sale cortado en las dos listas de fundido.
+- Unir: con un archivo elegido, «Siguiente (1)», «Cancelar» y «＋ Fotos» se apilan.
+- «Respaldo de mis fondos»: tres botones apilados.
+- «＋ Nuevo proyecto»: iconos repetidos (Cortar y Quitar silencios; Convertidor y Velocidad).
+- «Lo más visto»: lista densa, sin separación entre columnas de datos.
 
 - `MainActivity.kt` 4362 (`textSize = 19f`) = letra de canción, a propósito; no tocar.
 

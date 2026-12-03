@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v797
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v798
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -429,3 +429,7 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - VISUAL-2/3/4 · 3 dic · chips de Canales y del reproductor a 48 dp, botones −N/+N y ↩ a 48 dp, guía de inicio con «n/3» y «Atrás» · `M3uActivity.kt`, `VideoPlayerActivity.kt`, `StartGuide.kt`
 - VISUAL-5 · 3 dic · chip del filtro activo a 48 dp, «Grabar a una hora…» con botones en acento, enlaces QR y Enviar de «Añadir lista M3U» a 48 dp · `M3uActivity.kt`, `activity_main.xml`
 - TAG-3.74 y TAG-3.75 · 3 dic · etiqueta `v3.74` publicada e instalada (Ajustes › Actualizaciones: «Estás al día»); `v3.75` subida con VISUAL-2 y VISUAL-5 (commit `a0fc055`) · `build.yml`
+
+## `v3.76` (3 dic; Ariel: «me gustaron los cambios en el taller»)
+- TALLER-MENU-2 · 3 dic · «＋ Nuevo proyecto» en tarjetas por apartado · `MainActivity.kt`
+- TALLER-MENU-3 · 3 dic · panel de 6 accesos en el Taller vacío · `MainActivity.kt`
