@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v806
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v809
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -17,7 +17,9 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **ONDA-2 🧪 (parche `CORTAR-4.patch`):** en el cortador, tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, con rayas en la onda). Va después de ONDA-1. `CutAudio.kt`, `CutWave.kt`.
 - **ONDA-3 🧪:** cortador: botón «▶ Oír el final» (últimos 3 s del tramo, para comprobar el corte y el fundido de salida). Renombra las etiquetas del código. `CutAudio.kt`.
 - **ONDA-4 🧪:** cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`.
-- **⬜ Siguiente:** nada aprobado; elegir de §2 a §4 (con «Dale» o con capturas).
+- **Etiqueta:** Ariel (3 dic): no etiquetar hasta terminar los parches visuales y de lógica; luego subir y probar todo de golpe (mayor publicada: `v3.77`).
+- **CAMARAS-1 🧪 (parche `CAMARAS-1.patch`):** Más › Cámaras (lista, añadir, editar, quitar) y directo RTSP a pantalla completa con Media3; «Usar como cámara» en el Barrido de red (puerto 554); contraseña cifrada (Keystore) y fuera de respaldos y del `/log` (R9). Archivos nuevos `Cameras.kt`, `CamerasActivity.kt`, `CameraViewActivity.kt` y 2 iconos; añade `media3-exoplayer` y `media3-exoplayer-rtsp` 1.3.1. Falta probar con una cámara real (clave mala, girar, calidad ligera).
+- **⬜ Siguiente:** CAMARAS-1 fase 2 (cuadrícula 2×2) cuando Ariel confirme que el directo funciona; lo demás, de §2 a §4 (con «Dale» o con capturas).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
@@ -40,7 +42,10 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
 - **TV-DIAG-1 D ⬜ (sin «Dale»):** otros protocolos (Roku, Samsung, LG) solo con una TV real delante; cada uno es su propio parche y debe registrar su IP con `NetGuard.noteTv` (R15). TV-DIAG-1 A, B y C ya son ✅ (Lote 16).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
-- **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` serían otro ítem. Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
+- **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` (ROBUSTEZ-2): ⛔ revisados el 3 dic y dejados a propósito (nada interrumpe esos hilos; tocarlos arriesga el relay en vivo). Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
+
+- **CAMARAS-1 🧪 (ver §1):** entregado el directo. Queda ⬜ (sin «Dale»): cuadrícula 2×2. A la TV por DLNA NO (fase aparte).
+- **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** DESPERTADOR-1 (despertador con música), RESUMEN-1 (resumen del mes o año compartible), AUDIOLIBRO-1 (posición y velocidad por archivo en audios largos), ETIQUETAS-1 (editor de etiquetas y carátula de MP3, el más pesado).
 
 ## 5. En pausa o descartado (no tocar)
 - **Clave al azar en las URL de la TV:** sin hacer (RED-1 ya filtra por dirección). No tocar sin que Ariel lo pida.
