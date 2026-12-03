@@ -271,8 +271,8 @@ class NetScanActivity : CastvActivity() {
         box.background = g
 
         val t1 = TextView(this)
-        t1.text = d.ip + (if (d.name.isNotEmpty()) " · " + d.name else "") + (if (isNew) "  🆕" else "")
-        t1.textSize = 15f
+        t1.text = (if (d.dlna) "📺 " else "") + DevUi.nombre(d.name, d.ip) + (if (isNew) "  🆕" else "")
+        t1.textSize = 16f
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
         box.addView(t1)
@@ -285,7 +285,7 @@ class NetScanActivity : CastvActivity() {
 
         if (!d.isPhone) {
             val t3 = TextView(this)
-            t3.text = if (d.ports.isEmpty()) "Sin puertos abiertos de los conocidos" else "Puertos: " + d.ports.joinToString(", ")
+            t3.text = d.ip + if (d.ports.isEmpty()) " · sin puertos conocidos" else " · puertos " + d.ports.joinToString(", ")
             t3.textSize = 12f
             t3.typeface = Typeface.MONOSPACE
             t3.setTextColor(mutedColor)
@@ -297,7 +297,7 @@ class NetScanActivity : CastvActivity() {
             if (d.dlna) {
                 val use = pill("Usar como TV", true) { useAsTv(d) }
                 use.textSize = 13f
-                row.addView(use)
+                row.addView(use, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             val copy = pill("Copiar IP", false) {
                 try {
@@ -307,7 +307,7 @@ class NetScanActivity : CastvActivity() {
                 } catch (e: Exception) { toast("No se pudo copiar") }
             }
             copy.textSize = 13f
-            val clp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             if (d.dlna) clp.marginStart = dp(8)
             row.addView(copy, clp)
             box.addView(row)
@@ -322,20 +322,30 @@ class NetScanActivity : CastvActivity() {
                 out.setPadding(dp(2), dp(8), dp(2), 0)
                 out.visibility = View.GONE
                 val saved = listOfNotNull(TvFicha.loadFicha(this, d.ip), TvFicha.loadTest(this, d.ip), recetaTexto(d.ip)).joinToString("\n\n")
-                if (saved.isNotEmpty()) showOut(out, d.ip, saved)
+                if (saved.isNotEmpty()) { out.text = saved; extras[d.ip] = saved }   // [VISUAL-1] plegado hasta pedirlo
 
                 val row2 = LinearLayout(this)
                 row2.orientation = LinearLayout.HORIZONTAL
                 row2.setPadding(0, dp(6), 0, 0)
                 val fichaBtn = pill("Ficha de la TV", false) { readFicha(d, out) }
                 fichaBtn.textSize = 13f
-                row2.addView(fichaBtn)
+                row2.addView(fichaBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 val probar = pill("Probar esta TV", true) { runTest(d, out) }
                 probar.textSize = 13f
-                val plp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                val plp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 plp.marginStart = dp(8)
                 row2.addView(probar, plp)
                 box.addView(row2)
+                if (saved.isNotEmpty()) {
+                    val ver = TextView(this)
+                    ver.text = "▾ Ver u ocultar detalles"
+                    ver.textSize = 13f
+                    ver.setTextColor(mutedColor)
+                    ver.gravity = Gravity.CENTER
+                    ver.minHeight = dp(48)
+                    ver.setOnClickListener { out.visibility = if (out.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+                    box.addView(ver)
+                }
                 box.addView(out)
             }
         }
@@ -464,7 +474,7 @@ class NetScanActivity : CastvActivity() {
         g.cornerRadius = dp(24).toFloat()
         if (on) {
             g.setColor(accent)
-            t.setTextColor(Color.WHITE)
+            t.setTextColor(DevUi.onAccent(accent))
         } else {
             g.setColor(surface)
             g.setStroke(dp(1), line)

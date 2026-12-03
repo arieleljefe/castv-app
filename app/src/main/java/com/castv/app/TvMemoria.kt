@@ -297,7 +297,7 @@ object DevReport {
         if (err != null) sb.append("⚠ Servidor: ").append(err).append('\n')
         sb.append("Servidor protegido (RED-1): ").append(if (NetGuard.isOn(ctx)) "sí" else "no").append('\n')
         sb.append("TV elegida: ").append(TvController.tvName.ifEmpty { "(ninguna)" }).append(" · ")
-            .append(TvController.tvIp ?: "-").append(':').append(TvController.tvPort).append('\n')
+            .append(TvController.tvIp?.let { it + ":" + TvController.tvPort } ?: "sin conexión").append('\n')
         sb.append("Control: ").append(TvController.controlPath).append(" · volumen: ")
             .append(TvController.renderPath ?: "no publica").append('\n')
         val perfil = try { TvProfile.current().id } catch (e: Exception) { "?" }

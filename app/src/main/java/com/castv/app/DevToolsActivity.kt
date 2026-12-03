@@ -93,20 +93,23 @@ class DevToolsActivity : CastvActivity() {
 
         if (tab == 2) {
             val s = TextView(this)
-            s.textSize = 13f
-            s.typeface = Typeface.MONOSPACE
+            s.textSize = 14f
+            s.setLineSpacing(0f, 1.25f)
             s.setTextColor(txt)
             s.setTextIsSelectable(true)
-            s.setPadding(dp(4), dp(4), dp(4), dp(12))
+            s.setPadding(dp(18), dp(14), dp(18), dp(14))
+            s.background = DevUi.card(this)
             state = s
-            box.addView(s)
+            val sp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            sp.bottomMargin = dp(12)
+            box.addView(s, sp)
             button("🔄 Actualizar") { refresh() }
             button("📺 Elegir TV") { TvElegir.mostrar(this) { refresh() } }
-            button("📋 Copiar estos datos") { copy(state?.text?.toString() ?: "") }
+            button("📋 Copiar datos técnicos") { copy(DevReport.resumen(this)) }
         } else {
-            button("📋 Copiar informe completo") { copy(DevReport.build(this)) }
-            button("📤 Compartir informe completo") { share(DevReport.build(this)) }
-            button("🧹 Limpiar registro") {
+            button("📋 Copiar informe completo\nRed, TVs y registro, para pegarlo") { copy(DevReport.build(this)) }
+            button("📤 Compartir informe completo\nEnviarlo por otra app") { share(DevReport.build(this)) }
+            button("🧹 Limpiar registro\nEmpezar de cero antes de una prueba") {
                 AlertDialog.Builder(this)
                     .setTitle("Limpiar registro")
                     .setMessage("Se borrará el registro actual.")
@@ -114,7 +117,7 @@ class DevToolsActivity : CastvActivity() {
                     .setNegativeButton("Cancelar", null)
                     .show()
             }
-            button("🧠 Pruebas de IA") {
+            button("🧠 Pruebas de IA\nAudio, Whisper y transcripción") {
                 startActivity(Intent(this, SettingsActivity::class.java).putExtra("dev_ai", true))
             }
         }
@@ -133,7 +136,14 @@ class DevToolsActivity : CastvActivity() {
 
     private fun refresh() {
         val s = state ?: return
-        s.text = try { DevReport.resumen(this) } catch (e: Exception) { "No se pudo leer el estado" }
+        val ip = TvController.tvIp
+        val phone = try { CastvNet.localIpAddress(ip) } catch (e: Exception) { null }
+        val tv = TvController.tvName.ifEmpty { "(ninguna)" }
+        s.text = "📺 TV elegida\n" + (if (ip == null) "⚪ $tv · sin conexión" else "🟢 " + DevUi.nombre(tv, ip) + " · $ip:" + TvController.tvPort) +
+            "\n\n📱 Teléfono\n" + (phone ?: "sin Wi-Fi") + " · puerto " + ServerPort.port +
+            "\n\n🛡 Servidor protegido\n" + (if (NetGuard.isOn(this)) "Sí" else "No") +
+            (ServerState.error?.let { "\n⚠ $it" } ?: "") +
+            "\n\n⚙ Calidad en vivo\n" + MediaServer.liveQuality
     }
 
     private fun copy(text: String) {

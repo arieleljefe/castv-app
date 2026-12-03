@@ -2,9 +2,17 @@ package com.castv.app
 
 import android.app.Activity
 import android.content.Context
-import android.widget.ArrayAdapter
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -44,12 +52,56 @@ object TvElegir {
         abrir(act, filas, ultima, alElegir)
     }
 
-    private fun texto(f: Fila, ultima: String?): String =
-        (if (f.tv.ip == ultima) "✓ " else "") + f.tv.name + "\n" + f.tv.ip + " · " + f.estado
+    /** [VISUAL-1] Una fila: tarjeta con icono, nombre y estado; la última usada lleva borde de acento. */
+    private fun vista(ctx: Context, f: Fila, ultima: Boolean): View {
+        val d = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val accent = Themes.accentNow(ctx)
+        val card = LinearLayout(ctx)
+        card.gravity = Gravity.CENTER_VERTICAL
+        card.setPadding(dp(14), dp(12), dp(14), dp(12))
+        val bg = DevUi.card(ctx)
+        if (ultima) bg.setStroke(dp(2), accent)
+        card.background = bg
+        val icono = TextView(ctx)
+        icono.text = "📺"
+        icono.textSize = 24f
+        icono.setPadding(0, 0, dp(14), 0)
+        card.addView(icono)
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        val n = TextView(ctx)
+        n.text = DevUi.nombre(f.tv.name, f.tv.ip)
+        n.textSize = 17f
+        n.setTypeface(null, Typeface.BOLD)
+        n.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_text))
+        col.addView(n)
+        val e = TextView(ctx)
+        e.text = f.estado + (if (ultima) " · última usada" else "")
+        e.textSize = 13f
+        e.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
+        col.addView(e)
+        val ip = TextView(ctx)
+        ip.text = f.tv.ip
+        ip.textSize = 11f
+        ip.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
+        col.addView(ip)
+        card.addView(col)
+        val marco = FrameLayout(ctx)
+        marco.setPadding(dp(16), dp(4), dp(16), dp(4))
+        marco.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return marco
+    }
 
     private fun abrir(act: Activity, filas: List<Fila>, ultima: String?, alElegir: () -> Unit) {
         val builder = AlertDialog.Builder(act)
-        val ad = ArrayAdapter(builder.context, android.R.layout.simple_list_item_1, ArrayList(filas.map { texto(it, ultima) }))
+        val ad = object : BaseAdapter() {
+            override fun getCount(): Int = filas.size
+            override fun getItem(position: Int): Any = filas[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
+                vista(builder.context, filas[position], filas[position].tv.ip == ultima)
+        }
         val dialog = builder
             .setTitle("¿A qué TV?")
             .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) }
@@ -57,6 +109,7 @@ object TvElegir {
             .setNegativeButton("Cancelar", null)
             .create()
         dialog.show()
+        dialog.listView?.divider = null
         dialog.listView?.setOnItemLongClickListener { _, _, i, _ ->
             if (i in filas.indices) {
                 TvMemoria.forget(act, filas[i].tv.ip)
@@ -78,9 +131,6 @@ object TvElegir {
                 act.runOnUiThread {
                     if (dialog.isShowing) {
                         f.estado = if (ok) "🟢 disponible" else "⚪ no contesta"
-                        ad.setNotifyOnChange(false)
-                        ad.clear()
-                        ad.addAll(filas.map { texto(it, ultima) })
                         ad.notifyDataSetChanged()
                     }
                 }

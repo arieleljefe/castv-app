@@ -33,7 +33,7 @@ object DevTabs {
                 g.cornerRadius = dp(16).toFloat()
                 g.setColor(Themes.accentNow(act))
                 t.background = g
-                t.setTextColor(Color.WHITE)
+                t.setTextColor(DevUi.onAccent(Themes.accentNow(act)))
                 t.setTypeface(null, Typeface.BOLD)
             } else {
                 t.setTextColor(androidx.core.content.ContextCompat.getColor(act, R.color.vlc_text))

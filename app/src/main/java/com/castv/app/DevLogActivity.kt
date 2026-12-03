@@ -125,9 +125,12 @@ class DevLogActivity : CastvActivity() {
         infoView.textSize = 12f
         infoView.typeface = Typeface.MONOSPACE
         infoView.setTextColor(mutedColor)
-        infoView.setPadding(dp(16), dp(0), dp(16), dp(8))
+        infoView.setPadding(dp(14), dp(10), dp(14), dp(10))
+        infoView.background = DevUi.card(this)
         infoView.text = infoText()
-        root.addView(infoView)
+        val ilp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ilp.setMargins(dp(12), 0, dp(12), dp(8))
+        root.addView(infoView, ilp)
 
         // Filtros
         val chipRow = LinearLayout(this)
@@ -189,7 +192,12 @@ class DevLogActivity : CastvActivity() {
         logView.setPadding(dp(12), dp(4), dp(12), dp(8))
         scroll = ScrollView(this)
         scroll.addView(logView)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        scroll.background = DevUi.card(this)   // [VISUAL-1] panel detrás del registro para leerlo sobre el fondo
+        scroll.clipToPadding = true
+        scroll.setPadding(0, dp(6), 0, dp(6))
+        val rlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        rlp.setMargins(dp(12), dp(2), dp(12), 0)
+        root.addView(scroll, rlp)
 
         // Botones de abajo
         val bar = LinearLayout(this)
@@ -250,7 +258,7 @@ class DevLogActivity : CastvActivity() {
         g.cornerRadius = dp(24).toFloat()
         if (on) {
             g.setColor(accent)
-            t.setTextColor(Color.WHITE)
+            t.setTextColor(DevUi.onAccent(accent))
         } else {
             g.setColor(surface)
             g.setStroke(dp(1), line)
@@ -355,8 +363,8 @@ class DevLogActivity : CastvActivity() {
         val err = ServerState.error
         if (err != null) sb.append(" · ⚠ ").append(err)
         sb.append("\nTV ").append(TvController.tvName.ifEmpty { "(sin elegir)" })
-            .append(" · ").append(TvController.tvIp ?: "no encontrada")
-            .append(":").append(TvController.tvPort)
+        val tvIp = TvController.tvIp
+        if (tvIp == null) sb.append(" · sin conexión") else sb.append(" · ").append(tvIp).append(":").append(TvController.tvPort)
         sb.append("\nCalidad en vivo: ").append(MediaServer.liveQuality)
         return sb.toString()
     }
