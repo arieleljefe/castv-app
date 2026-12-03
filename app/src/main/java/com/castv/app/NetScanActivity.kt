@@ -77,27 +77,7 @@ class NetScanActivity : CastvActivity() {
             insets
         }
 
-        // Encabezado
-        val header = LinearLayout(this)
-        header.orientation = LinearLayout.HORIZONTAL
-        header.gravity = Gravity.CENTER_VERTICAL
-        header.setPadding(dp(8), dp(8), dp(16), dp(4))
-        val back = TextView(this)
-        back.text = "←"
-        back.textSize = 26f
-        back.setTextColor(txtColor)
-        back.gravity = Gravity.CENTER
-        back.contentDescription = "Atrás"
-        back.setPadding(dp(12), dp(4), dp(12), dp(4))
-        back.setOnClickListener { finish() }
-        header.addView(back)
-        val title = TextView(this)
-        title.text = "Desarrollo · red y TVs"
-        title.textSize = 20f
-        title.setTypeface(null, Typeface.BOLD)
-        title.setTextColor(txtColor)
-        header.addView(title)
-        root.addView(header)
+        root.addView(DevUi.header(this, "Desarrollo · red y TVs", "Equipos de tu Wi-Fi y TVs guardadas"))   // [DEV-PRO-2]
 
         infoView = TextView(this)
         infoView.textSize = 12f
