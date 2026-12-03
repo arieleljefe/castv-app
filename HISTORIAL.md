@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v815
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v816
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -441,3 +441,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - DIALOGOS-12 · 3 dic · Cortar audio con listas de fundido a todo el ancho, Unir con «＋ Añadir fotos» dentro del recuadro y Respaldo de mis fondos con botones dentro del recuadro · `CutAudio.kt`, `MainActivity.kt`, `SettingsActivity.kt`
 - TALLER-ICONOS-1 · 3 dic · iconos propios para Velocidad, Quitar silencios y Video a fotos en «＋ Nuevo proyecto» · `MainActivity.kt`, `ic_tl_silence.xml`, `ic_tl_frames.xml`
 - TOP-FILAS-1 · 3 dic · «Lo más visto»: título arriba, veces y tiempo debajo en pequeño; tocar una fila reproduce · `MainActivity.kt`
+
+## Desarrollo (3 dic; Ariel: «ya funciona»)
+- DEV-PRO-1 y DEV-PRO-2 · 3 dic · Registro con «Marca», contadores, A−/A+ y colores; Servidor con semáforo y «Diagnóstico rápido»; «Copiar solo los errores» · `DebugLog.kt`, `DevUi.kt`, `DevLogActivity.kt`, `DevToolsActivity.kt`, `NetScanActivity.kt`
