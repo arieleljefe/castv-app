@@ -8,7 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * [RED-1] Quién puede pedirle videos, canales y el /log al servidor del teléfono.
  * Entran solo este mismo teléfono y las TV que Ariel eligió: la actual y las anteriores, que se recuerdan.
- * Se apaga en Ajustes > Emisión al TV > Proteger el servidor. Apagado es como antes, abierto a toda la Wi-Fi.
+ * Se apaga en Ajustes > Red > Proteger el servidor. Apagado es como antes, abierto a toda la Wi-Fi.
  * Los QR de listas y de respaldo no pasan por aquí porque ya tienen su propia clave.
  */
 object NetGuard {
