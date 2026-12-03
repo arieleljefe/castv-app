@@ -5743,7 +5743,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             (tool == 7 || tool == 10 || tool == 11) && !showingMusic -> showMusic()   // [AUD-2] [AUD-3]
             else -> applyFilters()
         }
-        toast(workToolLabel(tool) + ": toca el archivo (✕ arriba para cancelar)")
+        // [DETALLES-1] sin aviso aparte: la etiqueta de arriba ya dice «…: toca un archivo» y tiene la ✕
     }
 
     /** Se tocó un archivo con una herramienta elegida en el Taller. */

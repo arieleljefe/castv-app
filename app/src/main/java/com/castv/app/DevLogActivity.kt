@@ -362,10 +362,10 @@ class DevLogActivity : CastvActivity() {
         sb.append("Teléfono ").append(phoneIp() ?: "sin Wi-Fi").append(":").append(ServerPort.port)
         val err = ServerState.error
         if (err != null) sb.append(" · ⚠ ").append(err)
-        sb.append("\nTV ").append(TvController.tvName.ifEmpty { "(sin elegir)" })
+        sb.append("\nDestino: ").append(TvController.tvName.ifEmpty { "(sin elegir)" })
         val tvIp = TvController.tvIp
         if (tvIp == null) sb.append(" · sin conexión") else sb.append(" · ").append(tvIp).append(":").append(TvController.tvPort)
-        sb.append("\nCalidad en vivo: ").append(MediaServer.liveQuality)
+        sb.append("\nCalidad en vivo: ").append(DevUi.calidad(MediaServer.liveQuality))
         return sb.toString()
     }
 }

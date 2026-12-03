@@ -143,7 +143,7 @@ class DevToolsActivity : CastvActivity() {
             "\n\n📱 Teléfono\n" + (phone ?: "sin Wi-Fi") + " · puerto " + ServerPort.port +
             "\n\n🛡 Servidor protegido\n" + (if (NetGuard.isOn(this)) "Sí" else "No") +
             (ServerState.error?.let { "\n⚠ $it" } ?: "") +
-            "\n\n⚙ Calidad en vivo\n" + MediaServer.liveQuality
+            "\n\n⚙ Calidad en vivo\n" + DevUi.calidad(MediaServer.liveQuality)
     }
 
     private fun copy(text: String) {

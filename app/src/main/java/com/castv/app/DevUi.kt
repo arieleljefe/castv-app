@@ -41,6 +41,9 @@ object DevUi {
         b.setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0)
     }
 
+    /** [DETALLES-1] La calidad en vivo con su nombre, no con el número guardado. */
+    fun calidad(q: Int): String = when (q) { 1 -> "Media"; 2 -> "Alta"; else -> "Baja" }
+
     /** Nombre de la TV sin la IP repetida entre paréntesis. */
     fun nombre(name: String, ip: String): String = name.replace("($ip)", "").trim().ifEmpty { ip }
 }
