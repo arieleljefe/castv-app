@@ -5134,8 +5134,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.grid = false
         val q = norm(query).trim()
         val rows = ArrayList<GroupRow>()
+        // [TALLER-MENU-3] sin proyectos ni imágenes (y ya escaneado): tarjetas de acceso rápido en vez de un texto suelto
+        val quick = workProjects.isEmpty() && workImages.isEmpty() && q.isEmpty() && !(workScanning || workLastScan == 0L)
         rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, unir, convertir, editar y más"   // [PULIDO-TALLER-5] antes se cortaba en «editar vid…»
             else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
+        if (quick) rows.add(GroupRow(10, "", "", null, ""))   // [TALLER-MENU-3]
         if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "Imágenes editadas",   // [TALLER-IMG-1] [PULIDO-TALLER-3] sin emoji: ya tiene icono propio
             countLabel(workImages.size, "imagen", "imágenes") + " · del Editor de imágenes", null, ""))
         val nOld = workOld().size   // [TALLER-LIMPIA-1]
@@ -5166,9 +5169,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupAdapter.notifyDataSetChanged()
         tvEmptyAction.visibility = View.GONE
         if (workProjects.isEmpty() && workImages.isEmpty()) {   // [TALLER-IMG-1]
-            tvEmpty.text = if (workScanning || workLastScan == 0L) "Buscando tus proyectos…"
-                else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí."
-            tvEmpty.visibility = View.VISIBLE
+            if (quick) {
+                tvEmpty.visibility = View.GONE   // [TALLER-MENU-3] el aviso va dentro del panel de tarjetas
+            } else {
+                tvEmpty.text = if (workScanning || workLastScan == 0L) "Buscando tus proyectos…"
+                    else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí."
+                tvEmpty.visibility = View.VISIBLE
+            }
         } else if (workFilter != 0 && workProjects.none { workCategory(it) == workFilter }) {   // [TALLER-FILTRO-1]
             tvEmpty.text = "No hay proyectos en «" + workFilterNames[workFilter] + "»."
             tvEmpty.visibility = View.VISIBLE
@@ -5555,6 +5562,102 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    /** [TALLER-MENU-3] Tarjeta de herramienta (icono en cuadro de acento, nombre y una línea): la usan el menú «Nuevo proyecto» y la pantalla vacía del Taller. */
+    private fun workToolCard(ctx: android.content.Context, icon: Int, label: String, hint: String, onClick: () -> Unit): View {
+        val dens = resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
+        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
+        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
+        ta.recycle()
+        val acc = accentColor()
+        return android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            minimumHeight = dp(96)
+            // [R14] relleno translúcido, como los chips: no se pone fondo sólido
+            val bg = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x22888888)
+                setStroke(dp(1), 0x33888888)
+                cornerRadius = dp(16).toFloat()
+            }
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33888888), bg, null)
+            isClickable = true
+            isFocusable = true
+            contentDescription = label + ". " + hint
+            val badge = ImageView(ctx).apply {
+                setImageResource(icon)
+                setColorFilter(acc)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor((acc and 0x00FFFFFF) or 0x33000000)
+                    cornerRadius = dp(12).toFloat()
+                }
+            }
+            addView(badge, android.widget.LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(TextView(ctx).apply {
+                text = label
+                textSize = 14f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(textCol)
+                setPadding(0, dp(8), 0, 0)
+            })
+            addView(TextView(ctx).apply {
+                text = hint
+                textSize = 12f
+                setTextColor(subCol)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            setOnClickListener { onClick() }
+        }
+    }
+
+    /** [TALLER-MENU-3] Pantalla vacía del Taller: seis herramientas a un toque y el aviso de dónde aparecerá lo que hagas. */
+    private fun buildWorkQuick(ctx: android.content.Context): View {
+        val dens = resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        class Q(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
+        val tools = listOf(
+            Q(R.drawable.ic_tl_cut, "Cortar", "Un tramo de audio o video") { workStart(1) },
+            Q(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) },
+            Q(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },
+            Q(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
+            Q(R.drawable.ic_tl_video, "Editor de video", "Recortar, texto, color y más") { workStart(8) },
+            Q(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() })
+        val root = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(16))
+        }
+        root.addView(TextView(ctx).apply {
+            text = "EMPIEZA CON UNA HERRAMIENTA"
+            textSize = 12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.1f
+            setTextColor(accentColor())
+            setPadding(dp(6), dp(4), dp(6), dp(6))
+        })
+        for (pair in tools.chunked(2)) {
+            val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            for (q in pair) {
+                row.addView(workToolCard(ctx, q.icon, q.label, q.hint) { q.act() },
+                    android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            }
+            root.addView(row, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.addView(TextView(ctx).apply {
+            text = "Lo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí.\nTodas las herramientas están en «＋ Nuevo proyecto»."
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            setLineSpacing(0f, 1.15f)
+            setTextColor(col(R.color.vlc_muted))
+            setPadding(dp(12), dp(16), dp(12), 0)
+        })
+        return root
+    }
+
     /** «＋ Nuevo proyecto»: elegir la herramienta. */
     private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado (antes: una lista larga de 20 filas)
         val builder = AlertDialog.Builder(this)
@@ -5589,52 +5692,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 Card(R.drawable.ic_mn_download, "Enlace a MP3", "Pega un enlace y descarga") { askLinkToMp3() })))
         val dens = resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
-        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
-        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
-        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
-        ta.recycle()
         val acc = accentColor()
-        fun card(c: Card): View = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            minimumHeight = dp(96)
-            // [R14] relleno translúcido, como los chips: no se pone fondo sólido
-            val bg = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0x22888888)
-                setStroke(dp(1), 0x33888888)
-                cornerRadius = dp(16).toFloat()
-            }
-            background = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x33888888), bg, null)
-            isClickable = true
-            isFocusable = true
-            contentDescription = c.label + ". " + c.hint
-            val badge = ImageView(ctx).apply {
-                setImageResource(c.icon)
-                setColorFilter(acc)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor((acc and 0x00FFFFFF) or 0x33000000)
-                    cornerRadius = dp(12).toFloat()
-                }
-            }
-            addView(badge, android.widget.LinearLayout.LayoutParams(dp(40), dp(40)))
-            addView(TextView(ctx).apply {
-                text = c.label
-                textSize = 14f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(textCol)
-                setPadding(0, dp(8), 0, 0)
-            })
-            addView(TextView(ctx).apply {
-                text = c.hint
-                textSize = 12f
-                setTextColor(subCol)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            setOnClickListener { dlg?.dismiss(); c.act() }
-        }
         val root = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(12), dp(4), dp(12), dp(8))
@@ -5651,7 +5709,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             for (pair in sec.cards.chunked(2)) {
                 val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
                 for (c in pair) {
-                    row.addView(card(c), android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                    row.addView(workToolCard(ctx, c.icon, c.label, c.hint) { dlg?.dismiss(); c.act() }, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
                         setMargins(dp(4), dp(4), dp(4), dp(4))
                     })
                 }
@@ -8308,8 +8366,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         override fun getCount() = if (grid) (rows.size + 1) / 2 else rows.size
         override fun getItem(position: Int): Any = if (grid) position else rows[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun getViewTypeCount() = 2
-        override fun getItemViewType(position: Int) = if (grid) 1 else 0
+        override fun getViewTypeCount() = 3
+        override fun getItemViewType(position: Int) = if (grid) 1 else if (rows.getOrNull(position)?.kind == 10) 2 else 0   // [TALLER-MENU-3]
+        override fun areAllItemsEnabled() = false
+        override fun isEnabled(position: Int) = grid || rows.getOrNull(position)?.kind != 10   // [TALLER-MENU-3] el panel de tarjetas no es una fila tocable
 
         /** [ALBUMES-2] Lado de la carátula cuadrada: la mitad del ancho menos márgenes. */
         private fun albumSide(): Int {
@@ -8374,6 +8434,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (convertView == null && position < 4) CastvMotion.fadeIn(gv, position) else CastvMotion.reset(gv)
                 return gv
             }
+            if (rows[position].kind == 10) return convertView ?: buildWorkQuick(parent.context)   // [TALLER-MENU-3]
             val v = convertView ?: LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_group, parent, false)
             val g = rows[position]
