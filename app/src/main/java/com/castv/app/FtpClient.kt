@@ -9,7 +9,7 @@ import java.net.Socket
 import java.util.Locale
 
 /** [FTP-3] Cliente FTP pequeño (modo pasivo). Todo se llama desde un hilo de fondo. */
-class FtpClient(private val host: String, private val port: Int) : Closeable {
+class FtpClient(private val host: String, private val port: Int) : RemoteFs {
 
     class Entry(val name: String, val dir: Boolean, val size: Long)
 
@@ -95,7 +95,7 @@ class FtpClient(private val host: String, private val port: Int) : Closeable {
         expect(read(), 2)
     }
 
-    fun list(path: String): List<Entry> {
+    override fun list(path: String): List<Entry> {
         expect(send("CWD $path"), 2)
         var text = ""
         transfer("LIST") { d -> text = d.getInputStream().readBytes().toString(Charsets.UTF_8) }
@@ -117,14 +117,14 @@ class FtpClient(private val host: String, private val port: Int) : Closeable {
     }
 
     /** Baja [path] a [out]; [progress] recibe los bytes acumulados. */
-    fun download(path: String, out: OutputStream, progress: (Long) -> Unit) {
+    override fun download(path: String, out: OutputStream, progress: (Long) -> Unit) {
         transfer("RETR $path") { d -> copy(d.getInputStream(), out, progress) }
     }
 
     /** ¿Ya existe un archivo con ese nombre? */
-    fun exists(path: String): Boolean = send("SIZE $path").first == 213
+    override fun exists(path: String): Boolean = send("SIZE $path").first == 213
 
-    fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {
+    override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {
         transfer("STOR $path") { d ->
             val o = d.getOutputStream()
             copy(source, o, progress)

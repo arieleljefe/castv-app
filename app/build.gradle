@@ -62,7 +62,7 @@ android {
             // el código propio se conserva entero (ver castv-rules.pro). Para volver atrás: ambos en false.
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'castv-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'castv-rules.pro', 'castv-smb.pro'   // [SMB-1]
             signingConfig System.getenv("CASTV_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
         }
     }
@@ -101,6 +101,9 @@ dependencies {
     implementation 'androidx.media3:media3-effect:1.3.1'        // [REDUCIR-1] bajar la resolución
     implementation 'androidx.media3:media3-exoplayer:1.3.1'        // [CAMARAS-1] reproductor del directo
     implementation 'androidx.media3:media3-exoplayer-rtsp:1.3.1'   // [CAMARAS-1] cámaras RTSP (misma versión 1.3.1)
+    implementation 'eu.agno3.jcifs:jcifs-ng:2.1.10'        // [SMB-1] carpetas compartidas de Windows (SMB 2 y 3)
+    implementation 'org.bouncycastle:bcprov-jdk15on:1.70'  // [SMB-1] cifrado que usa jcifs-ng
+    implementation 'org.slf4j:slf4j-api:1.7.36'             // [SMB-1] registro de jcifs-ng
     testImplementation 'junit:junit:4.13.2'   // [TESTS-1]
     testImplementation 'org.json:json:20231013'   // [TESTS-2] JSON real en las pruebas (el de Android viene vacío)
 }

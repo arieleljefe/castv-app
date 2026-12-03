@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,11 +32,12 @@ import java.net.Socket
 /**
  * [FTP-3] Más › «Mis equipos»: tarjetas de celulares y PC con servidor FTP. Explorar, bajar (a Download/CASTV) y subir.
  * Las claves se guardan cifradas ([CamVault]) en `castv_devices`, que no entra en el respaldo de CASTV.
+ * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
  */
 class DevicesActivity : CastvActivity() {
 
-    private class Equipo(var name: String, var host: String, var port: Int, var user: String, var pass: String, var mac: String = "")
+    private class Equipo(var name: String, var host: String, var port: Int, var user: String, var pass: String, var mac: String = "", var tipo: String = "ftp")
 
     private lateinit var list: LinearLayout
     private lateinit var barra: LinearLayout
@@ -43,7 +45,7 @@ class DevicesActivity : CastvActivity() {
     private var actual: Equipo? = null     // null = viendo las tarjetas
     private var ruta = "/"
     private var turno = 0                  // descarta respuestas de una carpeta que ya no se mira
-    @Volatile private var enCurso: FtpClient? = null
+    @Volatile private var enCurso: RemoteFs? = null
 
     private val elegir = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) subir(uri) }
 
@@ -147,7 +149,7 @@ class DevicesActivity : CastvActivity() {
             val a = JSONArray(prefs().getString("list", "[]") ?: "[]")
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(Equipo(o.optString("name"), o.optString("host"), o.optInt("port", 2121), o.optString("user"), o.optString("pass"), o.optString("mac")))
+                out.add(Equipo(o.optString("name"), o.optString("host"), o.optInt("port", 2121), o.optString("user"), o.optString("pass"), o.optString("mac"), o.optString("tipo", "ftp")))
             }
         } catch (e: Exception) { DebugLog.err("EQUIPOS leer", e) }
         return out
@@ -155,7 +157,7 @@ class DevicesActivity : CastvActivity() {
 
     private fun guardar(l: List<Equipo>) {
         val a = JSONArray()
-        for (e in l) a.put(JSONObject().put("name", e.name).put("host", e.host).put("port", e.port).put("user", e.user).put("pass", e.pass).put("mac", e.mac))
+        for (e in l) a.put(JSONObject().put("name", e.name).put("host", e.host).put("port", e.port).put("user", e.user).put("pass", e.pass).put("mac", e.mac).put("tipo", e.tipo))
         prefs().edit().putString("list", a.toString()).apply()
     }
 
@@ -168,7 +170,7 @@ class DevicesActivity : CastvActivity() {
         estado.text = if (equipos.isEmpty()) "Añade un equipo. En otro celular: Más › Compartir con PC › Encender."
         else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
         equipos.forEachIndexed { i, e ->
-            val dir = e.host + ":" + e.port
+            val dir = (if (e.tipo == "smb") "Windows · " else "") + e.host + ":" + e.port
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
             Thread {
                 val ok = try {
@@ -220,6 +222,14 @@ class DevicesActivity : CastvActivity() {
         val clave = campo("Clave", if (e == null) "" else CamVault.open(e.pass),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val mac = campo("MAC para encenderlo (opcional, AA:BB:CC:DD:EE:FF)", e?.mac ?: "", plano)
+        val smb = CheckBox(this)
+        smb.text = "Carpeta compartida de Windows (SMB, puerto 445)"
+        smb.isChecked = e?.tipo == "smb"
+        smb.setOnCheckedChangeListener { _, on ->
+            val cur = puerto.text.toString()
+            if (on && cur == "2121") puerto.setText("445") else if (!on && cur == "445") puerto.setText("2121")
+        }
+        box.addView(smb)
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
@@ -234,7 +244,7 @@ class DevicesActivity : CastvActivity() {
                 else if (mac.text.isNotBlank() && m.isEmpty()) aviso("La MAC no es válida: son 12 letras y números, como AA:BB:CC:DD:EE:FF")
                 else {
                     if (sellada == null) aviso("No se pudo cifrar la clave; no se guardó")
-                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m)
+                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m, if (smb.isChecked) "smb" else "ftp")
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
                     tarjetas()
@@ -266,7 +276,12 @@ class DevicesActivity : CastvActivity() {
 
     private fun unir(base: String, name: String) = if (base.endsWith("/")) base + name else "$base/$name"
 
-    private fun conectar(e: Equipo): FtpClient {
+    private fun conectar(e: Equipo): RemoteFs {
+        if (e.tipo == "smb") {
+            val s = SmbClient(e.host)
+            s.connect(e.user, CamVault.open(e.pass))
+            return s
+        }
         val c = FtpClient(e.host, e.port)
         try {
             c.connect(e.user, CamVault.open(e.pass))
@@ -310,7 +325,8 @@ class DevicesActivity : CastvActivity() {
         campo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         AlertDialog.Builder(this)
             .setTitle("Clave de " + e.name)
-            .setMessage("La clave no sirve. Escribe la que muestra el otro equipo ahora.")
+            .setMessage(if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
+                else "La clave no sirve. Escribe la que muestra el otro equipo ahora.")
             .setView(campo)
             .setPositiveButton("Entrar") { _, _ ->
                 val l = leer()
@@ -337,7 +353,7 @@ class DevicesActivity : CastvActivity() {
             if (f.dir) tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, null)
             else tarjeta(f.name, peso(f.size) + " · toca para descargar", { confirmarBajada(e, unir(path, f.name), f) }, null)
         }
-        boton(barra, "Subir un archivo aquí") { elegir.launch(arrayOf("*/*")) }
+        if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir un archivo aquí") { elegir.launch(arrayOf("*/*")) }
         boton(barra, "Volver a mis equipos") { tarjetas() }
     }
 
@@ -357,7 +373,7 @@ class DevicesActivity : CastvActivity() {
     }
 
     /** Ventana de avance con «Cancelar»; [trabajo] corre en segundo plano y devuelve el mensaje final. */
-    private fun transferir(titulo: String, total: Long, trabajo: (FtpClient, (Long) -> Unit) -> String, e: Equipo, alTerminar: () -> Unit) {
+    private fun transferir(titulo: String, total: Long, trabajo: (RemoteFs, (Long) -> Unit) -> String, e: Equipo, alTerminar: () -> Unit) {
         var cancelado = false
         val dialog = AlertDialog.Builder(this)
             .setTitle(titulo)
