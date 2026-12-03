@@ -72,7 +72,7 @@ class DevToolsActivity : CastvActivity() {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(12), dp(4), dp(12), dp(12))
 
-        fun button(label: String, onClick: () -> Unit) {
+        fun button(icon: Int, label: String, onClick: () -> Unit) {
             val t = TextView(this)
             t.text = label
             t.textSize = 15f
@@ -80,6 +80,8 @@ class DevToolsActivity : CastvActivity() {
             t.gravity = Gravity.CENTER_VERTICAL
             t.minHeight = dp(56)
             t.setPadding(dp(18), dp(6), dp(18), dp(6))
+            t.compoundDrawablePadding = dp(14)   // [DEV-ICONOS-1] icono vectorial en vez de emoji
+            t.setCompoundDrawablesRelative(DevUi.icon(this, icon, Themes.accentNow(this), 22), null, null, null)
             val g = GradientDrawable()
             g.cornerRadius = dp(18).toFloat()
             g.setColor(Themes.color(this, R.attr.castvSurface))
@@ -103,13 +105,13 @@ class DevToolsActivity : CastvActivity() {
             val sp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             sp.bottomMargin = dp(12)
             box.addView(s, sp)
-            button("🔄 Actualizar") { refresh() }
-            button("📺 Elegir TV") { TvElegir.mostrar(this) { refresh() } }
-            button("📋 Copiar datos técnicos") { copy(DevReport.resumen(this)) }
+            button(R.drawable.ic_dev_refresh, "Actualizar") { refresh() }
+            button(R.drawable.ic_dev_tv, "Elegir TV") { TvElegir.mostrar(this) { refresh() } }
+            button(R.drawable.ic_dev_copy, "Copiar datos técnicos") { copy(DevReport.resumen(this)) }
         } else {
-            button("📋 Copiar informe completo\nRed, TVs y registro, para pegarlo") { copy(DevReport.build(this)) }
-            button("📤 Compartir informe completo\nEnviarlo por otra app") { share(DevReport.build(this)) }
-            button("🧹 Limpiar registro\nEmpezar de cero antes de una prueba") {
+            button(R.drawable.ic_dev_copy, "Copiar informe completo\nRed, TVs y registro, para pegarlo") { copy(DevReport.build(this)) }
+            button(R.drawable.ic_dev_share, "Compartir informe completo\nEnviarlo por otra app") { share(DevReport.build(this)) }
+            button(R.drawable.ic_dev_clear, "Limpiar registro\nEmpezar de cero antes de una prueba") {
                 AlertDialog.Builder(this)
                     .setTitle("Limpiar registro")
                     .setMessage("Se borrará el registro actual.")
@@ -117,7 +119,7 @@ class DevToolsActivity : CastvActivity() {
                     .setNegativeButton("Cancelar", null)
                     .show()
             }
-            button("🧠 Pruebas de IA\nAudio, Whisper y transcripción") {
+            button(R.drawable.ic_dev_ai, "Pruebas de IA\nAudio, Whisper y transcripción") {
                 startActivity(Intent(this, SettingsActivity::class.java).putExtra("dev_ai", true))
             }
         }
@@ -139,11 +141,11 @@ class DevToolsActivity : CastvActivity() {
         val ip = TvController.tvIp
         val phone = try { CastvNet.localIpAddress(ip) } catch (e: Exception) { null }
         val tv = TvController.tvName.ifEmpty { "(ninguna)" }
-        s.text = "📺 TV elegida\n" + (if (ip == null) "⚪ $tv · sin conexión" else "🟢 " + DevUi.nombre(tv, ip) + " · $ip:" + TvController.tvPort) +
-            "\n\n📱 Teléfono\n" + (phone ?: "sin Wi-Fi") + " · puerto " + ServerPort.port +
-            "\n\n🛡 Servidor protegido\n" + (if (NetGuard.isOn(this)) "Sí" else "No") +
+        s.text = "TV elegida\n" + (if (ip == null) "⚪ $tv · sin conexión" else "🟢 " + DevUi.nombre(tv, ip) + " · $ip:" + TvController.tvPort) +
+            "\n\nTeléfono\n" + (phone ?: "sin Wi-Fi") + " · puerto " + ServerPort.port +
+            "\n\nServidor protegido\n" + (if (NetGuard.isOn(this)) "Sí" else "No") +
             (ServerState.error?.let { "\n⚠ $it" } ?: "") +
-            "\n\n⚙ Calidad en vivo\n" + DevUi.calidad(MediaServer.liveQuality)
+            "\n\nCalidad en vivo\n" + DevUi.calidad(MediaServer.liveQuality)
     }
 
     private fun copy(text: String) {

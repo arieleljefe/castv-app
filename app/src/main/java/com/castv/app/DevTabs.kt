@@ -21,13 +21,15 @@ object DevTabs {
         row.orientation = LinearLayout.HORIZONTAL
         row.setPadding(dp(6), dp(4), dp(6), dp(6))
         row.setBackgroundColor(Themes.color(act, R.attr.castvSurface))
-        val names = arrayOf("📜\nRegistro", "📡\nRed y TVs", "🖥\nServidor", "🧰\nHerramientas")
+        val names = arrayOf("Registro", "Red y TVs", "Servidor", "Herramientas")
+        val icons = intArrayOf(R.drawable.ic_dev_log, R.drawable.ic_dev_net, R.drawable.ic_dev_server, R.drawable.ic_dev_tools)
         for (i in names.indices) {
             val t = TextView(act)
             t.text = names[i]
             t.textSize = 12f
             t.gravity = Gravity.CENTER
             t.minHeight = dp(56)
+            t.compoundDrawablePadding = dp(2)
             if (i == current) {
                 val g = GradientDrawable()
                 g.cornerRadius = dp(16).toFloat()
@@ -35,8 +37,11 @@ object DevTabs {
                 t.background = g
                 t.setTextColor(DevUi.onAccent(Themes.accentNow(act)))
                 t.setTypeface(null, Typeface.BOLD)
+                t.setCompoundDrawables(null, DevUi.icon(act, icons[i], DevUi.onAccent(Themes.accentNow(act)), 24), null, null)   // [DEV-ICONOS-1]
             } else {
-                t.setTextColor(androidx.core.content.ContextCompat.getColor(act, R.color.vlc_text))
+                val c = androidx.core.content.ContextCompat.getColor(act, R.color.vlc_text)
+                t.setTextColor(c)
+                t.setCompoundDrawables(null, DevUi.icon(act, icons[i], c, 24), null, null)   // [DEV-ICONOS-1]
                 t.setOnClickListener { open(act, i) }
             }
             row.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -53,7 +54,8 @@ object VideoSplit {
         val sizes: List<Long> = emptyList(),
         val uris: List<Uri> = emptyList(),
         val cancelled: Boolean = false,
-        val over: Boolean = false
+        val over: Boolean = false,
+        val durs: List<Long> = emptyList()   // [PARTES-2] duración de cada parte en ms (-1 = no se pudo leer)
     )
 
     private class PartOut(val code: Int, val message: String, val name: String = "", val uri: Uri? = null, val size: Long = -1L)
@@ -380,6 +382,7 @@ object VideoSplit {
             val names = ArrayList<String>()
             val sizes = ArrayList<Long>()
             val uris = ArrayList<Uri>()
+            val durs = ArrayList<Long>()
             var over = plan.oversize
             for (k in 0 until total) {
                 val num = (k + 1).toString().padStart(width, '0')
@@ -395,10 +398,11 @@ object VideoSplit {
                 }
                 names.add(o.name)
                 sizes.add(o.size)
+                durs.add(if (o.uri != null) durationMs(context, o.uri) else -1L)   // [PARTES-2]
                 if (o.uri != null) uris.add(o.uri)
                 if (segUs <= 0L && o.size > limitBytes) over = true
             }
-            return SplitResult(true, "OK", names, sizes, uris, over = over)
+            return SplitResult(true, "OK", names, sizes, uris, over = over, durs = durs)
         } catch (e: Throwable) {
             return SplitResult(false, "Error: " + e.javaClass.simpleName)
         } finally {
@@ -562,9 +566,23 @@ object VideoSplit {
     private fun summary(r: SplitResult): String =
         r.names.indices.joinToString("\n") { i -> r.names[i] + (if (r.sizes[i] > 0L) " · " + fmtMb(r.sizes[i]) else "") }
 
-    /** [TALLER-PARTES-1] El nombre una sola vez y una línea corta por parte; si son muchas, la lista hace scroll. */
+    /** Abre una parte con la app de video del teléfono. */
+    private fun openPart(act: Activity, uri: Uri) {
+        try {
+            act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (e: Exception) {
+            Toast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * [TALLER-PARTES-1] El nombre una sola vez y una fila corta por parte; si son muchas, la lista hace scroll.
+     * [PARTES-2] «Parte N» a la izquierda y «peso · duración» alineado a la derecha; tocar una fila la abre; al final el total.
+     */
     private fun resultView(act: Activity, r: SplitResult): ScrollView {
         val d = act.resources.displayMetrics.density
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), (4 * d).toInt())
@@ -577,10 +595,41 @@ object VideoSplit {
             box.addView(t)
         }
         line(r.names.firstOrNull()?.substringBeforeLast(" (parte") ?: "", 13f, 0.75f, 0)
+        val canOpen = r.uris.size == r.names.size
+        val sel = TypedValue()
+        val hasSel = act.theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true) && sel.resourceId != 0
+        var sumBytes = 0L
+        var sumMs = 0L
         for (i in r.names.indices) {
-            val size = if (r.sizes[i] > 0L) "  ·  " + fmtMb(r.sizes[i]) else ""
-            line("Parte " + (i + 1) + size, 15f, 1f, 8)
+            val bytes = r.sizes.getOrNull(i) ?: -1L
+            val ms = r.durs.getOrNull(i) ?: -1L
+            if (bytes > 0L) sumBytes += bytes
+            if (ms > 0L) sumMs += ms
+            val row = LinearLayout(act)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.minimumHeight = (44 * d).toInt()
+            val left = TextView(act)
+            left.text = "Parte " + (i + 1)
+            left.textSize = 15f
+            val right = TextView(act)
+            right.text = listOfNotNull(if (bytes > 0L) fmtMb(bytes) else null, if (ms > 0L) fmtTime(ms) else null).joinToString("  ·  ")
+            right.textSize = 15f
+            right.alpha = 0.85f
+            right.gravity = Gravity.END
+            row.addView(left, LinearLayout.LayoutParams(0, wrap, 1f))
+            row.addView(right, LinearLayout.LayoutParams(wrap, wrap))
+            if (canOpen) {
+                if (hasSel) row.setBackgroundResource(sel.resourceId)
+                row.setOnClickListener { openPart(act, r.uris[i]) }
+            }
+            box.addView(row, LinearLayout.LayoutParams(match, wrap))
         }
+        if (sumBytes > 0L) {
+            val total = listOfNotNull(fmtMb(sumBytes), if (sumMs > 0L) fmtTime(sumMs) else null).joinToString("  ·  ")
+            line("Total  ·  $total", 14f, 0.75f, 8)
+        }
+        if (canOpen && r.names.isNotEmpty()) line("Toca una parte para abrirla.", 12f, 0.6f, 4)
         if (r.over) line("Ojo: alguna parte pasa el tope (un tramo entre fotogramas clave pesa demasiado).", 13f, 1f, 12)
         val scroll = ScrollView(act)
         scroll.addView(box)
@@ -608,13 +657,7 @@ object VideoSplit {
                     act.startActivity(Intent.createChooser(send, "Compartir"))
                 } catch (e: Exception) { DebugLog.add("COMPARTIR: no se pudo compartir (" + e.javaClass.simpleName + ")") }
             }
-            b.setNeutralButton("Abrir 1.ª") { _, _ ->
-                try {
-                    act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(r.uris[0], "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (e: Exception) {
-                    Toast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
-                }
-            }
+            b.setNeutralButton("Cerrar", null)   // [PARTES-2] «Abrir 1.ª» sobra: cada parte se abre con un toque
         }
         b.show()
     }

@@ -1609,6 +1609,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [CARPETA-RUTA-1] nombres legibles (la ruta cruda solo se usa por dentro para filtrar y ocultar)
         val folders = counts.keys.sortedWith { a, b -> naturalCompare(norm(folderLabel(a)), norm(folderLabel(b))) }
         val shown = folders.map { folderLabel(it) }
+        // [CARPETA-3] con una sola carpeta no hay nada que elegir: «Todas» y esa carpeta serían lo mismo
+        if (folders.size == 1) {
+            toast("Todo está en una sola carpeta: ${shown[0]}")
+            return
+        }
         val repeated = shown.groupingBy { it }.eachCount()
         val labels = ArrayList<String>()
         labels.add("📁 Todas (${allItems.size})")
@@ -2691,13 +2696,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val hideStatus = Runnable { tvStatus.visibility = View.GONE }
     @Volatile private var tvMissingShown = false
 
+    // [AVISO-FIJO-1] El estado sale ahora como la pastilla de AVISO-MINI-1 (encima del mini reproductor): ya no empuja la
+    // pantalla hacia abajo ni se lee en letra pequeña. `tvStatus` queda oculto en el layout (sin cambios de ids).
     private fun setStatus(msg: String) {
-        runOnUiThread {
-            tvStatus.text = msg
-            tvStatus.visibility = View.VISIBLE
-            tvStatus.removeCallbacks(hideStatus)
-            tvStatus.postDelayed(hideStatus, 6000)
-        }
+        toast(msg)
     }
 
     private fun cycleRepeat() {

@@ -3,6 +3,8 @@ package com.castv.app
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
+import androidx.core.content.ContextCompat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.widget.Button
@@ -39,6 +41,15 @@ object DevUi {
         b.minHeight = (48 * d).toInt()
         b.minimumHeight = (48 * d).toInt()
         b.setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0)
+    }
+
+    /** [DEV-ICONOS-1] Icono vectorial de Desarrollo, teñido con [color] y de [sizeDp] dp (reemplaza a los emojis). */
+    fun icon(ctx: Context, res: Int, color: Int, sizeDp: Int): Drawable? {
+        val dr = ContextCompat.getDrawable(ctx, res)?.mutate() ?: return null
+        val px = (sizeDp * ctx.resources.displayMetrics.density).toInt()
+        dr.setTint(color)
+        dr.setBounds(0, 0, px, px)
+        return dr
     }
 
     /** [DETALLES-1] La calidad en vivo con su nombre, no con el número guardado. */
