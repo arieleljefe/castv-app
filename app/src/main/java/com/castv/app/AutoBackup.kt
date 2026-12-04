@@ -12,16 +12,36 @@ import java.io.File
  *
  * Seguro: si la copia nueva pesa menos del 30 % de la más reciente (señal de datos vacíos o dañados)
  * NO se guarda y se avisa para el /log.
+ *
+ * [RESPALDO-VER-1] Si la copia pequeña se repite con un peso parecido (±10 %) al del último descarte, no era un fallo
+ * sino que los datos de verdad bajaron (por ejemplo, se limpió el historial): se guarda, para no quedarse sin copias
+ * nuevas para siempre. El aviso dice qué claves pesan más.
  */
 object AutoBackup {
     private const val DIR = "autobackup"
     private const val KEEP = 3
     private const val MIN_RATIO = 0.30
+    private const val SKIP = "castv_auto.skip"   // [RESPALDO-VER-1] peso de la última copia descartada por pequeña
     private val NAME = Regex("""castv_auto_\d{4}-\d{2}-\d{2}\.json""")
 
     /** Una copia guardada: archivo, día (AAAA-MM-DD) y tamaño en bytes. */
     data class Copy(val file: File, val day: String, val size: Long) {
         val kb: Long get() = maxOf(1L, size / 1024)
+    }
+
+    /** [RESPALDO-VER-1] Las 3 claves que más pesan en la copia (archivo/clave y bytes), para el /log. */
+    private fun heavy(bytes: ByteArray): String {
+        try {
+            val prefs = org.json.JSONObject(String(bytes, Charsets.UTF_8)).optJSONObject("prefs") ?: return "?"
+            val l = ArrayList<Pair<String, Int>>()
+            prefs.keys().forEach { f ->
+                val o = prefs.optJSONObject(f)
+                if (o != null) o.keys().forEach { k -> l.add(Pair("$f/$k", o.opt(k).toString().length)) }
+            }
+            return l.sortedByDescending { it.second }.take(3).joinToString(", ") { it.first + " " + it.second + " B" }
+        } catch (e: Exception) {
+            return "?"
+        }
     }
 
     private fun dir(ctx: Context): File = File(ctx.filesDir, DIR)
@@ -50,13 +70,20 @@ object AutoBackup {
         val bytes = Backup.build(ctx).toByteArray(Charsets.UTF_8)
         val last = list(ctx).firstOrNull()
         if (last != null && last.size > 0 && bytes.size < last.size * MIN_RATIO) {
-            return "RESPALDO-AUTO: copia de $day NO guardada: pesa ${bytes.size} B y la última (${last.day}) ${last.size} B (¿datos vacíos?)"
+            val skipF = File(d, SKIP)
+            val prev = try { skipF.readText().trim().toLong() } catch (e: Exception) { -1L }
+            val estable = prev > 0 && Math.abs(bytes.size - prev) <= prev / 10
+            if (!estable) {
+                try { skipF.writeText(bytes.size.toString()) } catch (e: Exception) { }
+                return "RESPALDO-AUTO: copia de $day NO guardada: pesa ${bytes.size} B y la última (${last.day}) ${last.size} B (¿datos vacíos?). Pesan más: ${heavy(bytes)}. Si mañana pesa parecido, se guardará"
+            }
         }
 
         val tmp = File(d, "castv_auto.tmp")
         tmp.writeBytes(bytes)
         if (!tmp.renameTo(target)) { tmp.delete(); return "RESPALDO-AUTO: no se pudo guardar la copia de $day" }
 
+        File(d, SKIP).delete()   // [RESPALDO-VER-1]
         for (old in list(ctx).drop(KEEP)) old.file.delete()   // quedan las 3 más recientes
         return "RESPALDO-AUTO: copia de $day guardada (${bytes.size} B)"
     }
