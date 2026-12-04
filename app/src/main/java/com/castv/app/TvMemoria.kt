@@ -26,6 +26,9 @@ object TvMemoria {
     private const val MAX_TVS = 24
     private const val MAX_DEVS = 120
 
+    // [LOG-RUIDO-1] La última lista de TVs que contestaron sin barrido ya anotada en el /log: se vuelve a anotar solo si cambia
+    @Volatile private var ultimasVivas: String = ""
+
     data class Conocida(
         val ip: String,
         val port: Int,
@@ -186,7 +189,7 @@ object TvMemoria {
      */
     fun revive(ctx: Context, yaVistas: Set<String>): List<TvController.Tv> {
         val todas = all(ctx).filter { !yaVistas.contains(it.ip) }.take(12)
-        if (todas.isEmpty()) return emptyList()
+        if (todas.isEmpty()) { ultimasVivas = ""; return emptyList() }   // [LOG-RUIDO-1]
         val vivas = ConcurrentHashMap<String, String>()
         val hilos = ArrayList<Thread>()
         for (t in todas) {
@@ -209,8 +212,13 @@ object TvMemoria {
             out.add(TvController.Tv(nombre, t.ip, t.port, t.path))
             remember(ctx, t.ip, t.port, t.path, nombre, infoOf(xml), udnOf(xml), "recordada")
         }
-        if (out.isNotEmpty()) {
-            DebugLog.add("TV MEMORIA: contestaron sin barrido: " + out.joinToString(", ") { it.name + " " + it.ip })
+        // [LOG-RUIDO-1] «Elegir TV» pregunta cada ~11 s: el aviso sale solo cuando cambia quién contesta (y si ninguna contesta, se olvida la lista)
+        val clave = out.map { it.ip }.sorted().joinToString(",")
+        if (clave != ultimasVivas) {
+            ultimasVivas = clave
+            if (out.isNotEmpty()) {
+                DebugLog.add("TV MEMORIA: contestaron sin barrido: " + out.joinToString(", ") { it.name + " " + it.ip })
+            }
         }
         return out
     }
