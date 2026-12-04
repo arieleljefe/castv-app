@@ -177,8 +177,9 @@ class DevicesActivity : CastvActivity() {
         list.removeAllViews()
         barra.removeAllViews()
         val equipos = leer()
-        estado.text = if (equipos.isEmpty()) "Añade un equipo. En otro celular: Más › Compartir con PC › Encender."
-        else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
+        estado.visibility = if (equipos.isEmpty()) View.GONE else View.VISIBLE   // [UI-VACIOS-1]
+        estado.text = if (equipos.isEmpty()) "" else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
+        if (equipos.isEmpty()) vacio()
         equipos.forEachIndexed { i, e ->
             val dir = (if (e.tipo == "smb") "Windows · " else "") + e.host + ":" + e.port
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
@@ -191,6 +192,24 @@ class DevicesActivity : CastvActivity() {
             }.start()
         }
         boton(barra, "＋ Añadir equipo") { editar(-1) }
+    }
+
+    /** [UI-VACIOS-1] Pantalla vacía con icono, título y pasos (antes una sola línea de texto). */
+    private fun vacio() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(24), dp(32), dp(24), dp(16))
+        val ic = android.widget.ImageView(this)
+        ic.setImageResource(R.drawable.ic_phone)
+        ic.setColorFilter(ContextCompat.getColor(this, R.color.vlc_muted))
+        box.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val t = texto("Aún no hay equipos", 18f, false)
+        t.setTypeface(null, android.graphics.Typeface.BOLD)
+        t.setPadding(0, dp(12), 0, dp(8))
+        box.addView(t)
+        box.addView(texto("Un equipo es otro celular o una PC de tu misma Wi-Fi con archivos compartidos.\n\n1. En el otro celular: Más › Compartir con PC › Encender.\n2. Aquí toca «＋ Añadir equipo» y escribe su dirección.\n3. Toca el equipo para ver sus archivos.", 14f, true))
+        list.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private fun opciones(i: Int) {

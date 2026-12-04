@@ -128,15 +128,35 @@ class CamerasActivity : CastvActivity() {
         crashCard()   // [CAMARAS-4]
         val cams = Cameras.all(this)
         if (cams.isEmpty()) {
-            val t = TextView(this)
-            t.textSize = 14f
-            t.setTextColor(mutedColor)
-            t.setPadding(dp(4), dp(12), dp(4), dp(4))
-            t.text = "Aún no hay cámaras. Pulsa «＋ Añadir cámara» con su IP, o búscalas en Ajustes › Avanzado › Desarrollo › Red y TVs (puerto 554) y toca «Usar como cámara»."
-            list.addView(t)
+            list.addView(vacio())   // [UI-VACIOS-1]
             return
         }
         for (c in cams) list.addView(card(c))
+    }
+
+    /** [UI-VACIOS-1] Pantalla vacía con icono, título y pasos (antes una sola línea de texto). */
+    private fun vacio(): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(24), dp(32), dp(24), dp(16))
+        val ic = android.widget.ImageView(this)
+        ic.setImageResource(R.drawable.ic_mas_camera)
+        ic.setColorFilter(mutedColor)
+        box.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val t = TextView(this)
+        t.text = "Aún no hay cámaras"
+        t.textSize = 18f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(txtColor)
+        t.setPadding(0, dp(12), 0, dp(8))
+        box.addView(t)
+        val s = TextView(this)
+        s.textSize = 14f
+        s.setTextColor(mutedColor)
+        s.text = "1. Toca «＋ Añadir cámara» y escribe su IP (puerto 554).\n2. ¿No la sabes? Búscala en Ajustes › Avanzado › Desarrollo › Red y TVs y toca «Usar como cámara»."
+        box.addView(s)
+        return box
     }
 
     /** [CAMARAS-4] Si la app se cerró sola usando las cámaras, muestra el motivo para copiarlo. */
