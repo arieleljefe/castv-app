@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v829
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v830
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
+- **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`; ya sale en el `/log`, 3 dic 21:34):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
 - **TEMA EN CURSO: FTP / «Mis equipos» (R18: no se pasa a otro hasta cerrarlo).** Falta: **FTP-5 ⬜** (transferencias en segundo plano con servicio y aviso) y **FTP-6 ⬜** (ver en la TV lo del PC sin copiarlo; pedir `MediaServer.kt`). Luego Cámaras con libvlc y después NAV-1.
 - **FTP-4 🧪 (`FTP-4.patch`, después de SMB-3):** Mis equipos: mantener pulsado para elegir varios (carpetas completas), «Descargar N elegidos», subir varios archivos, avance «3 de 12 · …».
 - **Orden (Ariel, 3 dic):** terminar primero lo de aquí (FTP-3 → WOL-1 → SMB-1 → Cámaras con libvlc) y solo después la cola de §1b. Ritual flexible, pero siguen R1, R4 y R9.
@@ -39,6 +39,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **⬜ Siguiente:** nada aprobado; Cámaras en pausa (⏳). Elegir de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
+- **LIVE-ATASCO-1 ⬜ (sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
 - **LOG-RUIDO-1 ⬜:** el aviso «TV MEMORIA: contestaron sin barrido» se repite cada ~11 s (10 veces en 2 min, 3 dic); registrarlo solo cuando cambie la lista de TVs que contestan. Toca `TvMemoria.kt` / `TvController.kt` (pedirlos, R5).
 - **RESPALDO-VER-1 ⬜:** RESPALDO-AUTO no guardó la copia del 3 dic (30 637 B contra 190 093 B de ayer, «¿datos vacíos?»). Comprobar qué cuenta el umbral y si hoy faltaba algo de verdad o fue falsa alarma; la copia de ayer sigue a salvo. Pedir `Backup.kt`.
 - **NAV-1 ⬜:** navegador completo propio en «Más › Navegador» (WebView): pestañas y modo privado, barra con búsqueda, atrás/adelante/recargar, favoritos, historial, descargas con progreso y pausa, buscar en la página, modo escritorio, zoom, pantalla completa, permisos de sitio, ventanas emergentes, compartir y «Enviar al TV» con los videos y enlaces que detecte la página (por `TvController` y `NetGuard.noteTv`, R15). Límites: sin extensiones, sin DRM, sin cuenta de Google. Se hará en parches NAV-1, NAV-2…
