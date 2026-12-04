@@ -2022,6 +2022,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+        // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
+        val newIds = setOf(34, 35, 36, 37, 38, 39)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val opens = sp.getInt("opens", 0)
+        if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
+        val showNew = opens < 3
         val content = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
         fun norm(t: String): String =
             java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
@@ -2147,6 +2152,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             })
                         }
                         row.addView(texts)
+                        if (showNew && id in newIds) {   // [UI-MAS-2] relleno de acento y letra oscura, 11 sp
+                            row.addView(TextView(this).apply {
+                                text = "NUEVO"
+                                textSize = 11f
+                                setTypeface(null, android.graphics.Typeface.BOLD)
+                                setTextColor(0xFF111111.toInt())
+                                setPadding(dp(6), dp(2), dp(6), dp(2))
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(accentColor())
+                                    cornerRadius = dp(8).toFloat()
+                                }
+                            })
+                        }
                         pair.addView(row, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))   // [MENUS-2]
                     }
                     if (pairIds.size == 1) pair.addView(View(this), android.widget.LinearLayout.LayoutParams(0, 1, 1f))   // [MENUS-2] hueco para que la opción suelta no se estire
