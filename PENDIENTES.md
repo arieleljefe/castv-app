@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v833
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v834
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **CAMARAS-6 🧪 (`CAMARAS-6.patch`):** Más › Cámaras: el directo usa libvlc (solo ahí). Probar la Yoosee en alta y ligera, clave mala, girar, subtítulos IA y convertir a MP3, y el peso del APK. FTP (1 a 6, WOL, SMB) sigue sin probar.
 - **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`; ya sale en el `/log`, 3 dic 21:34):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
 - **TEMA EN CURSO: FTP / «Mis equipos» (R18).** Todas las partes entregadas; falta probar (FTP-1 a 6, WOL-1, SMB) y corregir lo que falle antes de pasar a Cámaras con libvlc y NAV-1.
 - **FTP-6 🧪 (`FTP-6.patch`):** Mis equipos › tocar un video o audio › «Ver en la TV», sin copiarlo. Probar adelantar, pausa larga, mp3, FTP y SMB.
@@ -37,8 +38,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **ONDA-3 🧪:** cortador: botón «▶ Oír el final» (últimos 3 s del tramo, para comprobar el corte y el fundido de salida). Renombra las etiquetas del código. `CutAudio.kt`.
 - **ONDA-4 🧪:** cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`.
 - **Etiqueta:** Ariel (3 dic): no etiquetar hasta terminar los parches visuales y de lógica; luego subir y probar todo de golpe (mayor publicada: `v3.78`).
-- **CAMARAS-1 ⏳ (en pausa, Ariel 3 dic: «pausar cámara hasta nuevo aviso»; parches `CAMARAS-1` a `CAMARAS-5`):** lista, añadir y editar funcionan. El directo de la Yoosee (`.8`) NO abre: Media3 1.3.1 no lee su SDP (`missing sprop-vps` en `/onvif1`; `NullPointerException` en el hilo del lector en `/onvif2`, que cerraba la app; CAMARAS-5 lo evita). Opciones al retomar: libvlc solo en Cámaras (+15–25 MB), libvlc descargable, lector propio, arreglar el SDP, o probar otra marca. No tocar sin que Ariel lo pida.
-- **⬜ Siguiente:** nada aprobado; Cámaras en pausa (⏳). Elegir de §2 a §4 (con «Dale» o con capturas).
+- **CAMARAS-1 a 5 🧪:** fuera de pausa (Ariel, 3 dic: «Sigamos con los parches»); el directo se rehízo en CAMARAS-6.
+- **⬜ Siguiente:** probar CAMARAS-6 y FTP; después NAV-1. Elegir de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
@@ -69,7 +70,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` (ROBUSTEZ-2): ⛔ revisados el 3 dic y dejados a propósito (nada interrumpe esos hilos; tocarlos arriesga el relay en vivo). Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
-- **CAMARAS-1 ⏳ (ver §1):** en pausa. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
+- **CAMARAS (ver §1):** en prueba. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
 - **ESPEJO-1 ⬜ (sin «Dale» de construir; solo anotada, 3 dic):** duplicar la pantalla del teléfono (Word u otra app) en la TV: `MediaProjection` → H.264 → muxer TS → endpoint en vivo → `TvController` con `NetGuard.noteTv` (R15). Retraso DLNA de varios segundos (medir); apps protegidas salen en negro. Para exponer con ritmo es mejor Smart View. Plan y archivos pedidos en el changelog.
 - **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** DESPERTADOR-1 (despertador con música), RESUMEN-1 (resumen del mes o año compartible), AUDIOLIBRO-1 (posición y velocidad por archivo en audios largos), ETIQUETAS-1 (editor de etiquetas y carátula de MP3, el más pesado).
 
