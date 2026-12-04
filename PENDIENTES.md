@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v832
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v833
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,7 +6,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`; ya sale en el `/log`, 3 dic 21:34):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
-- **TEMA EN CURSO: FTP / «Mis equipos» (R18: no se pasa a otro hasta cerrarlo).** Falta: **FTP-6 ⬜** (ver en la TV lo del PC sin copiarlo; plan en el changelog, «PARA MÁS TARDE»; hay que pedir `MainActivity.kt`, `TvController.kt`, `NetGuard.kt`, `MediaScanner.kt` y `DevicesActivity.kt`, y `MediaServer.kt` si ya cambió). FTP-5 ya está entregado 🧪. Luego Cámaras con libvlc y después NAV-1.
+- **TEMA EN CURSO: FTP / «Mis equipos» (R18).** Todas las partes entregadas; falta probar (FTP-1 a 6, WOL-1, SMB) y corregir lo que falle antes de pasar a Cámaras con libvlc y NAV-1.
+- **FTP-6 🧪 (`FTP-6.patch`):** Mis equipos › tocar un video o audio › «Ver en la TV», sin copiarlo. Probar adelantar, pausa larga, mp3, FTP y SMB.
 - **FTP-5 🧪 (build en verde 3 dic; falta su «ya funciona») (`FTP-5.patch`, después de FTP-4):** Mis equipos: bajadas y subidas en segundo plano con aviso (barra, «Cancelar»), siguen con la pantalla apagada o fuera de la app; aviso final con «Abrir ubicación». `TransferService.kt` nuevo, `DevicesActivity.kt`, `AndroidManifest.xml`.
 - **FTP-4 🧪 (`FTP-4.patch`, después de SMB-3):** Mis equipos: mantener pulsado para elegir varios (carpetas completas), «Descargar N elegidos», subir varios archivos, avance «3 de 12 · …».
 - **Orden (Ariel, 3 dic):** terminar primero lo de aquí (FTP-3 → WOL-1 → SMB-1 → Cámaras con libvlc) y solo después la cola de §1b. Ritual flexible, pero siguen R1, R4 y R9.
