@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v843
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v844
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **AUDIOLIBRO-1 🧪 (`AUDIOLIBRO-1.patch`, `Store.kt` y `MainActivity.kt`):** un audio de 20 min o más recuerda su velocidad (aviso «Velocidad guardada para este audio»); la velocidad y el «Continuar desde» ya existían. **Probar:** 1.5× en un audio largo, salir y volver; pasar a una canción corta (1×); elegir 1× (se borra); incógnito (no guarda). Límite: modo sin pantalla no la lee.
 - **NAV-6 🧪 (`NAV-6.patch`, después de NAV-5; `BrowserActivity.kt` y `MainActivity.kt`):** ⋮ › «Enviar al TV»: manda a la TV el video de la página (los .mp4 y .m3u8 que carga y los `<video>` con dirección directa) por el mismo camino que los enlaces de la pantalla principal; al volver, la pantalla principal muestra título, ⏸/▶ y duración (de una pestaña privada no se anota nada en el historial de enlaces). **Probar:** enlace .mp4 directo, página con `<video>`, un .m3u8, YouTube (debe avisar que no se puede), pestaña privada, música sonando en el teléfono y TV apagada. Límites: sin DRM ni `blob:`; sitios que exigen Referer pueden fallar. **Con esto el tema NAVEGADOR queda entregado entero (R18); todo 🧪 hasta las pruebas de Ariel.**
 - **NAV-5 🧪 (`NAV-5.patch`, después de NAV-4; `BrowserActivity.kt`, `NavStore.kt`, `AndroidManifest.xml`):** una página que pide cámara, micrófono o ubicación abre «Permiso del sitio» (esta vez / siempre solo en https y fuera de privadas / no); ⋮ › «Permisos del sitio» para ver y quitar. Ventanas emergentes: con toque tuyo van a pestaña nueva; sin toque se bloquean con la pastilla «Ventana emergente bloqueada · Abrir». Permisos nuevos en el manifest (cámara, micrófono, ubicación). **Probar:** página de prueba de cámara y micrófono (esta vez, siempre y recargar, no, privada), ubicación, `target=_blank` y un sitio con emergentes sin toque. Sigue: NAV-6.
 - **NAV-4 🧪 (`NAV-4.patch`, después de NAV-3b; solo `BrowserActivity.kt`):** ⋮ › «Buscar en la página» (contador, anterior/siguiente, ✕), ⋮ › «Sitio de escritorio: sí/no» (solo la pestaña de ahora; no se recuerda) y ⋮ › «Tamaño del texto» (50 a 200 %, para todas las pestañas, se recuerda). **Probar:** buscar y recorrer resultados, atrás cierra la barra, cambiar de pestaña con la búsqueda abierta, Wikipedia en escritorio y en móvil, texto al 150 % y al 75 % y volver a entrar. Siguen: NAV-5 y NAV-6.
@@ -81,7 +82,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 
 - **CAMARAS (ver §1):** en prueba. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
 - **ESPEJO-1 ⬜ (sin «Dale» de construir; solo anotada, 3 dic):** duplicar la pantalla del teléfono (Word u otra app) en la TV: `MediaProjection` → H.264 → muxer TS → endpoint en vivo → `TvController` con `NetGuard.noteTv` (R15). Retraso DLNA de varios segundos (medir); apps protegidas salen en negro. Para exponer con ritmo es mejor Smart View. Plan y archivos pedidos en el changelog.
-- **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** DESPERTADOR-1 (despertador con música), RESUMEN-1 (resumen del mes o año compartible), AUDIOLIBRO-1 (posición y velocidad por archivo en audios largos), ETIQUETAS-1 (editor de etiquetas y carátula de MP3, el más pesado).
+- **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** DESPERTADOR-1 (despertador con música), RESUMEN-1 (ya entregado el 27 nov según notas; comprobar en el código antes de ofrecerlo), ETIQUETAS-1 (editor de etiquetas y carátula de MP3, el más pesado).
 
 ## 5. En pausa o descartado (no tocar)
 - **Clave al azar en las URL de la TV:** sin hacer (RED-1 ya filtra por dirección). No tocar sin que Ariel lo pida.
