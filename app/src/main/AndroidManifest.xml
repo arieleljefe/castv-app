@@ -114,6 +114,13 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
 
+        <!-- [NAV-1] Más › Navegador: navegador propio (WebView); girar no debe cerrar las pestañas -->
+        <activity
+            android:name=".BrowserActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
         <!-- [DEV-TABS-1] Desarrollo: servidor y herramientas -->
         <activity
             android:name=".DevToolsActivity"
