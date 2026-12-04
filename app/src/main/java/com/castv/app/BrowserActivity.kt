@@ -703,33 +703,43 @@ class BrowserActivity : CastvActivity() {
             .show()
     }
 
+    /** [NAV-7] El menú ⋮ es una hoja inferior con iconos, 2 opciones por fila y 4 grupos (antes una lista de 17 filas). */
     private fun showMenu(anchor: View) {
         val t = tabs.getOrNull(cur) ?: return
-        val pm = PopupMenu(this, anchor)
         val isWebPage = NavStore.isWeb(t.url)
-        var o = 0
-        pm.menu.add(0, 1, o++, "Nueva pestaña")
-        pm.menu.add(0, 2, o++, "Nueva pestaña privada")
-        pm.menu.add(0, 3, o++, "Inicio")
-        pm.menu.add(0, 9, o++, "Favoritos")
-        pm.menu.add(0, 10, o++, if (isWebPage && NavStore.isFav(this, t.url)) "Quitar de favoritos" else "Agregar a favoritos")
-        if (!t.priv) pm.menu.add(0, 11, o++, "Historial")
+        val isFav = isWebPage && NavStore.isFav(this, t.url)
         val bajando = NavDownloads.activas()
-        pm.menu.add(0, 12, o++, if (bajando > 0) "Descargas ($bajando)" else "Descargas")   // [NAV-3]
-        pm.menu.add(0, 17, o++, "Enviar al TV")   // [NAV-6]
-        pm.menu.add(0, 13, o++, "Buscar en la página")   // [NAV-4]
-        pm.menu.add(0, 14, o++, "Sitio de escritorio: " + if (t.desktop) "sí" else "no")
-        pm.menu.add(0, 15, o++, "Tamaño del texto: " + zoomNow() + " %")
-        pm.menu.add(0, 16, o++, "Permisos del sitio")   // [NAV-5]
-        pm.menu.add(0, 4, o++, "Compartir enlace")
-        pm.menu.add(0, 5, o++, "Copiar enlace")
-        pm.menu.add(0, 6, o++, "Abrir en otra app")
-        pm.menu.add(0, 7, o++, "Buscador: " + NavUrl.engineNames[NavUrl.engine(this)])
-        pm.menu.add(0, 8, o++, "Cerrar navegador")
-        pm.setOnMenuItemClickListener { mi ->
+        class Op(val id: Int, val label: String, val state: String, val icon: Int)
+        val groups = ArrayList<Pair<String, List<Op>>>()
+        groups.add("Pestañas" to listOf(
+            Op(1, "Nueva pestaña", "", R.drawable.ic_vp_add),
+            Op(2, "Nueva pestaña privada", "", R.drawable.ic_mas_incognito),
+            Op(3, "Inicio", "", R.drawable.ic_mas_globe),
+            Op(8, "Cerrar navegador", "", R.drawable.ic_web_close)))
+        val saved = ArrayList<Op>()
+        saved.add(Op(9, "Favoritos", "", R.drawable.ic_vp_star))
+        saved.add(Op(10, if (isFav) "Quitar de favoritos" else "Agregar a favoritos", "",
+            if (isFav) R.drawable.ic_vp_star else R.drawable.ic_vp_star_border))
+        if (!t.priv) saved.add(Op(11, "Historial", "", R.drawable.ic_mn_history))
+        saved.add(Op(12, "Descargas", if (bajando > 0) bajando.toString() + " en curso" else "", R.drawable.ic_mn_download))   // [NAV-3]
+        groups.add("Guardado" to saved)
+        groups.add("Esta página" to listOf(
+            Op(17, "Enviar al TV", "", R.drawable.ic_tv),   // [NAV-6]
+            Op(13, "Buscar en la página", "", R.drawable.ic_search),   // [NAV-4]
+            Op(14, "Sitio de escritorio", if (t.desktop) "Sí" else "No", R.drawable.ic_vp_aspect),
+            Op(15, "Tamaño del texto", zoomNow().toString() + " %", R.drawable.ic_vp_subs),
+            Op(16, "Permisos del sitio", "", R.drawable.ic_vp_lock),   // [NAV-5]
+            Op(7, "Buscador", NavUrl.engineNames[NavUrl.engine(this)].toString(), R.drawable.ic_vp_build)))
+        groups.add("Compartir" to listOf(
+            Op(4, "Compartir enlace", "", R.drawable.ic_mn_share),
+            Op(5, "Copiar enlace", "", R.drawable.ic_mas_copy),
+            Op(6, "Abrir en otra app", "", R.drawable.ic_mas_link)))
+
+        // Las acciones son las mismas de siempre (el `when` del menú anterior), ahora en una función local.
+        fun act(id: Int) {
             val link = t.url
             val web = NavStore.isWeb(link)
-            when (mi.itemId) {
+            when (id) {
                 1 -> newTab(null, false)
                 2 -> newTab(null, true)
                 3 -> t.web.loadUrl(NavUrl.home(this))
@@ -759,9 +769,85 @@ class BrowserActivity : CastvActivity() {
                 16 -> showSitePerms()
                 17 -> enviarAlTv()
             }
-            true
         }
-        pm.show()
+
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val r = dp(20).toFloat()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(20))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Themes.color(this@BrowserActivity, R.attr.castvSheetBg))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+        }
+        val sel = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
+        for ((name, ops) in groups) {
+            root.addView(TextView(this).apply {
+                text = name
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(accent)
+                setPadding(dp(20), dp(14), dp(20), dp(4))
+            })
+            for (pairOps in ops.chunked(2)) {
+                val pair = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(8), 0, dp(8), 0)
+                }
+                for (op in pairOps) {
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(56)
+                        setPadding(dp(12), dp(8), dp(8), dp(8))
+                        setBackgroundResource(sel.resourceId)
+                        setOnClickListener {
+                            sheet.dismiss()
+                            act(op.id)
+                        }
+                    }
+                    row.addView(ImageView(this).apply {
+                        setImageResource(op.icon)
+                        setColorFilter(muted)
+                        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                    })
+                    val texts = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) }
+                    }
+                    texts.addView(TextView(this).apply {
+                        text = op.label
+                        textSize = 14f
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(txt)
+                    })
+                    if (op.state.isNotEmpty()) {
+                        texts.addView(TextView(this).apply {
+                            text = op.state
+                            textSize = 12f
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            setTextColor(muted)
+                        })
+                    }
+                    row.addView(texts)
+                    pair.addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
+                if (pairOps.size == 1) pair.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                root.addView(pair)
+            }
+        }
+        val scroll = androidx.core.widget.NestedScrollView(this)
+        scroll.addView(root)
+        sheet.setContentView(scroll)
+        (scroll.parent as? View)?.setBackgroundColor(0)
+        sheet.setOnShowListener {
+            sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        }
+        sheet.show()
     }
 
     // ------------------------------------------------------------------ [NAV-2] Favoritos e historial
