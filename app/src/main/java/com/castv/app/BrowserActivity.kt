@@ -65,8 +65,8 @@ import androidx.core.view.WindowInsetsControllerCompat
  * Sin extensiones, sin DRM (Netflix y similares no reproducen) y sin cuenta de Google.
  * [NAV-2] Favoritos, historial (solo pestañas normales) y pestañas abiertas que se recuerdan (solo las normales): ver [NavStore].
  * [NAV-3] Descargas con avance, pausa y reanudación (ver [NavDownloads]); se guardan en Descargas/CASTV.
- * Pendiente (NAV-4 a 6): buscar en la página, modo escritorio, zoom, permisos de sitio,
- * ventanas emergentes y «Enviar al TV».
+ * [NAV-4] Buscar en la página, sitio de escritorio (por pestaña) y tamaño del texto (para todas las pestañas).
+ * Pendiente (NAV-5 y 6): permisos de sitio, ventanas emergentes y «Enviar al TV».
  */
 class BrowserActivity : CastvActivity() {
 
@@ -76,6 +76,7 @@ class BrowserActivity : CastvActivity() {
         var loading = false
         var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
+        var desktop = false           // [NAV-4] «Sitio de escritorio» (solo esta pestaña, no se recuerda al salir)
     }
 
     private val tabs = ArrayList<Tab>()
@@ -92,6 +93,9 @@ class BrowserActivity : CastvActivity() {
     private lateinit var btnFwd: ImageView
     private lateinit var btnReload: ImageView
     private lateinit var tabCount: TextView
+    private lateinit var findBar: LinearLayout     // [NAV-4]
+    private lateinit var findBox: EditText
+    private lateinit var findCount: TextView
 
     private var txt = Color.BLACK
     private var muted = Color.GRAY
@@ -182,6 +186,46 @@ class BrowserActivity : CastvActivity() {
         progress.visibility = View.INVISIBLE
         progress.progressTintList = android.content.res.ColorStateList.valueOf(accent)
         root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
+
+        // [NAV-4] Barra de «Buscar en la página» (oculta hasta que se pide)
+        findBar = LinearLayout(this)
+        findBar.orientation = LinearLayout.HORIZONTAL
+        findBar.gravity = Gravity.CENTER_VERTICAL
+        findBar.setPadding(dp(14), 0, dp(4), 0)
+        findBar.setBackgroundColor(Themes.color(this, R.attr.castvSurface))
+        findBar.visibility = View.GONE
+        findBox = EditText(this)
+        findBox.background = null
+        findBox.isSingleLine = true
+        findBox.maxLines = 1
+        findBox.textSize = 15f
+        findBox.setTextColor(txt)
+        findBox.setHintTextColor(muted)
+        findBox.hint = "Buscar en la página"
+        findBox.inputType = InputType.TYPE_CLASS_TEXT
+        findBox.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        findBar.addView(findBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        findCount = TextView(this)
+        findCount.textSize = 13f
+        findCount.setTextColor(muted)
+        findCount.setPadding(dp(6), 0, dp(6), 0)
+        findBar.addView(findCount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val findPrev = iconBtn(R.drawable.ic_web_back, "Anterior") { findStep(false) }
+        findPrev.rotation = 90f    // la flecha de «atrás», girada, apunta hacia arriba
+        val findNext = iconBtn(R.drawable.ic_web_back, "Siguiente") { findStep(true) }
+        findNext.rotation = 270f   // y hacia abajo
+        val findClose = iconBtn(R.drawable.ic_web_close, "Cerrar búsqueda") { hideFind() }
+        for (v in listOf<View>(findPrev, findNext, findClose)) findBar.addView(v, LinearLayout.LayoutParams(dp(44), dp(44)))
+        root.addView(findBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+        findBox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { findRun(s?.toString().orEmpty()) }
+        })
+        findBox.setOnEditorActionListener { _, action, ev ->
+            val enter = ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN
+            if (action == EditorInfo.IME_ACTION_SEARCH || enter) { findStep(true); true } else false
+        }
 
         // Páginas
         content = FrameLayout(this)
@@ -313,6 +357,7 @@ class BrowserActivity : CastvActivity() {
     private fun select(i: Int) {
         if (i !in tabs.indices) return
         cur = i
+        hideFind()   // [NAV-4] la búsqueda es de una pestaña: al cambiar se cierra
         for ((k, t) in tabs.withIndex()) {
             if (k == i) { t.web.visibility = View.VISIBLE; t.web.onResume() }
             else { t.web.visibility = View.GONE; t.web.onPause() }
@@ -416,6 +461,7 @@ class BrowserActivity : CastvActivity() {
 
     private fun atras() {
         if (fullView != null) { exitFull(); return }
+        if (::findBar.isInitialized && findBar.visibility == View.VISIBLE) { hideFind(); return }   // [NAV-4]
         if (urlBox.hasFocus()) { urlBox.clearFocus(); tabs.getOrNull(cur)?.web?.requestFocus(); return }
         val t = tabs.getOrNull(cur)
         if (t != null && t.web.canGoBack()) { t.web.goBack(); return }
@@ -439,6 +485,7 @@ class BrowserActivity : CastvActivity() {
         s.setSupportZoom(true)
         s.builtInZoomControls = true
         s.displayZoomControls = false
+        s.textZoom = zoomNow()   // [NAV-4]
         if (t.priv) {
             s.cacheMode = WebSettings.LOAD_NO_CACHE
             s.saveFormData = false   // (obsoleto en Android 8+, no hace daño)
@@ -469,8 +516,11 @@ class BrowserActivity : CastvActivity() {
                 }
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) { desktopViewport(t) }   // [NAV-4]
+
             override fun onPageFinished(view: WebView, url: String?) {
                 t.loading = false
+                desktopViewport(t)   // [NAV-4]
                 t.url = url ?: t.url
                 if (t.errSkips > 0) t.errSkips--
                 else if (!t.priv) NavStore.visit(this@BrowserActivity, t.title.ifEmpty { view.title ?: "" }, t.url)   // [NAV-2]
@@ -531,6 +581,12 @@ class BrowserActivity : CastvActivity() {
             }
         }
 
+        w.setFindListener { active, total, _ ->   // [NAV-4]
+            if (tabs.getOrNull(cur) === t && findBar.visibility == View.VISIBLE) {
+                findCount.text = if (findBox.text.isNullOrEmpty()) "" else if (total == 0) "Sin resultados" else (active + 1).toString() + " de " + total
+            }
+        }
+
         w.setDownloadListener { url, agent, disp, mime, len -> askDownload(t, url, agent, disp, mime, len) }
 
         w.setOnLongClickListener {
@@ -585,6 +641,9 @@ class BrowserActivity : CastvActivity() {
         if (!t.priv) pm.menu.add(0, 11, o++, "Historial")
         val bajando = NavDownloads.activas()
         pm.menu.add(0, 12, o++, if (bajando > 0) "Descargas ($bajando)" else "Descargas")   // [NAV-3]
+        pm.menu.add(0, 13, o++, "Buscar en la página")   // [NAV-4]
+        pm.menu.add(0, 14, o++, "Sitio de escritorio: " + if (t.desktop) "sí" else "no")
+        pm.menu.add(0, 15, o++, "Tamaño del texto: " + zoomNow() + " %")
         pm.menu.add(0, 4, o++, "Compartir enlace")
         pm.menu.add(0, 5, o++, "Copiar enlace")
         pm.menu.add(0, 6, o++, "Abrir en otra app")
@@ -612,6 +671,14 @@ class BrowserActivity : CastvActivity() {
                     else toast("No se pudo agregar (máximo " + NavStore.MAX_FAVS + ")")
                 11 -> showHistory()
                 12 -> showDownloads()
+                13 -> showFind()
+                14 -> {
+                    t.desktop = !t.desktop
+                    applyDesktop(t)
+                    toast(if (t.desktop) "Sitio de escritorio" else "Sitio para móvil")
+                    if (web && t.pending == null) t.web.reload()
+                }
+                15 -> elegirZoom()
             }
             true
         }
@@ -911,6 +978,82 @@ class BrowserActivity : CastvActivity() {
         dlg.setOnDismissListener { uiHandler.removeCallbacks(tick) }
         dlg.show()
         uiHandler.postDelayed(tick, 700)
+    }
+
+    // ------------------------------------------------------------------ [NAV-4] Buscar, escritorio y tamaño del texto
+
+    private fun showFind() {
+        if (tabs.getOrNull(cur) == null) return
+        findBar.visibility = View.VISIBLE
+        findBox.requestFocus()
+        findBox.selectAll()
+        try {
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(findBox, InputMethodManager.SHOW_IMPLICIT)
+        } catch (e: Exception) { }
+        findRun(findBox.text.toString())
+    }
+
+    private fun hideFind() {
+        if (!::findBar.isInitialized || findBar.visibility != View.VISIBLE) return
+        findBar.visibility = View.GONE
+        hideKeyboard()
+        for (t in tabs) t.web.clearMatches()
+        findCount.text = ""
+        findBox.clearFocus()
+        tabs.getOrNull(cur)?.web?.requestFocus()
+    }
+
+    private fun findRun(q: String) {
+        val w = tabs.getOrNull(cur)?.web ?: return
+        if (q.isEmpty()) { w.clearMatches(); findCount.text = ""; return }
+        w.findAllAsync(q)
+    }
+
+    private fun findStep(next: Boolean) {
+        val w = tabs.getOrNull(cur)?.web ?: return
+        if (findBox.text.isNullOrEmpty()) return
+        w.findNext(next)
+    }
+
+    /** «Sitio de escritorio»: el WebView se anuncia como Linux de escritorio (sin «Mobile» ni «wv»). Nulo = el de siempre. */
+    private val desktopUa: String by lazy {
+        val d = try { WebSettings.getDefaultUserAgent(this) } catch (e: Exception) { "" }
+        if (d.isEmpty()) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        else d.replace(Regex("\\(Linux; Android[^)]*\\)"), "(X11; Linux x86_64)").replace(" Mobile", "").replace("Version/4.0 ", "")
+    }
+
+    private fun applyDesktop(t: Tab) {
+        t.web.settings.userAgentString = if (t.desktop) desktopUa else null
+    }
+
+    /** En modo escritorio fuerza una vista ancha (1280 px) aunque la página pida «width=device-width». */
+    private fun desktopViewport(t: Tab) {
+        if (!t.desktop) return
+        t.web.evaluateJavascript(
+            "(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=1280');})();",
+            null
+        )
+    }
+
+    private val zoomSteps = intArrayOf(50, 75, 100, 125, 150, 175, 200)
+
+    private fun zoomNow(): Int =
+        getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("nav_zoom", 100).let { if (it in 50..200) it else 100 }
+
+    private fun elegirZoom() {
+        val names = Array(zoomSteps.size) { zoomSteps[it].toString() + " %" + (if (zoomSteps[it] == 100) " (normal)" else "") }
+        val sel = zoomSteps.indexOf(zoomNow()).let { if (it < 0) 2 else it }
+        AlertDialog.Builder(this)
+            .setTitle("Tamaño del texto")
+            .setSingleChoiceItems(names, sel) { d, w ->
+                val z = zoomSteps[w]
+                getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("nav_zoom", z).apply()
+                for (t in tabs) t.web.settings.textZoom = z
+                d.dismiss()
+                toast("Texto al " + z + " %")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun elegirBuscador() {
