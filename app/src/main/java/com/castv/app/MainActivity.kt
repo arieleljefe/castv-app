@@ -1995,13 +1995,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val groups = ArrayList<Pair<String, List<Int>>>()
         // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
-        // Cada grupo queda con un número par de opciones para que las filas de 2 columnas no dejen huecos.
-        groups.add("Reproducir y canales" to listOf(15, 25, 18, 10, 3, 19))
-        groups.add("Biblioteca" to listOf(1, 4, 5, 6, 20, 29, 21, 26, 32, 33, 22, 23, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
-        groups.add("Reproductor" to listOf(7, 8, 9, 28))
-        groups.add("Cámaras" to listOf(34, 35))   // [CAMARAS-1] dos opciones: fila completa (R16)
-        groups.add("Mis dispositivos" to listOf(37, 36))   // [FTP-1] [FTP-3]
-        groups.add("Internet" to listOf(38, 39))   // [NAV-1] dos opciones: fila completa (R16)
+        // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
+        // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
+        groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3]
+        groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3))
+        groups.add("Reproductor" to listOf(7, 8, 9, 28, 19))
+        groups.add("Organizar" to listOf(1, 4, 18, 5, 6, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
         val known = groups.flatMap { it.second }.toSet()
         val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
         val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
@@ -2020,27 +2020,62 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val sel = android.util.TypedValue()
         theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
 
-        for ((name, ids) in groups) {
-            val shown = ids.filter { titles.containsKey(it) }
-            if (shown.isEmpty()) continue
-            root.addView(TextView(this).apply {
-                text = name
-                textSize = 13f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(accentColor())
-                setPadding(dp(20), dp(14), dp(20), dp(4))
-            })
-            for (pairIds in shown.chunked(2)) {   // [MENUS-2] dos opciones por fila: la hoja ocupa la mitad de alto
-              val pair = android.widget.LinearLayout(this).apply {
-                  orientation = android.widget.LinearLayout.HORIZONTAL
-                  setPadding(dp(8), 0, dp(8), 0)
-              }
-              for (id in pairIds) {
-                // [MAS-1] Fila con icono propio, título y estado en texto gris pequeño debajo.
-                val full = (titles[id] ?: "").removePrefix("📁 ")
-                val cut = full.indexOf(": ")
-                val label = if (cut > 0) full.substring(0, cut) else full
-                val state = if (cut > 0) full.substring(cut + 2) else ""
+        // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
+        val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+        val content = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        fun norm(t: String): String =
+            java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+        var render: (String) -> Unit = { _ -> }
+        render = { query: String ->
+            content.removeAllViews()
+            val q = norm(query.trim())
+            val filtering = q.isNotEmpty()
+            var any = false
+            for ((name, ids) in groups) {
+                val shown = ids.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
+                if (shown.isEmpty()) continue
+                any = true
+                val isOpen = sp.getBoolean("open_" + name, name != "Organizar")
+                val head = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(20), dp(14), dp(20), dp(4))
+                    if (!filtering) {
+                        setBackgroundResource(sel.resourceId)
+                        setOnClickListener {
+                            sp.edit().putBoolean("open_" + name, !isOpen).apply()
+                            render(query)
+                        }
+                    }
+                }
+                head.addView(TextView(this).apply {
+                    text = if (!filtering && !isOpen) name + " · " + shown.size else name
+                    textSize = 13f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(accentColor())
+                    layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                if (!filtering) {
+                    head.addView(TextView(this).apply {
+                        text = if (isOpen) "▾" else "▸"
+                        textSize = 14f
+                        setTextColor(col(R.color.vlc_muted))
+                    })
+                }
+                content.addView(head)
+                if (!filtering && !isOpen) continue
+                for (pairIds in shown.chunked(2)) {   // [MENUS-2] dos opciones por fila: la hoja ocupa la mitad de alto
+                    val pair = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        setPadding(dp(8), 0, dp(8), 0)
+                    }
+                    for (id in pairIds) {
+                        // [MAS-1] Fila con icono propio, título y estado en texto gris pequeño debajo.
+                        val full = (titles[id] ?: "").removePrefix("📁 ")
+                        val cut = full.indexOf(": ")
+                        val label = if (cut > 0) full.substring(0, cut) else full
+                        val state = if (cut > 0) full.substring(cut + 2) else ""
                 val iconRes = when (id) {
                     1 -> R.drawable.ic_mas_sort
                     2 -> R.drawable.ic_mas_copy
@@ -2074,55 +2109,99 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]
                     else -> R.drawable.ic_nav_more
                 }
-                val row = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(56)
-                    setPadding(dp(12), dp(8), dp(8), dp(8))   // [MENUS-2]
-                    setBackgroundResource(sel.resourceId)
-                    setOnClickListener {
-                        sheet.dismiss()
-                        runMenuAction(id)
+                        val row = android.widget.LinearLayout(this).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL
+                            gravity = android.view.Gravity.CENTER_VERTICAL
+                            minimumHeight = dp(56)
+                            setPadding(dp(12), dp(8), dp(8), dp(8))   // [MENUS-2]
+                            setBackgroundResource(sel.resourceId)
+                            setOnClickListener {
+                                sheet.dismiss()
+                                runMenuAction(id)
+                            }
+                        }
+                        row.addView(android.widget.ImageView(this).apply {
+                            setImageResource(iconRes)
+                            setColorFilter(col(R.color.vlc_muted))
+                            layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+                        })
+                        val texts = android.widget.LinearLayout(this).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) }   // [MENUS-2]
+                        }
+                        texts.addView(TextView(this).apply {
+                            text = label
+                            textSize = 14f   // [MENUS-2]
+                            maxLines = 2
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setTextColor(col(R.color.vlc_text))
+                        })
+                        if (state.isNotEmpty()) {
+                            texts.addView(TextView(this).apply {
+                                text = state
+                                textSize = 12f   // [MENUS-2][MAS-12SP]
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setTextColor(col(R.color.vlc_muted))
+                            })
+                        }
+                        row.addView(texts)
+                        pair.addView(row, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))   // [MENUS-2]
                     }
+                    if (pairIds.size == 1) pair.addView(View(this), android.widget.LinearLayout.LayoutParams(0, 1, 1f))   // [MENUS-2] hueco para que la opción suelta no se estire
+                    content.addView(pair)
                 }
-                row.addView(android.widget.ImageView(this).apply {
-                    setImageResource(iconRes)
-                    setColorFilter(col(R.color.vlc_muted))
-                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+            }
+            if (!any) {
+                content.addView(TextView(this).apply {
+                    text = "No hay opciones con «" + query.trim() + "»"
+                    textSize = 14f
+                    setTextColor(col(R.color.vlc_muted))
+                    setPadding(dp(20), dp(16), dp(20), dp(8))
                 })
-                val texts = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL
-                    layoutParams = android.widget.LinearLayout.LayoutParams(
-                        0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) }   // [MENUS-2]
-                }
-                texts.addView(TextView(this).apply {
-                    text = label
-                    textSize = 14f   // [MENUS-2]
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(col(R.color.vlc_text))
-                })
-                if (state.isNotEmpty()) {
-                    texts.addView(TextView(this).apply {
-                        text = state
-                        textSize = 12f   // [MENUS-2][MAS-12SP]
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        setTextColor(col(R.color.vlc_muted))
-                    })
-                }
-                row.addView(texts)
-                pair.addView(row, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))   // [MENUS-2]
-              }
-              if (pairIds.size == 1) pair.addView(View(this), android.widget.LinearLayout.LayoutParams(0, 1, 1f))   // [MENUS-2] hueco para que la opción suelta no se estire
-              root.addView(pair)
             }
         }
+
+        // [UI-MAS-1] Buscador: relleno translúcido (R14), icono y sin teclado al abrir.
+        val search = android.widget.EditText(this).apply {
+            hint = "Buscar opción…"
+            textSize = 14f
+            isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setTextColor(col(R.color.vlc_text))
+            setHintTextColor(col(R.color.vlc_muted))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col(R.color.vlc_muted))
+            compoundDrawablePadding = dp(8)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x26000000)
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) { render(s?.toString() ?: "") }
+            })
+            setOnEditorActionListener { v, _, _ ->
+                val imm = this@MainActivity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.hideSoftInputFromWindow(v.windowToken, 0)
+                true
+            }
+        }
+        root.addView(search, android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(2), dp(16), dp(4)) })
+        root.addView(content)
+        render("")
 
         val scroll = androidx.core.widget.NestedScrollView(this)
         scroll.addView(root)
         sheet.setContentView(scroll)
         (scroll.parent as? View)?.setBackgroundColor(0)   // deja ver las esquinas redondeadas
+        sheet.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         sheet.setOnShowListener {
             sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         }
