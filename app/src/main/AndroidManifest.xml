@@ -121,6 +121,12 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
+        <!-- [NAV-3] descargas del navegador en segundo plano -->
+        <service
+            android:name=".NavDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- [DEV-TABS-1] Desarrollo: servidor y herramientas -->
         <activity
             android:name=".DevToolsActivity"

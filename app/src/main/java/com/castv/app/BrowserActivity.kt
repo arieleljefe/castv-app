@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
@@ -27,6 +29,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -61,7 +64,8 @@ import androidx.core.view.WindowInsetsControllerCompat
  * pestañas (el WebView del sistema no los separa), así que una pestaña privada no cierra tus sesiones ni te las oculta.
  * Sin extensiones, sin DRM (Netflix y similares no reproducen) y sin cuenta de Google.
  * [NAV-2] Favoritos, historial (solo pestañas normales) y pestañas abiertas que se recuerdan (solo las normales): ver [NavStore].
- * Pendiente (NAV-3 a 6): descargas, buscar en la página, modo escritorio, zoom, permisos de sitio,
+ * [NAV-3] Descargas con avance, pausa y reanudación (ver [NavDownloads]); se guardan en Descargas/CASTV.
+ * Pendiente (NAV-4 a 6): buscar en la página, modo escritorio, zoom, permisos de sitio,
  * ventanas emergentes y «Enviar al TV».
  */
 class BrowserActivity : CastvActivity() {
@@ -527,13 +531,15 @@ class BrowserActivity : CastvActivity() {
             }
         }
 
-        w.setDownloadListener { _, _, _, _, _ -> toast("Las descargas llegan en NAV-3") }
+        w.setDownloadListener { url, agent, disp, mime, len -> askDownload(t, url, agent, disp, mime, len) }
 
         w.setOnLongClickListener {
             val r = w.hitTestResult
             val ex = r.extra
             val isLink = r.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || r.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
-            if (isLink && ex != null && (ex.startsWith("http://") || ex.startsWith("https://"))) { linkMenu(ex); true } else false
+            if (isLink && ex != null && (ex.startsWith("http://") || ex.startsWith("https://"))) { linkMenu(ex); true }
+            else if (r.type == WebView.HitTestResult.IMAGE_TYPE && ex != null && (ex.startsWith("http://") || ex.startsWith("https://"))) { imageMenu(t, ex); true }   // [NAV-3]
+            else false
         }
     }
 
@@ -577,6 +583,8 @@ class BrowserActivity : CastvActivity() {
         pm.menu.add(0, 9, o++, "Favoritos")
         pm.menu.add(0, 10, o++, if (isWebPage && NavStore.isFav(this, t.url)) "Quitar de favoritos" else "Agregar a favoritos")
         if (!t.priv) pm.menu.add(0, 11, o++, "Historial")
+        val bajando = NavDownloads.activas()
+        pm.menu.add(0, 12, o++, if (bajando > 0) "Descargas ($bajando)" else "Descargas")   // [NAV-3]
         pm.menu.add(0, 4, o++, "Compartir enlace")
         pm.menu.add(0, 5, o++, "Copiar enlace")
         pm.menu.add(0, 6, o++, "Abrir en otra app")
@@ -603,6 +611,7 @@ class BrowserActivity : CastvActivity() {
                     else if (NavStore.addFav(this, nameOf(t), link)) toast("Agregado a favoritos")
                     else toast("No se pudo agregar (máximo " + NavStore.MAX_FAVS + ")")
                 11 -> showHistory()
+                12 -> showDownloads()
             }
             true
         }
@@ -716,6 +725,192 @@ class BrowserActivity : CastvActivity() {
             .setNegativeButton("Cerrar", null)
         if (clearAll != null) b.setNeutralButton("Borrar todo") { _, _ -> clearAll() }
         dlg = b.show()
+    }
+
+    // ------------------------------------------------------------------ [NAV-3] Descargas
+
+    private var askDlg: AlertDialog? = null
+
+    private fun imageMenu(t: Tab, img: String) {
+        AlertDialog.Builder(this)
+            .setTitle(hostOf(img).ifEmpty { "Imagen" })
+            .setItems(arrayOf("Descargar imagen", "Abrir imagen en pestaña nueva", "Copiar dirección de la imagen")) { _, w ->
+                when (w) {
+                    0 -> askDownload(t, img, null, null, null, -1L)
+                    1 -> newTab(img, t.priv)
+                    else -> copiar(img)
+                }
+            }
+            .show()
+    }
+
+    /** Antes de bajar nada se pregunta: una página no puede guardarte archivos sin que lo veas. */
+    private fun askDownload(t: Tab, url: String, agent: String?, disp: String?, mime: String?, len: Long) {
+        if (!NavStore.isWeb(url)) { toast("Este archivo lo crea la propia página y no se puede bajar aquí"); return }
+        if (askDlg?.isShowing == true) return   // una página que insiste no apila avisos
+        val name = NavDownloads.limpiarNombre(URLUtil.guessFileName(url, disp, mime))
+        val sb = StringBuilder(name)
+        sb.append("\n\n").append(hostOf(url))
+        if (len > 0) sb.append(" · ").append(NavDownloads.tamano(len))
+        sb.append("\n\nSe guarda en Descargas/CASTV.")
+        if (name.lowercase().endsWith(".apk")) sb.append("\n\nUn APK puede instalar programas en tu teléfono. Bájalo solo si confías en el sitio.")
+        askDlg = AlertDialog.Builder(this)
+            .setTitle("¿Descargar este archivo?")
+            .setMessage(sb.toString())
+            .setPositiveButton("Descargar") { _, _ ->
+                val err = NavDownloads.encolar(this, url, t.url, agent ?: "", name, mime ?: "", len)
+                toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+
+    private fun textBtn(label: String, onClick: () -> Unit): TextView {
+        val v = TextView(this)
+        v.text = label
+        v.textSize = 14f
+        v.setTypeface(null, Typeface.BOLD)
+        v.setTextColor(accent)
+        v.setPadding(dp(12), dp(10), dp(12), dp(10))
+        applyRipple(v)
+        v.setOnClickListener { onClick() }
+        return v
+    }
+
+    private fun openDownloaded(d: NavDownloads.Item, share: Boolean) {
+        val u = d.uri ?: return
+        val ext = d.name.substringAfterLast('.', "").lowercase()
+        val mime = (if (ext.isNotEmpty()) android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) else null) ?: "*/*"
+        try {
+            if (share) {
+                val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(send, "Compartir"))
+            } else {
+                startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+        } catch (e: Exception) { toast("No hay una app para abrir este archivo") }
+    }
+
+    private fun downloadInfo(d: NavDownloads.Item): String = when (d.state) {
+        NavDownloads.ST_BAJANDO -> NavDownloads.avance(d) + if (d.speed > 0) " · " + NavDownloads.tamano(d.speed) + "/s" else ""
+        NavDownloads.ST_PAUSADA -> "En pausa · " + NavDownloads.avance(d)
+        NavDownloads.ST_ERROR -> d.msg + " · " + NavDownloads.tamano(d.done)
+        else -> "Listo · " + d.msg
+    }
+
+    /** Lista de descargas que se actualiza sola mientras está abierta. */
+    private fun showDownloads() {
+        hideKeyboard()
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(4))
+        val sv = ScrollView(this)
+        sv.addView(box)
+        val infos = HashMap<Int, TextView>()
+        val bars = HashMap<Int, ProgressBar>()
+        var lastSig = ""
+
+        fun sig(): String = NavDownloads.all().joinToString(",") { it.id.toString() + ":" + it.state }
+
+        fun refresh() {
+            for (d in NavDownloads.all()) {
+                infos[d.id]?.text = downloadInfo(d)
+                val b = bars[d.id] ?: continue
+                if (d.total > 0) { b.isIndeterminate = false; b.progress = (d.done * 1000 / d.total).toInt().coerceIn(0, 1000) }
+                else b.isIndeterminate = d.state == NavDownloads.ST_BAJANDO
+            }
+        }
+
+        fun build() {
+            box.removeAllViews()
+            infos.clear()
+            bars.clear()
+            lastSig = sig()
+            val list = NavDownloads.all().reversed()
+            if (list.isEmpty()) {
+                val empty = TextView(this)
+                empty.text = "No hay descargas en esta sesión."
+                empty.textSize = 14f
+                empty.setTextColor(muted)
+                empty.setPadding(dp(4), dp(8), dp(4), dp(8))
+                box.addView(empty)
+                return
+            }
+            for (d in list) {
+                val card = LinearLayout(this)
+                card.orientation = LinearLayout.VERTICAL
+                card.setPadding(dp(14), dp(10), dp(8), dp(4))
+                card.background = DevUi.card(this)
+                val name = TextView(this)
+                name.text = d.name
+                name.textSize = 15f
+                name.setTypeface(null, Typeface.BOLD)
+                name.setTextColor(txt)
+                name.isSingleLine = true
+                name.ellipsize = TextUtils.TruncateAt.MIDDLE
+                card.addView(name)
+                val info = TextView(this)
+                info.textSize = 12f
+                info.setTextColor(muted)
+                card.addView(info)
+                infos[d.id] = info
+                if (d.state == NavDownloads.ST_BAJANDO || d.state == NavDownloads.ST_PAUSADA) {
+                    val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+                    bar.max = 1000
+                    bar.progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                    val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4))
+                    blp.topMargin = dp(6)
+                    card.addView(bar, blp)
+                    bars[d.id] = bar
+                }
+                val acts = LinearLayout(this)
+                acts.gravity = Gravity.END
+                when (d.state) {
+                    NavDownloads.ST_BAJANDO -> {
+                        acts.addView(textBtn("Pausar") { NavDownloads.pausar(this, d.id) })
+                        acts.addView(textBtn("Cancelar") { NavDownloads.cancelar(this, d.id) })
+                    }
+                    NavDownloads.ST_PAUSADA -> {
+                        acts.addView(textBtn("Reanudar") { NavDownloads.reanudar(this, d.id) })
+                        acts.addView(textBtn("Cancelar") { NavDownloads.cancelar(this, d.id) })
+                    }
+                    NavDownloads.ST_ERROR -> {
+                        acts.addView(textBtn("Reintentar") { NavDownloads.reanudar(this, d.id) })
+                        acts.addView(textBtn("Quitar") { NavDownloads.quitar(this, d.id) })
+                    }
+                    else -> {
+                        if (d.uri != null) {
+                            acts.addView(textBtn("Abrir") { openDownloaded(d, false) })
+                            acts.addView(textBtn("Compartir") { openDownloaded(d, true) })
+                        }
+                        acts.addView(textBtn("Quitar") { NavDownloads.quitar(this, d.id) })
+                    }
+                }
+                card.addView(acts)
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = dp(8)
+                box.addView(card, lp)
+            }
+            refresh()
+        }
+
+        val tick = object : Runnable {
+            override fun run() {
+                if (sig() != lastSig) build() else refresh()
+                uiHandler.postDelayed(this, 700)
+            }
+        }
+        build()
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Descargas")
+            .setView(sv)
+            .setNegativeButton("Cerrar", null)
+            .create()
+        dlg.setOnDismissListener { uiHandler.removeCallbacks(tick) }
+        dlg.show()
+        uiHandler.postDelayed(tick, 700)
     }
 
     private fun elegirBuscador() {
