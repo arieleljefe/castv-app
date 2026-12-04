@@ -35,6 +35,7 @@ import java.net.Socket
  * [FTP-4] Varios archivos: mantener pulsado un elemento para elegir (carpetas incluidas, se bajan completas) y «Descargar»; subir varios a la vez con avance total.
  * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
+ * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
  */
 class DevicesActivity : CastvActivity() {
 
@@ -106,7 +107,7 @@ class DevicesActivity : CastvActivity() {
 
     override fun onDestroy() {
         turno++
-        enCurso?.close()
+        if (!TransferService.activo) enCurso?.close()   // [FTP-5] una transferencia en marcha sigue sin la pantalla
         super.onDestroy()
     }
 
@@ -405,7 +406,13 @@ class DevicesActivity : CastvActivity() {
 
     /** Ventana de avance con «Cancelar»; [trabajo] corre en segundo plano y devuelve el mensaje final. */
     private fun transferir(titulo: String, total: Long, trabajo: (RemoteFs, (Long) -> Unit) -> String, e: Equipo, alTerminar: () -> Unit) {
+        // [FTP-5] una sola transferencia a la vez (la anterior puede seguir en marcha aunque se haya salido de la pantalla)
+        if (TransferService.activo) {
+            aviso("Ya hay una transferencia en curso. Espera a que termine o cancélala desde el aviso.")
+            return
+        }
         var cancelado = false
+        val app = applicationContext
         val dialog = AlertDialog.Builder(this)
             .setTitle(titulo)
             .setMessage("Conectando…")
@@ -415,27 +422,31 @@ class DevicesActivity : CastvActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         detalle = ""
         totalVivo = 0L
+        TransferService.alCancelar = { enCurso?.close() }   // [FTP-5] «Cancelar» del aviso suelta la conexión
+        TransferService.empezar(app, titulo)
         Thread {
             var ultimo = 0L
             val fin = try {
                 conectar(e).use { c ->
                     enCurso = c
                     trabajo(c) { hecho ->
-                        if (cancelado) throw java.io.IOException("cancelado")
+                        if (cancelado || TransferService.cancelar) throw java.io.IOException("cancelado")
                         val ahora = System.currentTimeMillis()
                         if (ahora - ultimo > 300) {
                             ultimo = ahora
                             val tot = if (totalVivo > 0) totalVivo else total
                             val t = detalle + peso(hecho) + (if (tot > 0) " de " + peso(tot) + " · " + minOf(100L, hecho * 100 / tot) + " %" else "")
-                            runOnUiThread { dialog.setMessage(t) }
+                            runOnUiThread { if (!isDestroyed) dialog.setMessage(t) }
+                            TransferService.avance(app, t, if (tot > 0) minOf(100L, hecho * 100 / tot).toInt() else -1)   // [FTP-5]
                         }
                     }
                 }
             } catch (x: Exception) {
                 DebugLog.err("EQUIPOS transferir", x)
-                if (cancelado) "Cancelado" else "No se pudo completar. Revisa el equipo y sus permisos."
+                if (cancelado || TransferService.cancelar) "Cancelado" else "No se pudo completar. Revisa el equipo y sus permisos."
             }
             enCurso = null
+            TransferService.terminar(app, fin, fin.contains("/Download/CASTV"))   // [FTP-5] aviso final aunque la pantalla ya no esté
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

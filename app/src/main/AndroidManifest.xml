@@ -99,6 +99,12 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
+        <!-- [FTP-5] bajadas y subidas de «Mis equipos» en segundo plano -->
+        <service
+            android:name=".TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <activity
             android:name=".CamerasActivity"
             android:exported="false"
