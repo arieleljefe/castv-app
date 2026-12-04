@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [NAV-3] Descargas del navegador, con avance, pausa y reanudación (pide el resto del archivo con «Range»).
- * Se baja a una carpeta privada de la app (`nav_dl/*.part`) y, al terminar, pasa a Descargas/CASTV (Android 10+: MediaStore,
+ * Se baja a una carpeta privada de la app (carpeta `nav_dl`, archivos .part) y, al terminar, pasa a Descargas/CASTV (Android 10+: MediaStore,
  * sin permisos; Android 9 o menos: carpeta propia de la app). Sigue con la pantalla apagada o fuera del navegador gracias a
  * [NavDownloadService] (aviso con Pausar, Reanudar y Cancelar). Solo http y https. Las cookies de la página se mandan solo
  * al sitio al que pertenecen. La dirección y el nombre del archivo no se escriben en el /log.
