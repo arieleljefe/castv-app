@@ -5855,74 +5855,136 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** «＋ Nuevo proyecto»: elegir la herramienta. */
-    private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado (antes: una lista larga de 20 filas)
+    private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado · [UI-TALLER-1] apartados parejos y buscador
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
         var dlg: AlertDialog? = null
         class Card(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
         class Sec(val title: String, val cards: List<Card>)
+        // [UI-TALLER-1] 20 herramientas en 4 apartados de 4 a 6 (antes «Editar» tenía 10); ninguna cambia de función.
         val secs = listOf(
             Sec("CORTAR Y UNIR", listOf(
                 Card(R.drawable.ic_tl_cut, "Cortar", "Un tramo de audio o video") { workStart(1) },
                 Card(R.drawable.ic_tl_split, "Dividir video", "Partirlo en varias partes") { workStart(2) },   // [VENT-1]
-                Card(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) })),
-            Sec("CONVERTIR", listOf(
-                Card(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },   // [CONV-1][CONV-2]
-                Card(R.drawable.ic_ch_rec, "Mis grabaciones", "Canales que grabaste") { Recordings.show(this) },   // [REC-3] [REC-2]
-                Card(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
-                Card(R.drawable.ic_tl_bell, "Tono o alarma", "Para el teléfono") { workStart(7) },   // [VENT-1]
-                Card(R.drawable.ic_vp_speed, "Velocidad", "Del audio, sin cambiar el tono") { workStart(10) },   // [AUD-2]
+                Card(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) },
                 Card(R.drawable.ic_tl_silence, "Quitar silencios", "Del audio") { workStart(11) })),   // [AUD-3]
-            Sec("EDITAR", listOf(
+            Sec("VIDEO Y GRABACIONES", listOf(
                 Card(R.drawable.ic_tl_video, "Editor de video", "Recortar, texto, color y más") { workStart(8) },   // [VED-1]
-                Card(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() },   // [IMG-1]
+                Card(R.drawable.ic_tl_reduce, "Reducir video", "Que pese menos") { workStart(4) },
+                Card(R.drawable.ic_vol_off, "Quitar el audio", "Video sin sonido") { workStart(5) },
                 Card(R.drawable.ic_tl_gif, "Video a GIF", "Una animación corta") { workStart(9) },   // [VID-2]
+                Card(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
+                Card(R.drawable.ic_ch_rec, "Mis grabaciones", "Canales que grabaste") { Recordings.show(this) })),   // [REC-3] [REC-2]
+            Sec("AUDIO Y CONVERTIR", listOf(
+                Card(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },   // [CONV-1][CONV-2]
+                Card(R.drawable.ic_vp_speed, "Velocidad", "Del audio, sin cambiar el tono") { workStart(10) },   // [AUD-2]
+                Card(R.drawable.ic_tl_bell, "Tono o alarma", "Para el teléfono") { workStart(7) },   // [VENT-1]
+                Card(R.drawable.ic_mn_download, "Enlace a MP3", "Pega un enlace y descarga") { askLinkToMp3() })),
+            Sec("FOTOS", listOf(
+                Card(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() },   // [IMG-1]
                 Card(R.drawable.ic_tl_frames, "Video a fotos", "Cuadros del video") { workStart(12) },   // [VID-8]
                 Card(R.drawable.ic_tl_reduce, "Reducir fotos", "Que pesen menos") { workImagesPick(4) },   // [IMG-4]
                 Card(R.drawable.ic_tl_pdf, "Fotos a PDF", "Un solo documento") { workImagesPick(5) },   // [IMG-5]
                 Card(R.drawable.ic_tl_collage, "Collage", "Varias fotos en una") { workImagesPick(6) },   // [IMG-6]
-                Card(R.drawable.ic_tl_mark, "Marca de agua", "Tu texto en las fotos") { workImagesPick(7) },   // [IMG-7]
-                Card(R.drawable.ic_tl_reduce, "Reducir video", "Que pese menos") { workStart(4) },
-                Card(R.drawable.ic_vol_off, "Quitar el audio", "Video sin sonido") { workStart(5) })),
-            Sec("DESDE UN ENLACE", listOf(
-                Card(R.drawable.ic_mn_download, "Enlace a MP3", "Pega un enlace y descarga") { askLinkToMp3() })))
+                Card(R.drawable.ic_tl_mark, "Marca de agua", "Tu texto en las fotos") { workImagesPick(7) })))   // [IMG-7]
         val dens = resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
         val acc = accentColor()
+        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
+        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
+        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
+        ta.recycle()
         val root = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(12), dp(4), dp(12), dp(8))
         }
-        for ((i, sec) in secs.withIndex()) {
-            root.addView(TextView(ctx).apply {
-                text = sec.title
-                textSize = 12f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                letterSpacing = 0.1f
-                setTextColor(acc)
-                setPadding(dp(6), dp(if (i == 0) 4 else 18), dp(6), dp(6))
-            })
-            for (pair in sec.cards.chunked(2)) {
-                val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                for (c in pair) {
-                    row.addView(workToolCard(ctx, c.icon, c.label, c.hint) { dlg?.dismiss(); c.act() }, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                        setMargins(dp(4), dp(4), dp(4), dp(4))
-                    })
+        fun norm(t: String): String =
+            java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+        fun render(query: String) {
+            root.removeAllViews()
+            val q = norm(query.trim())
+            var first = true
+            for (sec in secs) {
+                val cards = sec.cards.filter { q.isEmpty() || norm(it.label + " " + it.hint).contains(q) }
+                if (cards.isEmpty()) continue
+                root.addView(TextView(ctx).apply {
+                    text = sec.title
+                    textSize = 12f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.1f
+                    setTextColor(acc)
+                    setPadding(dp(6), dp(if (first) 4 else 18), dp(6), dp(6))
+                })
+                first = false
+                for (pair in cards.chunked(2)) {
+                    val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                    for (c in pair) {
+                        row.addView(workToolCard(ctx, c.icon, c.label, c.hint) { dlg?.dismiss(); c.act() }, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                            setMargins(dp(4), dp(4), dp(4), dp(4))
+                        })
+                    }
+                    if (pair.size == 1) {   // última fila con una sola tarjeta: hueco del mismo ancho para que no se estire
+                        row.addView(View(ctx), android.widget.LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+                    }
+                    root.addView(row, android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
-                if (pair.size == 1) {   // última fila con una sola tarjeta: hueco del mismo ancho para que no se estire
-                    row.addView(View(ctx), android.widget.LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
-                }
-                root.addView(row, android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            if (first) {
+                root.addView(TextView(ctx).apply {
+                    text = "No hay herramientas con «" + query.trim() + "»"
+                    textSize = 14f
+                    setTextColor(subCol)
+                    setPadding(dp(6), dp(16), dp(6), dp(8))
+                })
             }
         }
+        // [UI-TALLER-1] Buscador con relleno translúcido (R14), igual que las tarjetas.
+        val search = android.widget.EditText(ctx).apply {
+            hint = "Buscar herramienta…"
+            textSize = 14f
+            isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setTextColor(textCol)
+            setHintTextColor(subCol)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(subCol)
+            compoundDrawablePadding = dp(8)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x22888888)
+                setStroke(dp(1), 0x33888888)
+                cornerRadius = dp(14).toFloat()
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) { render(s?.toString() ?: "") }
+            })
+            setOnEditorActionListener { v, _, _ ->
+                val imm = this@MainActivity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.hideSoftInputFromWindow(v.windowToken, 0)
+                true
+            }
+        }
+        render("")
         val scroll = android.widget.ScrollView(ctx).apply { addView(root) }
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(search, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(4), dp(16), dp(4)) })
+            addView(scroll, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
         val d = builder
             .setTitle("＋ Nuevo proyecto")
-            .setView(scroll)
+            .setView(box)
             .setNegativeButton("Cancelar", null)
             .create()
         dlg = d
+        d.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         d.show()
     }
 
