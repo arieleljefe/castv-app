@@ -13,8 +13,10 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -58,7 +60,8 @@ import androidx.core.view.WindowInsetsControllerCompat
  * capturas ni en «recientes». LÍMITE de Android: las cookies y el almacenamiento del sitio son los mismos para todas las
  * pestañas (el WebView del sistema no los separa), así que una pestaña privada no cierra tus sesiones ni te las oculta.
  * Sin extensiones, sin DRM (Netflix y similares no reproducen) y sin cuenta de Google.
- * Pendiente (NAV-2 a 6): favoritos e historial, descargas, buscar en la página, modo escritorio, zoom, permisos de sitio,
+ * [NAV-2] Favoritos, historial (solo pestañas normales) y pestañas abiertas que se recuerdan (solo las normales): ver [NavStore].
+ * Pendiente (NAV-3 a 6): descargas, buscar en la página, modo escritorio, zoom, permisos de sitio,
  * ventanas emergentes y «Enviar al TV».
  */
 class BrowserActivity : CastvActivity() {
@@ -67,10 +70,14 @@ class BrowserActivity : CastvActivity() {
         var title = ""
         var url = ""
         var loading = false
+        var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
+        var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
     }
 
     private val tabs = ArrayList<Tab>()
     private var cur = -1
+    private var sawNormal = false          // [NAV-2] hubo alguna pestaña normal en esta sesión
+    private var lastNormal: Tab? = null    // [NAV-2] la última pestaña normal que estuvo abierta
 
     private lateinit var root: LinearLayout
     private lateinit var content: FrameLayout
@@ -212,7 +219,10 @@ class BrowserActivity : CastvActivity() {
             override fun handleOnBackPressed() { atras() }
         })
 
-        newTab(intent.getStringExtra("url"), intent.getBooleanExtra("private", false))
+        val first = intent.getStringExtra("url")
+        val priv = intent.getBooleanExtra("private", false)
+        if (!priv) restoreTabs()   // [NAV-2] vuelven las pestañas de la vez anterior
+        if (priv || tabs.isEmpty() || !first.isNullOrBlank()) newTab(first, priv)
     }
 
     // ------------------------------------------------------------------ Piezas de pantalla
@@ -273,9 +283,27 @@ class BrowserActivity : CastvActivity() {
         val t = Tab(WebView(this), priv)
         setup(t)
         tabs.add(t)
+        if (!priv) sawNormal = true
         content.addView(t.web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         select(tabs.size - 1)
         t.web.loadUrl(if (url.isNullOrBlank()) NavUrl.home(this) else NavUrl.resolve(this, url))
+    }
+
+    /** [NAV-2] Abre de nuevo las pestañas normales guardadas. Solo se carga la que se ve; las demás cargan al tocarlas. */
+    private fun restoreTabs() {
+        val saved = NavStore.savedTabs(this).take(maxTabs)
+        if (saved.isEmpty()) return
+        for (e in saved) {
+            val t = Tab(WebView(this), false)
+            setup(t)
+            t.url = e.url
+            t.title = e.title
+            t.pending = e.url
+            tabs.add(t)
+            content.addView(t.web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        sawNormal = true
+        select(NavStore.savedCurrent(this).coerceIn(0, tabs.size - 1))
     }
 
     private fun select(i: Int) {
@@ -286,6 +314,9 @@ class BrowserActivity : CastvActivity() {
             else { t.web.visibility = View.GONE; t.web.onPause() }
         }
         val t = tabs[i]
+        if (!t.priv) lastNormal = t
+        val p = t.pending
+        if (p != null) { t.pending = null; t.web.loadUrl(p) }
         if (t.priv) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)   // sin capturas ni vista en «recientes»
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         progress.visibility = View.INVISIBLE
@@ -373,6 +404,7 @@ class BrowserActivity : CastvActivity() {
     private fun go(text: String) {
         val t = tabs.getOrNull(cur) ?: return
         if (text.isBlank()) return
+        t.errSkips = 0
         t.web.loadUrl(NavUrl.resolve(this, text))
         urlBox.clearFocus()
         t.web.requestFocus()
@@ -436,6 +468,8 @@ class BrowserActivity : CastvActivity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 t.loading = false
                 t.url = url ?: t.url
+                if (t.errSkips > 0) t.errSkips--
+                else if (!t.priv) NavStore.visit(this@BrowserActivity, t.title.ifEmpty { view.title ?: "" }, t.url)   // [NAV-2]
                 if (tabs.getOrNull(cur) === t) updateBar()
             }
 
@@ -505,6 +539,7 @@ class BrowserActivity : CastvActivity() {
 
     private fun showError(t: Tab, url: String, msg: String) {
         t.loading = false
+        t.errSkips = 2   // [NAV-2] la página fallida y la de error no entran al historial
         val u = TextUtils.htmlEncode(url)
         val html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>" +
             "body{font-family:sans-serif;margin:0;padding:32px 24px;background:#fff;color:#1b1f24}" +
@@ -534,17 +569,22 @@ class BrowserActivity : CastvActivity() {
     private fun showMenu(anchor: View) {
         val t = tabs.getOrNull(cur) ?: return
         val pm = PopupMenu(this, anchor)
-        pm.menu.add(0, 1, 0, "Nueva pestaña")
-        pm.menu.add(0, 2, 1, "Nueva pestaña privada")
-        pm.menu.add(0, 3, 2, "Inicio")
-        pm.menu.add(0, 4, 3, "Compartir enlace")
-        pm.menu.add(0, 5, 4, "Copiar enlace")
-        pm.menu.add(0, 6, 5, "Abrir en otra app")
-        pm.menu.add(0, 7, 6, "Buscador: " + NavUrl.engineNames[NavUrl.engine(this)])
-        pm.menu.add(0, 8, 7, "Cerrar navegador")
+        val isWebPage = NavStore.isWeb(t.url)
+        var o = 0
+        pm.menu.add(0, 1, o++, "Nueva pestaña")
+        pm.menu.add(0, 2, o++, "Nueva pestaña privada")
+        pm.menu.add(0, 3, o++, "Inicio")
+        pm.menu.add(0, 9, o++, "Favoritos")
+        pm.menu.add(0, 10, o++, if (isWebPage && NavStore.isFav(this, t.url)) "Quitar de favoritos" else "Agregar a favoritos")
+        if (!t.priv) pm.menu.add(0, 11, o++, "Historial")
+        pm.menu.add(0, 4, o++, "Compartir enlace")
+        pm.menu.add(0, 5, o++, "Copiar enlace")
+        pm.menu.add(0, 6, o++, "Abrir en otra app")
+        pm.menu.add(0, 7, o++, "Buscador: " + NavUrl.engineNames[NavUrl.engine(this)])
+        pm.menu.add(0, 8, o++, "Cerrar navegador")
         pm.setOnMenuItemClickListener { mi ->
             val link = t.url
-            val web = link.startsWith("http://") || link.startsWith("https://")
+            val web = NavStore.isWeb(link)
             when (mi.itemId) {
                 1 -> newTab(null, false)
                 2 -> newTab(null, true)
@@ -557,10 +597,125 @@ class BrowserActivity : CastvActivity() {
                 } else toast("No hay un enlace que abrir")
                 7 -> elegirBuscador()
                 8 -> finish()
+                9 -> showFavs()
+                10 -> if (!web) toast("Abre una página para guardarla")
+                    else if (NavStore.isFav(this, link)) { NavStore.removeFav(this, link); toast("Quitado de favoritos") }
+                    else if (NavStore.addFav(this, nameOf(t), link)) toast("Agregado a favoritos")
+                    else toast("No se pudo agregar (máximo " + NavStore.MAX_FAVS + ")")
+                11 -> showHistory()
             }
             true
         }
         pm.show()
+    }
+
+    // ------------------------------------------------------------------ [NAV-2] Favoritos e historial
+
+    private fun showFavs() = showEntries("Favoritos", { NavStore.favs(this) }, false,
+        { NavStore.removeFav(this, it.url) }, null)
+
+    private fun showHistory() = showEntries("Historial", { NavStore.history(this) }, true,
+        { NavStore.removeHistory(this, it.url, it.time) }) {
+        AlertDialog.Builder(this)
+            .setTitle("¿Borrar todo el historial?")
+            .setMessage("No se puede deshacer. Los favoritos no se tocan.")
+            .setPositiveButton("Borrar") { _, _ -> NavStore.clearHistory(this); toast("Historial borrado") }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** Lista con buscador: tocar abre en esta pestaña, mantener pulsado da más opciones, ✕ quita la entrada. */
+    private fun showEntries(
+        title: String,
+        load: () -> List<NavStore.Entry>,
+        showTime: Boolean,
+        onRemove: (NavStore.Entry) -> Unit,
+        clearAll: (() -> Unit)?
+    ) {
+        hideKeyboard()
+        val outer = LinearLayout(this)
+        outer.orientation = LinearLayout.VERTICAL
+        outer.setPadding(dp(16), dp(8), dp(16), dp(4))
+        val search = EditText(this)
+        search.isSingleLine = true
+        search.textSize = 15f
+        search.setTextColor(txt)
+        search.setHintTextColor(muted)
+        search.hint = "Buscar"
+        search.setPadding(dp(14), dp(10), dp(14), dp(10))
+        search.background = DevUi.card(this)
+        outer.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(0, dp(10), 0, 0)
+        val sv = ScrollView(this)
+        sv.addView(box)
+        outer.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5).toInt()))
+        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
+        var dlg: AlertDialog? = null
+
+        fun fill() {
+            box.removeAllViews()
+            val q = search.text.toString().trim().lowercase()
+            val all = load()
+            val list = if (q.isEmpty()) all else all.filter { it.title.lowercase().contains(q) || it.url.lowercase().contains(q) }
+            if (list.isEmpty()) {
+                val empty = TextView(this)
+                empty.text = if (all.isEmpty()) "Todavía no hay nada aquí." else "Sin resultados."
+                empty.textSize = 14f
+                empty.setTextColor(muted)
+                empty.setPadding(dp(4), dp(8), dp(4), dp(8))
+                box.addView(empty)
+                return
+            }
+            for (e in list.take(200)) {
+                val row = LinearLayout(this)
+                row.gravity = Gravity.CENTER_VERTICAL
+                row.setPadding(dp(14), dp(8), dp(4), dp(8))
+                row.background = DevUi.card(this)
+                val col = LinearLayout(this)
+                col.orientation = LinearLayout.VERTICAL
+                val name = TextView(this)
+                name.text = e.title.ifEmpty { hostOf(e.url) }
+                name.textSize = 15f
+                name.setTypeface(null, Typeface.BOLD)
+                name.setTextColor(txt)
+                name.isSingleLine = true
+                name.ellipsize = TextUtils.TruncateAt.END
+                col.addView(name)
+                val u = TextView(this)
+                u.text = e.url.removePrefix("https://").removePrefix("http://") + if (showTime && e.time > 0L) " · " + fmt.format(java.util.Date(e.time)) else ""
+                u.textSize = 12f
+                u.setTextColor(muted)
+                u.isSingleLine = true
+                u.ellipsize = TextUtils.TruncateAt.END
+                col.addView(u)
+                row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val x = iconBtn(R.drawable.ic_web_close, "Quitar") { onRemove(e); fill() }
+                row.addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
+                row.setOnClickListener {
+                    dlg?.dismiss()
+                    val cw = tabs.getOrNull(cur)
+                    if (cw != null) { cw.errSkips = 0; cw.web.loadUrl(e.url) } else newTab(e.url, false)
+                }
+                row.setOnLongClickListener { dlg?.dismiss(); linkMenu(e.url); true }
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = dp(8)
+                box.addView(row, lp)
+            }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { fill() }
+        })
+        fill()
+        val b = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(outer)
+            .setNegativeButton("Cerrar", null)
+        if (clearAll != null) b.setNeutralButton("Borrar todo") { _, _ -> clearAll() }
+        dlg = b.show()
     }
 
     private fun elegirBuscador() {
@@ -624,8 +779,19 @@ class BrowserActivity : CastvActivity() {
 
     override fun onPause() {
         for (t in tabs) t.web.onPause()
+        saveSession()
         try { CookieManager.getInstance().flush() } catch (e: Exception) { }
         super.onPause()
+    }
+
+    /** [NAV-2] Guarda las pestañas normales (nunca las privadas). Si solo hay privadas y nunca hubo una normal, no toca lo guardado. */
+    private fun saveSession() {
+        try {
+            val normal = tabs.filter { !it.priv }
+            if (normal.isEmpty() && !sawNormal) return
+            val idx = normal.indexOf(lastNormal).coerceAtLeast(0)
+            NavStore.saveTabs(this, normal.map { it.url }, normal.map { it.title }, idx)
+        } catch (e: Exception) { DebugLog.err("NAV guardar-pestañas", e) }
     }
 
     override fun onDestroy() {
