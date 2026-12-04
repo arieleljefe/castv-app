@@ -7640,7 +7640,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Solo se toca el reproductor cuando ya está sonando (en pausa algunos teléfonos lo arrancan solo). */
+    // [AUDIOLIBRO-1] Un audio largo (20 min o más) recuerda su velocidad; al cambiar de pista se pone la suya, o 1x si la anterior venía de la memoria
+    private var speedMemoKey: String? = null
+    private var speedFromMemo = false
+
+    private fun memoSpeed() {
+        val item = playingItem ?: return
+        if (!item.isMusic) return
+        val k = Store.key(item)
+        if (k == speedMemoKey) return
+        speedMemoKey = k
+        val sv = Store.speedOf(item)
+        if (sv > 0f) { speed = sv; speedTouched = true; speedFromMemo = true }
+        else if (speedFromMemo) { speed = 1f; speedTouched = true; speedFromMemo = false }
+    }
+
     private fun applySpeed() {
+        memoSpeed()   // [AUDIOLIBRO-1]
         if (!speedTouched) return
         withLocal { mp ->
             if (mp.isPlaying) mp.playbackParams = PlaybackParams().setSpeed(speed)
@@ -7657,6 +7673,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setSingleChoiceItems(speedLabels, speedValues.indexOfFirst { it == speed }) { d, which ->
                 speed = speedValues[which]
                 speedTouched = true
+                val it0 = playingItem   // [AUDIOLIBRO-1]
+                if (it0 != null && it0.isMusic && lastDur >= 1200) {
+                    speedMemoKey = Store.key(it0)
+                    Store.saveSpeed(it0, speed)
+                    speedFromMemo = speed != 1f
+                    if (!Store.incognito) toast("Velocidad guardada para este audio")
+                }
                 applySpeed()
                 d.dismiss()
             }

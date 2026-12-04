@@ -178,6 +178,17 @@ object Store {
         if (resumePrefs.contains(k)) resumePrefs.edit().remove(k).apply()
     }
 
+    // [AUDIOLIBRO-1] Velocidad de reproducción recordada por audio largo (clave "spd|<clave de la pista>" en castv_lib: viaja en el respaldo)
+    /** Velocidad guardada de [item], o 0 si no tiene. */
+    fun speedOf(item: MediaItem): Float = prefs.getFloat("spd|" + key(item), 0f)
+
+    fun saveSpeed(item: MediaItem, v: Float) {
+        if (incognito) return
+        val k = "spd|" + key(item)
+        if (v == 1f) { if (prefs.contains(k)) prefs.edit().remove(k).apply() }
+        else prefs.edit().putFloat(k, v).apply()
+    }
+
     /** [AJUSTES-2b] Cuántos puntos guardados hay en "Continuar donde lo dejé". */
     fun resumeCount(): Int = resumePrefs.all.size
 
@@ -198,6 +209,7 @@ object Store {
         statsPrefs.edit().remove("c|$k").remove("t|$k").remove("v|$k").remove("w|$k").apply()
         if (prefs.contains("bm|$k")) prefs.edit().remove("bm|$k").apply()   // [MARCAS-1]
         if (prefs.contains("tag|$k")) { prefs.edit().remove("tag|$k").apply(); tagCache = null }   // [EDITAR-TAG-1]
+        if (prefs.contains("spd|$k")) prefs.edit().remove("spd|$k").apply()   // [AUDIOLIBRO-1]
     }
 
     /** [RENOMBRAR-1] Clave que tendría [item] con otro nombre (misma regla que [key]). */
