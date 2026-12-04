@@ -1,7 +1,6 @@
 package com.castv.app
 
 import android.content.Context
-import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -16,8 +15,8 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * [CAMARAS-1] Cámaras RTSP guardadas (Más › Cámaras). Preferencias propias `castv_cams`, que NO están en `Backup.FILES`,
  * así que no viajan en los respaldos de CASTV (R9). La contraseña se guarda cifrada con una clave del Android Keystore
- * (AES-GCM): si el archivo se copiara a otro teléfono, no se podría leer. La URL con usuario y clave solo se arma
- * para reproducir y NUNCA se escribe en el registro (se usa [safeUrl]).
+ * (AES-GCM): si el archivo se copiara a otro teléfono, no se podría leer. La dirección ([safeUrl]) nunca lleva usuario
+ * ni clave: se pasan aparte al reproductor.
  */
 object Cameras {
     private const val PREFS = "castv_cams"
@@ -103,15 +102,6 @@ object Cameras {
 
     /** Para el registro y la pantalla: sin usuario ni clave. */
     fun safeUrl(c: Cam): String = "rtsp://" + c.ip + ":" + c.port + path(c)
-
-    /** Para reproducir: lleva usuario y clave (codificados). NO escribirla en ningún registro. */
-    fun playUrl(c: Cam): String {
-        val auth = if (c.user.isEmpty()) "" else {
-            val pw = CamVault.open(c.pass)
-            Uri.encode(c.user) + (if (pw.isNotEmpty()) ":" + Uri.encode(pw) else "") + "@"
-        }
-        return "rtsp://" + auth + c.ip + ":" + c.port + path(c)
-    }
 }
 
 /** [CAMARAS-1] Cifrado de la contraseña con el Android Keystore (AES-GCM de 256 bits; la clave no sale del teléfono). */

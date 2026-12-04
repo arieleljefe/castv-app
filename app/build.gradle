@@ -67,6 +67,14 @@ android {
         }
     }
 
+    // [CAMARAS-6] librerías nativas comprimidas dentro del APK (la descarga pesa menos)
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            pickFirsts += ['**/libc++_shared.so']
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
@@ -100,7 +108,7 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.3.1'   // [REDUCIR-1]
     implementation 'androidx.media3:media3-effect:1.3.1'        // [REDUCIR-1] bajar la resolución
     implementation 'androidx.media3:media3-exoplayer:1.3.1'        // [CAMARAS-1] reproductor del directo
-    implementation 'androidx.media3:media3-exoplayer-rtsp:1.3.1'   // [CAMARAS-1] cámaras RTSP (misma versión 1.3.1)
+    implementation 'org.videolan.android:libvlc-all:3.6.0'   // [CAMARAS-6] directo de las cámaras (LGPL 2.1); solo lo usa CameraViewActivity
     implementation 'eu.agno3.jcifs:jcifs-ng:2.1.10'        // [SMB-1] carpetas compartidas de Windows (SMB 2 y 3)
     // [SMB-3] el cifrado (bcprov-jdk18on 1.76) ya llega con jcifs-ng; añadir otro BouncyCastle duplicaba clases
     implementation 'org.slf4j:slf4j-api:1.7.36'             // [SMB-1] registro de jcifs-ng

@@ -13,3 +13,6 @@
 -dontwarn javax.annotation.**
 -dontwarn org.checkerframework.**
 -dontwarn org.jspecify.**
+# [CAMARAS-6] libvlc llama a sus clases desde código nativo: R8 no debe quitarlas ni renombrarlas.
+-keep class org.videolan.** { *; }
+-dontwarn org.videolan.**
