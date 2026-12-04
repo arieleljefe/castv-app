@@ -78,6 +78,8 @@ class CamerasActivity : CastvActivity() {
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
         back.setPadding(dp(12), dp(4), dp(12), dp(4))
+        back.minWidth = dp(48)   // [CAMARAS-PULIDO-1]
+        back.minHeight = dp(48)
         back.setOnClickListener { finish() }
         header.addView(back)
         val title = TextView(this)
@@ -206,33 +208,68 @@ class CamerasActivity : CastvActivity() {
         list.addView(box, lp)
     }
 
+    /** [CAMARAS-PULIDO-1] Tarjeta con icono, nombre, marca y calidad, IP y estado en la red (comprobado al abrir). */
     private fun card(c: Cameras.Cam): View {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        box.setPadding(dp(14), dp(12), dp(14), dp(12))
         val g = GradientDrawable()
         g.cornerRadius = dp(16).toFloat()
         g.setColor(surface)
         g.setStroke(dp(1), line)
         box.background = g
 
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        val ic = android.widget.ImageView(this)
+        ic.setImageResource(R.drawable.ic_mas_camera)
+        ic.setColorFilter(accent)
+        ic.setPadding(dp(10), dp(10), dp(10), dp(10))
+        val bg = GradientDrawable()
+        bg.shape = GradientDrawable.OVAL
+        bg.setColor((accent and 0x00FFFFFF) or 0x26000000)
+        ic.background = bg
+        head.addView(ic, LinearLayout.LayoutParams(dp(44), dp(44)))
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
         val t1 = TextView(this)
         t1.text = c.name
         t1.textSize = 16f
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
-        box.addView(t1)
-
+        t1.maxLines = 1
+        t1.ellipsize = android.text.TextUtils.TruncateAt.END
+        col.addView(t1)
         val t2 = TextView(this)
-        t2.text = c.ip + ":" + c.port + " · " + c.brand + (if (Cameras.hasSub(c)) (if (c.sub) " · ligera" else " · alta") else "")
-        t2.textSize = 12f
-        t2.typeface = Typeface.MONOSPACE
+        t2.text = c.brand + (if (Cameras.hasSub(c)) (if (c.sub) " · calidad ligera" else " · calidad alta") else "")
+        t2.textSize = 13f
         t2.setTextColor(mutedColor)
-        box.addView(t2)
+        t2.maxLines = 1
+        t2.ellipsize = android.text.TextUtils.TruncateAt.END
+        col.addView(t2)
+        val t3 = TextView(this)
+        t3.text = c.ip + ":" + c.port
+        t3.textSize = 12f
+        t3.typeface = Typeface.MONOSPACE
+        t3.setTextColor(mutedColor)
+        col.addView(t3)
+        val st = TextView(this)
+        st.text = "● Comprobando…"
+        st.textSize = 12f
+        st.setTextColor(mutedColor)
+        st.setPadding(0, dp(2), 0, 0)
+        col.addView(st)
+        val cl = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        cl.marginStart = dp(12)
+        head.addView(col, cl)
+        box.addView(head)
+        comprobar(c, st)
 
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.setPadding(0, dp(6), 0, 0)
+        row.setPadding(0, dp(10), 0, 0)
         val see = pill("Ver", true) { openCam(c) }
         see.textSize = 13f
         row.addView(see, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -250,9 +287,29 @@ class CamerasActivity : CastvActivity() {
 
         box.setOnClickListener { openCam(c) }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = dp(8)
+        lp.bottomMargin = dp(10)
         box.layoutParams = lp
         return box
+    }
+
+    /** [CAMARAS-PULIDO-1] ¿Contesta el puerto de la cámara? Un intento de conexión de 1,5 s en un hilo; solo informa, no guarda nada. */
+    private fun comprobar(c: Cameras.Cam, st: TextView) {
+        Thread {
+            var ok = false
+            try {
+                java.net.Socket().use { s ->
+                    s.connect(java.net.InetSocketAddress(c.ip, c.port), 1500)
+                    ok = true
+                }
+            } catch (e: Exception) {
+                ok = false
+            }
+            runOnUiThread {
+                if (isFinishing || !st.isAttachedToWindow) return@runOnUiThread
+                st.text = if (ok) "● Responde en la red" else "● No responde ahora"
+                st.setTextColor(if (ok) 0xFF2E9E5B.toInt() else 0xFFE0A030.toInt())
+            }
+        }.start()
     }
 
     private fun openCam(c: Cameras.Cam) {

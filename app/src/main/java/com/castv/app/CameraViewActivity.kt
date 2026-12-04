@@ -1,7 +1,9 @@
 package com.castv.app
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -12,6 +14,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -44,6 +47,8 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var video: VLCVideoLayout
     private lateinit var status: TextView
     private lateinit var qualityBtn: TextView
+    private lateinit var liveTag: TextView   // [CAMARAS-PULIDO-1]
+    private lateinit var spinner: ProgressBar
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +71,14 @@ class CameraViewActivity : CastvActivity() {
         status.textSize = 16f
         status.gravity = Gravity.CENTER
         status.setPadding(dp(32), dp(16), dp(32), dp(16))
-        rootView.addView(status, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        val slp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+        slp.topMargin = dp(64)
+        rootView.addView(status, slp)
+        spinner = ProgressBar(this)   // [CAMARAS-PULIDO-1] rueda mientras conecta
+        spinner.isIndeterminate = true
+        spinner.indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+        spinner.visibility = View.GONE
+        rootView.addView(spinner, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER))
 
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
@@ -88,7 +100,16 @@ class CameraViewActivity : CastvActivity() {
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(Color.WHITE)
         title.maxLines = 1
-        top.addView(title)
+        title.ellipsize = android.text.TextUtils.TruncateAt.END
+        top.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        liveTag = TextView(this)   // [CAMARAS-PULIDO-1] «En vivo» cuando ya hay imagen
+        liveTag.text = "● En vivo"
+        liveTag.textSize = 13f
+        liveTag.setTypeface(null, Typeface.BOLD)
+        liveTag.setTextColor(0xFF3DDC84.toInt())
+        liveTag.setPadding(dp(8), 0, dp(12), 0)
+        liveTag.visibility = View.GONE
+        top.addView(liveTag)
         rootView.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         val bottom = LinearLayout(this)
@@ -99,11 +120,11 @@ class CameraViewActivity : CastvActivity() {
         retry.text = "Reintentar"
         styleBtn(retry)
         retry.setOnClickListener { start() }
-        bottom.addView(retry)
+        bottom.addView(retry, btnLp())
         qualityBtn = TextView(this)
         styleBtn(qualityBtn)
         qualityBtn.setOnClickListener { toggleQuality() }
-        bottom.addView(qualityBtn)
+        bottom.addView(qualityBtn, btnLp())
         rootView.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         updateQualityLabel()
 
@@ -127,6 +148,16 @@ class CameraViewActivity : CastvActivity() {
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)
         t.setPadding(dp(20), 0, dp(20), 0)
+        val g = GradientDrawable()   // [CAMARAS-PULIDO-1] botones en píldora translúcida
+        g.cornerRadius = dp(24).toFloat()
+        g.setColor(0x33FFFFFF)
+        t.background = g
+    }
+
+    private fun btnLp(): LinearLayout.LayoutParams {
+        val l = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        l.setMargins(dp(6), dp(4), dp(6), dp(4))
+        return l
     }
 
     override fun onStart() {
@@ -162,8 +193,10 @@ class CameraViewActivity : CastvActivity() {
         }.start()
     }
 
-    private fun showStatus(text: String?) {
+    private fun showStatus(text: String?, busy: Boolean = false) {
+        spinner.visibility = if (busy) View.VISIBLE else View.GONE
         if (text == null) { status.visibility = View.GONE; return }
+        liveTag.visibility = View.GONE
         status.text = text
         status.visibility = View.VISIBLE
     }
@@ -189,7 +222,7 @@ class CameraViewActivity : CastvActivity() {
         val c = cam ?: return
         release()
         conImagen = false
-        showStatus("Conectando…")
+        showStatus("Conectando…", true)
         DebugLog.add("CAMARA: conectando " + Cameras.safeUrl(c))   // sin usuario ni clave
         try {
             val lib = vlc ?: LibVLC(applicationContext, arrayListOf("--rtsp-tcp")).also { vlc = it }
@@ -227,6 +260,7 @@ class CameraViewActivity : CastvActivity() {
             conImagen = true
             reloj.removeCallbacks(sinRespuesta)
             showStatus(null)
+            liveTag.visibility = View.VISIBLE
             DebugLog.add("CAMARA: con imagen")
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             reloj.removeCallbacks(sinRespuesta)
