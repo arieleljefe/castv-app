@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v846
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v847
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **UI-MAS-1 🧪 (`UI-MAS-1.patch`, solo `MainActivity.kt`):** hoja «Más» con buscador, grupos nuevos en este orden («Internet y equipos», «Ver», «Reproducir y TV», «Reproductor», «Organizar») y grupos plegables (se recuerda). **Probar:** orden, plegar/abrir y cerrar y abrir Más, buscar «cám», «tv», «favor», tocar una opción de cada grupo. Límites: «Organizar» sale plegado la primera vez; el buscador se desplaza con la hoja.
+- **UI-TALLER-1 🧪 (`UI-TALLER-1.patch`, después de UI-MAS-1; solo `MainActivity.kt`):** Taller › «＋ Nuevo proyecto» con buscador y 4 apartados (Cortar y unir, Video y grabaciones, Audio y convertir, Fotos). **Probar:** buscar «mp3», «foto», «zzz»; tocar una herramienta de cada apartado.
 - **ETIQUETAS-1 🧪 (`ETIQUETAS-1.patch`, `Thumbs.kt` y `MainActivity.kt`; versión reducida):** carátula propia por pista dentro de CASTV (⋮ › «Editar título, artista y álbum…» › «Elegir carátula…», «Cambiar», «Quitar»; «Restaurar original» también la quita). El archivo no se toca. **Probar:** elegir imagen (fila y «Reproduciendo»), cambiar, quitar, restaurar, reiniciar la app. Límites: no va en el respaldo; no se escribe dentro del MP3.
 - **AUDIOLIBRO-1 🧪 (`AUDIOLIBRO-1.patch`, `Store.kt` y `MainActivity.kt`):** un audio de 20 min o más recuerda su velocidad (aviso «Velocidad guardada para este audio»); la velocidad y el «Continuar desde» ya existían. **Probar:** 1.5× en un audio largo, salir y volver; pasar a una canción corta (1×); elegir 1× (se borra); incógnito (no guarda). Límite: modo sin pantalla no la lee.
 - **NAV-6 🧪 (`NAV-6.patch`, después de NAV-5; `BrowserActivity.kt` y `MainActivity.kt`):** ⋮ › «Enviar al TV»: manda a la TV el video de la página (los .mp4 y .m3u8 que carga y los `<video>` con dirección directa) por el mismo camino que los enlaces de la pantalla principal; al volver, la pantalla principal muestra título, ⏸/▶ y duración (de una pestaña privada no se anota nada en el historial de enlaces). **Probar:** enlace .mp4 directo, página con `<video>`, un .m3u8, YouTube (debe avisar que no se puede), pestaña privada, música sonando en el teléfono y TV apagada. Límites: sin DRM ni `blob:`; sitios que exigen Referer pueden fallar. **Con esto el tema NAVEGADOR queda entregado entero (R18); todo 🧪 hasta las pruebas de Ariel.**
@@ -63,7 +65,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **Tamaños de texto:** quedan 12 tamaños (casi todos entre 11 y 16 sp). NO unificar 13, 14, 15 y 16 sin capturas (unos 120 sitios). Sin ver todavía: `MainActivity.kt` línea 4362 (`textSize = 19f`). Dejados a propósito: `ImageTools.kt` 100f (medida de `Paint`), `MainActivity.kt` 34f (burbuja del índice A–Z), `widget_castv_big.xml` 17sp y el `setTextSize(... v * k)` de `ThemeEditorActivity.kt`.
 - **Botones pequeños:** ✅ revisados (2 dic): solo faltaba `item_video_grid.xml` (1c). Dejados: `eqBars` (decoración) y chip `tvFilter` 32 dp (solo si Ariel lo pide).
 - **Diálogos y avisos:** unos 280 `AlertDialog.Builder` (no Material) y 174 `Toast` (solo 3 `Snackbar`). Cambiarlos solo si Ariel lo pide con capturas.
-- **Idioma:** `strings.xml` tiene solo 7 textos; para un idioma elegible en Ajustes habrá que mover textos del código al XML.
+- **Idioma (⏳ al final del proyecto, Ariel 4 dic):** `strings.xml` tiene solo 7 textos; para un idioma elegible en Ajustes habrá que mover textos del código al XML.
 
 ## 2b. PULIDO-PRO-1: lo que falta (⬜)
 - ~~Botones de diálogos~~ → hecho como **PULIDO-PRO-1c** (ver §1). Flecha del mini reproductor: `ic_expand` es un chevron normal; esperar a que Ariel diga cuál es.
@@ -74,7 +76,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1:** ✅ terminado (VISUAL-5: «Grabar a una hora…» con acento).
 
 ## 4. Otras ideas anotadas (⬜)
-- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; de menos a más trabajo y por partes: ETIQUETAS-1 reducida ✅ entregada (🧪) › PULIDO-TEXTOS-1 (con capturas) › IDIOMA-1 (varios parches) › TV-DIAG-1 D, MULTI-TV-1, ESPEJO-1.
+- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; ahora interfaz (UI-MAS-1 y UI-TALLER-1 🧪; siguen pantallas nuevas y PULIDO-TEXTOS-1 con capturas) › TV-DIAG-1 D, MULTI-TV-1, ESPEJO-1 › **IDIOMA-1 ⏳ al FINAL del proyecto, cuando no quede nada pendiente (Ariel, 4 dic)**. Para IDIOMA-1: `CastvActivity` no está en `CastvActivity.kt` (buscar con `grep -rn "class CastvActivity" app/src/main`); idea `Tr.t("texto")` en vez de mover ~2.200 textos a `strings.xml`.
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
 - **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida. **Evidencia (log 3 dic, 21:10 a 21:11):** una fuente alternativa del mismo canal llegó a ~10 KB/s para un flujo de 4,35 Mbps y luego dio `HTTP 400` en los fragmentos; la app se recuperó saltando fragmentos, pero sin cambiar de fuente.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
