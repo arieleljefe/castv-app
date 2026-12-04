@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v837
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v838
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **NAV-3b 🧪 (`NAV-3b.patch`, después de NAV-3; build rojo de NAV-2 y NAV-3 por `/*` en un comentario de `NavDownloads.kt`):** solo cambia ese comentario. Falta ver el build en verde.
 - **NAV-3 🧪 (`NAV-3.patch`, después de NAV-2):** ⋮ › «Descargas»: descargas con avance, velocidad, Pausar, Reanudar (con `Range`), Cancelar y Reintentar; piden confirmación antes de bajar; mantener pulsada una imagen › «Descargar imagen». Se guardan en Descargas/CASTV (Android 10+). Servicio `NavDownloadService` con avisos. `NavDownloads.kt`, `NavDownloadService.kt`, `BrowserActivity.kt`, `AndroidManifest.xml`. Límites: lista en memoria; sin `blob:`/`data:`. **Probar:** pausar a medias y reanudar, salir del navegador, pantalla apagada, cancelar, modo avión (Reintentar), abrir y compartir lo bajado.
 - **NAV-2 🧪 (`NAV-2.patch`, primero):** ⋮ › «Favoritos» (con buscador), «Agregar a favoritos» y «Historial» (solo pestañas normales; «Borrar todo»); las pestañas normales se recuerdan al salir y vuelven (las privadas jamás). Los favoritos viajan en el respaldo; el historial y las pestañas no. `NavStore.kt` nuevo, `BrowserActivity.kt`, `Backup.kt`. **Probar:** favoritos, historial sin privadas, cerrar y reabrir el navegador, exportar e importar respaldo.
 - **NAV-1 🧪 (build en VERDE, 3 dic; falta su «ya funciona») (`NAV-1.patch`, 3 dic 23:00):** Más › Internet › «Navegador» y «Navegación privada»: WebView propio con barra de dirección y búsqueda, atrás/adelante/recargar, progreso, pestañas normales y privadas, enlaces con mantener pulsado, subir archivos y pantalla completa de video. `BrowserActivity.kt` nuevo, `MainActivity.kt`, `AndroidManifest.xml`, iconos `ic_web_*`. Límite: cookies compartidas entre pestañas normales y privadas. **Siguen (R18):** NAV-2 y NAV-3 entregados (arriba) · NAV-4 buscar en la página, modo escritorio y zoom · NAV-5 permisos de sitio y ventanas emergentes · NAV-6 «Enviar al TV».
