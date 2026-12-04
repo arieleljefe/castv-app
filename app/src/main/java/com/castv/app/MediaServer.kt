@@ -598,6 +598,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private var keyLogged = false
         private var total = 0L            // [LIVE-1e] bytes entregados al TV
         private var segFirst = false      // [LIVE-1e] falta mirar el primer byte del fragmento actual
+        private var curBw = 0L            // [LIVE-VELOCIDAD-1] BANDWIDTH declarado de la variante elegida (0 = no se sabe)
+        private var segBytes = 0L         // [LIVE-VELOCIDAD-1] bytes bajados del fragmento actual
+        private var segReadNs = 0L        // [LIVE-VELOCIDAD-1] tiempo dentro de la lectura de red (sin esperar al TV)
         // [LIVE-1d] cifrado AES-128: por fragmento -> (URL de la clave, IV en hexadecimal o null, número de secuencia)
         private val segKey = HashMap<String, Triple<String, String?, Long>>()
         private val keyCache = HashMap<String, ByteArray>()
@@ -672,6 +675,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val pool = cands.filter { it.third }.ifEmpty { cands }
             val best = pickByQuality(pool)   // [CALIDAD-1] (Baja = la de menor BANDWIDTH, igual que antes)
             mediaUrl = best.second
+            curBw = if (best.first >= Long.MAX_VALUE - 1) 0L else best.first   // [LIVE-VELOCIDAD-1]
             // [MUS-1] si el audio va en una lista aparte, se anota para unirlo al video
             audioListUrl = null
             val grp = audioGroups[best.second]
@@ -811,6 +815,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     }
                     count++
                     segFirst = true
+                    segBytes = 0L; segReadNs = 0L   // [LIVE-VELOCIDAD-1]
                     if (count <= 5 || count % 20 == 0) DebugLog.add("  LIVE fragmento $count")
                     return true
                 } catch (e: Exception) {
@@ -1007,16 +1012,33 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             cur = ByteArrayInputStream(out)
         }
 
+        /** [LIVE-VELOCIDAD-1] Solo para el registro: a qué velocidad bajó el fragmento que acaba de terminar y si
+         *  alcanza para lo que declara la variante. No cambia nada de lo que se entrega al TV. */
+        private fun logSpeed() {
+            if (audioListUrl != null || segBytes < 50_000L || segReadNs <= 0L) return   // con audio aparte el fragmento ya viene bajado
+            val kbs = segBytes * 1_000_000_000L / segReadNs / 1024L
+            val needKbs = if (curBw > 0L) curBw / 8L / 1024L else 0L
+            val slow = needKbs > 0L && kbs * 100L < needKbs * 70L
+            if (count <= 5 || count % 10 == 0 || slow) {
+                DebugLog.add("  LIVE velocidad fragmento $count: ${segBytes / 1024} KB a $kbs KB/s" +
+                    (if (needKbs > 0L) " (la variante declara ~$needKbs KB/s)" else "") +
+                    (if (slow) " · LENTO: baja por debajo de lo declarado, la fuente o la red no alcanzan" else ""))
+            }
+        }
+
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0
             try {
                 while (!closed) {
                     val s = cur
                     if (s != null) {
+                        val t0 = System.nanoTime()   // [LIVE-VELOCIDAD-1]
                         val n = try { s.read(b, off, len) } catch (e: Exception) {
                             DebugLog.add("  LIVE error leyendo fragmento $count: ${e.javaClass.simpleName}: ${e.message}"); -1 }
+                        segReadNs += System.nanoTime() - t0
                         if (n > 0) {
                             total += n
+                            segBytes += n
                             if (segFirst) {
                                 segFirst = false
                                 if (count <= 5) DebugLog.add("  LIVE fragmento $count primer byte=0x" +
@@ -1024,6 +1046,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             }
                             return n
                         }
+                        logSpeed()   // [LIVE-VELOCIDAD-1]
                         closeCur()
                         continue
                     }
