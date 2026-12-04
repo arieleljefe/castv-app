@@ -1,11 +1,19 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v821
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v829
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
+- **TEMA EN CURSO: FTP / «Mis equipos» (R18: no se pasa a otro hasta cerrarlo).** Falta: **FTP-5 ⬜** (transferencias en segundo plano con servicio y aviso) y **FTP-6 ⬜** (ver en la TV lo del PC sin copiarlo; pedir `MediaServer.kt`). Luego Cámaras con libvlc y después NAV-1.
+- **FTP-4 🧪 (`FTP-4.patch`, después de SMB-3):** Mis equipos: mantener pulsado para elegir varios (carpetas completas), «Descargar N elegidos», subir varios archivos, avance «3 de 12 · …».
+- **Orden (Ariel, 3 dic):** terminar primero lo de aquí (FTP-3 → WOL-1 → SMB-1 → Cámaras con libvlc) y solo después la cola de §1b. Ritual flexible, pero siguen R1, R4 y R9.
 - **Para retomar (3 dic, 17:29):** probar DEV-PRO-3, DOCTOR-TV-1 y FTP-1 a 3; luego ver en la TV lo de la PC, transferencias de varios archivos, SMB/Wake-on-LAN y, de último, Cámaras con libvlc.
+- **WOL-1 🧪 (`WOL-1.patch`):** Más › Mis equipos: mantener pulsada la tarjeta › «Encender (Wake-on-LAN)» (MAC opcional al editar). Sigue: SMB-1.
+- **SMB-3 🧪 (`SMB-3.patch`, después de SMB-2):** quita un BouncyCastle repetido (el release fallaba por clases duplicadas). Mismo texto de prueba que SMB-1.
+- **SMB-2 ✔ compila (`SMB-2.patch`, después de SMB-1):** arregla el único error del build rojo (`withGuestCredentials`). Mismo texto de prueba que SMB-1.
+- **SMB-1 ❌→🧪 (`SMB-1.patch`, después de WOL-1; no compilaba, lo arregla SMB-2):** Mis equipos › casilla «Carpeta compartida de Windows (SMB)»; explorar, bajar y subir. Librería nueva `jcifs-ng` (+3 a +5 MB estimados). Si el build falla, revertir solo este commit. Sigue: Cámaras con libvlc.
 - **FTP-3 🧪 (`FTP-3.patch`):** Más › Mis dispositivos › «Mis equipos». Sigue: ver en la TV lo de la PC.
 - **FTP-2 🧪 (`FTP-2.patch`):** servidor en segundo plano, control total y todos los archivos. Sigue FTP-3: «Mis dispositivos» en tarjetas.
 - **FTP-1 🧪 (`FTP-1.patch`):** Más › Mis dispositivos › «Compartir con PC».
@@ -30,6 +38,11 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **CAMARAS-1 ⏳ (en pausa, Ariel 3 dic: «pausar cámara hasta nuevo aviso»; parches `CAMARAS-1` a `CAMARAS-5`):** lista, añadir y editar funcionan. El directo de la Yoosee (`.8`) NO abre: Media3 1.3.1 no lee su SDP (`missing sprop-vps` en `/onvif1`; `NullPointerException` en el hilo del lector en `/onvif2`, que cerraba la app; CAMARAS-5 lo evita). Opciones al retomar: libvlc solo en Cámaras (+15–25 MB), libvlc descargable, lector propio, arreglar el SDP, o probar otra marca. No tocar sin que Ariel lo pida.
 - **⬜ Siguiente:** nada aprobado; Cámaras en pausa (⏳). Elegir de §2 a §4 (con «Dale» o con capturas).
 
+## 1b. EN COLA (⬜, después de lo anterior, en este orden)
+- **LOG-RUIDO-1 ⬜:** el aviso «TV MEMORIA: contestaron sin barrido» se repite cada ~11 s (10 veces en 2 min, 3 dic); registrarlo solo cuando cambie la lista de TVs que contestan. Toca `TvMemoria.kt` / `TvController.kt` (pedirlos, R5).
+- **RESPALDO-VER-1 ⬜:** RESPALDO-AUTO no guardó la copia del 3 dic (30 637 B contra 190 093 B de ayer, «¿datos vacíos?»). Comprobar qué cuenta el umbral y si hoy faltaba algo de verdad o fue falsa alarma; la copia de ayer sigue a salvo. Pedir `Backup.kt`.
+- **NAV-1 ⬜:** navegador completo propio en «Más › Navegador» (WebView): pestañas y modo privado, barra con búsqueda, atrás/adelante/recargar, favoritos, historial, descargas con progreso y pausa, buscar en la página, modo escritorio, zoom, pantalla completa, permisos de sitio, ventanas emergentes, compartir y «Enviar al TV» con los videos y enlaces que detecte la página (por `TvController` y `NetGuard.noteTv`, R15). Límites: sin extensiones, sin DRM, sin cuenta de Google. Se hará en parches NAV-1, NAV-2…
+
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
 - **Tamaños de texto:** quedan 12 tamaños (casi todos entre 11 y 16 sp). NO unificar 13, 14, 15 y 16 sin capturas (unos 120 sitios). Sin ver todavía: `MainActivity.kt` línea 4362 (`textSize = 19f`). Dejados a propósito: `ImageTools.kt` 100f (medida de `Paint`), `MainActivity.kt` 34f (burbuja del índice A–Z), `widget_castv_big.xml` 17sp y el `setTextSize(... v * k)` de `ThemeEditorActivity.kt`.
@@ -47,7 +60,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 
 ## 4. Otras ideas anotadas (⬜)
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
-- **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida.
+- **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida. **Evidencia (log 3 dic, 21:10 a 21:11):** una fuente alternativa del mismo canal llegó a ~10 KB/s para un flujo de 4,35 Mbps y luego dio `HTTP 400` en los fragmentos; la app se recuperó saltando fragmentos, pero sin cambiar de fuente.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
 - **TV-DIAG-1 D ⬜ (sin «Dale»):** otros protocolos (Roku, Samsung, LG) solo con una TV real delante; cada uno es su propio parche y debe registrar su IP con `NetGuard.noteTv` (R15). TV-DIAG-1 A, B y C ya son ✅ (Lote 16).
 - **Orientación horizontal:** ✅ video revisado (2 dic): todo se ve bien y hace scroll; solo se corrigió el botón mezclar (1d). Tableta sin ver.
@@ -63,6 +76,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 
 ## 6. Reglas que no se olvidan
 - **R14:** la transparencia de paneles y diálogos es a propósito. No subir opacidad ni poner fondos sólidos.
+- **R18:** terminar un tema entero (todas sus partes, lo más potente posible) antes de pasar a otro; las ideas nuevas esperan en la cola §1b.
 - **R15:** todo lo de TV pasa por `TvController` y listas; cualquier protocolo o TV nuevo debe registrar su IP con `NetGuard.noteTv` antes de mandar una URL.
 - **R2b:** «quiero todo» = todo lo pendiente, sin pedir «Dale».
 - **R4:** no hay compilador de Kotlin aquí; el build de GitHub es la prueba (si falla, pasar el log con `e: file:`).
