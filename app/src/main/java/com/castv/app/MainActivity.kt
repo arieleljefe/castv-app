@@ -202,6 +202,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     nowBigArt.tag = null; nowBigArt.visibility = View.GONE   // [UI-3a] un canal no tiene carátula
                     lastNotifKey = ""
                     updateNowFav(); updateMiniCompact()   // [FAV-REPRO-3] la ★ del mini reproductor sigue al canal
+                    intent?.getStringExtra("durSrc")?.let { readLinkDuration(it, linkGen) }   // [FTP-6] para poder adelantar
                     refreshNotification()
                 }
             }

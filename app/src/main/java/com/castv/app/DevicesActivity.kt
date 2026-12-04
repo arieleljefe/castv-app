@@ -1,6 +1,7 @@
 package com.castv.app
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -35,6 +36,7 @@ import java.net.Socket
  * [FTP-4] Varios archivos: mantener pulsado un elemento para elegir (carpetas incluidas, se bajan completas) y «Descargar»; subir varios a la vez con avance total.
  * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
+ * [FTP-6] Un video o audio se puede ver en la TV sin copiarlo ([EquipoShare]).
  * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
  */
 class DevicesActivity : CastvActivity() {
@@ -369,7 +371,7 @@ class DevicesActivity : CastvActivity() {
             } else if (f.dir) {
                 tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, { sel = mutableSetOf(f.name); mostrar(e, path, files) })
             } else {
-                tarjeta(f.name, peso(f.size) + " · toca para descargar", { confirmarBajada(e, unir(path, f.name), f) },
+                tarjeta(f.name, peso(f.size) + (if (EquipoShare.esMedio(f.name)) " · toca para ver en la TV o descargar" else " · toca para descargar"), { confirmarBajada(e, unir(path, f.name), f) },
                     { sel = mutableSetOf(f.name); mostrar(e, path, files) })
             }
         }
@@ -482,7 +484,7 @@ class DevicesActivity : CastvActivity() {
     }
 
     private fun confirmarBajada(e: Equipo, path: String, f: FtpClient.Entry) {
-        AlertDialog.Builder(this)
+        val d = AlertDialog.Builder(this)
             .setTitle(f.name)
             .setMessage("¿Descargar " + peso(f.size) + " a este teléfono?")
             .setPositiveButton("Descargar") { _, _ ->
@@ -492,7 +494,54 @@ class DevicesActivity : CastvActivity() {
                 }, e) { }
             }
             .setNegativeButton("Cancelar", null)
-            .show()
+        if (EquipoShare.esMedio(f.name)) {
+            d.setMessage(peso(f.size) + ". En la TV se ve sin copiarlo; el equipo y este teléfono deben seguir encendidos.")
+            d.setNeutralButton("Ver en la TV") { _, _ -> TvElegir.antesDeEnviar(this) { verEnTv(e, path, f) } }
+        }
+        d.show()
+    }
+
+    // ------------------------------------------------------------------ ver en la TV (FTP-6)
+
+    private fun verEnTv(e: Equipo, path: String, f: FtpClient.Entry) {
+        if (ServerState.error != null) {
+            aviso("Sin puerto libre (8000-8010): la TV no podrá leer el archivo")
+            return
+        }
+        val app = applicationContext
+        aviso("Enviando al TV…")
+        Thread {
+            val fin = try {
+                val phoneIp = CastvNet.localIpAddress(TvController.tvIp)
+                if (TvController.tvIp == null || phoneIp == null) "No se encontró la TV. Conéctate al mismo Wi-Fi."
+                else {
+                    val origen = EquipoShare.Origen(e.tipo, e.host, e.port, e.user, e.pass)
+                    val dicho = origen.conectar().use { it.size(path) }
+                    val size = if (dicho > 0) dicho else f.size
+                    if (size <= 0) "El equipo no dice cuánto pesa el archivo; descárgalo."
+                    else {
+                        val mime = EquipoShare.mime(f.name)
+                        val cola = EquipoShare.registrar(EquipoShare.Item(origen, path, size, mime), f.name)
+                        val url = "http://$phoneIp:${ServerPort.port}/equipo/$cola"
+                        val titulo = f.name.substringBeforeLast('.')
+                        app.sendBroadcast(Intent(MainActivity.ACT_STOP_LOCAL).setPackage(app.packageName))
+                        if (!TvController.setUriAndPlay(url, titulo, mime, EquipoShare.esAudio(f.name)))
+                            "La TV no aceptó el archivo. Puede que no lea ese formato."
+                        else {
+                            app.sendBroadcast(Intent(MainActivity.ACT_CHANNEL_ON_TV).setPackage(app.packageName)
+                                .putExtra("title", titulo).putExtra("live", false).putExtra("durSrc", url))
+                            "Reproduciendo en la TV"
+                        }
+                    }
+                }
+            } catch (x: FtpClient.BadLogin) {
+                "La clave del equipo no sirve. Vuelve a entrar al equipo."
+            } catch (x: Exception) {
+                DebugLog.err("FTP-6 ver en la TV", x)
+                "No se pudo leer el archivo. ¿Sigue encendido el equipo?"
+            }
+            runOnUiThread { if (!isDestroyed) aviso(fin) }
+        }.start()
     }
 
     // ------------------------------------------------------------------ varios archivos (FTP-4)

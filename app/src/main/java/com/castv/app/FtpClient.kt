@@ -124,6 +124,28 @@ class FtpClient(private val host: String, private val port: Int) : RemoteFs {
     /** ¿Ya existe un archivo con ese nombre? */
     override fun exists(path: String): Boolean = send("SIZE $path").first == 213
 
+    override fun size(path: String): Long {
+        val r = send("SIZE $path")
+        return if (r.first == 213) r.second.substringAfter(' ').trim().toLongOrNull() ?: -1L else -1L
+    }
+
+    /** [FTP-6] REST + RETR: el equipo empieza a mandar desde [offset]. La conexión queda ocupada hasta [close]. */
+    override fun open(path: String, offset: Long): InputStream {
+        val d = data()
+        try {
+            if (offset > 0) expect(send("REST $offset"), 3)
+            expect(send("RETR $path"), 1)
+            return object : java.io.FilterInputStream(d.getInputStream()) {
+                override fun close() {
+                    try { d.close() } catch (e: IOException) { }
+                }
+            }
+        } catch (e: Exception) {
+            d.close()
+            throw e
+        }
+    }
+
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {
         transfer("STOR $path") { d ->
             val o = d.getOutputStream()

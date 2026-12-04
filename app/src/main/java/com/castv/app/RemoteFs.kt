@@ -13,4 +13,8 @@ interface RemoteFs : Closeable {
     fun download(path: String, out: OutputStream, progress: (Long) -> Unit)
     fun upload(path: String, source: InputStream, progress: (Long) -> Unit)
     fun exists(path: String): Boolean
+    /** [FTP-6] Peso del archivo en bytes, o -1 si el equipo no lo dice. */
+    fun size(path: String): Long
+    /** [FTP-6] Lee el archivo a partir del byte [offset]. Es el último uso de la conexión: después hay que cerrar el cliente. */
+    fun open(path: String, offset: Long): InputStream
 }

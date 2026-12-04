@@ -73,6 +73,23 @@ class SmbClient(private val host: String) : RemoteFs {
 
     override fun exists(path: String): Boolean = guard { node(path, false).exists() }
 
+    override fun size(path: String): Long = guard { node(path, false).length() }
+
+    /** [FTP-6] En jcifs-ng `skip` solo mueve la posición: no baja lo que se salta. */
+    override fun open(path: String, offset: Long): InputStream = guard {
+        val s = node(path, false).openInputStream()
+        var left = offset
+        while (left > 0) {
+            val n = s.skip(left)
+            if (n <= 0) {
+                s.close()
+                throw IOException("No se pudo avanzar en el archivo")
+            }
+            left -= n
+        }
+        s
+    }
+
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) = guard {
         node(path, false).openOutputStream().use { o ->
             copy(source, o, progress)

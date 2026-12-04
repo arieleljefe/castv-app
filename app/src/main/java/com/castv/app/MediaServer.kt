@@ -286,6 +286,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (session.parameters.containsKey("clear")) DebugLog.clear()
             return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", DebugLog.dump())
         }
+        // [FTP-6] /equipo/<clave>.<ext>: archivo de «Mis equipos» leído al vuelo; va antes del registro para que la clave no quede en el /log
+        if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
         DebugLog.add("TV pide ${session.method} ${session.uri} range=${session.headers["range"] ?: "-"} " +
                 "de ${session.headers["remote-addr"] ?: "?"} ua=${session.headers["user-agent"] ?: "-"}")
         try {
@@ -1925,6 +1927,44 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             response = newFixedLengthResponse(status, "audio/wav",
                 ByteArrayInputStream(data, start.toInt(), length.toInt()), length)
         }
+        response.addHeader("Accept-Ranges", "bytes")
+        if (partial) response.addHeader("Content-Range", "bytes $start-$end/$total")
+        response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org",
+            "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
+    }
+
+    /** [FTP-6] Como [serveFile] (Content-Length, HEAD y Range), pero los bytes vienen del otro equipo por FTP o SMB. */
+    private fun serveEquipo(session: IHTTPSession): Response {
+        val clave = session.uri.removePrefix("/equipo/").substringBeforeLast('.')
+        val item = EquipoShare.buscar(clave)
+            ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        val total = item.size
+        DebugLog.add("TV pide ${session.method} /equipo range=${session.headers["range"] ?: "-"} de ${session.headers["remote-addr"] ?: "?"}")
+        val tramo = EquipoShare.rango(session.headers["range"], total)
+        if (tramo == null) {
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+            r.addHeader("Content-Range", "bytes */$total")
+            return r
+        }
+        val (start, end, partial) = tramo
+        val length = end - start + 1
+        val status = if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val response: Response
+        if (session.method == Method.HEAD) {
+            response = newFixedLengthResponse(status, item.mime, "")
+            response.addHeader("Content-Length", length.toString())
+        } else {
+            val input = try {
+                item.abrir(start)
+            } catch (e: Exception) {
+                DebugLog.err("FTP-6 abrir en el equipo", e)
+                return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "El equipo no contesta")
+            }
+            response = newFixedLengthResponse(status, item.mime, input, length)
+        }
+        DebugLog.add("  -> EQUIPO ${if (partial) "206" else "200"} ${item.mime} bytes $start-$end de $total")
         response.addHeader("Accept-Ranges", "bytes")
         if (partial) response.addHeader("Content-Range", "bytes $start-$end/$total")
         response.addHeader("transferMode.dlna.org", "Streaming")
