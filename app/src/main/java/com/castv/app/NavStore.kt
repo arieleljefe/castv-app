@@ -10,6 +10,7 @@ import org.json.JSONObject
  * - Historial (`hist`): solo de pestañas normales, nunca de las privadas; máximo [MAX_HIST]; una dirección repetida seguida solo sube.
  * - Pestañas (`tabs`): solo las normales; las privadas jamás se guardan.
  * Solo se guardan direcciones http y https.
+ * [NAV-5] Permisos de sitio (`site_perms`): qué sitios https tienen «Siempre» cámara, micrófono o ubicación. No viajan en el respaldo.
  */
 object NavStore {
     private const val FILE = "castv_nav"
@@ -107,4 +108,76 @@ object NavStore {
     fun savedTabs(ctx: Context): List<Entry> = read(ctx, "tabs")
 
     fun savedCurrent(ctx: Context): Int = sp(ctx).getInt("tabs_cur", 0)
+
+    // ------------------------------------------------------------------ [NAV-5] Permisos de sitio
+
+    const val KIND_CAM = "cam"
+    const val KIND_MIC = "mic"
+    const val KIND_GEO = "geo"
+    private const val MAX_SITES = 200
+
+    /** «https://host» o «https://host:puerto» en minúsculas; vacío si no es una dirección web. */
+    fun siteKey(raw: String): String {
+        return try {
+            val u = android.net.Uri.parse(raw.trim())
+            val sch = (u.scheme ?: "").lowercase()
+            val host = (u.host ?: "").lowercase()
+            if ((sch != "http" && sch != "https") || host.isEmpty()) ""
+            else sch + "://" + host + (if (u.port != -1) ":" + u.port else "")
+        } catch (e: Exception) { "" }
+    }
+
+    private fun readSites(ctx: Context): JSONObject =
+        try { JSONObject(sp(ctx).getString("site_perms", "{}") ?: "{}") }
+        catch (e: Exception) { DebugLog.err("NAV leer-permisos", e); JSONObject() }
+
+    private fun kindsOf(a: JSONArray?): Set<String> {
+        val out = LinkedHashSet<String>()
+        if (a != null) {
+            for (i in 0 until a.length()) {
+                val s = a.optString(i)
+                if (s.isNotEmpty()) out.add(s)
+            }
+        }
+        return out
+    }
+
+    fun siteAllows(ctx: Context, site: String, kind: String): Boolean =
+        kindsOf(readSites(ctx).optJSONArray(site)).contains(kind)
+
+    /** Recuerda «Siempre» para [kinds] en [site] (el que llama ya comprobó que es https y que la pestaña no es privada). */
+    fun allowSite(ctx: Context, site: String, kinds: List<String>) {
+        if (site.isEmpty()) return
+        val o = readSites(ctx)
+        if (!o.has(site) && o.length() >= MAX_SITES) return
+        val all = LinkedHashSet<String>(kindsOf(o.optJSONArray(site)))
+        all.addAll(kinds)
+        val a = JSONArray()
+        for (k in all) a.put(k)
+        o.put(site, a)
+        sp(ctx).edit().putString("site_perms", o.toString()).apply()
+    }
+
+    /** Sitios con permisos guardados, por orden alfabético. */
+    fun sitePerms(ctx: Context): List<Pair<String, Set<String>>> {
+        val o = readSites(ctx)
+        val out = ArrayList<Pair<String, Set<String>>>()
+        val keys = o.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val kinds = kindsOf(o.optJSONArray(k))
+            if (kinds.isNotEmpty()) out.add(Pair(k, kinds))
+        }
+        return out.sortedBy { it.first }
+    }
+
+    fun revokeSite(ctx: Context, site: String) {
+        val o = readSites(ctx)
+        o.remove(site)
+        sp(ctx).edit().putString("site_perms", o.toString()).apply()
+    }
+
+    fun clearSitePerms(ctx: Context) {
+        sp(ctx).edit().remove("site_perms").apply()
+    }
 }

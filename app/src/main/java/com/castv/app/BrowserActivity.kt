@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
@@ -28,6 +30,8 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -66,7 +70,9 @@ import androidx.core.view.WindowInsetsControllerCompat
  * [NAV-2] Favoritos, historial (solo pestañas normales) y pestañas abiertas que se recuerdan (solo las normales): ver [NavStore].
  * [NAV-3] Descargas con avance, pausa y reanudación (ver [NavDownloads]); se guardan en Descargas/CASTV.
  * [NAV-4] Buscar en la página, sitio de escritorio (por pestaña) y tamaño del texto (para todas las pestañas).
- * Pendiente (NAV-5 y 6): permisos de sitio, ventanas emergentes y «Enviar al TV».
+ * [NAV-5] Permisos de sitio (cámara, micrófono y ubicación: siempre se pregunta; «Siempre» solo en sitios https y fuera de las
+ * pestañas privadas) y ventanas emergentes (las que abre un toque tuyo van a una pestaña nueva; las demás se bloquean con aviso).
+ * Pendiente (NAV-6): «Enviar al TV».
  */
 class BrowserActivity : CastvActivity() {
 
@@ -77,6 +83,7 @@ class BrowserActivity : CastvActivity() {
         var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
         var desktop = false           // [NAV-4] «Sitio de escritorio» (solo esta pestaña, no se recuerda al salir)
+        val blocked = ArrayList<String>()   // [NAV-5] ventanas emergentes bloqueadas (máximo 5)
     }
 
     private val tabs = ArrayList<Tab>()
@@ -96,6 +103,9 @@ class BrowserActivity : CastvActivity() {
     private lateinit var findBar: LinearLayout     // [NAV-4]
     private lateinit var findBox: EditText
     private lateinit var findCount: TextView
+    private lateinit var popupNote: TextView       // [NAV-5] aviso «Ventana emergente bloqueada»
+    private var permDlg: AlertDialog? = null       // [NAV-5] la pregunta de permiso que está en pantalla
+    private var permCb: ((Map<String, Boolean>) -> Unit)? = null
 
     private var txt = Color.BLACK
     private var muted = Color.GRAY
@@ -109,6 +119,12 @@ class BrowserActivity : CastvActivity() {
         val cb = fileCb
         fileCb = null
         cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+    }
+
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->   // [NAV-5]
+        val cb = permCb
+        permCb = null
+        cb?.invoke(res)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -230,6 +246,21 @@ class BrowserActivity : CastvActivity() {
         // Páginas
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // [NAV-5] Aviso de ventana emergente bloqueada (encima de la página, abajo)
+        popupNote = TextView(this)
+        popupNote.textSize = 13f
+        popupNote.setTextColor(txt)
+        popupNote.setPadding(dp(16), dp(10), dp(16), dp(10))
+        val noteBg = DevUi.card(this)
+        noteBg.cornerRadius = dp(20).toFloat()
+        noteBg.setStroke(dp(2), accent)
+        popupNote.background = noteBg
+        popupNote.visibility = View.GONE
+        popupNote.setOnClickListener { openBlocked() }
+        val noteLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        noteLp.bottomMargin = dp(16)
+        content.addView(popupNote, noteLp)
 
         // Barra de abajo
         val bar = LinearLayout(this)
@@ -358,6 +389,8 @@ class BrowserActivity : CastvActivity() {
         if (i !in tabs.indices) return
         cur = i
         hideFind()   // [NAV-4] la búsqueda es de una pestaña: al cambiar se cierra
+        popupNote.visibility = View.GONE   // [NAV-5] y el aviso de emergentes también
+        popupNote.bringToFront()           // [NAV-5] las páginas se añaden después: el aviso debe quedar encima
         for ((k, t) in tabs.withIndex()) {
             if (k == i) { t.web.visibility = View.VISIBLE; t.web.onResume() }
             else { t.web.visibility = View.GONE; t.web.onPause() }
@@ -477,8 +510,8 @@ class BrowserActivity : CastvActivity() {
         s.domStorageEnabled = true
         s.allowFileAccess = false
         s.allowContentAccess = false
-        s.javaScriptCanOpenWindowsAutomatically = false
-        s.setSupportMultipleWindows(false)   // [NAV-5] las ventanas emergentes llegarán con permisos de sitio
+        s.javaScriptCanOpenWindowsAutomatically = true   // [NAV-5] así llega el aviso; onCreateWindow decide (toque tuyo = pestaña nueva, si no, bloqueada)
+        s.setSupportMultipleWindows(true)
         s.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         s.useWideViewPort = true
         s.loadWithOverviewMode = true
@@ -563,6 +596,39 @@ class BrowserActivity : CastvActivity() {
                 t.title = title ?: ""
             }
 
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {   // [NAV-5]
+                return popupWindow(t, isUserGesture, resultMsg)
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) {   // [NAV-5]
+                runOnUiThread {
+                    val kinds = ArrayList<String>()
+                    for (r in request.resources) {
+                        if (r == PermissionRequest.RESOURCE_VIDEO_CAPTURE) kinds.add(NavStore.KIND_CAM)
+                        else if (r == PermissionRequest.RESOURCE_AUDIO_CAPTURE) kinds.add(NavStore.KIND_MIC)
+                    }
+                    if (kinds.isEmpty()) { request.deny(); return@runOnUiThread }
+                    siteDecision(t, request.origin.toString(), kinds) { ok ->
+                        val res = ArrayList<String>()
+                        if (NavStore.KIND_CAM in ok) res.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                        if (NavStore.KIND_MIC in ok) res.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                        try {
+                            if (res.isEmpty()) request.deny() else request.grant(res.toTypedArray())
+                        } catch (e: Exception) { DebugLog.err("NAV permiso-sitio", e) }
+                    }
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) { runOnUiThread { permDlg?.dismiss() } }
+
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {   // [NAV-5]
+                runOnUiThread {
+                    siteDecision(t, origin, listOf(NavStore.KIND_GEO)) { ok -> callback.invoke(origin, ok.isNotEmpty(), false) }
+                }
+            }
+
+            override fun onGeolocationPermissionsHidePrompt() { runOnUiThread { permDlg?.dismiss() } }
+
             override fun onShowCustomView(view: View, callback: CustomViewCallback) = enterFull(view, callback)
 
             override fun onHideCustomView() = exitFull()
@@ -644,6 +710,7 @@ class BrowserActivity : CastvActivity() {
         pm.menu.add(0, 13, o++, "Buscar en la página")   // [NAV-4]
         pm.menu.add(0, 14, o++, "Sitio de escritorio: " + if (t.desktop) "sí" else "no")
         pm.menu.add(0, 15, o++, "Tamaño del texto: " + zoomNow() + " %")
+        pm.menu.add(0, 16, o++, "Permisos del sitio")   // [NAV-5]
         pm.menu.add(0, 4, o++, "Compartir enlace")
         pm.menu.add(0, 5, o++, "Copiar enlace")
         pm.menu.add(0, 6, o++, "Abrir en otra app")
@@ -679,6 +746,7 @@ class BrowserActivity : CastvActivity() {
                     if (web && t.pending == null) t.web.reload()
                 }
                 15 -> elegirZoom()
+                16 -> showSitePerms()
             }
             true
         }
@@ -980,6 +1048,189 @@ class BrowserActivity : CastvActivity() {
         uiHandler.postDelayed(tick, 700)
     }
 
+    // ------------------------------------------------------------------ [NAV-5] Permisos de sitio y ventanas emergentes
+
+    private fun kindName(k: String): String = when (k) {
+        NavStore.KIND_CAM -> "la cámara"
+        NavStore.KIND_MIC -> "el micrófono"
+        else -> "la ubicación"
+    }
+
+    private fun granted(p: String): Boolean = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun kindGranted(k: String): Boolean = when (k) {
+        NavStore.KIND_CAM -> granted(Manifest.permission.CAMERA)
+        NavStore.KIND_MIC -> granted(Manifest.permission.RECORD_AUDIO)
+        else -> granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    /** Pide a Android lo que falte para [kinds]; [result] recibe los tipos que ya se pueden dar. */
+    private fun androidPerms(kinds: List<String>, result: (List<String>) -> Unit) {
+        val need = ArrayList<String>()
+        for (k in kinds) {
+            when (k) {
+                NavStore.KIND_CAM -> need.add(Manifest.permission.CAMERA)
+                NavStore.KIND_MIC -> need.add(Manifest.permission.RECORD_AUDIO)
+                else -> { need.add(Manifest.permission.ACCESS_FINE_LOCATION); need.add(Manifest.permission.ACCESS_COARSE_LOCATION) }
+            }
+        }
+        val missing = need.filter { !granted(it) }.distinct()
+        if (missing.isEmpty()) { result(kinds); return }
+        permCb?.invoke(emptyMap())   // una petición anterior sin contestar se da por negada
+        permCb = { _ -> result(kinds.filter { kindGranted(it) }) }
+        try { permLauncher.launch(missing.toTypedArray()) }
+        catch (e: Exception) { permCb = null; DebugLog.err("NAV permiso-android", e); result(emptyList()) }
+    }
+
+    /**
+     * Una página pide [kinds] desde [origin]. Si el sitio (https, pestaña normal) ya tiene «Siempre», no pregunta.
+     * Si no, pregunta: «Permitir esta vez», «Siempre en este sitio» (solo https y fuera de privadas) o «No».
+     * [result] recibe los tipos concedidos (vacío = negar).
+     */
+    private fun siteDecision(t: Tab, origin: String, kinds: List<String>, result: (List<String>) -> Unit) {
+        val key = NavStore.siteKey(origin)
+        if (key.isEmpty()) { result(emptyList()); return }
+        val canSave = !t.priv && key.startsWith("https://")
+        if (canSave && kinds.all { NavStore.siteAllows(this, key, it) }) { androidPerms(kinds, result); return }
+        if (permDlg != null) { result(emptyList()); return }   // una pregunta a la vez
+        var answered = false
+        fun answer(allow: Boolean, always: Boolean) {
+            if (answered) return
+            answered = true
+            if (!allow) { result(emptyList()); return }
+            if (always && canSave) NavStore.allowSite(this, key, kinds)
+            androidPerms(kinds, result)
+        }
+        val names = kinds.joinToString(" y ") { kindName(it) }
+        val b = AlertDialog.Builder(this)
+            .setTitle("Permiso del sitio")
+            .setMessage(hostOf(key).ifEmpty { key } + " quiere usar " + names + ".")
+            .setPositiveButton("Permitir esta vez") { _, _ -> answer(true, false) }
+            .setNegativeButton("No") { _, _ -> answer(false, false) }
+            .setOnCancelListener { answer(false, false) }
+            .setOnDismissListener { permDlg = null }
+        if (canSave) b.setNeutralButton("Siempre en este sitio") { _, _ -> answer(true, true) }
+        permDlg = b.show()
+    }
+
+    private fun showSitePerms() {
+        hideKeyboard()
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(8), dp(16), dp(4))
+        val sv = ScrollView(this)
+        sv.addView(box)
+        fun fill() {
+            box.removeAllViews()
+            val list = NavStore.sitePerms(this)
+            if (list.isEmpty()) {
+                val empty = TextView(this)
+                empty.text = "Ningún sitio tiene permisos guardados. Cada vez que una página pida cámara, micrófono o ubicación, se te preguntará."
+                empty.textSize = 14f
+                empty.setTextColor(muted)
+                empty.setPadding(dp(4), dp(8), dp(4), dp(8))
+                box.addView(empty)
+                return
+            }
+            for ((site, kinds) in list) {
+                val row = LinearLayout(this)
+                row.gravity = Gravity.CENTER_VERTICAL
+                row.setPadding(dp(14), dp(8), dp(4), dp(8))
+                row.background = DevUi.card(this)
+                val col = LinearLayout(this)
+                col.orientation = LinearLayout.VERTICAL
+                val name = TextView(this)
+                name.text = hostOf(site).ifEmpty { site }
+                name.textSize = 15f
+                name.setTypeface(null, Typeface.BOLD)
+                name.setTextColor(txt)
+                name.isSingleLine = true
+                name.ellipsize = TextUtils.TruncateAt.END
+                col.addView(name)
+                val sub = TextView(this)
+                sub.text = kinds.joinToString(", ") { kindName(it).removePrefix("la ").removePrefix("el ") }
+                sub.textSize = 12f
+                sub.setTextColor(muted)
+                col.addView(sub)
+                row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val x = iconBtn(R.drawable.ic_web_close, "Quitar permisos") { NavStore.revokeSite(this, site); fill() }
+                row.addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = dp(8)
+                box.addView(row, lp)
+            }
+        }
+        fill()
+        AlertDialog.Builder(this)
+            .setTitle("Permisos del sitio")
+            .setView(sv)
+            .setNeutralButton("Quitar todos") { _, _ -> NavStore.clearSitePerms(this); toast("Permisos quitados") }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    /**
+     * La página quiere abrir una ventana ([NAV-5]). Se le da un WebView de prueba que nunca se muestra, solo para saber la
+     * dirección: con toque tuyo se abre en una pestaña nueva (privada si esta lo es); sin toque se bloquea y sale el aviso.
+     */
+    private fun popupWindow(t: Tab, gesture: Boolean, msg: android.os.Message): Boolean {
+        val transport = msg.obj as? WebView.WebViewTransport ?: return false
+        val probe = WebView(this)
+        var done = false
+        fun settle(url: String?) {
+            if (done) return
+            done = true
+            uiHandler.post {
+                try { probe.stopLoading(); probe.destroy() } catch (e: Exception) { }
+                if (url == null || !NavStore.isWeb(url)) return@post
+                if (gesture) newTab(url, t.priv)
+                else if (t.blocked.size < 5) {
+                    t.blocked.add(url)
+                    if (tabs.getOrNull(cur) === t) showPopupNote()
+                }
+            }
+        }
+        probe.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                settle(request.url.toString())
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                if (!url.isNullOrEmpty() && url != "about:blank") settle(url)
+            }
+        }
+        uiHandler.postDelayed({ settle(null) }, 5000)   // si nunca dice a dónde iba, se descarta
+        transport.webView = probe
+        msg.sendToTarget()
+        return true
+    }
+
+    private val hideNote = Runnable { popupNote.visibility = View.GONE }
+
+    private fun showPopupNote() {
+        popupNote.text = "Ventana emergente bloqueada · Abrir"
+        popupNote.visibility = View.VISIBLE
+        popupNote.bringToFront()
+        uiHandler.removeCallbacks(hideNote)
+        uiHandler.postDelayed(hideNote, 8000)
+    }
+
+    /** Tocar el aviso: con una sola se abre en pestaña nueva; con varias se elige. */
+    private fun openBlocked() {
+        val t = tabs.getOrNull(cur) ?: return
+        popupNote.visibility = View.GONE
+        val list = ArrayList(t.blocked)
+        t.blocked.clear()
+        if (list.isEmpty()) return
+        if (list.size == 1) { newTab(list[0], t.priv); return }
+        AlertDialog.Builder(this)
+            .setTitle("Ventanas bloqueadas")
+            .setItems(Array(list.size) { hostOf(list[it]).ifEmpty { list[it] } }) { _, w -> newTab(list[w], t.priv) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
     // ------------------------------------------------------------------ [NAV-4] Buscar, escritorio y tamaño del texto
 
     private fun showFind() {
@@ -1133,6 +1384,8 @@ class BrowserActivity : CastvActivity() {
     }
 
     override fun onDestroy() {
+        permDlg?.dismiss()
+        uiHandler.removeCallbacks(hideNote)
         exitFull()
         fileCb?.onReceiveValue(null)
         fileCb = null
