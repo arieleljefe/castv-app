@@ -1,10 +1,13 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v834
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 3 dic 2026 · v836
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **NAV-1 🧪 (`NAV-1.patch`, 3 dic 23:00):** Más › Internet › «Navegador» y «Navegación privada»: WebView propio con barra de dirección y búsqueda, atrás/adelante/recargar, progreso, pestañas normales y privadas, enlaces con mantener pulsado, subir archivos y pantalla completa de video. `BrowserActivity.kt` nuevo, `MainActivity.kt`, `AndroidManifest.xml`, iconos `ic_web_*`. Límite: cookies compartidas entre pestañas normales y privadas. **Siguen (R18):** NAV-2 favoritos e historial · NAV-3 descargas con progreso y pausa · NAV-4 buscar en la página, modo escritorio y zoom · NAV-5 permisos de sitio y ventanas emergentes · NAV-6 «Enviar al TV».
+- **Orden (Ariel, 3 dic 22:42):** el build de CAMARAS-6 salió en verde; Cámaras y FTP se prueban **al final, de golpe**; mientras tanto se avanza con NAV.
+- **PARA MAÑANA (anotado 3 dic, 22:35):** (1) ver si el build de CAMARAS-6 quedó en verde; (2) probar Cámaras y luego FTP; (3) `v3.79` sin publicar; (4) corregir lo que falle y seguir con NAV-1.
 - **CAMARAS-6 🧪 (`CAMARAS-6.patch`):** Más › Cámaras: el directo usa libvlc (solo ahí). Probar la Yoosee en alta y ligera, clave mala, girar, subtítulos IA y convertir a MP3, y el peso del APK. FTP (1 a 6, WOL, SMB) sigue sin probar.
 - **LIVE-VELOCIDAD-1 🧪 (`LIVE-VELOCIDAD-1.patch`, solo `MediaServer.kt`; ya sale en el `/log`, 3 dic 21:34):** el `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1.
 - **TEMA EN CURSO: FTP / «Mis equipos» (R18).** Todas las partes entregadas; falta probar (FTP-1 a 6, WOL-1, SMB) y corregir lo que falle antes de pasar a Cámaras con libvlc y NAV-1.
@@ -39,13 +42,13 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **ONDA-4 🧪:** cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`.
 - **Etiqueta:** Ariel (3 dic): no etiquetar hasta terminar los parches visuales y de lógica; luego subir y probar todo de golpe (mayor publicada: `v3.78`).
 - **CAMARAS-1 a 5 🧪:** fuera de pausa (Ariel, 3 dic: «Sigamos con los parches»); el directo se rehízo en CAMARAS-6.
-- **⬜ Siguiente:** probar CAMARAS-6 y FTP; después NAV-1. Elegir de §2 a §4 (con «Dale» o con capturas).
+- **⬜ Siguiente:** NAV-2 (favoritos e historial); Ariel prueba CAMARAS-6, FTP y NAV al final. Elegir de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
 - **LOG-RUIDO-1 ⬜:** el aviso «TV MEMORIA: contestaron sin barrido» se repite cada ~11 s (10 veces en 2 min, 3 dic); registrarlo solo cuando cambie la lista de TVs que contestan. Toca `TvMemoria.kt` / `TvController.kt` (pedirlos, R5).
 - **RESPALDO-VER-1 ⬜:** RESPALDO-AUTO no guardó la copia del 3 dic (30 637 B contra 190 093 B de ayer, «¿datos vacíos?»). Comprobar qué cuenta el umbral y si hoy faltaba algo de verdad o fue falsa alarma; la copia de ayer sigue a salvo. Pedir `Backup.kt`.
-- **NAV-1 ⬜:** navegador completo propio en «Más › Navegador» (WebView): pestañas y modo privado, barra con búsqueda, atrás/adelante/recargar, favoritos, historial, descargas con progreso y pausa, buscar en la página, modo escritorio, zoom, pantalla completa, permisos de sitio, ventanas emergentes, compartir y «Enviar al TV» con los videos y enlaces que detecte la página (por `TvController` y `NetGuard.noteTv`, R15). Límites: sin extensiones, sin DRM, sin cuenta de Google. Se hará en parches NAV-1, NAV-2…
+- **NAV-1 a 6:** ver §1 (NAV-1 entregado; NAV-2 a 6 siguen en orden).
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
