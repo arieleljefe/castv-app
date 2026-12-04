@@ -3261,7 +3261,33 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             System.currentTimeMillis() - lastScanMs > 60_000L) {
             loadMedia(showingMusic, keepFilters = true)
         }
+        applyNavHandoff()   // [NAV-6]
         if (!updateAsked) { updateAsked = true; maybeAnnounceUpdate() }   // [UPDATE-2]
+    }
+
+    /** [NAV-6] El navegador mandó un video a la TV: se pone al día el reproductor igual que al enviar un enlace desde aquí
+     *  (título, controles ⏸/▶, duración). No se manda nada a la TV: ya lo está reproduciendo. */
+    private fun applyNavHandoff() {
+        if (!::adapter.isInitialized) return
+        val h = NavHandoff.take() ?: return
+        if (!h.priv) Store.addLink(h.url, h.title)   // de una pestaña privada no se anota nada
+        Zap.nowTitle = null
+        if (localActive) stopLocal()
+        if (playingItem != null) { manualStop = true; playingItem = null }
+        adapter.playingId = -1
+        adapter.notifyDataSetChanged()
+        resetProgress()
+        lastNotifKey = ""
+        linkOnTv = true
+        linkDurSec = 0
+        val gen = ++linkGen
+        if (!h.live) readLinkDuration(h.sendUrl, gen)
+        tvNowPlaying.text = h.title
+        setNowArtist(null)
+        nowBigArt.tag = null; nowBigArt.visibility = View.GONE
+        linkTitleNow = h.title; linkIsLive = h.live
+        linkUrlNow = h.url; updateNowFav(); updateMiniCompact()
+        setStatus("✅ Video del navegador en el TV")
     }
 
     // ------------------------------------------------- [UPDATE-2] Aviso de versión nueva al abrir la app

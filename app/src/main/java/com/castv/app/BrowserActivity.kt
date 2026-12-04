@@ -38,6 +38,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -72,7 +73,8 @@ import androidx.core.view.WindowInsetsControllerCompat
  * [NAV-4] Buscar en la página, sitio de escritorio (por pestaña) y tamaño del texto (para todas las pestañas).
  * [NAV-5] Permisos de sitio (cámara, micrófono y ubicación: siempre se pregunta; «Siempre» solo en sitios https y fuera de las
  * pestañas privadas) y ventanas emergentes (las que abre un toque tuyo van a una pestaña nueva; las demás se bloquean con aviso).
- * Pendiente (NAV-6): «Enviar al TV».
+ * [NAV-6] «Enviar al TV»: manda a la TV un video de la página (los .mp4 y .m3u8 que la página carga y los `<video>` con dirección
+ * directa), por el mismo camino que los enlaces de la pantalla principal; ver [NavHandoff]. Sin DRM ni videos `blob:`.
  */
 class BrowserActivity : CastvActivity() {
 
@@ -84,6 +86,7 @@ class BrowserActivity : CastvActivity() {
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
         var desktop = false           // [NAV-4] «Sitio de escritorio» (solo esta pestaña, no se recuerda al salir)
         val blocked = ArrayList<String>()   // [NAV-5] ventanas emergentes bloqueadas (máximo 5)
+        val media = ArrayList<String>()     // [NAV-6] .mp4 y .m3u8 que la página pidió (máximo 12; se vacía al cambiar de página)
     }
 
     private val tabs = ArrayList<Tab>()
@@ -538,7 +541,13 @@ class BrowserActivity : CastvActivity() {
                 }
             }
 
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                noteMedia(t, request.url.toString())   // [NAV-6] solo anota; la página sigue igual
+                return null
+            }
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                synchronized(t.media) { t.media.clear() }   // [NAV-6]
                 t.loading = true
                 t.url = url ?: t.url
                 t.title = ""
@@ -707,6 +716,7 @@ class BrowserActivity : CastvActivity() {
         if (!t.priv) pm.menu.add(0, 11, o++, "Historial")
         val bajando = NavDownloads.activas()
         pm.menu.add(0, 12, o++, if (bajando > 0) "Descargas ($bajando)" else "Descargas")   // [NAV-3]
+        pm.menu.add(0, 17, o++, "Enviar al TV")   // [NAV-6]
         pm.menu.add(0, 13, o++, "Buscar en la página")   // [NAV-4]
         pm.menu.add(0, 14, o++, "Sitio de escritorio: " + if (t.desktop) "sí" else "no")
         pm.menu.add(0, 15, o++, "Tamaño del texto: " + zoomNow() + " %")
@@ -747,6 +757,7 @@ class BrowserActivity : CastvActivity() {
                 }
                 15 -> elegirZoom()
                 16 -> showSitePerms()
+                17 -> enviarAlTv()
             }
             true
         }
@@ -1046,6 +1057,127 @@ class BrowserActivity : CastvActivity() {
         dlg.setOnDismissListener { uiHandler.removeCallbacks(tick) }
         dlg.show()
         uiHandler.postDelayed(tick, 700)
+    }
+
+    // ------------------------------------------------------------------ [NAV-6] Enviar al TV
+
+    private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8")
+
+    private fun mediaLike(url: String): Boolean {
+        val p = url.substringBefore('?').substringBefore('#').lowercase()
+        return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8")
+    }
+
+    /** Anota un video que la página pidió (corre en un hilo del WebView). Solo direcciones http(s) de .mp4, .m4v y .m3u8. */
+    private fun noteMedia(t: Tab, url: String) {
+        if (!NavStore.isWeb(url) || !mediaLike(url)) return
+        synchronized(t.media) {
+            if (t.media.contains(url)) return
+            t.media.add(url)
+            while (t.media.size > 12) t.media.removeAt(0)
+        }
+    }
+
+    /** Lee de la página los `<video>`, `<audio>` y `<source>` con dirección (los `blob:` no sirven y se descartan después). */
+    private fun scanVideos(t: Tab, done: (List<String>) -> Unit) {
+        val js = "(function(){var o=[];document.querySelectorAll('video,audio,source').forEach(function(e){var u=e.currentSrc||e.src;if(u)o.push(u);});return JSON.stringify(o);})()"
+        try {
+            t.web.evaluateJavascript(js) { raw ->
+                val out = ArrayList<String>()
+                try {
+                    val v = org.json.JSONTokener(raw ?: "").nextValue()
+                    if (v is String) {
+                        val a = org.json.JSONArray(v)
+                        for (i in 0 until a.length()) out.add(a.optString(i))
+                    }
+                } catch (e: Exception) { }
+                done(out)
+            }
+        } catch (e: Exception) { done(emptyList()) }
+    }
+
+    private fun enviarAlTv() {
+        val t = tabs.getOrNull(cur) ?: return
+        scanVideos(t) { found ->
+            val all = LinkedHashSet<String>()
+            for (u in found) if (NavStore.isWeb(u)) all.add(u)
+            synchronized(t.media) { for (u in t.media.reversed()) all.add(u) }
+            if (NavStore.isWeb(t.url) && mediaLike(t.url)) all.add(t.url)
+            val list = all.toList().take(10)
+            when {
+                list.isEmpty() -> AlertDialog.Builder(this)
+                    .setTitle("No encontré un video para enviar")
+                    .setMessage("La página no está cargando ningún video que se pueda mandar. Funcionan los enlaces directos (.mp4 y listas .m3u8) sin protección; YouTube, Netflix y similares no se pueden enviar. Si el video aún no empezó, ponlo a reproducir y vuelve a intentarlo.")
+                    .setPositiveButton("Entendido", null)
+                    .show()
+                list.size == 1 -> sendToTv(list[0], nameOf(t), t.priv)
+                else -> {
+                    val labels = Array(list.size) { i ->
+                        val u = list[i]
+                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) " (lista HLS)" else "")
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("¿Cuál video?")
+                        .setItems(labels) { _, w -> sendToTv(list[w], nameOf(t), t.priv) }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** Pregunta la TV (TvElegir) y manda el video por /relay (mp4) o /live (HLS), igual que los enlaces de la pantalla principal. */
+    private fun sendToTv(url: String, title: String, priv: Boolean) {
+        TvElegir.antesDeEnviar(this) {
+            toast("Enviando al TV…")
+            Thread {
+                try {
+                    val tvIp = TvController.tvIp
+                    val phoneIp = CastvNet.localIpAddress(tvIp)
+                    if (tvIp == null || phoneIp == null) {
+                        runOnUiThread { toast("No se encontró la TV o la red Wi-Fi") }
+                        return@Thread
+                    }
+                    val why = if (isHls(url)) MediaServer.probeLive(url) else null
+                    if (why != null) {
+                        runOnUiThread { if (!isFinishing && !isDestroyed) askSendAnyway(url, title, priv, why, phoneIp) }
+                        return@Thread
+                    }
+                    sendNow(url, title, priv, phoneIp)
+                } catch (e: Exception) {
+                    DebugLog.err("NAV enviar-tv", e)
+                    runOnUiThread { toast("No se pudo enviar al TV") }
+                }
+            }.start()
+        }
+    }
+
+    private fun askSendAnyway(url: String, title: String, priv: Boolean, why: String, phoneIp: String) {
+        AlertDialog.Builder(this)
+            .setTitle("No se pudo preparar")
+            .setMessage(why)
+            .setPositiveButton("Enviar igual") { _, _ ->
+                Thread {
+                    try { sendNow(url, title, priv, phoneIp) }
+                    catch (e: Exception) { DebugLog.err("NAV enviar-tv", e); runOnUiThread { toast("No se pudo enviar al TV") } }
+                }.start()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** Corre en un hilo. Al aceptarlo la TV deja el traspaso para la pantalla principal (título, controles y duración). */
+    private fun sendNow(url: String, title: String, priv: Boolean, phoneIp: String) {
+        val live = isHls(url)
+        val sendUrl = if (live) TvSend.liveUrl(phoneIp, url) else TvSend.relayUrl(phoneIp, url, false)
+        DebugLog.add("NAV ENVIAR: video de " + hostOf(url) + " al TV" + (if (live) " (HLS en vivo)" else ""))
+        val ok = TvController.setUriAndPlay(sendUrl, title, if (live) "video/mp2t" else "video/mp4", false)
+        runOnUiThread {
+            if (ok) {
+                NavHandoff.set(NavHandoff.Item(url, title, sendUrl, live, priv))
+                toast("✅ En el TV. Los controles están en la pantalla principal")
+            } else toast("❌ El TV no aceptó el video. ¿Está encendida y en el mismo Wi-Fi?")
+        }
     }
 
     // ------------------------------------------------------------------ [NAV-5] Permisos de sitio y ventanas emergentes
@@ -1392,6 +1524,25 @@ class BrowserActivity : CastvActivity() {
         for (t in ArrayList(tabs)) destroyTab(t)
         tabs.clear()
         super.onDestroy()
+    }
+}
+
+/**
+ * [NAV-6] Traspaso del navegador a la pantalla principal: cuando la TV acepta un video enviado desde el navegador, aquí queda
+ * lo necesario para que `MainActivity` (al volver a verse) muestre el título, los controles y la duración. De las pestañas
+ * privadas no se guarda nada en el historial de enlaces ([Item.priv]).
+ */
+object NavHandoff {
+    class Item(val url: String, val title: String, val sendUrl: String, val live: Boolean, val priv: Boolean)
+
+    @Volatile private var pending: Item? = null
+
+    fun set(i: Item) { pending = i }
+
+    fun take(): Item? {
+        val p = pending
+        pending = null
+        return p
     }
 }
 
