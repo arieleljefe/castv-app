@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v849
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v850
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **CAMARAS-PULIDO-1 🧪 (`CAMARAS-PULIDO-1.patch`, después de UI-VACIOS-1; `CamerasActivity.kt` y `CameraViewActivity.kt`):** tarjetas de Cámaras con icono, marca y calidad y estado en la red («Responde» / «No responde»); directo con rueda al conectar, etiqueta «En vivo» y botones en píldora. **Probar:** cámara encendida y otra apagada, Ver, girar, Reintentar, Calidad. Se prueba con Cámaras al final.
 - **NAV-7 🧪 (`NAV-7.patch`, solo `BrowserActivity.kt`):** el ⋮ del Navegador es una hoja inferior con iconos y 4 grupos. **Probar:** abrir ⋮, tocar una opción de cada grupo, en pestaña privada no sale «Historial».
 - **UI-VACIOS-1 🧪 (`UI-VACIOS-1.patch`, `DevicesActivity.kt` y `CamerasActivity.kt`):** pantallas vacías de Mis equipos y Cámaras con icono, título y pasos. **Probar:** abrirlas sin equipos ni cámaras, añadir uno y volver.
 - **UI-MAS-2 🧪 (`UI-MAS-2.patch`, después de UI-TALLER-1; solo `MainActivity.kt`):** marca «NUEVO» en las 6 opciones recientes de Más las 3 primeras aperturas. **Probar:** abrir Más 4 veces.
@@ -80,7 +81,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 
 ## 4. Otras ideas anotadas (⬜)
 - **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; ahora interfaz (UI-MAS-1 y UI-TALLER-1 🧪; siguen pantallas nuevas y PULIDO-TEXTOS-1 con capturas) › TV-DIAG-1 D, MULTI-TV-1, ESPEJO-1 › **IDIOMA-1 ⏳ al FINAL del proyecto, cuando no quede nada pendiente (Ariel, 4 dic)**. Para IDIOMA-1: `CastvActivity` no está en `CastvActivity.kt` (buscar con `grep -rn "class CastvActivity" app/src/main`); idea `Tr.t("texto")` en vez de mover ~2.200 textos a `strings.xml`.
-- **Pulido de Cámaras ⬜ (interfaz):** tarjetas y controles de `CamerasActivity` y `CameraViewActivity` con capturas del APK nuevo; el aviso «La app se cerró sola» visto en el video era del directo viejo (ExoPlayer): confirmar con el APK nuevo.
+- **Pulido de Cámaras:** tarjetas y directo entregados como CAMARAS-PULIDO-1 🧪 (§1). Queda ⬜ solo lo que Ariel vea con capturas del APK nuevo; el aviso «La app se cerró sola» del video era del directo viejo (ExoPlayer): confirmar con el APK nuevo.
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
 - **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida. **Evidencia (log 3 dic, 21:10 a 21:11):** una fuente alternativa del mismo canal llegó a ~10 KB/s para un flujo de 4,35 Mbps y luego dio `HTTP 400` en los fragmentos; la app se recuperó saltando fragmentos, pero sin cambiar de fuente.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
