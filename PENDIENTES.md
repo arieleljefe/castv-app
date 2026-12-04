@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v841
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v842
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -52,8 +52,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
-- **LOG-RUIDO-1 ⬜:** el aviso «TV MEMORIA: contestaron sin barrido» se repite cada ~11 s (10 veces en 2 min, 3 dic); registrarlo solo cuando cambie la lista de TVs que contestan. Toca `TvMemoria.kt` / `TvController.kt` (pedirlos, R5).
-- **RESPALDO-VER-1 ⬜:** RESPALDO-AUTO no guardó la copia del 3 dic (30 637 B contra 190 093 B de ayer, «¿datos vacíos?»). Comprobar qué cuenta el umbral y si hoy faltaba algo de verdad o fue falsa alarma; la copia de ayer sigue a salvo. Pedir `Backup.kt`.
+- **LOG-RUIDO-1 🧪 (`LOG-RUIDO-1.patch`, solo `TvMemoria.kt`):** «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta (antes, cada ~11 s). **Probar:** «Elegir TV» abierto 2 min con una TV recordada fuera del barrido (una sola línea en el `/log`); apagar y encender la TV (línea nueva).
+- **RESPALDO-VER-1 ⬜ (4 dic: el umbral vive en `AutoBackup.kt`, no en `Backup.kt`):** RESPALDO-AUTO no guardó la copia del 3 dic (30 637 B contra 190 093 B, 16 %, «¿datos vacíos?»; regla AUTORESPALDO-1: no se guarda si pesa menos del 30 % de la anterior). `Backup.build` no corta nada, así que falta ver qué pesaba tanto ayer. **Pedir `AutoBackup.kt` (R5)**; idea sin «Dale»: anotar en el `/log` qué claves pesan más y no descartar una copia solo por el peso si se leyó bien. La copia de ayer sigue a salvo.
 - **NAV-1 a 6:** ✅ entregados todos (ver §1); solo falta probarlos.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
