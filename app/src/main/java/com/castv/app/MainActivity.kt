@@ -4836,6 +4836,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqImgTool = 4723     // [IMG-4] [IMG-5] elegir fotos para reducirlas o pasarlas a PDF
     private var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
     private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
+    private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
+    private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
     private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
     private var photoSeq = 0L                        // [UNIR-6] contador para los ids negativos
@@ -7215,6 +7217,24 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val u = data?.data
                 if (resultCode == RESULT_OK && u != null) ImageEdit.open(this, u)
             }
+            reqCover -> {   // [ETIQUETAS-1]
+                val it0 = coverItem
+                coverItem = null
+                val u = data?.data
+                if (resultCode == RESULT_OK && u != null && it0 != null) {
+                    val app = applicationContext
+                    Thread {
+                        val ok = Thumbs.setCustom(app, it0, u)
+                        runOnUiThread {
+                            if (ok) {
+                                retagLive()
+                                playingItem?.let { p0 -> if (Store.key(p0) == Store.key(it0)) bindNowPlaying(p0) }
+                                toast("Carátula guardada (solo se ve en CASTV)")
+                            } else toast("No se pudo usar esa imagen")
+                        }
+                    }.start()
+                }
+            }
             reqLogo -> {   // [IMG-7]
                 val sink = logoSink
                 logoSink = null
@@ -8022,6 +8042,29 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val etT = field("Título (vacío = nombre del archivo)", prettyTitle(item))
         val etA = field("Artista (vacío = el del archivo)", item.artist)
         val etB = field("Álbum (vacío = el del archivo)", item.album)
+        val hasCover = Thumbs.hasCustom(this, item)   // [ETIQUETAS-1]
+        val btnCover = android.widget.Button(this)
+        btnCover.text = if (hasCover) "Cambiar carátula…" else "Elegir carátula…"
+        btnCover.setOnClickListener {
+            coverItem = item
+            try {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), reqCover)
+            } catch (e: Exception) { toast("No se pudo abrir el selector de imágenes") }
+        }
+        box.addView(btnCover)
+        if (hasCover) {
+            val btnNoCover = android.widget.Button(this)
+            btnNoCover.text = "Quitar carátula"
+            btnNoCover.setOnClickListener {
+                Thumbs.removeCustom(this, item)
+                retagLive()
+                playingItem?.let { p0 -> if (Store.key(p0) == Store.key(item)) bindNowPlaying(p0) }
+                btnNoCover.visibility = View.GONE
+                btnCover.text = "Elegir carátula…"
+                toast("↩ Carátula del archivo")
+            }
+            box.addView(btnNoCover)
+        }
         val bld = AlertDialog.Builder(this)
             .setTitle("Editar pista")
             .setView(box)
@@ -8032,9 +8075,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast("✏️ Guardado (solo se ve en CASTV)")
             }
             .setNegativeButton("Cancelar", null)
-        if (had != null) {
+        if (had != null || hasCover) {
             bld.setNeutralButton("Restaurar original") { _, _ ->
                 Store.clearTag(item)
+                Thumbs.removeCustom(this, item)   // [ETIQUETAS-1]
                 loadMedia(showingMusic, true)   // vuelve a leer los datos del archivo
                 toast("↩ Datos originales")
             }
