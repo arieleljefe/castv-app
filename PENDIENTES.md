@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v845
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 4 dic 2026 · v846
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **ETIQUETAS-1 🧪 (`ETIQUETAS-1.patch`, `Thumbs.kt` y `MainActivity.kt`; versión reducida):** carátula propia por pista dentro de CASTV (⋮ › «Editar título, artista y álbum…» › «Elegir carátula…», «Cambiar», «Quitar»; «Restaurar original» también la quita). El archivo no se toca. **Probar:** elegir imagen (fila y «Reproduciendo»), cambiar, quitar, restaurar, reiniciar la app. Límites: no va en el respaldo; no se escribe dentro del MP3.
 - **AUDIOLIBRO-1 🧪 (`AUDIOLIBRO-1.patch`, `Store.kt` y `MainActivity.kt`):** un audio de 20 min o más recuerda su velocidad (aviso «Velocidad guardada para este audio»); la velocidad y el «Continuar desde» ya existían. **Probar:** 1.5× en un audio largo, salir y volver; pasar a una canción corta (1×); elegir 1× (se borra); incógnito (no guarda). Límite: modo sin pantalla no la lee.
 - **NAV-6 🧪 (`NAV-6.patch`, después de NAV-5; `BrowserActivity.kt` y `MainActivity.kt`):** ⋮ › «Enviar al TV»: manda a la TV el video de la página (los .mp4 y .m3u8 que carga y los `<video>` con dirección directa) por el mismo camino que los enlaces de la pantalla principal; al volver, la pantalla principal muestra título, ⏸/▶ y duración (de una pestaña privada no se anota nada en el historial de enlaces). **Probar:** enlace .mp4 directo, página con `<video>`, un .m3u8, YouTube (debe avisar que no se puede), pestaña privada, música sonando en el teléfono y TV apagada. Límites: sin DRM ni `blob:`; sitios que exigen Referer pueden fallar. **Con esto el tema NAVEGADOR queda entregado entero (R18); todo 🧪 hasta las pruebas de Ariel.**
 - **NAV-5 🧪 (`NAV-5.patch`, después de NAV-4; `BrowserActivity.kt`, `NavStore.kt`, `AndroidManifest.xml`):** una página que pide cámara, micrófono o ubicación abre «Permiso del sitio» (esta vez / siempre solo en https y fuera de privadas / no); ⋮ › «Permisos del sitio» para ver y quitar. Ventanas emergentes: con toque tuyo van a pestaña nueva; sin toque se bloquean con la pastilla «Ventana emergente bloqueada · Abrir». Permisos nuevos en el manifest (cámara, micrófono, ubicación). **Probar:** página de prueba de cámara y micrófono (esta vez, siempre y recargar, no, privada), ubicación, `target=_blank` y un sitio con emergentes sin toque. Sigue: NAV-6.
@@ -73,7 +74,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1:** ✅ terminado (VISUAL-5: «Grabar a una hora…» con acento).
 
 ## 4. Otras ideas anotadas (⬜)
-- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; de menos a más trabajo y por partes: ETIQUETAS-1 (reducida: carátula propia en CASTV) › PULIDO-TEXTOS-1 (con capturas) › IDIOMA-1 (varios parches) › TV-DIAG-1 D, MULTI-TV-1, ESPEJO-1.
+- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; de menos a más trabajo y por partes: ETIQUETAS-1 reducida ✅ entregada (🧪) › PULIDO-TEXTOS-1 (con capturas) › IDIOMA-1 (varios parches) › TV-DIAG-1 D, MULTI-TV-1, ESPEJO-1.
 - **MULTI-TV-1 ⬜ (sin «Dale»):** transmitir a dos TVs a la vez. Cambio grande: `TvController` maneja una sola.
 - **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida. **Evidencia (log 3 dic, 21:10 a 21:11):** una fuente alternativa del mismo canal llegó a ~10 KB/s para un flujo de 4,35 Mbps y luego dio `HTTP 400` en los fragmentos; la app se recuperó saltando fragmentos, pero sin cambiar de fuente.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
@@ -83,7 +84,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 
 - **CAMARAS (ver §1):** en prueba. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
 - **ESPEJO-1 ⬜ (sin «Dale» de construir; solo anotada, 3 dic):** duplicar la pantalla del teléfono (Word u otra app) en la TV: `MediaProjection` → H.264 → muxer TS → endpoint en vivo → `TvController` con `NetGuard.noteTv` (R15). Retraso DLNA de varios segundos (medir); apps protegidas salen en negro. Para exponer con ritmo es mejor Smart View. Plan y archivos pedidos en el changelog.
-- **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** RESUMEN-1 (ya entregado el 27 nov según notas; comprobar en el código antes de ofrecerlo), ETIQUETAS-1 (editor de etiquetas y carátula de MP3, el más pesado).
+- **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** RESUMEN-1 (ya entregado el 27 nov según notas; comprobar en el código antes de ofrecerlo), ETIQUETAS-1 escribir las etiquetas y la carátula DENTRO del MP3 (la versión reducida ya está 🧪 arriba; esto es lo pesado: permisos de escritura y escritor ID3, sin «Dale»).
 
 ## 5. En pausa o descartado (no tocar)
 - ⛔ **DESPERTADOR-1** (Ariel, 4 dic: «No quiero el despertador… puede ser que algún día lo pida»): no proponer; solo si él lo pide.
