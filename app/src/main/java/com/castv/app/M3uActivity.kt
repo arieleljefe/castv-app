@@ -52,7 +52,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var statusView: TextView
     private lateinit var statusBox: LinearLayout   // [FAV-HUECO-1] contiene la fila de botones y, a veces, el texto de estado encima
     private lateinit var statusRowV: LinearLayout   // [FAV-HUECO-1]
-    private var statusOnTop = false   // [FAV-HUECO-1]
+    private var statusOnTop = true   // [FAV-HUECO-1] [INTERFAZ-a] el texto de estado va siempre en su propia línea, a todo el ancho
     private lateinit var channelList: ListView
     private lateinit var chAdapter: ChannelAdapter
     // [CANAL-MINI-1] barra de abajo con el canal que está en el TV (⏮ ⏯ ⏭ ★ ✕)
@@ -255,6 +255,24 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         favBtn.maxLines = 1
         favBtn.setPadding(dp(10), dp(8), dp(10), dp(8))
         header.addView(favBtn)
+        // [INTERFAZ-a] «Lista M3U» y «Quitar lista» salen de la fila de la lista y pasan a este menú ⋮ (se usan poco)
+        val moreBtn = chip("⋮") {}
+        moreBtn.textSize = 20f
+        moreBtn.contentDescription = "Más opciones de la lista"
+        moreBtn.setOnClickListener { v ->
+            val pm = android.widget.PopupMenu(this, v)
+            pm.menu.add(0, 1, 0, "＋ Lista M3U")
+            pm.menu.add(0, 2, 1, "🗑 Quitar lista")
+            pm.setOnMenuItemClickListener { mi ->
+                when (mi.itemId) {
+                    1 -> addListDialog()
+                    2 -> removeCurrent()
+                }
+                true
+            }
+            pm.show()
+        }
+        header.addView(moreBtn)
         root.addView(header)
         // [VISTA-3] Fila de acciones con texto, repartidas a partes iguales ([CANALES-2] ahora dentro de la lista)
         val row1 = LinearLayout(this)
@@ -262,9 +280,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         row1.setPadding(0, dp(2), 0, dp(2))
         hiddenBtn = chip("👁") { showHiddenDialog() }   // [OCULTAR-1]
         hiddenBtn.contentDescription = "Canales ocultos"
-        val addBtn = chip("＋ Lista M3U") { addListDialog() }   // [LISTA-NOMBRE-1] «lista» sola era ambigua: aquí es una lista de canales
-        val delBtn = chip("🗑 Quitar lista") { removeCurrent() }
-        for (b in listOf(hiddenBtn, addBtn, delBtn)) {   // [CANALES-2] favBtn ya está en la cabecera
+        for (b in listOf(hiddenBtn)) {   // [CANALES-2] favBtn ya está en la cabecera · [INTERFAZ-a] «Lista M3U» y «Quitar lista» ahora están en el menú ⋮ de la cabecera
             b.textSize = 13f
             b.maxLines = 1
             b.setPadding(dp(6), dp(8), dp(6), dp(8))
@@ -284,8 +300,6 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         (hiddenBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = 0   // [CANALES-2]
         iconLabel(favBtn, R.drawable.ic_star_border, "Favs")   // [ICONOS-2]
         favBtn.setOnLongClickListener { favStartMenu(); true }   // [FAV-INICIO-1]
-        iconLabel(addBtn, R.drawable.ic_add, "Lista M3U")
-        iconLabel(delBtn, R.drawable.ic_delete, "Quitar lista")   // [ICONOS-2] «Quitar» solo no decía qué quita
         // [M3U-EXPORT-1] solo se ve con ★ Favs activo: exporta los favoritos como .m3u
         exportBtn = chip("📤") { exportFavsDialog() }
         exportBtn.contentDescription = "Exportar favoritos como .m3u"
@@ -343,14 +357,16 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [CHECK-1] el estado y, a la derecha, el botón 🔎 Revisar
         val statusRow = LinearLayout(this)
         statusRow.gravity = Gravity.CENTER_VERTICAL
-        statusRow.addView(statusView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        statusRow.gravity = Gravity.CENTER_VERTICAL or Gravity.END   // [INTERFAZ-a] el texto de estado va arriba (ver más abajo); aquí solo los botones, a la derecha
         checkBtn = chip("🔎 Revisar") { onCheckClick() }
         checkBtn.textSize = 13f
+        checkBtn.maxLines = 1   // [INTERFAZ-a] «Revisar» se partía letra por letra cuando faltaba ancho
         checkBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         iconLabel(checkBtn, R.drawable.ic_search, "Revisar")   // [ICONOS-2]
         failBtn = chip("⚠") { showFailedDialog() }   // [FUENTES-1]
         failBtn.contentDescription = "Canales que fallan"
         failBtn.textSize = 13f
+        failBtn.maxLines = 1   // [INTERFAZ-a]
         failBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         failBtn.visibility = View.GONE
         pickBtn = chip("☑") { if (selecting) endSelect() else startSelect() }   // [MULTI-FAV-1]
@@ -368,6 +384,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         guideBtn = chip("📅 Guía") { guideDialog() }   // [CANALES-1] con texto   // [EPG-1]
         guideBtn.contentDescription = "Guía de programación"
         guideBtn.textSize = 13f
+        guideBtn.maxLines = 1   // [INTERFAZ-a]
         guideBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         iconLabel(guideBtn, R.drawable.ic_event, "Guía")   // [ICONOS-2]
         guideBtn.visibility = if (Epg.enabled(this)) View.VISIBLE else View.GONE
@@ -380,7 +397,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         statusRowV = statusRow   // [FAV-HUECO-1]
         statusBox = LinearLayout(this)
         statusBox.orientation = LinearLayout.VERTICAL
-        statusBox.addView(statusRow)
+        statusBox.addView(statusView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))   // [INTERFAZ-a] el texto va siempre arriba, a todo el ancho
+        // [INTERFAZ-a] los botones van en una fila que se desplaza si no caben (antes se apretaban unos contra otros)
+        val btnScroll = HorizontalScrollView(this)
+        btnScroll.isHorizontalScrollBarEnabled = false
+        btnScroll.isFillViewport = true
+        btnScroll.addView(statusRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        statusBox.addView(btnScroll)
         root.addView(statusBox)
 
         chAdapter = ChannelAdapter()
@@ -1496,7 +1519,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else if (favOnly && favAz) out.sortedBy { norm(splitName(it.name).first) }   // [FAV-AZ-1] por el nombre que se ve, sin acentos ni mayúsculas
             else if (favs.isEmpty()) out else out.sortedByDescending { favs.contains(it.url) }
         chAdapter.notifyDataSetChanged()
-        placeStatus(favOnly)   // [FAV-HUECO-1]
+        placeStatus(true)   // [FAV-HUECO-1] [INTERFAZ-a] siempre en su línea
         if (favOnly) {
             statusView.text = if (favChannels.isEmpty()) "Aún no tienes favoritos: marca ★ en un canal"
                 else "${shown.size} de ${favChannels.size} favoritos (de todas las listas)" +
