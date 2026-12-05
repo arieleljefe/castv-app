@@ -1709,9 +1709,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nav(navVideo, !showingMusic)
         nav(navAudio, showingMusic)
         nav(navFolders, false)   // [UI-5] ahora es "Canales"; el filtro de carpeta lo avisa tvFilter
+        // [INTERFAZ-d] las pestañas inactivas se perdían sobre las flores claras del fondo: un gris menos apagado y una sombra suave
+        // solo en el TEXTO (la transparencia de los paneles no se toca, R14)
+        val tabOff = androidx.core.graphics.ColorUtils.blendARGB(off, col(R.color.vlc_text), 0.4f)
         fun tab(t: TextView, active: Boolean) {
             if (active) Themes.setBg(t, R.drawable.tab_active) else t.setBackgroundResource(R.drawable.tab_off)   // [TEMAS-8j]
-            t.setTextColor(if (active) on else off)
+            t.setTextColor(if (active) on else tabOff)
+            t.setShadowLayer(5f, 0f, 1f, 0xCC000000.toInt())   // [INTERFAZ-d]
         }
         tabAll.text = if (showingMusic) "PISTAS" else "VIDEOS"
         tab(tabAll, viewMode == ViewMode.ALL)
