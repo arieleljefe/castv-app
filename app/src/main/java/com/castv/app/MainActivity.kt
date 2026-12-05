@@ -907,6 +907,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == reqMirrorAudio) { askMirrorCapture(); return }   // [ESPEJO-1b] el resultado (sí o no) solo decide si habrá sonido
         startEverything()
     }
 
@@ -4944,6 +4945,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     private val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
+    private val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
     private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
     private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
@@ -8453,6 +8455,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("Primero elige una TV: Más › Elegir TV")
             return
         }
+        // [ESPEJO-1b] el sonido del teléfono necesita el permiso de micrófono (Android 10 o más); se pide una sola vez
+        val sp = getSharedPreferences("castv_mirror", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 29 && !sp.getBoolean("audio_asked", false) &&
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            sp.edit().putBoolean("audio_asked", true).apply()
+            toast("Para mandar también el sonido a la TV, permite el micrófono (solo captura el sonido del teléfono)")
+            ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.RECORD_AUDIO), reqMirrorAudio)
+            return
+        }
+        askMirrorCapture()
+    }
+
+    /** [ESPEJO-1] Pide el permiso de captura de pantalla del sistema; al volver, `onActivityResult` arranca el servicio. */
+    private fun askMirrorCapture() {
         try {
             val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
             @Suppress("DEPRECATION")

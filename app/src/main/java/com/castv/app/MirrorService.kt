@@ -10,6 +10,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -22,12 +26,15 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 
 /** [ESPEJO-1] Duplicar la pantalla en la TV: captura la pantalla (MediaProjection), la codifica en H.264 (MediaCodec),
  *  la empaqueta en TS ([MirrorTs]) y la reparte por el servidor del teléfono ([MirrorHub] › /mirror/pantalla.ts).
  *  Después le manda esa URL a la TV por el mismo camino que un canal en vivo (`TvController.setUriAndPlay`, R15: sin valores fijos de una TV).
- *  Video solo, sin sonido (el sonido sigue en el teléfono). Corre como servicio en primer plano de tipo `mediaProjection`. */
+ *  [ESPEJO-1b] Con Android 10 o más y el permiso de micrófono (`RECORD_AUDIO`), también manda el sonido que sale del teléfono
+ *  (captura de audio interno, AAC en el mismo TS); sin ese permiso o en Android 9 o menos va solo el video.
+ *  Apps que no permiten capturar su sonido salen mudas. Corre como servicio en primer plano de tipo `mediaProjection`. */
 class MirrorService : Service() {
 
     companion object {
@@ -41,6 +48,7 @@ class MirrorService : Service() {
     private var display: VirtualDisplay? = null
     private var codec: MediaCodec? = null
     private var worker: Thread? = null
+    private var audioWorker: Thread? = null   // [ESPEJO-1b]
     private var wake: android.os.PowerManager.WakeLock? = null
     @Volatile private var running = false
     @Volatile private var stopping = false
@@ -115,7 +123,8 @@ class MirrorService : Service() {
         codec = c
         val surface = c.createInputSurface()
         c.start()
-        val mux = MirrorTs { chunk, key -> MirrorHub.publish(chunk, key) }
+        val audioOn = canCaptureAudio()   // [ESPEJO-1b]
+        val mux = MirrorTs(audioOn) { chunk, key -> MirrorHub.publish(chunk, key) }
         running = true
         ScreenMirror.active = true
         ScreenMirror.service = this
@@ -128,7 +137,94 @@ class MirrorService : Service() {
         DebugLog.add("ESPEJO: capturando ${w}x$h a ${bitrate / 1000} kbps (${ScreenMirror.qualityLabel(this)})")
 
         worker = Thread { drain(c, mux) }.apply { isDaemon = true; start() }
+        if (audioOn) {
+            try { startAudio(p, mux) } catch (e: Exception) { DebugLog.err("ESPEJO sonido", e) }   // sin sonido pero con video: el TS lo declara y llegan paquetes sin audio
+        }
         sendToTv()
+    }
+
+    /** [ESPEJO-1b] ¿Se puede capturar el sonido del teléfono? Android 10 o más y permiso de micrófono concedido. */
+    private fun canCaptureAudio(): Boolean =
+        Build.VERSION.SDK_INT >= 29 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** [ESPEJO-1b] Sonido interno (música, videos, juegos) › AAC › ADTS › TS. Mismo reloj que el video (hora del sistema en µs). */
+    @RequiresApi(29)
+    private fun startAudio(p: MediaProjection, mux: MirrorTs) {
+        val cfg = AudioPlaybackCaptureConfiguration.Builder(p)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+            .build()
+        val rate = 44100
+        val fmt = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(rate)
+            .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+            .build()
+        val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val rec = AudioRecord.Builder()
+            .setAudioPlaybackCaptureConfig(cfg)
+            .setAudioFormat(fmt)
+            .setBufferSizeInBytes(maxOf(minBuf, 16384) * 2)
+            .build()
+        val af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 2)
+        af.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        af.setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+        af.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+        val aac = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        aac.configure(af, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        aac.start()
+        rec.startRecording()
+        DebugLog.add("ESPEJO: sonido del teléfono activado (AAC 128 kbps)")
+        audioWorker = Thread {
+            val pcm = ByteArray(4096)
+            val info = MediaCodec.BufferInfo()
+            try {
+                while (running) {
+                    val n = rec.read(pcm, 0, pcm.size)
+                    if (n <= 0) { if (n < 0) break else continue }
+                    val tsUs = System.nanoTime() / 1000L - (n / 4L) * 1_000_000L / rate   // instante de la primera muestra leída
+                    val ii = aac.dequeueInputBuffer(20_000L)
+                    if (ii >= 0) {
+                        val ib = aac.getInputBuffer(ii)
+                        if (ib != null) {
+                            ib.clear()
+                            ib.put(pcm, 0, n)
+                            aac.queueInputBuffer(ii, 0, n, tsUs, 0)
+                        }
+                    }
+                    while (running) {
+                        val oi = aac.dequeueOutputBuffer(info, 0L)
+                        if (oi < 0) break
+                        val ob = aac.getOutputBuffer(oi)
+                        if (ob != null && info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            val frame = ByteArray(7 + info.size)
+                            ob.position(info.offset)
+                            ob.limit(info.offset + info.size)
+                            ob.get(frame, 7, info.size)
+                            val len = frame.size
+                            frame[0] = 0xFF.toByte()
+                            frame[1] = 0xF1.toByte()                                  // MPEG-4, sin CRC
+                            frame[2] = 0x50.toByte()                                  // perfil LC, 44100 Hz, canal alto 0
+                            frame[3] = (0x80 or (len shr 11)).toByte()                // 2 canales
+                            frame[4] = ((len shr 3) and 0xff).toByte()
+                            frame[5] = (((len and 7) shl 5) or 0x1F).toByte()
+                            frame[6] = 0xFC.toByte()
+                            mux.writeAudio(frame, info.presentationTimeUs)
+                        }
+                        aac.releaseOutputBuffer(oi, false)
+                    }
+                }
+            } catch (e: Exception) {
+                if (running) DebugLog.err("ESPEJO sonido", e)
+            } finally {
+                try { rec.stop() } catch (e: Exception) { }
+                try { rec.release() } catch (e: Exception) { }
+                try { aac.stop() } catch (e: Exception) { }
+                try { aac.release() } catch (e: Exception) { }
+            }
+        }.apply { isDaemon = true; start() }
     }
 
     private fun buildCodec(w: Int, h: Int, bitrate: Int, extras: Boolean): MediaCodec? {
