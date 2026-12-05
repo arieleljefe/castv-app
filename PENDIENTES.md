@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v869
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v870
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **PODCASTS-2 🧪 (`PODCASTS-2.patch`, solo `Podcasts.kt`, después de RADIO-1ab):** «🔎 Buscar podcasts» dentro de Más › Podcasts (catálogo abierto de Apple, sin clave): escribes un nombre o tema, eliges y se abre como cualquier podcast. **Probar:** «radio ambulante» y un tema, con y sin internet, seguir un resultado y volver a Podcasts, una búsqueda sin resultados.
 - **RADIO-1a + 1b 🧪 (`RADIO-1ab.patch`, después de INTERFAZ-f; `Radio.kt` nuevo, `Podcasts.kt`, `MainActivity.kt`, `Backup.kt`):** Más › Internet y equipos › «Radio» y «Mis radios»: buscar por nombre o género, más escuchadas de tu país o del mundo, tocar para reproducir según la Salida, ☆/★ para guardar favoritas (viajan en el respaldo). **Probar:** con y sin internet, buscar «jazz», una emisora al teléfono y a la TV (si la TV rechaza el stream, pasar el `/log`), ☆, «Mis radios», respaldo.
 - **INTERFAZ-d2, PODCASTS-1ab, PODCASTS-1cd e INTERFAZ-f: compilan ✔ (build verde 5 dic); falta probar en el teléfono lo anotado arriba.**
 - **INTERFAZ-f 🧪 (`INTERFAZ-f.patch`, solo `MainActivity.kt`, después de PODCASTS-1cd):** el botón 🔀 se esconde con el mini reproductor desplegado y las carátulas con barras negras se recortan en el mini y en «Reproduciendo». **Probar:** ⌃ en Pistas y en Videos, «Reproduciendo» con Crazy Taxi, una carátula normal y una oscura.
