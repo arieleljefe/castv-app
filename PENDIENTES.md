@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v859
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v860
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **FOTOS-TV-1c 🧪 (`FOTOS-TV-1c.patch`, después de 1a y 1b; solo `FotosTv.kt`):** precarga de la siguiente foto en segundo plano. **Con esto FOTOS-TV queda entregado entero (R18); todo 🧪 hasta probar.** Calidad/tamaño ⬜ solo si el `/log` de la Hisense lo pide.
 - **FOTOS-TV-1b 🧪 (`FOTOS-TV-1b.patch`, después de 1a; solo `FotosTv.kt`):** botón de presentación en el panel: a mano / cada 3 / 5 / 10 s; pasa sola a la siguiente y espera si la TV está cargando. **Probar:** 3 o más fotos con cada intervalo, ◀ ▶ en medio, «Terminar».
 - **FOTOS-TV-1a 🧪 (`FOTOS-TV-1a.patch`, 5 dic; nuevo `FotosTv.kt`; `MediaServer.kt`, `MainActivity.kt`, `TvController.kt`, `TvSend.kt`):** Más › «Reproducir y TV» › «Fotos a la TV»: elegir fotos, panel con ◀ Anterior, Siguiente ▶ y Terminar; cada foto se reduce (1920), se gira por EXIF y se sirve en `/foto/<n>.jpg`; la TV la recibe como imagen DLNA. **Probar:** una foto, varias, de lado, PNG transparente, Terminar, con música sonando; con la Hisense primero. `/log`: «FOTOS-TV: foto 1 de N». Si la TV no la acepta, pasar el `/log`.
 - **ESPEJO (todo 🧪; entrega en un parche):** `ESPEJO-TODO.patch` = 1a + 1b + 1c + 1d + 1e + corrección de versión; o, si ya se aplicaron los separados, solo `ESPEJO-1f.patch`. Se prueba al final con la Hisense primero.
@@ -66,7 +67,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **⬜ Siguiente:** el tema NAVEGADOR (NAV-1 a 6) está entregado entero; Ariel prueba CAMARAS-6, FTP y NAV al final, de golpe. Mientras tanto, la cola de §1b (LIVE-ATASCO-1 ⏳, LOG-RUIDO-1, RESPALDO-VER-1) o lo de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
-- **TEMA EN CURSO: FOTOS-TV-1 (R18).** 1a y 1b 🧪 entregados. **FOTOS-TV-1c ⬜:** calidad y precarga de la siguiente foto según el `/log` de la Hisense. Después, en este orden de ideas (sin «Dale» todavía): podcasts, radio por internet, visor de fotos en la app.
+- **TEMA EN CURSO: FOTOS-TV-1 (R18).** 1a, 1b y 1c 🧪 entregados (queda ⬜ solo ajustar calidad si el `/log` de la Hisense lo pide). Después, en este orden de ideas (sin «Dale» todavía): podcasts, radio por internet, visor de fotos en la app.
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
 - **LOG-RUIDO-1 🧪 (`LOG-RUIDO-1.patch`, solo `TvMemoria.kt`):** «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta (antes, cada ~11 s). **Probar:** «Elegir TV» abierto 2 min con una TV recordada fuera del barrido (una sola línea en el `/log`); apagar y encender la TV (línea nueva).
 - **RESPALDO-VER-1 🧪 (`RESPALDO-VER-1.patch`, solo `AutoBackup.kt`, después de LOG-RUIDO-1):** una copia diaria pequeña se descarta una vez (con las 3 claves más pesadas en el `/log`); si al día siguiente pesa parecido (±10 %), se guarda. **Probar:** `/log` «RESPALDO-AUTO» al abrir la app dos días seguidos.
