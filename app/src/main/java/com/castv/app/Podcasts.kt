@@ -1,0 +1,430 @@
+package com.castv.app
+
+import android.app.Activity
+import android.content.Context
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/**
+ * [PODCASTS-1a] Lector de RSS de podcasts: baja el RSS, saca el título y los episodios (enlace de audio, fecha y duración).
+ * Solo lectura y solo http o https; el audio de cada episodio se reproduce por el mismo camino que «Reproducir enlace».
+ */
+object PodcastRss {
+    class Episode(val title: String, val url: String, val date: Long, val durSec: Int)
+    class Feed(val url: String, val title: String, val episodes: List<Episode>)
+
+    private const val MAX_BYTES = 6 * 1024 * 1024   // un RSS enorme no debe llenar la memoria
+    private const val MAX_EPISODES = 300
+
+    /** Baja y lee un RSS. Falla con un mensaje corto y claro (se muestra tal cual). Si la dirección es una página web con el RSS
+     *  anunciado dentro, se sigue ese RSS una vez. */
+    fun fetch(url: String): Feed {
+        val first = download(url.trim())
+        val text = first.first
+        if (looksXml(text)) return parse(first.second, text)
+        val alt = findFeedLink(text, first.second)
+        if (alt != null) {
+            val second = download(alt)
+            if (looksXml(second.first)) return parse(second.second, second.first)
+        }
+        throw Exception("Eso no parece el RSS de un podcast")
+    }
+
+    private fun looksXml(t: String): Boolean {
+        val head = t.trimStart().take(400).lowercase()
+        return head.startsWith("<?xml") || head.startsWith("<rss") || head.startsWith("<feed")
+    }
+
+    /** Busca en una página web la etiqueta que anuncia su RSS. */
+    private fun findFeedLink(html: String, base: String): String? {
+        val tags = Regex("<link[^>]+>", RegexOption.IGNORE_CASE).findAll(html.take(200_000))
+        for (m in tags) {
+            val tag = m.value
+            if (!Regex("application/(rss|atom)\\+xml", RegexOption.IGNORE_CASE).containsMatchIn(tag)) continue
+            val href = Regex("href\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: continue
+            return try { URL(URL(base), href.replace("&amp;", "&")).toString() } catch (e: Exception) { null }
+        }
+        return null
+    }
+
+    /** Devuelve (texto, dirección final) siguiendo hasta 5 redirecciones (también de http a https). */
+    private fun download(start: String): Pair<String, String> {
+        var cur = start
+        for (hop in 0..5) {
+            val low = cur.lowercase()
+            if (!low.startsWith("http://") && !low.startsWith("https://")) throw Exception("El enlace debe empezar con http:// o https://")
+            val c = URL(cur).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 10_000
+                c.readTimeout = 15_000
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", "CASTV")
+                c.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml, */*")
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location") ?: throw Exception("El sitio redirige sin decir a dónde")
+                    cur = URL(URL(cur), loc).toString()
+                    continue
+                }
+                if (code != 200) throw Exception("El sitio contestó con error $code")
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                c.inputStream.use { ins ->
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > MAX_BYTES) throw Exception("El RSS es demasiado grande")
+                    }
+                }
+                return Pair(String(out.toByteArray(), Charsets.UTF_8), cur)
+            } finally {
+                c.disconnect()
+            }
+        }
+        throw Exception("Demasiadas redirecciones")
+    }
+
+    private fun parse(feedUrl: String, xml: String): Feed {
+        val p = android.util.Xml.newPullParser()
+        p.setInput(java.io.StringReader(xml))
+        var channelTitle = ""
+        var inItem = false
+        var iTitle = ""; var iUrl = ""; var iType = ""; var iDate = 0L; var iDur = 0
+        val eps = ArrayList<Episode>()
+        var ev = p.eventType
+        while (ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && eps.size < MAX_EPISODES) {
+            if (ev == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                when (p.name.lowercase()) {
+                    "item" -> { inItem = true; iTitle = ""; iUrl = ""; iType = ""; iDate = 0L; iDur = 0 }
+                    "title" -> {
+                        val t = safeText(p)
+                        if (inItem) iTitle = t else if (channelTitle.isEmpty()) channelTitle = t
+                    }
+                    "enclosure" -> if (inItem) {
+                        iUrl = p.getAttributeValue(null, "url") ?: ""
+                        iType = p.getAttributeValue(null, "type") ?: ""
+                    }
+                    "pubdate" -> if (inItem) iDate = parseDate(safeText(p))
+                    "itunes:duration" -> if (inItem) iDur = parseDur(safeText(p))
+                }
+            } else if (ev == org.xmlpull.v1.XmlPullParser.END_TAG && p.name.lowercase() == "item") {
+                inItem = false
+                val tl = iType.lowercase()
+                val ok = iUrl.startsWith("http", ignoreCase = true) &&
+                    (tl.startsWith("audio") || tl.startsWith("video") || tl.isEmpty() || tl.contains("mpeg") || tl.contains("mp4"))
+                if (ok) eps.add(Episode(iTitle.ifBlank { "Episodio" }, iUrl.trim(), iDate, iDur))
+            }
+            ev = try { p.next() } catch (e: Exception) { if (eps.isEmpty()) throw Exception("El RSS está dañado") else org.xmlpull.v1.XmlPullParser.END_DOCUMENT }
+        }
+        if (eps.isEmpty()) throw Exception("No encontré episodios con audio en ese RSS")
+        eps.sortByDescending { it.date }   // el más nuevo primero (los que no traen fecha quedan al final)
+        return Feed(feedUrl, channelTitle.ifBlank { "Podcast" }, eps)
+    }
+
+    private fun safeText(p: org.xmlpull.v1.XmlPullParser): String =
+        try { p.nextText().trim() } catch (e: Exception) { "" }
+
+    private fun parseDate(s: String): Long {
+        val fmts = arrayOf("EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z")
+        for (f in fmts) {
+            try { return SimpleDateFormat(f, Locale.US).parse(s.trim())?.time ?: continue } catch (e: Exception) { }
+        }
+        return 0L
+    }
+
+    /** «1:02:03», «45:10» o segundos sueltos. */
+    private fun parseDur(s: String): Int {
+        val parts = s.trim().split(":")
+        return try {
+            when (parts.size) {
+                1 -> parts[0].toDouble().toInt()
+                2 -> parts[0].toInt() * 60 + parts[1].toDouble().toInt()
+                3 -> parts[0].toInt() * 3600 + parts[1].toInt() * 60 + parts[2].toDouble().toInt()
+                else -> 0
+            }
+        } catch (e: Exception) { 0 }
+    }
+}
+
+/**
+ * [PODCASTS-1b] Suscripciones a podcasts (`castv_pod`, clave `subs`; viajan en el respaldo). De cada una se guarda el RSS, el título
+ * y la fecha del episodio más nuevo que ya viste (`seen`): los episodios con fecha mayor cuentan como «nuevos».
+ */
+object PodStore {
+    private const val FILE = "castv_pod"
+    const val MAX_SUBS = 60
+
+    class Sub(val url: String, val title: String, val seen: Long)
+
+    private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun subs(ctx: Context): List<Sub> {
+        val raw = sp(ctx).getString("subs", null) ?: return emptyList()
+        return try {
+            val a = JSONArray(raw)
+            val out = ArrayList<Sub>()
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val u = o.optString("u")
+                if (u.startsWith("http", ignoreCase = true)) out.add(Sub(u, o.optString("t"), o.optLong("s")))
+            }
+            out
+        } catch (e: Exception) { DebugLog.err("PODCASTS leer", e); emptyList() }
+    }
+
+    private fun write(ctx: Context, list: List<Sub>) {
+        val a = JSONArray()
+        for (s in list) a.put(JSONObject().put("u", s.url).put("t", s.title).put("s", s.seen))
+        sp(ctx).edit().putString("subs", a.toString()).apply()
+    }
+
+    fun isSub(ctx: Context, url: String): Boolean = subs(ctx).any { it.url == url }
+
+    /** true = suscrito; false = ya estaba o se llegó al máximo. Lo que ya existe cuenta como visto: «nuevos» son solo los que salgan después. */
+    fun add(ctx: Context, url: String, title: String, newest: Long): Boolean {
+        val cur = subs(ctx)
+        if (cur.any { it.url == url } || cur.size >= MAX_SUBS) return false
+        write(ctx, cur + Sub(url, title.take(200), newest))
+        return true
+    }
+
+    fun remove(ctx: Context, url: String) = write(ctx, subs(ctx).filter { it.url != url })
+
+    fun markSeen(ctx: Context, url: String, newest: Long) {
+        write(ctx, subs(ctx).map { if (it.url == url && newest > it.seen) Sub(it.url, it.title, newest) else it })
+    }
+}
+
+/**
+ * [PODCASTS-1a] Más › Podcasts: hoja con tus suscripciones y «Añadir podcast» (pegar el RSS o la página del podcast);
+ * al tocar un podcast salen sus episodios y al tocar un episodio se reproduce según la Salida de arriba (teléfono o TV).
+ * [PODCASTS-1b] Suscripciones con «N nuevos» (se revisan al abrir) y respaldo.
+ * Todo son hojas y cuadros sobre `MainActivity`: no hay pantalla nueva ni cambios del manifest.
+ */
+object Podcasts {
+    private val cache = HashMap<String, Pair<Long, PodcastRss.Feed>>()   // RSS ya bajado (10 minutos)
+    private const val CACHE_MS = 10 * 60 * 1000L
+    private const val PAGE = 40   // episodios por tanda
+
+    private fun dp(a: Activity, v: Int): Int = (v * a.resources.displayMetrics.density).toInt()
+    private fun colr(a: Activity, id: Int): Int = ContextCompat.getColor(a, id)
+
+    /** Hoja principal. [play] recibe (enlace, título) y decide el destino según la Salida; [add] abre directo «Añadir podcast». */
+    fun show(a: Activity, add: Boolean, play: (String, String) -> Unit) {
+        if (add) { askAdd(a, play); return }
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        val root = sheetRoot(a)
+        root.addView(title(a, "Podcasts"))
+        val subs = PodStore.subs(a)
+        root.addView(action(a, "＋ Añadir podcast", "Pegar el RSS o la página del podcast") { sheet.dismiss(); askAdd(a, play) })
+        val badges = HashMap<String, TextView>()
+        if (subs.isEmpty()) {
+            root.addView(note(a, "Aún no sigues ningún podcast. Pega el enlace de su RSS (o de su página) y toca ＋ Añadir podcast."))
+        } else {
+            for (s in subs) {
+                val row = action(a, s.title.ifBlank { "Podcast" }, "Comprobando episodios…") {
+                    sheet.dismiss(); openFeed(a, s.url, play)
+                }
+                row.setOnLongClickListener {
+                    AlertDialog.Builder(a)
+                        .setTitle("Dejar de seguir")
+                        .setMessage("«${s.title}»")
+                        .setPositiveButton("Dejar de seguir") { _, _ -> PodStore.remove(a, s.url); sheet.dismiss(); show(a, false, play) }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                    true
+                }
+                root.addView(row)
+                badges[s.url] = (row.getChildAt(0) as LinearLayout).getChildAt(1) as TextView
+            }
+            root.addView(note(a, "Mantén pulsado un podcast para dejar de seguirlo."))
+        }
+        val sv = ScrollView(a); sv.addView(root)
+        sheet.setContentView(sv)
+        sheet.show()
+        if (subs.isEmpty()) return
+        // [PODCASTS-1b] se revisa cada RSS en segundo plano y se rellena «N nuevos» (o el último episodio)
+        thread {
+            for (s in subs) {
+                val label = try {
+                    val f = load(s.url)
+                    val n = f.episodes.count { it.date > s.seen }
+                    if (n > 0) "● $n " + (if (n == 1) "nuevo" else "nuevos") + " · " + f.episodes.size + " episodios"
+                    else f.episodes.size.toString() + " episodios · al día"
+                } catch (e: Exception) { "No se pudo comprobar (" + (e.message ?: "sin red") + ")" }
+                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) badges[s.url]?.text = label }
+            }
+        }
+    }
+
+    private fun load(url: String): PodcastRss.Feed {
+        val now = System.currentTimeMillis()
+        synchronized(cache) {
+            val c = cache[url]
+            if (c != null && now - c.first < CACHE_MS) return c.second
+        }
+        val f = PodcastRss.fetch(url)
+        synchronized(cache) { cache[url] = Pair(now, f) }
+        return f
+    }
+
+    /** Pide el RSS, lo comprueba y abre sus episodios. */
+    private fun askAdd(a: Activity, play: (String, String) -> Unit) {
+        val input = EditText(a).apply {
+            hint = "https://…/feed.xml"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            try {
+                val cm = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val c = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                if (c != null && (c.startsWith("http://") || c.startsWith("https://"))) setText(c)
+            } catch (e: Exception) { }
+        }
+        val box = android.widget.FrameLayout(a).apply {
+            val pad = dp(a, 20)
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(a)
+            .setTitle("Añadir podcast")
+            .setView(box)
+            .setPositiveButton("Abrir") { _, _ -> openFeed(a, input.text.toString().trim(), play) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun openFeed(a: Activity, url: String, play: (String, String) -> Unit) {
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+            toast(a, "⚠️ El enlace debe empezar con http:// o https://")
+            return
+        }
+        toast(a, "🔎 Leyendo el podcast…")
+        thread {
+            try {
+                val f = load(url)
+                a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) showEpisodes(a, f, PAGE, play) }
+            } catch (e: Exception) {
+                DebugLog.err("PODCASTS abrir", e)
+                a.runOnUiThread { toast(a, "⚠️ " + (e.message ?: "No se pudo leer el podcast")) }
+            }
+        }
+    }
+
+    private fun showEpisodes(a: Activity, f: PodcastRss.Feed, shown: Int, play: (String, String) -> Unit) {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        val root = sheetRoot(a)
+        root.addView(title(a, f.title))
+        val newest = f.episodes.firstOrNull()?.date ?: 0L
+        val subbed = PodStore.isSub(a, f.url)
+        val seenBefore = PodStore.subs(a).firstOrNull { it.url == f.url }?.seen ?: Long.MAX_VALUE
+        // [PODCASTS-1b] seguir o dejar de seguir; al abrir un podcast que sigues, sus episodios pasan a «vistos»
+        root.addView(action(a, if (subbed) "✓ Sigues este podcast" else "＋ Seguir este podcast",
+            if (subbed) "Tocar para dejar de seguirlo" else "Te avisa de episodios nuevos al abrir Podcasts") {
+            if (subbed) { PodStore.remove(a, f.url); toast(a, "Dejaste de seguir «${f.title}»") }
+            else if (PodStore.add(a, f.url, f.title, newest)) toast(a, "✓ Sigues «${f.title}»")
+            else toast(a, "No se pudo seguir (máximo ${PodStore.MAX_SUBS} podcasts)")
+            sheet.dismiss(); showEpisodes(a, f, shown, play)
+        })
+        val fmt = SimpleDateFormat("d MMM yyyy", Locale("es"))
+        for (e in f.episodes.take(shown)) {
+            val parts = ArrayList<String>()
+            if (e.date > 0) parts.add(fmt.format(java.util.Date(e.date)))
+            if (e.durSec > 0) parts.add(durText(e.durSec))
+            if (subbed && e.date > seenBefore) parts.add("● nuevo")
+            root.addView(action(a, e.title, parts.joinToString(" · ")) {
+                sheet.dismiss()
+                play(e.url, e.title)
+            })
+        }
+        if (f.episodes.size > shown) {
+            root.addView(action(a, "Ver más episodios", "Mostrando $shown de ${f.episodes.size}") {
+                sheet.dismiss(); showEpisodes(a, f, shown + PAGE, play)
+            })
+        }
+        val sv = ScrollView(a); sv.addView(root)
+        sheet.setContentView(sv)
+        sheet.show()
+        if (subbed) PodStore.markSeen(a, f.url, newest)
+    }
+
+    private fun durText(sec: Int): String {
+        val h = sec / 3600
+        val m = (sec % 3600) / 60
+        return if (h > 0) "${h} h ${m} min" else "${maxOf(1, m)} min"
+    }
+
+    // ---------------------------------------------------------------- piezas de la hoja (mismo estilo y fondo que «Más», R14 intacto)
+
+    private fun sheetRoot(a: Activity): LinearLayout {
+        val r = dp(a, 20).toFloat()
+        return LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(a, 12), 0, dp(a, 20))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Themes.color(a, R.attr.castvSheetBg))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+        }
+    }
+
+    private fun title(a: Activity, t: String) = TextView(a).apply {
+        text = t
+        textSize = 18f
+        setTypeface(null, android.graphics.Typeface.BOLD)
+        setTextColor(colr(a, R.color.vlc_text))
+        setPadding(dp(a, 20), dp(a, 4), dp(a, 20), dp(a, 8))
+    }
+
+    private fun note(a: Activity, t: String) = TextView(a).apply {
+        text = t
+        textSize = 13f
+        setTextColor(colr(a, R.color.vlc_muted))
+        setPadding(dp(a, 20), dp(a, 8), dp(a, 20), dp(a, 4))
+    }
+
+    /** Fila de dos líneas (título y detalle); el primer hijo es la columna de textos. */
+    private fun action(a: Activity, label: String, detail: String, onTap: () -> Unit): LinearLayout {
+        val sel = android.util.TypedValue()
+        a.theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
+        val line = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dp(a, 56)
+            setPadding(dp(a, 20), dp(a, 8), dp(a, 20), dp(a, 8))
+            setBackgroundResource(sel.resourceId)
+            setOnClickListener { onTap() }
+        }
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(TextView(a).apply {
+            text = label
+            textSize = 15f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(colr(a, R.color.vlc_text))
+        })
+        col.addView(TextView(a).apply {
+            text = detail
+            textSize = 12f
+            setTextColor(colr(a, R.color.vlc_muted))
+            if (detail.isEmpty()) visibility = android.view.View.GONE
+        })
+        line.addView(col, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return line
+    }
+
+    private fun toast(a: Activity, msg: String) {
+        a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_SHORT).show() }
+    }
+}

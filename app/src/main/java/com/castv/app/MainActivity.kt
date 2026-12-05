@@ -1915,6 +1915,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 38, 11, "Navegador")   // [NAV-1]
         menu.add(0, 39, 11, "Navegación privada")   // [NAV-1]
+        menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
+        menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -1989,6 +1991,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             37 -> startActivity(Intent(this, DevicesActivity::class.java))   // [FTP-3]
             38 -> startActivity(Intent(this, BrowserActivity::class.java))   // [NAV-1]
             39 -> startActivity(Intent(this, BrowserActivity::class.java).putExtra("private", true))   // [NAV-1]
+            43 -> Podcasts.show(this, false) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a]
+            44 -> Podcasts.show(this, true) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a]
             29 -> {   // [VIDEO-GRID-1]
                 val on = !RowStyle.grid(this)
                 RowStyle.setGrid(this, on)
@@ -2024,7 +2028,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
         // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
-        groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3]
+        groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36, 43, 44))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3] [PODCASTS-1a] 43 y 44 (pareja, R16)
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
         groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 42))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42
         groups.add("Reproductor" to listOf(7, 8, 9, 28, 19))
@@ -2050,7 +2054,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
         // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
         val opens = sp.getInt("opens", 0)
         if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
         val showNew = opens < 3
@@ -2139,6 +2143,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     37 -> R.drawable.ic_phone   // [FTP-3]
                     38 -> R.drawable.ic_mas_globe   // [NAV-1]
                     39 -> R.drawable.ic_mas_incognito   // [NAV-1]
+                    43 -> R.drawable.ic_vol_on   // [PODCASTS-1a]
+                    44 -> R.drawable.ic_mas_link   // [PODCASTS-1a]
                     26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
                     22 -> R.drawable.ic_vp_star   // [TABS-1]
                     23 -> R.drawable.ic_vp_play   // [TABS-1]
@@ -3043,6 +3049,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setNegativeButton("📱 En el teléfono") { _, _ -> playLink(input.text.toString().trim(), false) }
             .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory() }
             .show()
+    }
+
+    /** [PODCASTS-1a] Un episodio de Podcasts se reproduce según la Salida de arriba: teléfono, o TV (por el mismo camino que «Reproducir enlace»). */
+    private fun podcastPlay(url: String, title: String) {
+        if (outPhone) playLink(url, false, title) else TvElegir.antesDeEnviar(this) { playLink(url, true, title) }
     }
 
     // ------------------------------------------- [VIDEO-MP3-1b] Enlace → MP3 / descargar
