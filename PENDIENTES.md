@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v867
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v868
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **INTERFAZ-f 🧪 (`INTERFAZ-f.patch`, solo `MainActivity.kt`, después de PODCASTS-1cd):** el botón 🔀 se esconde con el mini reproductor desplegado y las carátulas con barras negras se recortan en el mini y en «Reproduciendo». **Probar:** ⌃ en Pistas y en Videos, «Reproduciendo» con Crazy Taxi, una carátula normal y una oscura.
 - **PODCASTS-1c + 1d 🧪 (`PODCASTS-1cd.patch`, después de PODCASTS-1ab; `Podcasts.kt`, `MainActivity.kt`, `VideoPlayerActivity.kt`):** botón ⬇ por episodio (Descargas/CASTV, con pausa y aviso) y episodios que continúan donde los dejaste, con «✓ escuchado», «▶ sigue en …» y velocidad recordada (por episodio, o la última usada). **Con esto PODCASTS-1 queda entregado entero (R18).** **Probar:** ⬇ con pausa, reanudar y pantalla apagada; salir y volver a un episodio; «Confirmar al continuar»; cambiar velocidad y abrir otro episodio; terminar uno; incógnito.
 - **PODCASTS-1a + 1b 🧪 (`PODCASTS-1ab.patch`, después de INTERFAZ-d2; `Podcasts.kt` nuevo, `MainActivity.kt`, `Backup.kt`):** Más › Internet y equipos › «Podcasts» y «Añadir podcast»: pegar el RSS (o la página del podcast), lista de episodios con fecha y duración, tocar un episodio lo reproduce según la Salida (teléfono o TV); seguir podcasts con «● N nuevos» y «al día»; mantener pulsado = dejar de seguir; las suscripciones viajan en el respaldo. **Probar:** RSS directo, página del podcast, enlace malo, seguir y dejar de seguir, volver a abrir (nuevos), un episodio al teléfono y a la TV (Hisense primero; si rechaza el mp3, pasar el `/log`), exportar e importar respaldo. Sin descargas ni «continuar» propios todavía (1c y 1d).
 - **INTERFAZ-d2 🧪 (`INTERFAZ-d2.patch`, solo `SettingsActivity.kt`):** el gris secundario de Ajustes más cerca del color del texto y con sombra suave. **Probar:** Ajustes y sus secciones sobre el fondo con flores, tema claro y oscuro.
@@ -87,7 +88,7 @@ Conclusión: no hace falta reestructurar la app; la barra inferior, «Más», Aj
 - **c) Panel «TV» 🧪:** entregado como INTERFAZ-c (ver §1).
 - **d) Legibilidad 🧪:** pestañas = INTERFAZ-d y texto gris de Ajustes = INTERFAZ-d2 (ver §1); queda ⬜ solo lo que Ariel vea con capturas. Texto original del plan: el texto gris secundario de Ajustes › Interfaz y las pestañas inactivas (Videos/Carpetas/Listas/Taller, color `vlc_muted`, 12 sp) se pierden sobre el fondo; más contraste o sombra suave del TEXTO (p. ej. `setShadowLayer` en `updateTabs`), SIN tocar la transparencia (R14). Espera el «Dale» de Ariel.
 - **e) Diálogos ⬜:** Respaldo, Nueva lista, «Salida al abrir la app» y otros `AlertDialog` clásicos pasan a hojas; poco a poco y solo con capturas.
-- **Falta ver (pedir a Ariel):** pantalla «Reproduciendo», mini reproductor, reproductor de video en vertical y la app con la TV conectada.
+- **Falta ver (pedir a Ariel):** solo la app con la TV conectada (la grabación del 5 dic ya mostró «Reproduciendo», el mini reproductor y el video en vertical; salió INTERFAZ-f, ver §1). Por decidir con Ariel: si el mini desplegado debe ocupar menos alto.
 - **PODCASTS-1 🧪 (entregado entero, 1a a 1d; ver §1):** nada por entregar. Siguen sin «Dale»: radio por internet y visor de fotos en la app. Texto del plan original (en pausa por la interfaz): plan 1a (Más › Podcasts, pegar RSS, lista de episodios, reproducir como «Reproducir enlace»), 1b (suscripciones, nuevos y respaldo), 1c (descargas), 1d (continuar y velocidad, ver AUDIOLIBRO-1). Archivos pedidos y no subidos: `MainActivity`, `Store`, `Backup`, `NavStore`, `Link*.kt`, `grep_podcast.txt`. Después, sin «Dale»: radio por internet, visor de fotos, subtítulos en línea, letras automáticas.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
