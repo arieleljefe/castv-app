@@ -108,6 +108,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var footerView: View
     private var footerAttached = true
     private var fabShown = true
+    private var fabWanted = true    // [INTERFAZ-f] lo que pide la lista (al quedar quieta se muestra)
+    private var fabBlocked = false  // [INTERFAZ-f] con el mini reproductor desplegado el botón 🔀 se esconde: tapaba filas y «+»
 
     private enum class Sort(val label: String) {
         NAME_ASC("↕ A-Z"), NAME_DESC("↕ Z-A"), NEWEST("↕ Recientes"),
@@ -1477,7 +1479,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun setFabShown(show: Boolean) {
+    private fun setFabShown(wanted: Boolean) {
+        fabWanted = wanted
+        val show = wanted && !fabBlocked
         if (fabShown == show) return
         fabShown = show
         if (show) {
@@ -1807,6 +1811,43 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [ANIM-1b] el panel se despliega deslizando y la flecha gira; con «Quitar animaciones» de Android es inmediato
         CastvMotion.slide(playerExpanded, expanded)
         CastvMotion.rotate(btnExpand, if (expanded) 180f else 0f)
+        fabBlocked = expanded   // [INTERFAZ-f]
+        setFabShown(fabWanted)
+    }
+
+    private var trimSrc: android.graphics.Bitmap? = null
+    private var trimOut: android.graphics.Bitmap? = null
+
+    /** [INTERFAZ-f] Quita las barras negras que algunas carátulas traen dentro de la propia imagen (miniaturas 16:9 con la portada cuadrada en medio), para que llene el recuadro. Si no hay barras claras, o recortaría casi todo, devuelve la misma imagen. */
+    private fun trimBars(b: android.graphics.Bitmap): android.graphics.Bitmap {
+        if (b === trimSrc) return trimOut ?: b
+        var out = b
+        try {
+            val w = b.width
+            val h = b.height
+            if (w >= 64 && h >= 64) {
+                val row = IntArray(w)
+                val colm = IntArray(h)
+                fun dark(px: Int): Boolean = ((px ushr 16) and 0xFF) < 28 && ((px ushr 8) and 0xFF) < 28 && (px and 0xFF) < 28
+                fun rowBlack(y: Int): Boolean { b.getPixels(row, 0, w, 0, y, w, 1); var n = 0; for (px in row) if (!dark(px)) n++; return n <= w / 50 }
+                fun colBlack(x: Int): Boolean { b.getPixels(colm, 0, 1, x, 0, 1, h); var n = 0; for (px in colm) if (!dark(px)) n++; return n <= h / 50 }
+                var top = 0
+                while (top < h / 2 && rowBlack(top)) top++
+                var bot = h - 1
+                while (bot > h / 2 && rowBlack(bot)) bot--
+                var left = 0
+                while (left < w / 2 && colBlack(left)) left++
+                var right = w - 1
+                while (right > w / 2 && colBlack(right)) right--
+                val nw = right - left + 1
+                val nh = bot - top + 1
+                // solo si sobra al menos un 3 % y no se pierde más de la mitad de ningún lado
+                if (nw * nh < w * h * 0.97 && nw >= w / 2 && nh >= h / 2) out = android.graphics.Bitmap.createBitmap(b, left, top, nw, nh)
+            }
+        } catch (e: Exception) { DebugLog.err("PORTADA recorte", e) }
+        trimSrc = b
+        trimOut = out
+        return out
     }
 
     // [PULIDO-2b] Mientras no haya sonado nada, el mini reproductor se compacta: sin barra de progreso ni ☆.
@@ -4261,7 +4302,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val big = Thumbs.cachedBig(item)
         val first = big ?: Thumbs.cached(item)
         if (first != null) {
-            nowBigArt.setImageBitmap(first)
+            nowBigArt.setImageBitmap(trimBars(first))   // [INTERFAZ-f]
             nowBigArt.visibility = View.VISIBLE
         } else {
             nowBigArt.setImageDrawable(null)
@@ -4272,7 +4313,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (nowBigArt.tag != tkey) return@loadBig   // ya cambió la canción o llegó un canal
             val show = bmp ?: Thumbs.cached(item)
             if (show != null) {
-                nowBigArt.setImageBitmap(show)
+                nowBigArt.setImageBitmap(trimBars(show))   // [INTERFAZ-f]
                 nowBigArt.visibility = View.VISIBLE
             }
         }
