@@ -137,7 +137,7 @@ class MirrorService : Service() {
         mux0 = mux
         val g = gen
         worker = Thread { drain(c, mux, g) }.apply { isDaemon = true; start() }
-        if (audioOn) {
+        if (audioOn && Build.VERSION.SDK_INT >= 29) {   // la comprobación de versión va aquí para que el análisis de Android la vea
             try { startAudio(p, mux) } catch (e: Exception) { DebugLog.err("ESPEJO sonido", e) }   // sin sonido pero con video: el TS lo declara y llegan paquetes sin audio
         }
         sendToTv()
