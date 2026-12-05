@@ -302,6 +302,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (parts.size == 2 && parts[0] == "live") return serveLive(session, parts[1].substringBeforeLast('.'))
             // [ESPEJO-1] /mirror/pantalla.ts: la pantalla del teléfono como flujo TS en vivo
             if (parts.size == 2 && parts[0] == "mirror") return serveMirror(session)
+            // [FOTOS-TV-1a] /foto/<n>.jpg: la foto que se mostró último en «Fotos a la TV»
+            if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
             if (parts.size == 2) {
                 val kind = parts[0]
                 val id = parts[1].substringBeforeLast('.').toLongOrNull()
@@ -1990,6 +1992,59 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         response.addHeader("Accept-Ranges", "bytes")
         if (partial) response.addHeader("Content-Range", "bytes $start-$end/$total")
         response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org",
+            "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
+    }
+
+    /** [FOTOS-TV-1a] Una foto en memoria (JPEG ya reducido, ver [FotosTv]) con Content-Length, HEAD y Range, como los demás archivos. */
+    private fun serveFoto(session: IHTTPSession, token: String): Response {
+        val n = token.toIntOrNull()
+        val data = if (n != null) FotosTv.bytesFor(n) else null
+        if (data == null) {
+            DebugLog.add("404 foto $token (ya no es la actual)")
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        }
+        val total = data.size.toLong()
+        var start = 0L
+        var end = total - 1
+        var partial = false
+        val range = session.headers["range"]
+        if (range != null && range.startsWith("bytes=")) {
+            val spec = range.removePrefix("bytes=").substringBefore(",").trim()
+            val s = spec.substringBefore("-")
+            val e = spec.substringAfter("-", "")
+            try {
+                if (s.isEmpty()) {
+                    start = maxOf(0L, total - e.toLong())
+                } else {
+                    start = s.toLong()
+                    if (e.isNotEmpty()) end = minOf(e.toLong(), total - 1)
+                }
+                partial = true
+            } catch (_: NumberFormatException) {
+                start = 0; end = total - 1; partial = false
+            }
+            if (partial && (start >= total || start > end)) {
+                val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+                r.addHeader("Content-Range", "bytes */$total")
+                return r
+            }
+        }
+        val length = end - start + 1
+        DebugLog.add("  -> ${if (partial) "206" else "200"} image/jpeg bytes $start-$end de $total")
+        val status = if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val response: Response
+        if (session.method == Method.HEAD) {
+            response = newFixedLengthResponse(status, "image/jpeg", "")
+            response.addHeader("Content-Length", length.toString())
+        } else {
+            response = newFixedLengthResponse(status, "image/jpeg",
+                ByteArrayInputStream(data, start.toInt(), length.toInt()), length)
+        }
+        response.addHeader("Accept-Ranges", "bytes")
+        if (partial) response.addHeader("Content-Range", "bytes $start-$end/$total")
+        response.addHeader("transferMode.dlna.org", "Interactive")
         response.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
         return response

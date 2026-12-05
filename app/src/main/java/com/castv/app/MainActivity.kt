@@ -1880,6 +1880,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 10, 9, "Elegir TV")
         menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active) "Activada" else "Apagada"))   // [ESPEJO-1]
         menu.add(0, 41, 9, "Calidad al duplicar: " + ScreenMirror.qualityLabel(this))   // [ESPEJO-1]
+        menu.add(0, 42, 9, "Fotos a la TV")   // [FOTOS-TV-1a]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
         if (Build.VERSION.SDK_INT >= 30) {
@@ -1945,6 +1946,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 ScreenMirror.cycleQuality(this)
                 toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
             }
+            42 -> pickFotosTv()   // [FOTOS-TV-1a]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -2017,7 +2019,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3]
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41))   // [ESPEJO-1] 40 y 41 (pareja, R16)
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 42))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42
         groups.add("Reproductor" to listOf(7, 8, 9, 28, 19))
         groups.add("Organizar" to listOf(1, 4, 18, 5, 6, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
         val known = groups.flatMap { it.second }.toSet()
@@ -2041,7 +2043,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
         // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-        val newIds = setOf(34, 35, 36, 37, 38, 39, 40)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
         val opens = sp.getInt("opens", 0)
         if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
         val showNew = opens < 3
@@ -2112,6 +2114,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     10 -> R.drawable.ic_tv
                     40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
                     41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
+                    42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
                     15 -> R.drawable.ic_mas_link
                     25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
                     18 -> R.drawable.ic_mas_folder
@@ -4956,6 +4959,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     private val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
     private val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
+    private val reqFotosTv = 4728     // [FOTOS-TV-1a] elegir las fotos para mandarlas a la TV
     private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
     private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
@@ -7406,6 +7410,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("📺 Duplicando la pantalla en la TV…")
                 } else toast("Duplicación cancelada")
             }
+            reqFotosTv -> {   // [FOTOS-TV-1a]
+                if (resultCode == RESULT_OK && data != null) {
+                    val got = ArrayList<Uri>()
+                    val clip = data.clipData
+                    if (clip != null) { for (k in 0 until clip.itemCount) got.add(clip.getItemAt(k).uri) }
+                    else data.data?.let { got.add(it) }
+                    if (got.isNotEmpty()) {
+                        stopCurrentPlayback()   // lo que suene se para (y no se avanza solo a la siguiente pista); la TV pasa a mostrar las fotos
+                        FotosTv.start(this, got)
+                    }
+                }
+            }
             reqCover -> {   // [ETIQUETAS-1]
                 val it0 = coverItem
                 coverItem = null
@@ -8449,6 +8465,25 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
             }
             .show()
+    }
+
+    // ------------------------------------------- Fotos a la TV [FOTOS-TV-1a]
+
+    /** [FOTOS-TV-1a] Más › Fotos a la TV: elegir fotos con el selector del sistema; al volver, `FotosTv` las manda una a una. */
+    private fun pickFotosTv() {
+        if (TvController.tvIp == null) {
+            toast("Primero elige una TV: Más › Elegir TV")
+            return
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqFotosTv)
+        } catch (e: Exception) {
+            toast("No se pudo abrir el selector de archivos")
+        }
     }
 
     // ------------------------------------------- Duplicar pantalla [ESPEJO-1]

@@ -558,7 +558,8 @@ $innerXml
         val rec = r ?: TvReceta.BASE
         val mime = rec.mimeFor(mimeIn)
         DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)" + (if (rec.id != "base") " receta=${rec.id}" else ""))
-        val upnpClass = if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
+        val upnpClass = if (mime.startsWith("image/")) "object.item.imageItem.photo"   // [FOTOS-TV-1a]
+            else if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
         val op = if ((mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) || mediaUrl.contains("/mirror/")) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda; [ESPEJO-1] la pantalla duplicada también
         val protocolInfo = when (rec.proto) {   // [TV-DIAG-1 C] «full» = lo de siempre
             "simple" -> "http-get:*:$mime:*"
@@ -575,7 +576,7 @@ $innerXml
                 "<upnp:class>$upnpClass</upnp:class>" +
                 "<res protocolInfo=\"${xmlEscape(protocolInfo)}\">${xmlEscape(mediaUrl)}</res>" +
                 "</item></DIDL-Lite>"
-        val diag = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/") || mediaUrl.contains("/mirror/")   // [COMPAT-TV-1] canales y enlaces; [ESPEJO-1] pantalla
+        val diag = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/") || mediaUrl.contains("/mirror/") || mediaUrl.contains("/foto/")   // [COMPAT-TV-1] canales y enlaces; [ESPEJO-1] pantalla; [FOTOS-TV-1a] fotos
         if (diag) DebugLog.add("TV protocolInfo enviado: $protocolInfo")
         val inner = "<InstanceID>0</InstanceID>" +
                 "<CurrentURI>${xmlEscape(mediaUrl)}</CurrentURI>" +
