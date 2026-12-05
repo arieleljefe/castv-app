@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v855
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v857
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **ESPEJO (todo 🧪; entrega en un parche):** `ESPEJO-TODO.patch` = 1a + 1b + 1c + 1d + 1e + corrección de versión; o, si ya se aplicaron los separados, solo `ESPEJO-1f.patch`. Se prueba al final con la Hisense primero.
+- **ESPEJO-1e 🧪 (`ESPEJO-1e.patch`, solo `Backup.kt`):** la calidad al duplicar viaja en el respaldo. **Probar:** cambiar calidad, exportar, cambiarla, importar. **Con esto el tema ESPEJO queda entregado entero (R18); todo 🧪 hasta probar.**
 - **ESPEJO-1c y 1d 🧪 (`ESPEJO-1cd.patch`, después de 1 y 1b; `MirrorService.kt`, `MirrorTile.kt` nuevo, `MainActivity.kt`, `AndroidManifest.xml`):** el espejo sigue al girar el teléfono (codificador nuevo) y hay mosaico «Duplicar pantalla» en ajustes rápidos. **Probar:** girar duplicando (la TV puede tardar o quedar en negro: avisar), añadir el mosaico, tocarlo apagado y activo.
 - **ESPEJO-1b 🧪 (`ESPEJO-1b.patch`, después de `ESPEJO-1.patch`; `MirrorTs.kt`, `MirrorService.kt`, `MainActivity.kt`):** sonido del teléfono en la TV (audio interno › AAC › TS, Android 10+; pide el micrófono una vez). **Probar:** Duplicar pantalla › permitir › video con sonido; negar el permiso (debe seguir con solo video); app que no deja capturar (sale muda); en la Hisense, que no pierda la imagen con el audio. `/log`: «ESPEJO: sonido del teléfono activado».
 - **ESPEJO-1a 🧪 (`ESPEJO-1.patch`, 5 dic; nuevos `MirrorTs.kt`, `ScreenMirror.kt`, `MirrorService.kt`, `ic_mas_mirror.xml`; `MainActivity.kt`, `MediaServer.kt`, `TvController.kt`, `TvSend.kt`, `AndroidManifest.xml`):** Más › «Reproducir y TV» › «Duplicar pantalla» (activar/parar) y «Calidad al duplicar» (480p/720p/1080p). Captura › H.264 › TS propio › `/mirror/pantalla.ts` › TV como canal en vivo (`OP=00`). Sin sonido; retraso de varios segundos. **Probar:** primero con la Hisense (puede rechazar el flujo sin Range) y con «Centro»; abrir otra app, parar desde la opción y desde la notificación, girar el teléfono, pantalla quieta 10 s. Si el `/log` no muestra nada tras «ENVIANDO… /mirror/», pedir `NetGuard.kt` (R5).
@@ -83,7 +85,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1:** ✅ terminado (VISUAL-5: «Grabar a una hora…» con acento).
 
 ## 4. Otras ideas anotadas (⬜)
-- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; ahora interfaz (UI-MAS-1 y UI-TALLER-1 🧪; siguen pantallas nuevas y PULIDO-TEXTOS-1 con capturas) › TV-DIAG-1 D, ESPEJO-1 (1a a 1d entregados 5 dic) › **IDIOMA-1 ⏳ al FINAL del proyecto, cuando no quede nada pendiente (Ariel, 4 dic)**. Para IDIOMA-1: `CastvActivity` no está en `CastvActivity.kt` (buscar con `grep -rn "class CastvActivity" app/src/main`); idea `Tr.t("texto")` en vez de mover ~2.200 textos a `strings.xml`.
+- **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; ahora interfaz (UI-MAS-1 y UI-TALLER-1 🧪; siguen pantallas nuevas y PULIDO-TEXTOS-1 con capturas) › TV-DIAG-1 D, ESPEJO-1 (1a a 1e entregados 5 dic) › **IDIOMA-1 ⏳ al FINAL del proyecto, cuando no quede nada pendiente (Ariel, 4 dic)**. Para IDIOMA-1: `CastvActivity` no está en `CastvActivity.kt` (buscar con `grep -rn "class CastvActivity" app/src/main`); idea `Tr.t("texto")` en vez de mover ~2.200 textos a `strings.xml`.
 - **Pulido de Cámaras:** tarjetas y directo entregados como CAMARAS-PULIDO-1 🧪 (§1). Queda ⬜ solo lo que Ariel vea con capturas del APK nuevo; el aviso «La app se cerró sola» del video era del directo viejo (ExoPlayer): confirmar con el APK nuevo.
 - **FUENTE-VIVO-1 ⏳ (en pausa; Ariel, 3 dic: «No quiero tocar algo que ya funciona»):** cambio automático de fuente con el canal YA sonando (relay de `MediaServer.kt`). Ya existen AUTO-FUENTE-1 (al abrir o enviar un canal que no responde) y FUENTE-ALT-1 (a mano). No tocar sin que Ariel lo pida. **Evidencia (log 3 dic, 21:10 a 21:11):** una fuente alternativa del mismo canal llegó a ~10 KB/s para un flujo de 4,35 Mbps y luego dio `HTTP 400` en los fragmentos; la app se recuperó saltando fragmentos, pero sin cambiar de fuente.
 - ~~TV-MEMORIA-3~~ (cubierto por TV-ELEGIR-1): que «Elegir TV» muestre también las TVs guardadas sin conexión como «sin ver desde…» (hoy solo se ven en el Centro de desarrollador). Requiere `MainActivity.kt` (`pickTv`, línea ~8043).
@@ -92,7 +94,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **Revisión del código (2 dic):** archivos enormes (`MainActivity.kt` 8.438 líneas, `M3uActivity.kt` 3.363, `VideoPlayerActivity.kt` 2.460, `SettingsActivity.kt` 2.358). Dividir poco a poco solo si Ariel lo pide. Los `InterruptedException` tragados en `MediaServer.kt` (ROBUSTEZ-2): ⛔ revisados el 3 dic y dejados a propósito (nada interrumpe esos hilos; tocarlos arriesga el relay en vivo). Los `catch` vacíos de `Xtream.kt`, `Backup.kt` y `Logos.kt` se dejan a propósito.
 
 - **CAMARAS (ver §1):** en prueba. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
-- **ESPEJO-1 cola (R18):** solo 1e `castv_mirror` (calidad y aviso del micrófono) en `Backup.FILES`: falta `Backup.kt` (R5, plantilla A). 1a a 1d ya entregados (§1).
+- **ESPEJO-1:** 1a a 1e entregados (§1); nada en cola.
 - **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** RESUMEN-1 (ya entregado el 27 nov según notas; comprobar en el código antes de ofrecerlo), ETIQUETAS-1 escribir las etiquetas y la carátula DENTRO del MP3 (la versión reducida ya está 🧪 arriba; esto es lo pesado: permisos de escritura y escritor ID3, sin «Dale»).
 
 ## 5. En pausa o descartado (no tocar)
