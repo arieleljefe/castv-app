@@ -3052,7 +3052,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [PODCASTS-1a] Un episodio de Podcasts se reproduce según la Salida de arriba: teléfono, o TV (por el mismo camino que «Reproducir enlace»). */
+    private var podNext: String? = null   // [PODCASTS-1d] enlace que viene de Podcasts: el reproductor guarda dónde te quedas y la velocidad
+
     private fun podcastPlay(url: String, title: String) {
+        podNext = url
         if (outPhone) playLink(url, false, title) else TvElegir.antesDeEnviar(this) { playLink(url, true, title) }
     }
 
@@ -3282,7 +3285,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         adapter.notifyDataSetChanged()
         if (!toTv) {
             val i = Intent(this, VideoPlayerActivity::class.java)
-                .putExtra("url", url).putExtra("urlTitle", title)
+                .putExtra("url", url).putExtra("urlTitle", title).putExtra("pod", podNext == url)   // [PODCASTS-1d]
             @Suppress("DEPRECATION")
             startActivityForResult(i, reqVideo)
             return

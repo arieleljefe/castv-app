@@ -88,6 +88,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var items: List<MediaItem> = emptyList()
     private var index = 0
     private var pendingStart = 0
+    private var podUrl: String? = null   // [PODCASTS-1d] episodio de Podcasts: guarda dónde te quedas y la velocidad
+    private var podSpeedTouched = false
     private var subs: List<Cue> = emptyList()
     private var subOffset = 0          // ms; positivo = los subtítulos salen más tarde
     private var shownCue: Cue? = null
@@ -241,6 +243,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         index = intent.getIntExtra("index", 0).coerceIn(0, items.size - 1)
         if (zapList.size > 1) index = items.indexOfFirst { it.uriString == streamUrl }.coerceAtLeast(0)   // [ZAP-2]
         pendingStart = intent.getIntExtra("start", 0)
+        // [PODCASTS-1d] un episodio de Podcasts continúa donde lo dejaste
+        podUrl = if (streamUrl != null && zapChannels == null && intent.getBooleanExtra("pod", false)) streamUrl else null
+        podUrl?.let { if (pendingStart == 0) pendingStart = PodResume.pos(this, it) }
 
         val root = FrameLayout(this)
         val bgImg = BgImage.windowDrawable(this)   // [FONDO-PANEL-1] las franjas libres dejan ver la imagen o el arte de fondo
@@ -367,9 +372,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (st > 0) video.seekTo(st * 1000)
                 video.start()
                 updatePlayIcon()
+                podRestoreSpeed()   // [PODCASTS-1d]
             }
         }
         video.setOnCompletionListener {
+            podUrl?.let { if (!Store.incognito) PodResume.markDone(this, it) }   // [PODCASTS-1d] episodio escuchado
             items[index].let { if (it.id != 0L && !Store.incognito) { Store.markSeen(it, true); Store.doneWatchLater(it) } }   // [VISTO-1] [VER-DESPUES-1]
             Store.clearResume(items[index])
             if (sleepEnd) {   // [GESTO-2] "al terminar este video"
@@ -450,6 +457,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val playing = try { video.isPlaying } catch (e: Exception) { false }
         try {
             curSpeed = sp
+            podSpeedTouched = true   // [PODCASTS-1d]
             if (!fastOn) mp.playbackParams = PlaybackParams().setSpeed(sp)
             if (!playing) video.pause()
             showHud("⏩ Velocidad: " + speedText())
@@ -1639,7 +1647,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun saveProgress() {
         val cur = items.getOrNull(index) ?: return
-        if (cur.id == 0L) return   // [Etapa 13-A] los enlaces no guardan punto de reanudación
+        if (cur.id == 0L) { savePodProgress(); return }   // [Etapa 13-A] los enlaces no guardan punto de reanudación [PODCASTS-1d] salvo los episodios de Podcasts
         if (!::video.isInitialized) return
         val pos = try { video.currentPosition / 1000 } catch (e: Exception) { 0 }
         val dur = if (cur.durationSec > 0) cur.durationSec
@@ -1647,6 +1655,30 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (dur > 0 && pos >= dur * 9 / 10 && !Store.incognito) { Store.markSeen(cur, true); Store.doneWatchLater(cur) }   // [VISTO-1] casi terminado = visto [VER-DESPUES-1]
         if (dur > 0 && pos >= dur - 10) Store.clearResume(cur)
         else if (pos >= 10) Store.saveResume(cur, pos)
+    }
+
+    /** [PODCASTS-1d] Episodio de Podcasts: guarda el punto (o lo marca escuchado) y, si la cambiaste tú, la velocidad. No guarda nada en incógnito. */
+    private fun savePodProgress() {
+        val u = podUrl ?: return
+        if (Store.incognito || !::video.isInitialized) return
+        val pos = try { video.currentPosition / 1000 } catch (e: Exception) { 0 }
+        val dur = try { video.duration / 1000 } catch (e: Exception) { 0 }
+        if (dur > 0 && pos >= dur - 10) PodResume.markDone(this, u)
+        else if (pos >= 10) PodResume.savePos(this, u, pos)
+        if (podSpeedTouched) PodResume.saveSpeed(this, u, curSpeed)
+    }
+
+    /** [PODCASTS-1d] Pone la velocidad guardada del episodio (o la última que elegiste en un podcast), ya con el audio sonando. */
+    private fun podRestoreSpeed() {
+        val u = podUrl ?: return
+        val sp = PodResume.speed(this, u)
+        val mp = mpRef ?: return
+        if (sp <= 0f || sp == 1f) return
+        try {
+            curSpeed = sp
+            if (!fastOn) mp.playbackParams = PlaybackParams().setSpeed(sp)
+            showHud("⏩ Velocidad: " + speedText())
+        } catch (e: Exception) { }
     }
 
     /** 📺 TV: vuelve a la lista y manda este video al TV desde el punto actual. */
@@ -2285,10 +2317,12 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 video.seekTo(sec * 1000)
                 video.start()
                 updatePlayIcon()
+                podRestoreSpeed()   // [PODCASTS-1d]
             }
             .setNegativeButton("Desde el inicio") { _, _ ->
                 video.start()
                 updatePlayIcon()
+                podRestoreSpeed()   // [PODCASTS-1d]
             }
             .setOnCancelListener { finish() }   // Atrás en la pregunta: se sale del reproductor
             .show()

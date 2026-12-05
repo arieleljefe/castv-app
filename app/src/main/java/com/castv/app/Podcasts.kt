@@ -208,6 +208,37 @@ object PodStore {
 }
 
 /**
+ * [PODCASTS-1d] Dónde te quedaste en cada episodio y a qué velocidad lo oías (`castv_podpos`, no viaja en el respaldo).
+ * Claves: `pos|<enlace>` (segundos), `done|<enlace>` (escuchado), `spd|<enlace>` (velocidad del episodio) y `spd|last` (la última velocidad
+ * que elegiste en un podcast: la usan los episodios que aún no tienen la suya).
+ */
+object PodResume {
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("castv_podpos", Context.MODE_PRIVATE)
+
+    fun pos(ctx: Context, url: String): Int = sp(ctx).getInt("pos|$url", 0)
+    fun done(ctx: Context, url: String): Boolean = sp(ctx).getBoolean("done|$url", false)
+
+    fun savePos(ctx: Context, url: String, sec: Int) {
+        sp(ctx).edit().putInt("pos|$url", sec).remove("done|$url").apply()
+    }
+
+    fun markDone(ctx: Context, url: String) {
+        sp(ctx).edit().remove("pos|$url").putBoolean("done|$url", true).apply()
+    }
+
+    /** Velocidad de este episodio; si no tiene, la última que elegiste; 0 = ninguna guardada. */
+    fun speed(ctx: Context, url: String): Float {
+        val s = sp(ctx)
+        val own = s.getFloat("spd|$url", 0f)
+        return if (own > 0f) own else s.getFloat("spd|last", 0f)
+    }
+
+    fun saveSpeed(ctx: Context, url: String, v: Float) {
+        sp(ctx).edit().putFloat("spd|$url", v).putFloat("spd|last", v).apply()
+    }
+}
+
+/**
  * [PODCASTS-1a] Más › Podcasts: hoja con tus suscripciones y «Añadir podcast» (pegar el RSS o la página del podcast);
  * al tocar un podcast salen sus episodios y al tocar un episodio se reproduce según la Salida de arriba (teléfono o TV).
  * [PODCASTS-1b] Suscripciones con «N nuevos» (se revisan al abrir) y respaldo.
@@ -343,7 +374,10 @@ object Podcasts {
             if (e.date > 0) parts.add(fmt.format(java.util.Date(e.date)))
             if (e.durSec > 0) parts.add(durText(e.durSec))
             if (subbed && e.date > seenBefore) parts.add("● nuevo")
-            root.addView(action(a, e.title, parts.joinToString(" · ")) {
+            // [PODCASTS-1d] lo escuchado y el punto donde lo dejaste
+            if (PodResume.done(a, e.url)) parts.add("✓ escuchado")
+            else PodResume.pos(a, e.url).let { if (it >= 10) parts.add("▶ sigue en " + clock(it)) }
+            root.addView(action(a, e.title, parts.joinToString(" · "), extra = { download(a, f, e) }) {   // [PODCASTS-1c] botón ⬇
                 sheet.dismiss()
                 play(e.url, e.title)
             })
@@ -357,6 +391,23 @@ object Podcasts {
         sheet.setContentView(sv)
         sheet.show()
         if (subbed) PodStore.markSeen(a, f.url, newest)
+    }
+
+    private fun clock(sec: Int): String {
+        val h = sec / 3600
+        val m = (sec % 3600) / 60
+        val s = sec % 60
+        return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
+    }
+
+    /** [PODCASTS-1c] Baja el episodio a Descargas/CASTV con las descargas con pausa del navegador (`NavDownloads`): avance, Pausar,
+     *  Reanudar y Cancelar en el aviso, y sigue con la pantalla apagada. */
+    private fun download(a: Activity, f: PodcastRss.Feed, e: PodcastRss.Episode) {
+        val ext = e.url.substringBefore('?').substringAfterLast('.', "").lowercase()
+            .let { if (it.length in 2..4 && it.all { ch -> ch.isLetterOrDigit() }) it else "mp3" }
+        val name = NavDownloads.limpiarNombre(f.title + " - " + e.title).take(110).trim() + "." + ext
+        val why = NavDownloads.encolar(a, e.url, "", "", name, "", -1L)
+        toast(a, if (why == null) "⬇ Bajando el episodio: el avance sale en el aviso y queda en Descargas/CASTV" else "⚠️ $why")
     }
 
     private fun durText(sec: Int): String {
@@ -395,7 +446,7 @@ object Podcasts {
     }
 
     /** Fila de dos líneas (título y detalle); el primer hijo es la columna de textos. */
-    private fun action(a: Activity, label: String, detail: String, onTap: () -> Unit): LinearLayout {
+    private fun action(a: Activity, label: String, detail: String, extra: (() -> Unit)? = null, onTap: () -> Unit): LinearLayout {
         val sel = android.util.TypedValue()
         a.theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
         val line = LinearLayout(a).apply {
@@ -421,6 +472,17 @@ object Podcasts {
             if (detail.isEmpty()) visibility = android.view.View.GONE
         })
         line.addView(col, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (extra != null) {   // [PODCASTS-1c] botón ⬇ a la derecha (48 dp)
+            line.addView(TextView(a).apply {
+                text = "⬇"
+                textSize = 20f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(colr(a, R.color.vlc_text))
+                contentDescription = "Descargar episodio"
+                setBackgroundResource(sel.resourceId)
+                setOnClickListener { extra() }
+            }, LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)))
+        }
         return line
     }
 
