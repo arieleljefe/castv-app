@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -208,6 +209,53 @@ object PodStore {
 }
 
 /**
+ * [PODCASTS-2] Buscador de podcasts: catálogo abierto de Apple (iTunes Search API, sin clave ni cuenta; unas 20 consultas por minuto).
+ * Devuelve el RSS de cada podcast, que luego se abre como cualquier otro. Solo llega al catálogo lo que escribes y el país de tu teléfono.
+ */
+object PodSearch {
+    class Hit(val name: String, val artist: String, val feedUrl: String, val episodes: Int, val genre: String)
+
+    fun search(term: String, country: String): List<Hit> {
+        val q = StringBuilder("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=25&term=")
+            .append(URLEncoder.encode(term.trim(), "UTF-8"))
+        if (country.length == 2) q.append("&country=").append(country.uppercase(Locale.US))
+        val c = URL(q.toString()).openConnection() as HttpURLConnection
+        val text = try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 10_000
+            c.setRequestProperty("User-Agent", "CASTV/1.0")
+            val code = c.responseCode
+            if (code != 200) throw Exception(if (code == 403 || code == 429) "Demasiadas búsquedas seguidas: prueba en un minuto" else "El catálogo contestó con error $code")
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            c.inputStream.use { ins ->
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > 2 * 1024 * 1024) throw Exception("respuesta demasiado grande")
+                }
+            }
+            String(out.toByteArray(), Charsets.UTF_8)
+        } finally {
+            c.disconnect()
+        }
+        val arr = JSONObject(text).optJSONArray("results") ?: return emptyList()
+        val seen = HashSet<String>()
+        val out = ArrayList<Hit>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val feed = o.optString("feedUrl").trim()
+            if (!(feed.startsWith("http://", true) || feed.startsWith("https://", true)) || !seen.add(feed)) continue
+            val name = o.optString("collectionName").ifBlank { o.optString("trackName") }.trim()
+            if (name.isEmpty()) continue
+            out.add(Hit(name, o.optString("artistName").trim(), feed, o.optInt("trackCount"), o.optString("primaryGenreName").trim()))
+        }
+        return out
+    }
+}
+
+/**
  * [PODCASTS-1d] Dónde te quedaste en cada episodio y a qué velocidad lo oías (`castv_podpos`, no viaja en el respaldo).
  * Claves: `pos|<enlace>` (segundos), `done|<enlace>` (escuchado), `spd|<enlace>` (velocidad del episodio) y `spd|last` (la última velocidad
  * que elegiste en un podcast: la usan los episodios que aún no tienen la suya).
@@ -259,10 +307,11 @@ object Podcasts {
         val root = sheetRoot(a)
         root.addView(title(a, "Podcasts"))
         val subs = PodStore.subs(a)
+        root.addView(action(a, "🔎 Buscar podcasts", "Por nombre o tema, sin salir de la app") { sheet.dismiss(); askSearch(a, play) })   // [PODCASTS-2]
         root.addView(action(a, "＋ Añadir podcast", "Pegar el RSS o la página del podcast") { sheet.dismiss(); askAdd(a, play) })
         val badges = HashMap<String, TextView>()
         if (subs.isEmpty()) {
-            root.addView(note(a, "Aún no sigues ningún podcast. Pega el enlace de su RSS (o de su página) y toca ＋ Añadir podcast."))
+            root.addView(note(a, "Aún no sigues ningún podcast. Toca 🔎 Buscar podcasts, o pega el enlace de su RSS (o de su página) en ＋ Añadir podcast."))
         } else {
             for (s in subs) {
                 val row = action(a, s.title.ifBlank { "Podcast" }, "Comprobando episodios…") {
@@ -309,6 +358,61 @@ object Podcasts {
         val f = PodcastRss.fetch(url)
         synchronized(cache) { cache[url] = Pair(now, f) }
         return f
+    }
+
+    /** [PODCASTS-2] Pide qué buscar y muestra los podcasts encontrados. */
+    private fun askSearch(a: Activity, play: (String, String) -> Unit) {
+        val input = EditText(a).apply {
+            hint = "Nombre o tema (historia, noticias…)"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        val box = android.widget.FrameLayout(a).apply {
+            val pad = dp(a, 20)
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(a)
+            .setTitle("Buscar podcasts")
+            .setView(box)
+            .setPositiveButton("Buscar") { _, _ -> showFound(a, input.text.toString().trim(), play) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showFound(a: Activity, q: String, play: (String, String) -> Unit) {
+        if (q.length < 2) { toast(a, "Escribe al menos 2 letras"); return }
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        val root = sheetRoot(a)
+        root.addView(title(a, "Podcasts: $q"))
+        val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        holder.addView(note(a, "Buscando…"))
+        root.addView(holder)
+        val sv = ScrollView(a); sv.addView(root)
+        sheet.setContentView(sv)
+        sheet.show()
+        thread {
+            try {
+                val cc = Locale.getDefault().country
+                var hits = PodSearch.search(q, cc)
+                if (hits.isEmpty() && cc.length == 2) hits = PodSearch.search(q, "")   // si en tu país no hay, se prueba sin país
+                a.runOnUiThread {
+                    if (a.isFinishing || !sheet.isShowing) return@runOnUiThread
+                    holder.removeAllViews()
+                    if (hits.isEmpty()) { holder.addView(note(a, "No encontré podcasts con ese nombre. Prueba con otra palabra.")); return@runOnUiThread }
+                    for (h in hits) {
+                        val parts = ArrayList<String>()
+                        if (h.artist.isNotEmpty()) parts.add(h.artist)
+                        if (h.episodes > 0) parts.add(h.episodes.toString() + " episodios")
+                        if (h.genre.isNotEmpty()) parts.add(h.genre)
+                        holder.addView(action(a, h.name, parts.joinToString(" · ")) { sheet.dismiss(); openFeed(a, h.feedUrl, play) })
+                    }
+                }
+            } catch (e: Exception) {
+                DebugLog.err("PODCASTS buscar", e)
+                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(note(a, "⚠️ " + (e.message ?: "Sin conexión"))) } }
+            }
+        }
     }
 
     /** Pide el RSS, lo comprueba y abre sus episodios. */
