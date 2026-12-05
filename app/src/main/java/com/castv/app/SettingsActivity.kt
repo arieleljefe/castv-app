@@ -100,7 +100,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Themes.apply(this)   // [TEMAS-1]
 
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
-        mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
+        // [INTERFAZ-d2] el gris secundario se perdía sobre las flores del fondo: algo más cerca del color del texto (R14: la transparencia no se toca)
+        mutedColor = androidx.core.graphics.ColorUtils.blendARGB(
+            ContextCompat.getColor(this, R.color.vlc_muted), ContextCompat.getColor(this, R.color.vlc_text), 0.4f)
         lineColor = Themes.color(this, R.attr.castvStroke)   // [TEMAS-2]
 
         val night = (resources.configuration.uiMode and
@@ -520,6 +522,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             tv.text = "Sin resultados"
             tv.textSize = 15f
             tv.setTextColor(mutedColor)
+            tv.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             tv.setPadding(dp(20), dp(24), dp(20), dp(8))
             content.addView(tv)
             return
@@ -622,6 +625,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             s.text = summary
             s.textSize = 13f
             s.setTextColor(mutedColor)
+            s.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             s.setPadding(0, dp(2), 0, 0)
             col.addView(s)
         }
@@ -727,6 +731,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             s.text = subtitle
             s.textSize = 13f
             s.setTextColor(mutedColor)
+            s.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             s.setPadding(0, dp(2), 0, 0)
             col.addView(s)
         }
@@ -792,6 +797,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t1.text = title
             t1.textSize = 13f
             t1.setTextColor(mutedColor)
+            t1.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             val t2 = TextView(this)
             t2.text = value
             t2.textSize = 16f
@@ -816,6 +822,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         note.text = "El cambio se hace al abrir la app o volver a ella."
         note.textSize = 12f
         note.setTextColor(mutedColor)
+        note.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
         note.setPadding(0, dp(12), 0, 0)
         box.addView(note)
 
