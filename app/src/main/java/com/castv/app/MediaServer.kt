@@ -300,6 +300,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 parts[1].substringBeforeLast('.'), parts[1].substringAfterLast('.', "").lowercase())
             // [LIVE-1] /live/<base64 del enlace .m3u8>.ts: canal HLS entregado como un solo flujo TS continuo
             if (parts.size == 2 && parts[0] == "live") return serveLive(session, parts[1].substringBeforeLast('.'))
+            // [ESPEJO-1] /mirror/pantalla.ts: la pantalla del teléfono como flujo TS en vivo
+            if (parts.size == 2 && parts[0] == "mirror") return serveMirror(session)
             if (parts.size == 2) {
                 val kind = parts[0]
                 val id = parts[1].substringBeforeLast('.').toLongOrNull()
@@ -1340,6 +1342,26 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         r.addHeader("transferMode.dlna.org", "Streaming")
         r.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+    }
+
+    /** [ESPEJO-1] La pantalla del teléfono (ver [MirrorService]) como flujo en vivo de verdad: 200 por partes, sin tamaño ni Range,
+     *  `DLNA.ORG_OP=00`. Una conexión nueva empieza en el siguiente fotograma clave. Sin duplicación activa: 404. */
+    private fun serveMirror(session: IHTTPSession): Response {
+        if (!ScreenMirror.active) {
+            DebugLog.add("  ESPEJO: la TV pidió el flujo pero no se está duplicando la pantalla")
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "La pantalla no se está duplicando")
+        }
+        if (session.method == Method.HEAD) {
+            val r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", "")
+            addLiveHeaders(r)
+            return r
+        }
+        val sub = MirrorHub.subscribe()
+        DebugLog.add("  -> ESPEJO flujo en vivo para la TV")
+        val response = newChunkedResponse(Response.Status.OK, "video/mp2t", MirrorStream(sub))
+        addLiveHeaders(response)
+        response.addHeader("Connection", "close")
+        return response
     }
 
     /** [LIVE-1] Entrega un canal HLS (.m3u8) como un solo flujo video/mp2t. [LIVE-2] Se comporta como un archivo

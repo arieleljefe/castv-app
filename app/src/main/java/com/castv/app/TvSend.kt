@@ -16,6 +16,9 @@ object TvSend {
         return "http://$phoneIp:${ServerPort.port}/live/$token.ts"
     }
 
+    /** [ESPEJO-1] Pantalla del teléfono duplicada, entregada como flujo TS en vivo (/mirror). */
+    fun mirrorUrl(phoneIp: String): String = "http://$phoneIp:${ServerPort.port}/mirror/pantalla.ts"
+
     /** Archivo local (música o video) servido por /audio o /video del teléfono. */
     fun mediaUrl(phoneIp: String, kind: String, id: Long, ext: String): String =
         "http://$phoneIp:${ServerPort.port}/$kind/$id.$ext"

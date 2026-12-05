@@ -1867,6 +1867,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 9, 8, "Ecualizador (teléfono)")
         if (showingMusic) menu.add(0, 28, 8, "Volumen extra: " + gainLabel())   // [VOLUMEN-1] [PULIDO-MAS-1] sin emoji: la hoja Más ya pone su icono
         menu.add(0, 10, 9, "Elegir TV")
+        menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active) "Activada" else "Apagada"))   // [ESPEJO-1]
+        menu.add(0, 41, 9, "Calidad al duplicar: " + ScreenMirror.qualityLabel(this))   // [ESPEJO-1]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
         if (Build.VERSION.SDK_INT >= 30) {
@@ -1927,6 +1929,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             8 -> pickSpeed()
             9 -> showEqualizer()
             10 -> pickTv()
+            40 -> toggleMirror()   // [ESPEJO-1]
+            41 -> {   // [ESPEJO-1]
+                ScreenMirror.cycleQuality(this)
+                toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
+            }
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -1999,7 +2006,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3]
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3))
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41))   // [ESPEJO-1] 40 y 41 (pareja, R16)
         groups.add("Reproductor" to listOf(7, 8, 9, 28, 19))
         groups.add("Organizar" to listOf(1, 4, 18, 5, 6, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
         val known = groups.flatMap { it.second }.toSet()
@@ -2023,7 +2030,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
         // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-        val newIds = setOf(34, 35, 36, 37, 38, 39)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val newIds = setOf(34, 35, 36, 37, 38, 39, 40)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
         val opens = sp.getInt("opens", 0)
         if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
         val showNew = opens < 3
@@ -2092,6 +2099,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     8 -> R.drawable.ic_mas_speed
                     9 -> R.drawable.ic_mas_eq
                     10 -> R.drawable.ic_tv
+                    40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
+                    41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
                     15 -> R.drawable.ic_mas_link
                     25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
                     18 -> R.drawable.ic_mas_folder
@@ -4934,6 +4943,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
     private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
+    private val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
     private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
     private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
@@ -7376,6 +7386,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val u = data?.data
                 if (resultCode == RESULT_OK && u != null) ImageEdit.open(this, u)
             }
+            reqMirror -> {   // [ESPEJO-1]
+                if (resultCode == RESULT_OK && data != null) {
+                    if (playingItem != null) stopCurrentPlayback()   // lo que suene se para: la TV pasa a mostrar la pantalla
+                    stopLocal()
+                    ScreenMirror.start(this, resultCode, data)
+                    toast("📺 Duplicando la pantalla en la TV…")
+                } else toast("Duplicación cancelada")
+            }
             reqCover -> {   // [ETIQUETAS-1]
                 val it0 = coverItem
                 coverItem = null
@@ -8419,6 +8437,30 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
             }
             .show()
+    }
+
+    // ------------------------------------------- Duplicar pantalla [ESPEJO-1]
+
+    /** [ESPEJO-1] Más › Duplicar pantalla: si ya está activa la para; si no, pide el permiso de captura del sistema
+     *  (el servicio `MirrorService` arranca al volver, en `onActivityResult`). Hace falta una TV elegida. */
+    private fun toggleMirror() {
+        if (ScreenMirror.active) {
+            ScreenMirror.stop(this)
+            toast("Duplicación detenida")
+            return
+        }
+        if (TvController.tvIp == null) {
+            toast("Primero elige una TV: Más › Elegir TV")
+            return
+        }
+        try {
+            val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            @Suppress("DEPRECATION")
+            startActivityForResult(mpm.createScreenCaptureIntent(), reqMirror)
+        } catch (e: Exception) {
+            DebugLog.err("ESPEJO pedir permiso", e)
+            toast("No se pudo pedir el permiso de pantalla")
+        }
     }
 
     // ------------------------------------------- Elegir TV

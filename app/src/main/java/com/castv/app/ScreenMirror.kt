@@ -1,0 +1,129 @@
+package com.castv.app
+
+import android.content.Context
+import android.content.Intent
+import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/** [ESPEJO-1] Duplicar la pantalla del teléfono en la TV. Estado, calidad y arranque; el trabajo lo hace [MirrorService]
+ *  y el reparto del flujo a la TV lo hace [MirrorHub] (el servidor lo entrega en /mirror/pantalla.ts). */
+object ScreenMirror {
+    /** true mientras se está duplicando la pantalla. */
+    @Volatile var active = false
+
+    /** El servicio en marcha (para pedir un fotograma clave cuando se conecta la TV). */
+    @Volatile internal var service: MirrorService? = null
+
+    private val names = arrayOf("Baja (480p)", "Media (720p)", "Alta (1080p)")
+
+    fun quality(ctx: Context): Int =
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).getInt("q", 1).let { if (it in 0..2) it else 1 }
+
+    fun qualityLabel(ctx: Context): String = names[quality(ctx)]
+
+    /** Pasa a la calidad siguiente (baja › media › alta › baja) y la recuerda. */
+    fun cycleQuality(ctx: Context): Int {
+        val q = (quality(ctx) + 1) % 3
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("q", q).apply()
+        return q
+    }
+
+    fun start(ctx: Context, resultCode: Int, data: Intent) {
+        val i = Intent(ctx, MirrorService::class.java)
+            .setAction(MirrorService.ACTION_START)
+            .putExtra("code", resultCode)
+            .putExtra("data", data)
+        androidx.core.content.ContextCompat.startForegroundService(ctx, i)
+    }
+
+    fun stop(ctx: Context) {
+        try { ctx.startService(Intent(ctx, MirrorService::class.java).setAction(MirrorService.ACTION_STOP)) }
+        catch (e: Exception) { DebugLog.err("ESPEJO parar", e) }
+    }
+
+    fun requestKeyFrame() { try { service?.keyFrame() } catch (e: Exception) { } }
+}
+
+/** [ESPEJO-1] Reparte los fotogramas ya empaquetados a cada conexión de la TV. Una conexión nueva espera al siguiente
+ *  fotograma clave (que lleva PAT y PMT) para empezar limpia; si una TV va lenta y se llena su cola, se salta al próximo clave. */
+internal object MirrorHub {
+    val END = ByteArray(0)
+
+    class Sub {
+        val q = LinkedBlockingQueue<ByteArray>(120)
+        @Volatile var waitKey = true
+        @Volatile var closed = false
+    }
+
+    private val subs = CopyOnWriteArrayList<Sub>()
+
+    fun subscribe(): Sub {
+        val s = Sub()
+        subs.add(s)
+        ScreenMirror.requestKeyFrame()
+        return s
+    }
+
+    fun unsubscribe(s: Sub) { subs.remove(s); s.closed = true }
+
+    fun publish(chunk: ByteArray, key: Boolean) {
+        for (s in subs) {
+            if (s.waitKey) {
+                if (!key) continue
+                s.waitKey = false
+            }
+            if (!s.q.offer(chunk)) {
+                s.q.clear()
+                if (key) s.q.offer(chunk) else s.waitKey = true
+            }
+        }
+    }
+
+    fun closeAll() {
+        for (s in subs) { s.closed = true; s.q.offer(END) }
+        subs.clear()
+    }
+}
+
+/** [ESPEJO-1] Lo que lee el servidor para responderle a la TV: fotogramas y, si la pantalla no cambia, paquetes TS nulos
+ *  cada segundo para que la TV no cierre la conexión. */
+internal class MirrorStream(private val sub: MirrorHub.Sub) : InputStream() {
+    private var cur: ByteArray? = null
+    private var pos = 0
+    private val nulls = ByteArray(188 * 4).also {
+        for (k in 0 until 4) {
+            val o = k * 188
+            it[o] = 0x47; it[o + 1] = 0x1F; it[o + 2] = 0xFF.toByte(); it[o + 3] = 0x10
+            for (j in 4 until 188) it[o + j] = 0xFF.toByte()
+        }
+    }
+
+    override fun read(): Int {
+        val b = ByteArray(1)
+        return if (read(b, 0, 1) <= 0) -1 else b[0].toInt() and 0xff
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        while (true) {
+            val c = cur
+            if (c != null && pos < c.size) {
+                val n = minOf(len, c.size - pos)
+                System.arraycopy(c, pos, b, off, n)
+                pos += n
+                return n
+            }
+            val next = try { sub.q.poll(1, TimeUnit.SECONDS) } catch (e: InterruptedException) { return -1 }
+            if (next === MirrorHub.END) return -1
+            if (next == null) {
+                if (!ScreenMirror.active || sub.closed) return -1
+                cur = nulls; pos = 0
+                continue
+            }
+            cur = next; pos = 0
+        }
+    }
+
+    override fun close() { MirrorHub.unsubscribe(sub) }
+}

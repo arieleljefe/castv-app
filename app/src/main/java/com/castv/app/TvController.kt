@@ -559,7 +559,7 @@ $innerXml
         val mime = rec.mimeFor(mimeIn)
         DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)" + (if (rec.id != "base") " receta=${rec.id}" else ""))
         val upnpClass = if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
-        val op = if (mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda
+        val op = if ((mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) || mediaUrl.contains("/mirror/")) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda; [ESPEJO-1] la pantalla duplicada también
         val protocolInfo = when (rec.proto) {   // [TV-DIAG-1 C] «full» = lo de siempre
             "simple" -> "http-get:*:$mime:*"
             "op00" -> "http-get:*:$mime:DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
@@ -575,7 +575,7 @@ $innerXml
                 "<upnp:class>$upnpClass</upnp:class>" +
                 "<res protocolInfo=\"${xmlEscape(protocolInfo)}\">${xmlEscape(mediaUrl)}</res>" +
                 "</item></DIDL-Lite>"
-        val diag = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/")   // [COMPAT-TV-1] canales y enlaces
+        val diag = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/") || mediaUrl.contains("/mirror/")   // [COMPAT-TV-1] canales y enlaces; [ESPEJO-1] pantalla
         if (diag) DebugLog.add("TV protocolInfo enviado: $protocolInfo")
         val inner = "<InstanceID>0</InstanceID>" +
                 "<CurrentURI>${xmlEscape(mediaUrl)}</CurrentURI>" +
