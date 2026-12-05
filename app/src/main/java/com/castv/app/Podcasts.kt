@@ -249,8 +249,8 @@ object Podcasts {
     private const val CACHE_MS = 10 * 60 * 1000L
     private const val PAGE = 40   // episodios por tanda
 
-    private fun dp(a: Activity, v: Int): Int = (v * a.resources.displayMetrics.density).toInt()
-    private fun colr(a: Activity, id: Int): Int = ContextCompat.getColor(a, id)
+    internal fun dp(a: Activity, v: Int): Int = (v * a.resources.displayMetrics.density).toInt()
+    internal fun colr(a: Activity, id: Int): Int = ContextCompat.getColor(a, id)
 
     /** Hoja principal. [play] recibe (enlace, título) y decide el destino según la Salida; [add] abre directo «Añadir podcast». */
     fun show(a: Activity, add: Boolean, play: (String, String) -> Unit) {
@@ -418,7 +418,7 @@ object Podcasts {
 
     // ---------------------------------------------------------------- piezas de la hoja (mismo estilo y fondo que «Más», R14 intacto)
 
-    private fun sheetRoot(a: Activity): LinearLayout {
+    internal fun sheetRoot(a: Activity): LinearLayout {
         val r = dp(a, 20).toFloat()
         return LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -430,7 +430,7 @@ object Podcasts {
         }
     }
 
-    private fun title(a: Activity, t: String) = TextView(a).apply {
+    internal fun title(a: Activity, t: String) = TextView(a).apply {
         text = t
         textSize = 18f
         setTypeface(null, android.graphics.Typeface.BOLD)
@@ -438,7 +438,7 @@ object Podcasts {
         setPadding(dp(a, 20), dp(a, 4), dp(a, 20), dp(a, 8))
     }
 
-    private fun note(a: Activity, t: String) = TextView(a).apply {
+    internal fun note(a: Activity, t: String) = TextView(a).apply {
         text = t
         textSize = 13f
         setTextColor(colr(a, R.color.vlc_muted))
@@ -446,7 +446,7 @@ object Podcasts {
     }
 
     /** Fila de dos líneas (título y detalle); el primer hijo es la columna de textos. */
-    private fun action(a: Activity, label: String, detail: String, extra: (() -> Unit)? = null, onTap: () -> Unit): LinearLayout {
+    internal fun action(a: Activity, label: String, detail: String, extra: (() -> Unit)? = null, extraText: String = "⬇", onTap: () -> Unit): LinearLayout {
         val sel = android.util.TypedValue()
         a.theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
         val line = LinearLayout(a).apply {
@@ -474,11 +474,11 @@ object Podcasts {
         line.addView(col, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (extra != null) {   // [PODCASTS-1c] botón ⬇ a la derecha (48 dp)
             line.addView(TextView(a).apply {
-                text = "⬇"
+                text = extraText   // [RADIO-1] ⬇ en episodios, ☆ y ★ en radios
                 textSize = 20f
                 gravity = android.view.Gravity.CENTER
                 setTextColor(colr(a, R.color.vlc_text))
-                contentDescription = "Descargar episodio"
+                contentDescription = if (extraText == "⬇") "Descargar episodio" else "Favorita"
                 setBackgroundResource(sel.resourceId)
                 setOnClickListener { extra() }
             }, LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)))
@@ -486,7 +486,7 @@ object Podcasts {
         return line
     }
 
-    private fun toast(a: Activity, msg: String) {
+    internal fun toast(a: Activity, msg: String) {
         a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_SHORT).show() }
     }
 }
