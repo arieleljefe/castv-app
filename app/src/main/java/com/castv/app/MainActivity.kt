@@ -475,12 +475,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 adapter.playingLocal = false
                 adapter.notifyDataSetChanged()
             }
-            setStatus(if (outPhone) "📱 La música y los videos se verán en el teléfono"
-                      else "📺 La música y los videos irán al TV")
+            setStatus((if (outPhone) "📱 La música y los videos se verán en el teléfono"
+                      else "📺 La música y los videos irán al TV") + tvPanelHint())   // [INTERFAZ-c]
             if (!outPhone) offerTvPicker()   // [TV-2]
             if (!outPhone && carryItem != null) offerSendToTv(carryItem, carryPos)   // [LLEVAR-TV-1]
             if (outPhone && !localActive && playingItem != null && !linkOnTv && Zap.nowTitle == null) offerBringToPhone()   // [TRAER-1]
         }
+        // [INTERFAZ-c] mantener pulsado el chip de salida (icono o etiqueta) abre el panel «TV» con todo lo de la TV junto
+        btnOutput.setOnLongClickListener { showTvPanel(); true }
+        tvOutputLabel?.setOnLongClickListener { showTvPanel(); true }
 
         adapter = FileAdapter()
         listFiles.adapter = adapter
@@ -8469,6 +8472,92 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
             }
             .show()
+    }
+
+    // ------------------------------------------- Panel «TV» [INTERFAZ-c]
+
+    /** [INTERFAZ-c] Aviso corto (solo las 3 primeras veces que se cambia la salida) de que mantener pulsado el chip abre el panel «TV». */
+    private fun tvPanelHint(): String {
+        val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+        val n = sp.getInt("tvpanel_hint", 0)
+        if (n >= 3) return ""
+        sp.edit().putInt("tvpanel_hint", n + 1).apply()
+        return "\nMantén pulsado este botón para ver las opciones de TV"
+    }
+
+    /** [INTERFAZ-c] Hoja con todo lo de la TV junto: salida, elegir TV, duplicar pantalla (y su calidad), fotos y reproducir un enlace.
+     *  Cada fila llama a la MISMA acción de «Más» (`runMenuAction` con el mismo id); aquí no hay lógica nueva de envío (R15). */
+    private fun showTvPanel() {
+        fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val r = dp(20).toFloat()
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(20))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Themes.color(this@MainActivity, R.attr.castvSheetBg))   // [TEMAS-2] [FONDO-PANEL-1] igual que «Más»; la transparencia no se toca (R14)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+        }
+        val sel = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
+        val tvName = TvController.tvName.ifEmpty { TvController.tvIp ?: "" }
+        val tvState = if (TvController.tvIp == null) "Sin TV elegida"
+                      else tvName + (if (tvOnline) " · conectada" else " · sin respuesta")
+        root.addView(TextView(this).apply {
+            text = "TV"
+            textSize = 18f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(col(R.color.vlc_text))
+            setPadding(dp(20), dp(4), dp(20), 0)
+        })
+        root.addView(TextView(this).apply {
+            text = tvState
+            textSize = 13f
+            setTextColor(col(R.color.vlc_muted))
+            setPadding(dp(20), 0, dp(20), dp(8))
+        })
+        fun row(icon: Int, label: String, state: String, id: Int) {
+            val line = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+                setBackgroundResource(sel.resourceId)
+                setOnClickListener {
+                    sheet.dismiss()
+                    runMenuAction(id)
+                }
+            }
+            val ic = ImageView(this)
+            ic.setImageResource(icon)
+            ic.setColorFilter(col(R.color.vlc_text))
+            line.addView(ic, android.widget.LinearLayout.LayoutParams(dp(24), dp(24)))
+            val col1 = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+            col1.addView(TextView(this).apply {
+                text = label
+                textSize = 15f
+                setTextColor(col(R.color.vlc_text))
+            })
+            if (state.isNotEmpty()) col1.addView(TextView(this).apply {
+                text = state
+                textSize = 12f
+                setTextColor(col(R.color.vlc_muted))
+            })
+            line.addView(col1, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
+            root.addView(line)
+        }
+        row(if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv, "Salida",
+            if (outPhone) "Teléfono · tocar para pasar a la TV" else "TV · tocar para pasar al teléfono", 3)
+        row(R.drawable.ic_tv, "Elegir TV", if (TvController.tvIp == null) "Ninguna elegida" else tvName, 10)
+        row(R.drawable.ic_mas_mirror, "Duplicar pantalla", if (ScreenMirror.active) "Activada · tocar para parar" else "Apagada", 40)
+        row(R.drawable.ic_mas_eq, "Calidad al duplicar", ScreenMirror.qualityLabel(this), 41)
+        row(R.drawable.ic_mas_album, "Fotos a la TV", "Elegir fotos y mostrarlas en la TV", 42)
+        row(R.drawable.ic_mas_link, "Reproducir enlace…", "Un enlace de internet, al teléfono o a la TV", 15)
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(root)
+        sheet.setContentView(scroll)
+        sheet.show()
     }
 
     // ------------------------------------------- Fotos a la TV [FOTOS-TV-1a]
