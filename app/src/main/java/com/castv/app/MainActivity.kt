@@ -151,6 +151,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         const val ACT_NEXT = "com.castv.app.ACT_NEXT"
         const val ACT_STOP_LOCAL = "com.castv.app.ACT_STOP_LOCAL"   // [LOCAL-1]
         const val ACT_CHANNEL_ON_TV = "com.castv.app.ACT_CHANNEL_ON_TV"   // [NOW-1]
+        const val ACT_MIRROR_TILE = "com.castv.app.MIRROR_TILE"   // [ESPEJO-1d] llega del mosaico de ajustes rápidos
         const val ACT_FAV = "com.castv.app.ACT_FAV"   // [FAV-REPRO-3] ★ desde la notificación del canal
         const val SC_RESUME = "com.castv.app.SC_RESUME"       // [ATAJOS-1] atajos del icono
         const val SC_MUSIC = "com.castv.app.SC_MUSIC"
@@ -711,6 +712,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             pendingShortcut = intent?.action?.takeIf { it.startsWith("com.castv.app.SC_") }
             handleReminderTap(intent)   // [AVISO-TV-1]
             handleShareIn(intent)   // [SHARE-IN-1]
+            handleMirrorTile(intent)   // [ESPEJO-1d]
         }
         registerShortcuts()   // [ATAJOS-1]
         checkPermissionsAndStart()
@@ -764,6 +766,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         handleReminderTap(intent)   // [AVISO-TV-1]
         handleShareIn(intent)   // [SHARE-IN-1]
+        handleMirrorTile(intent)   // [ESPEJO-1d]
+    }
+
+    /** [ESPEJO-1d] El mosaico «Duplicar pantalla» abre la app con esta acción: se arranca la duplicación (si ya está activa no hace nada). */
+    private fun handleMirrorTile(i: Intent?) {
+        if (i == null || i.action != ACT_MIRROR_TILE) return
+        i.action = null   // que no se repita al girar o volver
+        if (!ScreenMirror.active) toggleMirror()
     }
 
     /** [SHARE-IN-1] «Compartir › CASTV» desde otra app: toma el primer enlace http(s) del texto y deja elegir 📺 TV · 📱 teléfono ·

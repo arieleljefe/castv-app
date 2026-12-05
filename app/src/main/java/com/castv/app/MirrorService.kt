@@ -49,8 +49,11 @@ class MirrorService : Service() {
     private var codec: MediaCodec? = null
     private var worker: Thread? = null
     private var audioWorker: Thread? = null   // [ESPEJO-1b]
+    private var mux0: MirrorTs? = null         // [ESPEJO-1c] el empaquetador en uso (se conserva al girar)
     private var wake: android.os.PowerManager.WakeLock? = null
     @Volatile private var running = false
+    @Volatile private var gen = 0          // [ESPEJO-1c] generación del codificador: al girar se crea uno nuevo y el hilo viejo termina
+    private var curW = 0; private var curH = 0; private var curBitrate = 0; private var curDpi = 0
     @Volatile private var stopping = false
     private val ui = Handler(Looper.getMainLooper())
 
@@ -108,16 +111,11 @@ class MirrorService : Service() {
             override fun onStop() { stopMirror("el sistema paró la captura") }
         }, ui)
 
-        val dm = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
+        val dm = realMetrics()
         val q = ScreenMirror.quality(this)
-        val target = intArrayOf(480, 720, 1080)[q]
         val bitrate = intArrayOf(2_500_000, 4_000_000, 8_000_000)[q]
-        val shortSide = minOf(dm.widthPixels, dm.heightPixels).toDouble()
-        val scale = minOf(1.0, target / shortSide)
-        val w = maxOf(16, (dm.widthPixels * scale).toInt() and 0x0f.inv())   // múltiplos de 16: lo que piden los codificadores
-        val h = maxOf(16, (dm.heightPixels * scale).toInt() and 0x0f.inv())
+        val (w, h) = captureSize(dm)
+        curW = w; curH = h; curBitrate = bitrate; curDpi = dm.densityDpi
 
         val c = buildCodec(w, h, bitrate, true) ?: buildCodec(w, h, bitrate, false) ?: throw IllegalStateException("sin codificador H.264")
         codec = c
@@ -136,11 +134,64 @@ class MirrorService : Service() {
         } catch (e: Exception) { DebugLog.err("ESPEJO candado", e) }
         DebugLog.add("ESPEJO: capturando ${w}x$h a ${bitrate / 1000} kbps (${ScreenMirror.qualityLabel(this)})")
 
-        worker = Thread { drain(c, mux) }.apply { isDaemon = true; start() }
+        mux0 = mux
+        val g = gen
+        worker = Thread { drain(c, mux, g) }.apply { isDaemon = true; start() }
         if (audioOn) {
             try { startAudio(p, mux) } catch (e: Exception) { DebugLog.err("ESPEJO sonido", e) }   // sin sonido pero con video: el TS lo declara y llegan paquetes sin audio
         }
         sendToTv()
+    }
+
+    private fun realMetrics(): DisplayMetrics {
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
+        return dm
+    }
+
+    /** Tamaño de la captura según la calidad elegida: el lado corto baja a 480, 720 o 1080 y todo en múltiplos de 16. */
+    private fun captureSize(dm: DisplayMetrics): Pair<Int, Int> {
+        val target = intArrayOf(480, 720, 1080)[ScreenMirror.quality(this)]
+        val scale = minOf(1.0, target / minOf(dm.widthPixels, dm.heightPixels).toDouble())
+        val w = maxOf(16, (dm.widthPixels * scale).toInt() and 0x0f.inv())
+        val h = maxOf(16, (dm.heightPixels * scale).toInt() and 0x0f.inv())
+        return Pair(w, h)
+    }
+
+    /** [ESPEJO-1c] Al girar el teléfono la pantalla virtual y el codificador se rehacen con el tamaño nuevo y el flujo sigue
+     *  (el siguiente fotograma clave lleva el SPS y PPS nuevos). Si la TV no acepta el cambio de tamaño en vivo, vuelve a empezar al reconectar. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!running) return
+        Thread { try { rebuildForRotation() } catch (e: Exception) { DebugLog.err("ESPEJO girar", e) } }.apply { isDaemon = true; start() }
+    }
+
+    @Synchronized
+    private fun rebuildForRotation() {
+        if (!running || stopping) return
+        val dm = realMetrics()
+        val (w, h) = captureSize(dm)
+        if (w == curW && h == curH) return
+        val mux = mux0 ?: return
+        val old = codec ?: return
+        DebugLog.add("ESPEJO: giro, ${curW}x$curH › ${w}x$h")
+        gen++                       // el hilo del codificador viejo sale solo
+        try { worker?.join(600) } catch (e: InterruptedException) { }
+        val nc = buildCodec(w, h, curBitrate, true) ?: buildCodec(w, h, curBitrate, false)
+        if (nc == null) { DebugLog.add("ESPEJO: no se pudo rehacer el codificador al girar"); return }
+        val surface = nc.createInputSurface()
+        nc.start()
+        codec = nc
+        try {
+            display?.resize(w, h, dm.densityDpi)
+            display?.setSurface(surface)
+        } catch (e: Exception) { DebugLog.err("ESPEJO girar pantalla virtual", e) }
+        curW = w; curH = h
+        try { old.stop() } catch (e: Exception) { }
+        try { old.release() } catch (e: Exception) { }
+        val g = gen
+        worker = Thread { drain(nc, mux, g) }.apply { isDaemon = true; start() }
     }
 
     /** [ESPEJO-1b] ¿Se puede capturar el sonido del teléfono? Android 10 o más y permiso de micrófono concedido. */
@@ -250,12 +301,12 @@ class MirrorService : Service() {
     }
 
     /** Lee los fotogramas codificados y los pasa al empaquetador. */
-    private fun drain(c: MediaCodec, mux: MirrorTs) {
+    private fun drain(c: MediaCodec, mux: MirrorTs, myGen: Int) {
         val info = MediaCodec.BufferInfo()
         var frames = 0L
         var lastOut = System.currentTimeMillis()
         try {
-            while (running) {
+            while (running && gen == myGen) {
                 val i = c.dequeueOutputBuffer(info, 200_000L)
                 if (i >= 0) {
                     val buf = c.getOutputBuffer(i)
@@ -281,7 +332,7 @@ class MirrorService : Service() {
                 }
             }
         } catch (e: Exception) {
-            if (running) {
+            if (running && gen == myGen) {
                 DebugLog.err("ESPEJO codificador", e)
                 toast("❌ La duplicación se detuvo: ${e.message ?: e.javaClass.simpleName}")
                 ui.post { stopMirror("error del codificador") }

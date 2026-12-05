@@ -156,6 +156,18 @@
             android:foregroundServiceType="mediaProjection"
             android:exported="false" />
 
+        <!-- [ESPEJO-1d] mosaico de ajustes rápidos «Duplicar pantalla» -->
+        <service
+            android:name=".MirrorTile"
+            android:exported="true"
+            android:icon="@drawable/ic_mas_mirror"
+            android:label="Duplicar pantalla"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- [WIDGET-1] widget de inicio con ⏮ ⏯ ⏭ -->
         <receiver
             android:name=".CastvWidget"
