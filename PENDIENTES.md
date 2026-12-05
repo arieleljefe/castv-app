@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v862
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v864
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **INTERFAZ-d 🧪 (`INTERFAZ-d.patch`, solo `MainActivity.kt`):** pestañas inactivas (Videos/Carpetas/Listas/Taller) con gris menos apagado y sombra suave del texto. **Probar:** fondo con flores claras, Videos y Audio, tema claro y oscuro. Falta el texto gris de Ajustes (pedir `SettingsActivity.kt`).
 - **INTERFAZ-a 🧪 (`INTERFAZ-a.patch`, solo `M3uActivity.kt`):** Canales: «Lista M3U» y «Quitar lista» en un menú ⋮ de la cabecera; el contador de canales siempre en su línea a todo el ancho; botones ☑, Reproducir, Guía, ⚠ y Revisar en una fila desplazable y sin partirse. **Probar:** Canales (contador en una línea), ⋮, ★ Favs, lista con fallas, girar.
 - **FOTOS-TV (1a, 1b, 1c) 🧪, build en VERDE (5 dic); falta probarlo con la Hisense** (Más › Fotos a la TV; pasar el `/log` si la TV no la acepta).
 - **FOTOS-TV-1c 🧪 (`FOTOS-TV-1c.patch`, después de 1a y 1b; solo `FotosTv.kt`):** precarga de la siguiente foto en segundo plano. **Con esto FOTOS-TV queda entregado entero (R18); todo 🧪 hasta probar.** Calidad/tamaño ⬜ solo si el `/log` de la Hisense lo pide.
@@ -78,9 +79,9 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 ## 1c. INTERFAZ-REDISENO (⬜ tema nuevo, 5 dic; Ariel pasó un video y se revisó; sin «Dale» para cada paso, pero Ariel lo eligió como siguiente tema)
 Conclusión: no hace falta reestructurar la app; la barra inferior, «Más», Ajustes y el Taller están bien. Pasos en este orden (R18, un parche cada uno, con archivos nuevos por R5):
 - **a) Canales 🧪:** entregado como INTERFAZ-a (ver §1). Queda ⬜ solo lo que Ariel vea con capturas del APK nuevo (p. ej. si quiere «Revisar» también en el ⋮).
-- **b) Pestaña «Taller» ⬜:** repetida en Videos y Audio y cortada en el borde derecho; moverla a «Más» o a la barra inferior. Pedir `MainActivity.kt`.
+- **b) Pestaña «Taller» ⛔ (descartado, 5 dic):** al leer `activity_main.xml` las 4 pestañas miden lo mismo y no hay scroll; no estaba cortada, solo apagada sobre el fondo. Se atiende en d).
 - **c) Panel «TV» ⬜:** que el chip «Teléfono» de arriba abra un panel con Elegir TV, Duplicar pantalla, Fotos a la TV, Enlace y Salida (R15 si toca envíos).
-- **d) Legibilidad ⬜:** el texto gris secundario de Ajustes › Interfaz se pierde sobre el fondo; más contraste o sombra suave del texto, SIN tocar la transparencia (R14).
+- **d) Legibilidad ⬜:** el texto gris secundario de Ajustes › Interfaz y las pestañas inactivas (Videos/Carpetas/Listas/Taller, color `vlc_muted`, 12 sp) se pierden sobre el fondo; más contraste o sombra suave del TEXTO (p. ej. `setShadowLayer` en `updateTabs`), SIN tocar la transparencia (R14). Espera el «Dale» de Ariel.
 - **e) Diálogos ⬜:** Respaldo, Nueva lista, «Salida al abrir la app» y otros `AlertDialog` clásicos pasan a hojas; poco a poco y solo con capturas.
 - **Falta ver (pedir a Ariel):** pantalla «Reproduciendo», mini reproductor, reproductor de video en vertical y la app con la TV conectada.
 - **PODCASTS-1 ⏳ (en pausa, idea 2; Ariel: primero la interfaz):** plan 1a (Más › Podcasts, pegar RSS, lista de episodios, reproducir como «Reproducir enlace»), 1b (suscripciones, nuevos y respaldo), 1c (descargas), 1d (continuar y velocidad, ver AUDIOLIBRO-1). Archivos pedidos y no subidos: `MainActivity`, `Store`, `Backup`, `NavStore`, `Link*.kt`, `grep_podcast.txt`. Después, sin «Dale»: radio por internet, visor de fotos, subtítulos en línea, letras automáticas.
