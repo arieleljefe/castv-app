@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v870
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v871
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **FOTOS-APP-1 🧪 (`FOTOS-APP-1.patch`, `PhotoViewer.kt` nuevo y `MainActivity.kt`, después de PODCASTS-2):** Más › Reproducir y TV › «Ver fotos»: elegir fotos y verlas a pantalla completa (deslizar, pellizcar, doble toque, pase de diapositivas ▶, 📺 a la TV desde la foto actual). **Probar:** 1 y varias fotos, foto vertical de cámara, ▶, 📺 con y sin TV elegida, con música sonando, girar el teléfono.
 - **PODCASTS-2 🧪 (`PODCASTS-2.patch`, solo `Podcasts.kt`, después de RADIO-1ab):** «🔎 Buscar podcasts» dentro de Más › Podcasts (catálogo abierto de Apple, sin clave): escribes un nombre o tema, eliges y se abre como cualquier podcast. **Probar:** «radio ambulante» y un tema, con y sin internet, seguir un resultado y volver a Podcasts, una búsqueda sin resultados.
 - **RADIO-1a + 1b 🧪 (`RADIO-1ab.patch`, después de INTERFAZ-f; `Radio.kt` nuevo, `Podcasts.kt`, `MainActivity.kt`, `Backup.kt`):** Más › Internet y equipos › «Radio» y «Mis radios»: buscar por nombre o género, más escuchadas de tu país o del mundo, tocar para reproducir según la Salida, ☆/★ para guardar favoritas (viajan en el respaldo). **Probar:** con y sin internet, buscar «jazz», una emisora al teléfono y a la TV (si la TV rechaza el stream, pasar el `/log`), ☆, «Mis radios», respaldo.
 - **INTERFAZ-d2, PODCASTS-1ab, PODCASTS-1cd e INTERFAZ-f: compilan ✔ (build verde 5 dic); falta probar en el teléfono lo anotado arriba.**
@@ -79,7 +80,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **RADIO-1 🧪 (a y b entregados, §1):** queda ⬜ RADIO-1c (países y géneros, canción en vivo) solo si Ariel lo pide.
-- **TEMA EN CURSO: FOTOS-TV-1 (R18).** 1a, 1b y 1c 🧪 entregados (queda ⬜ solo ajustar calidad si el `/log` de la Hisense lo pide). Después, en este orden de ideas (sin «Dale» todavía): podcasts, radio por internet, visor de fotos en la app.
+- **FOTOS-TV-1 (R18): entregado entero.** 1a, 1b y 1c 🧪 (queda ⬜ solo ajustar calidad si el `/log` de la Hisense lo pide) y, con el «Dale» de Ariel (5 dic), podcasts, radio por internet y el visor de fotos en la app (FOTOS-APP-1), todos 🧪 en §1.
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
 - **LOG-RUIDO-1 🧪 (`LOG-RUIDO-1.patch`, solo `TvMemoria.kt`):** «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta (antes, cada ~11 s). **Probar:** «Elegir TV» abierto 2 min con una TV recordada fuera del barrido (una sola línea en el `/log`); apagar y encender la TV (línea nueva).
 - **RESPALDO-VER-1 🧪 (`RESPALDO-VER-1.patch`, solo `AutoBackup.kt`, después de LOG-RUIDO-1):** una copia diaria pequeña se descarta una vez (con las 3 claves más pesadas en el `/log`); si al día siguiente pesa parecido (±10 %), se guarda. **Probar:** `/log` «RESPALDO-AUTO» al abrir la app dos días seguidos.
