@@ -32,6 +32,11 @@ object FotosTv {
     @Volatile private var bytes: ByteArray? = null
     @Volatile private var busy = false
     private var dialog: AlertDialog? = null
+    private var appCtx: Context? = null
+    private val intervals = intArrayOf(0, 3, 5, 10)   // [FOTOS-TV-1b] segundos; 0 = a mano
+    private var autoIdx = 0
+    private var autoBtn: android.widget.Button? = null
+    private val tick = Runnable { autoTick() }
     private val ui = Handler(Looper.getMainLooper())
 
     /** Los bytes de la foto que se acaba de mandar (solo vale el número actual; otro número = ya no existe). */
@@ -47,8 +52,11 @@ object FotosTv {
         }
         if (picked.size > MAX_FOTOS) Toast.makeText(act, "Máximo $MAX_FOTOS fotos a la vez", Toast.LENGTH_SHORT).show()
         index = 0
+        autoIdx = 0
+        appCtx = act.applicationContext
         showPanel(act)
         sendCurrent(act.applicationContext)
+        schedule()
     }
 
     private fun nameOf(ctx: Context, u: Uri): String {
@@ -67,6 +75,7 @@ object FotosTv {
             .setTitle("Fotos a la TV")
             .setMessage(label())
             .setCancelable(false)
+            .setView(autoView(act))
             .setNeutralButton("◀ Anterior", null)
             .setPositiveButton("Siguiente ▶", null)
             .setNegativeButton("Terminar", null)
@@ -79,8 +88,47 @@ object FotosTv {
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
             try { dlg.dismiss() } catch (e: Exception) { }
             dialog = null
+            autoBtn = null
             finish()
         }
+    }
+
+    /** [FOTOS-TV-1b] Botón que cambia la presentación automática: a mano › cada 3 s › cada 5 s › cada 10 s. */
+    private fun autoView(act: Context): android.view.View {
+        val box = android.widget.LinearLayout(act).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val p = (16 * act.resources.displayMetrics.density).toInt()
+            setPadding(p, 0, p, 0)
+        }
+        val b = android.widget.Button(act)
+        b.setOnClickListener {
+            autoIdx = (autoIdx + 1) % intervals.size
+            schedule()
+            refreshAuto()
+        }
+        autoBtn = b
+        refreshAuto()
+        box.addView(b)
+        return box
+    }
+
+    private fun refreshAuto() {
+        val sec = intervals[autoIdx]
+        autoBtn?.text = if (sec == 0) "▶ Presentación: a mano" else "⏸ Presentación: cada $sec s (tocar para cambiar)"
+    }
+
+    /** Programa el siguiente cambio solo (o lo cancela si está a mano). Se vuelve a llamar tras cada foto. */
+    private fun schedule() {
+        ui.removeCallbacks(tick)
+        val sec = intervals[autoIdx]
+        if (sec > 0 && dialog != null) ui.postDelayed(tick, sec * 1000L)
+    }
+
+    private fun autoTick() {
+        val app = appCtx
+        if (app == null || dialog == null || intervals[autoIdx] == 0 || uris.isEmpty()) return
+        if (busy) { ui.postDelayed(tick, 500L); return }   // la TV aún está cargando la foto: se espera, no se acumulan envíos
+        go(app, 1)
     }
 
     private fun label(): String =
@@ -91,10 +139,13 @@ object FotosTv {
         index = ((index + delta) % uris.size + uris.size) % uris.size
         dialog?.setMessage(label())
         sendCurrent(app)
+        schedule()   // [FOTOS-TV-1b] cambiar a mano reinicia la cuenta de la presentación
     }
 
     /** Termina: la TV deja de mostrar la foto y se suelta la memoria. */
     private fun finish() {
+        ui.removeCallbacks(tick)
+        autoIdx = 0
         uris.clear()
         names.clear()
         bytes = null
