@@ -37,6 +37,9 @@ object FotosTv {
     private var autoIdx = 0
     private var autoBtn: android.widget.Button? = null
     private val tick = Runnable { autoTick() }
+    private val lock = Any()
+    private var nextIdx = -1                 // [FOTOS-TV-1c] foto ya preparada de antemano (la siguiente)
+    private var nextBytes: ByteArray? = null
     private val ui = Handler(Looper.getMainLooper())
 
     /** Los bytes de la foto que se acaba de mandar (solo vale el número actual; otro número = ya no existe). */
@@ -53,6 +56,7 @@ object FotosTv {
         if (picked.size > MAX_FOTOS) Toast.makeText(act, "Máximo $MAX_FOTOS fotos a la vez", Toast.LENGTH_SHORT).show()
         index = 0
         autoIdx = 0
+        synchronized(lock) { nextIdx = -1; nextBytes = null }
         appCtx = act.applicationContext
         showPanel(act)
         sendCurrent(act.applicationContext)
@@ -146,6 +150,7 @@ object FotosTv {
     private fun finish() {
         ui.removeCallbacks(tick)
         autoIdx = 0
+        synchronized(lock) { nextIdx = -1; nextBytes = null }
         uris.clear()
         names.clear()
         bytes = null
@@ -171,7 +176,7 @@ object FotosTv {
                     phoneIp == null -> say(app, "⚠️ No se pudo determinar la red. Conéctate al mismo Wi-Fi que el TV.")
                     ServerState.error != null -> say(app, "⚠️ Sin puerto libre (8000-8010): el TV no podrá leer la foto")
                     else -> {
-                        val data = prepare(app, u)
+                        val data = takeNext(i) ?: prepare(app, u)   // [FOTOS-TV-1c] si ya estaba preparada, sale al instante
                         if (data == null) {
                             say(app, "No se pudo leer esa foto")
                         } else {
@@ -190,7 +195,33 @@ object FotosTv {
             } finally {
                 busy = false
             }
+            preloadNext(app, i)
         }.apply { isDaemon = true }.start()
+    }
+
+    /** [FOTOS-TV-1c] La foto [i] si ya se preparó de antemano (y la suelta); si no, null. */
+    private fun takeNext(i: Int): ByteArray? = synchronized(lock) {
+        val b = if (nextIdx == i) nextBytes else null
+        nextIdx = -1
+        nextBytes = null
+        b
+    }
+
+    /** [FOTOS-TV-1c] Mientras se ve una foto, prepara la siguiente (solo hacia delante; ◀ la prepara en el momento).
+     *  Solo hay una de repuesto en memoria. */
+    private fun preloadNext(app: Context, i: Int) {
+        try {
+            val n = uris.size
+            if (n < 2) return
+            val j = (i + 1) % n
+            val u = uris.getOrNull(j) ?: return
+            val data = prepare(app, u) ?: return
+            synchronized(lock) {
+                if (index == i) { nextIdx = j; nextBytes = data }   // si ya se cambió de foto, esta ya no sirve
+            }
+        } catch (e: Exception) {
+            DebugLog.err("FOTOS-TV precarga", e)
+        }
     }
 
     /** Foto → JPEG de lado largo máx. 1920, ya girada. Fondo blanco si la imagen tiene transparencia. */
