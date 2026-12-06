@@ -49,6 +49,10 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var qualityBtn: TextView
     private lateinit var liveTag: TextView   // [CAMARAS-PULIDO-1]
     private lateinit var spinner: ProgressBar
+    private var ptz: Onvif? = null                       // [CAMARAS-PTZ-1] control de movimiento (null = aún no encontrado)
+    private var ptzBuscando = false
+    private val ptzHilo = java.util.concurrent.Executors.newSingleThreadExecutor()   // los toques se mandan en orden
+    private lateinit var pad: LinearLayout
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,8 +129,48 @@ class CameraViewActivity : CastvActivity() {
         styleBtn(qualityBtn)
         qualityBtn.setOnClickListener { toggleQuality() }
         bottom.addView(qualityBtn, btnLp())
+        val mover = TextView(this)   // [CAMARAS-PTZ-1]
+        mover.text = "Mover"
+        styleBtn(mover)
+        mover.setOnClickListener { alternarMover() }
+        bottom.addView(mover, btnLp())
         rootView.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         updateQualityLabel()
+
+        // [CAMARAS-PTZ-1] cruceta para mover la cámara y zoom; se muestra con «Mover»
+        pad = LinearLayout(this)
+        pad.orientation = LinearLayout.HORIZONTAL
+        pad.gravity = Gravity.CENTER
+        pad.visibility = View.GONE
+        pad.setPadding(dp(8), dp(8), dp(8), dp(8))
+        val padBg = GradientDrawable()
+        padBg.cornerRadius = dp(20).toFloat()
+        padBg.setColor(0x88000000.toInt())
+        pad.background = padBg
+        val cruz = LinearLayout(this)
+        cruz.orientation = LinearLayout.VERTICAL
+        cruz.gravity = Gravity.CENTER
+        val fila1 = LinearLayout(this); fila1.gravity = Gravity.CENTER
+        fila1.addView(padBtn("▲", 0f, 0.5f, 0f), padLp())
+        val fila2 = LinearLayout(this); fila2.gravity = Gravity.CENTER
+        fila2.addView(padBtn("◀", -0.5f, 0f, 0f), padLp())
+        fila2.addView(View(this), LinearLayout.LayoutParams(dp(56), dp(56)))
+        fila2.addView(padBtn("▶", 0.5f, 0f, 0f), padLp())
+        val fila3 = LinearLayout(this); fila3.gravity = Gravity.CENTER
+        fila3.addView(padBtn("▼", 0f, -0.5f, 0f), padLp())
+        cruz.addView(fila1); cruz.addView(fila2); cruz.addView(fila3)
+        pad.addView(cruz)
+        val zoomCol = LinearLayout(this)
+        zoomCol.orientation = LinearLayout.VERTICAL
+        zoomCol.gravity = Gravity.CENTER
+        zoomCol.addView(padBtn("＋", 0f, 0f, 0.5f), padLp())
+        zoomCol.addView(padBtn("－", 0f, 0f, -0.5f), padLp())
+        val zl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        zl.marginStart = dp(12)
+        pad.addView(zoomCol, zl)
+        val plp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+        plp.setMargins(dp(12), dp(12), dp(12), dp(88))
+        rootView.addView(pad, plp)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -140,6 +184,65 @@ class CameraViewActivity : CastvActivity() {
             ic.hide(WindowInsetsCompat.Type.systemBars())
             ic.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } catch (e: Exception) { DebugLog.err("CAMARA barras", e) }
+    }
+
+    private fun padLp(): LinearLayout.LayoutParams {
+        val l = LinearLayout.LayoutParams(dp(56), dp(56))
+        l.setMargins(dp(2), dp(2), dp(2), dp(2))
+        return l
+    }
+
+    /** [CAMARAS-PTZ-1] Botón de la cruceta: mientras se mantiene pulsado la cámara se mueve; al soltar, para. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun padBtn(txt: String, pan: Float, tilt: Float, zoom: Float): TextView {
+        val b = TextView(this)
+        b.text = txt
+        b.textSize = 22f
+        b.gravity = Gravity.CENTER
+        b.setTextColor(Color.WHITE)
+        val g = GradientDrawable()
+        g.cornerRadius = dp(28).toFloat()
+        g.setColor(0x44FFFFFF)
+        b.background = g
+        b.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    g.setColor(0x88FFFFFF.toInt())
+                    val o = ptz
+                    if (o != null) ptzHilo.execute { o.move(pan, tilt, zoom) }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    g.setColor(0x44FFFFFF)
+                    val o = ptz
+                    if (o != null) ptzHilo.execute { o.stop() }
+                    true
+                }
+                else -> true
+            }
+        }
+        return b
+    }
+
+    /** [CAMARAS-PTZ-1] «Mover»: muestra u oculta la cruceta; la primera vez busca el control de movimiento de la cámara. */
+    private fun alternarMover() {
+        if (pad.visibility == View.VISIBLE) { pad.visibility = View.GONE; return }
+        if (ptz != null) { pad.visibility = View.VISIBLE; return }
+        val c = cam ?: return
+        if (ptzBuscando) return
+        ptzBuscando = true
+        android.widget.Toast.makeText(this, "Buscando el control de movimiento…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            val o = try { Onvif.connect(c) } catch (e: Throwable) { DebugLog.err("CAMARA PTZ", e); null }
+            runOnUiThread {
+                ptzBuscando = false
+                if (isFinishing) return@runOnUiThread
+                if (o != null) { ptz = o; pad.visibility = View.VISIBLE }
+                else android.widget.Toast.makeText(this, "Esta cámara no se puede mover desde aquí. El motivo quedó en el registro (/log).", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun styleBtn(t: TextView) {
@@ -166,11 +269,14 @@ class CameraViewActivity : CastvActivity() {
     }
 
     override fun onStop() {
+        val o = ptz
+        if (o != null) ptzHilo.execute { o.stop() }   // [CAMARAS-PTZ-1] que no quede moviéndose
         release()
         super.onStop()
     }
 
     override fun onDestroy() {
+        ptzHilo.shutdown()   // [CAMARAS-PTZ-1] termina lo pendiente (incluido el último «parar»)
         try { vlc?.release() } catch (e: Exception) { DebugLog.err("CAMARA liberar libvlc", e) }
         vlc = null
         super.onDestroy()
