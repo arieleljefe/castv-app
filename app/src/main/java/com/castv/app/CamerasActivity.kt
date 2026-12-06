@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 class CamerasActivity : CastvActivity() {
 
     private lateinit var list: LinearLayout
+    private var addBtn: TextView? = null   // [CAMARAS-PULIDO-3] relleno solo cuando aún no hay cámaras
     private var todasBtn: View? = null   // [CAMARAS-GRID-1] solo con 2 o más cámaras
 
     private var txtColor = Color.BLACK
@@ -101,6 +102,7 @@ class CamerasActivity : CastvActivity() {
         root.addView(info)
 
         val add = pill("＋ Añadir cámara", true) { editDialog(null, "", "") }
+        addBtn = add
         val alp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         alp.setMargins(dp(12), 0, dp(12), dp(4))
         root.addView(add, alp)
@@ -139,6 +141,7 @@ class CamerasActivity : CastvActivity() {
         crashCard()   // [CAMARAS-4]
         val cams = Cameras.all(this)
         todasBtn?.visibility = if (cams.size >= 2) View.VISIBLE else View.GONE   // [CAMARAS-GRID-1]
+        addBtn?.let { estilo(it, cams.isEmpty()) }   // [CAMARAS-PULIDO-3] con cámaras, «Ver» manda y «Añadir» queda en contorno
         if (cams.isEmpty()) {
             list.addView(vacio())   // [UI-VACIOS-1]
             return
@@ -483,6 +486,13 @@ class CamerasActivity : CastvActivity() {
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)
         t.setPadding(dp(16), 0, dp(16), 0)
+        estilo(t, on)
+        t.setOnClickListener { onClick() }
+        return t
+    }
+
+    /** Relleno con el color de acento (on) o contorno (off). */
+    private fun estilo(t: TextView, on: Boolean) {
         val g = GradientDrawable()
         g.cornerRadius = dp(24).toFloat()
         if (on) {
@@ -494,7 +504,5 @@ class CamerasActivity : CastvActivity() {
             t.setTextColor(txtColor)
         }
         t.background = g
-        t.setOnClickListener { onClick() }
-        return t
     }
 }
