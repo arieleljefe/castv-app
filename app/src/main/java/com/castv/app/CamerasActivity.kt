@@ -95,6 +95,8 @@ class CamerasActivity : CastvActivity() {
         info.textSize = 12f
         info.setTextColor(mutedColor)
         info.setPadding(dp(16), 0, dp(16), dp(8))
+        // [CAMARAS-PULIDO-2] sombra suave del texto para leerlo sobre el fondo con imagen (la transparencia no se toca, R14)
+        info.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), if (night) 0xCC000000.toInt() else 0xCCFFFFFF.toInt())
         info.text = "Ve en directo tus cámaras de la misma Wi-Fi (RTSP). La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
         root.addView(info)
 
@@ -272,32 +274,37 @@ class CamerasActivity : CastvActivity() {
         val cl = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         cl.marginStart = dp(12)
         head.addView(col, cl)
+        // [CAMARAS-PULIDO-2] Editar y Quitar pasan a un menú ⋮ (antes tres botones iguales por tarjeta)
+        val more = TextView(this)
+        more.text = "⋮"
+        more.textSize = 22f
+        more.setTextColor(txtColor)
+        more.gravity = Gravity.CENTER
+        more.contentDescription = "Más opciones de " + c.name
+        more.setOnClickListener { opciones(c) }
+        head.addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
         box.addView(head)
         comprobar(c, st)
 
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.setPadding(0, dp(10), 0, 0)
         val see = pill("Ver", true) { openCam(c) }
         see.textSize = 13f
-        row.addView(see, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val edit = pill("Editar", false) { editDialog(c, "", "") }
-        edit.textSize = 13f
-        val elp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        elp.marginStart = dp(8)
-        row.addView(edit, elp)
-        val del = pill("Quitar", false) { askRemove(c) }
-        del.textSize = 13f
-        val dlp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        dlp.marginStart = dp(8)
-        row.addView(del, dlp)
-        box.addView(row)
+        val slp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        slp.topMargin = dp(10)
+        box.addView(see, slp)
 
         box.setOnClickListener { openCam(c) }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(10)
         box.layoutParams = lp
         return box
+    }
+
+    /** [CAMARAS-PULIDO-2] Menú ⋮ de una cámara: Editar o Quitar (Quitar sigue pidiendo confirmación). */
+    private fun opciones(c: Cameras.Cam) {
+        AlertDialog.Builder(this)
+            .setTitle(c.name)
+            .setItems(arrayOf("Editar", "Quitar")) { _, i -> if (i == 0) editDialog(c, "", "") else askRemove(c) }
+            .show()
     }
 
     /** [CAMARAS-PULIDO-1] ¿Contesta el puerto de la cámara? Un intento de conexión de 1,5 s en un hilo; solo informa, no guarda nada. */
