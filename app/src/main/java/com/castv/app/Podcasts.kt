@@ -482,7 +482,7 @@ object Podcasts {
                 }
             } catch (e: Exception) {
                 DebugLog.err("PODCASTS lista", e)
-                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(note(a, "⚠️ " + (e.message ?: "Sin conexión"))) } }
+                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(note(a, "⚠️ " + RadioApi.friendly(e))) } }
             }
         }
     }

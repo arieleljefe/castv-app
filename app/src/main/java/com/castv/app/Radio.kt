@@ -37,8 +37,15 @@ object RadioApi {
         for (srv in SERVERS) {
             try { return parse(get(srv + q)) } catch (e: Exception) { last = e }
         }
-        throw Exception("No se pudo consultar el catálogo de radios (" + (last?.message ?: "sin red") + ")")
+        throw Exception(if (last != null && esDeRed(last)) friendly(last) else "No se pudo consultar el catálogo de radios (" + (last?.message ?: "sin red") + ")")
     }
+
+    private fun esDeRed(e: Exception): Boolean =
+        e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException || e is java.net.NoRouteToHostException
+
+    /** [RADIO-2] Mensaje corto y en español para un fallo de red (antes salía el texto técnico en inglés). */
+    fun friendly(e: Exception): String =
+        if (esDeRed(e)) "Sin conexión a internet. Revisa el Wi-Fi o los datos e inténtalo de nuevo." else (e.message ?: "Sin conexión")
 
     /** [RADIO-1c] Canción que suena ahora, leída de los metadatos ICY del propio flujo (null si la emisora no los da). */
     fun nowPlaying(url: String): String? {
@@ -224,7 +231,10 @@ object Radio {
             root.addView(Podcasts.action(a, "🌍 Más escuchadas del mundo", "En lugar de las de ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}") { sheet.dismiss(); showTop(a, "", play) })
         }
         root.addView(Podcasts.action(a, "★ Mis radios", "Las que guardaste") { sheet.dismiss(); showFavs(a, play) })
-        root.addView(Podcasts.note(a, if (hasCountry) "Más escuchadas en ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}" else "Más escuchadas del mundo"))
+        val cab = Podcasts.note(a, if (hasCountry) "★ Las más escuchadas en ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}" else "★ Las más escuchadas del mundo")
+        cab.setTypeface(null, android.graphics.Typeface.BOLD)   // [RADIO-2] cabecera de la lista que viene debajo
+        cab.setPadding(cab.paddingLeft, Podcasts.dp(a, 16), cab.paddingRight, cab.paddingBottom)
+        root.addView(cab)
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         holder.addView(Podcasts.note(a, "Cargando radios…"))
         root.addView(holder)
@@ -237,7 +247,13 @@ object Radio {
                 a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) fill(a, sheet, holder, list, play) }
             } catch (e: Exception) {
                 DebugLog.err("RADIO populares", e)
-                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(Podcasts.note(a, "⚠️ " + (e.message ?: "Sin conexión"))) } }
+                a.runOnUiThread {
+                    if (!a.isFinishing && sheet.isShowing) {
+                        holder.removeAllViews()
+                        holder.addView(Podcasts.note(a, "⚠️ " + (e.message ?: "Sin conexión")))
+                        holder.addView(Podcasts.action(a, "↻ Reintentar", "") { sheet.dismiss(); showTop(a, country, play) })   // [RADIO-2]
+                    }
+                }
             }
         }
     }
