@@ -226,6 +226,8 @@ class CameraGridActivity : CastvActivity() {
             DebugLog.add("CAMARAS-GRID: " + t.cam.name + " con imagen en " + seg + " s" + (if (t.intentos > 0) " (reintento)" else ""))
             t.timeout?.let { reloj.removeCallbacks(it) }
             t.status.visibility = View.GONE
+            // [CAMARAS-MINI-1] miniatura de la tarjeta (los cuadros fuera de pantalla no se copian)
+            reloj.postDelayed({ if (!isFinishing && t.player === p && t.conImagen) CamThumbs.capture(this, t.cam.id, t.video) }, 2_500L)
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             t.timeout?.let { reloj.removeCallbacks(it) }
             DebugLog.add("CAMARAS-GRID: error de libvlc en " + t.cam.name + (if (t.intentos > 0) " (reintento)" else ""))

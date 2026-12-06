@@ -368,6 +368,8 @@ class CameraViewActivity : CastvActivity() {
             showStatus(null)
             liveTag.visibility = View.VISIBLE
             DebugLog.add("CAMARA: con imagen")
+            val cid = cam?.id   // [CAMARAS-MINI-1] miniatura de la tarjeta, a los 2,5 s de ver imagen
+            if (cid != null) reloj.postDelayed({ if (!isFinishing && p === player && conImagen) CamThumbs.capture(this, cid, video) }, 2_500L)
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             reloj.removeCallbacks(sinRespuesta)
             DebugLog.add("CAMARA: error de libvlc")

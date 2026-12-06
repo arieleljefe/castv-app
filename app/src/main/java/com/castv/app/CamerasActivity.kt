@@ -243,7 +243,21 @@ class CamerasActivity : CastvActivity() {
         bg.shape = GradientDrawable.OVAL
         bg.setColor((accent and 0x00FFFFFF) or 0x26000000)
         ic.background = bg
-        head.addView(ic, LinearLayout.LayoutParams(dp(44), dp(44)))
+        // [CAMARAS-MINI-1] con miniatura guardada, la imagen reemplaza al icono (16:9, esquinas redondeadas)
+        val th = CamThumbs.load(this, c.id)
+        if (th != null) {
+            ic.setImageBitmap(th)
+            ic.clearColorFilter()
+            ic.setPadding(0, 0, 0, 0)
+            ic.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            val tb = GradientDrawable()
+            tb.cornerRadius = dp(10).toFloat()
+            tb.setColor(0xFF111111.toInt())
+            ic.background = tb
+            ic.clipToOutline = true
+            ic.contentDescription = "Última imagen de " + c.name
+        }
+        head.addView(ic, LinearLayout.LayoutParams(if (th != null) dp(88) else dp(44), if (th != null) dp(50) else dp(44)))
 
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -304,9 +318,16 @@ class CamerasActivity : CastvActivity() {
 
     /** [CAMARAS-PULIDO-2] Menú ⋮ de una cámara: Editar o Quitar (Quitar sigue pidiendo confirmación). */
     private fun opciones(c: Cameras.Cam) {
+        val items = if (CamThumbs.has(this, c.id)) arrayOf("Editar", "Borrar miniatura", "Quitar") else arrayOf("Editar", "Quitar")
         AlertDialog.Builder(this)
             .setTitle(c.name)
-            .setItems(arrayOf("Editar", "Quitar")) { _, i -> if (i == 0) editDialog(c, "", "") else askRemove(c) }
+            .setItems(items) { _, i ->
+                when (items[i]) {
+                    "Editar" -> editDialog(c, "", "")
+                    "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
+                    else -> askRemove(c)
+                }
+            }
             .show()
     }
 
@@ -349,6 +370,7 @@ class CamerasActivity : CastvActivity() {
                 val all = Cameras.all(this)
                 all.removeAll { it.id == c.id }
                 Cameras.save(this, all)
+                CamThumbs.remove(this, c.id)   // [CAMARAS-MINI-1]
                 render()
             }
             .setNegativeButton("Cancelar", null)
