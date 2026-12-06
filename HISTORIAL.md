@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v896
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v897
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -446,6 +446,7 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - DEV-PRO-1 y DEV-PRO-2 · 3 dic · Registro con «Marca», contadores, A−/A+ y colores; Servidor con semáforo y «Diagnóstico rápido»; «Copiar solo los errores» · `DebugLog.kt`, `DevUi.kt`, `DevLogActivity.kt`, `DevToolsActivity.kt`, `NetScanActivity.kt`
 
 ## Confirmados el 5 dic (Ariel: «todo lo que se ha subido se probó y funcionan todos los parches»)
+- ESPEJO-DIAG-1, ESPEJO-2, ESPEJO-3 y ESPEJO-4 · 6 dic · ✅ (Ariel: «Ya funciona, va de maravilla»): el espejo ya se ve en la Hisense. Causa: la TV (perfil clásico) pide el video como «archivo» por Range, no como flujo. Ahora se anota cuándo la TV cierra («cerrada tras N KB»), el espejo sale como archivo de 2 GB con `OP=01` solo para el perfil clásico, la captura no pasa de 480/720/1080 de lado largo y un buffer circular de 12 MB con posiciones fijas atiende cada Range · `ScreenMirror.kt`, `MediaServer.kt`, `TvController.kt`, `MirrorService.kt`, `MirrorFile.kt`
 - CAMARAS-MINI-1 · 5 dic · Miniatura de la última imagen en cada tarjeta de Cámaras (se guarda sin copia en la nube; ⋮ › «Borrar miniatura»; se borra al Quitar) · `CamThumbs.kt`, `CamerasActivity.kt`, `CameraViewActivity.kt`, `CameraGridActivity.kt`
 - CAMARAS-PULIDO-3 · 5 dic · «＋ Añadir cámara» en contorno cuando ya hay cámaras · `CamerasActivity.kt`
 - CAMARAS-PULIDO-2 · 5 dic · Tarjetas de Cámaras con un solo botón «Ver» y menú ⋮ (Editar, Quitar con confirmación); sombra suave en el texto de ayuda · `CamerasActivity.kt`
