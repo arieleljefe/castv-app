@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v887
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v889
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -444,3 +444,77 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 
 ## Desarrollo (3 dic; Ariel: «ya funciona»)
 - DEV-PRO-1 y DEV-PRO-2 · 3 dic · Registro con «Marca», contadores, A−/A+ y colores; Servidor con semáforo y «Diagnóstico rápido»; «Copiar solo los errores» · `DebugLog.kt`, `DevUi.kt`, `DevLogActivity.kt`, `DevToolsActivity.kt`, `NetScanActivity.kt`
+
+## Confirmados el 5 dic (Ariel: «todo lo que se ha subido se probó y funcionan todos los parches»)
+- CAMARAS-MINI-1 · 5 dic · Miniatura de la última imagen en cada tarjeta de Cámaras (se guarda sin copia en la nube; ⋮ › «Borrar miniatura»; se borra al Quitar) · `CamThumbs.kt`, `CamerasActivity.kt`, `CameraViewActivity.kt`, `CameraGridActivity.kt`
+- CAMARAS-PULIDO-3 · 5 dic · «＋ Añadir cámara» en contorno cuando ya hay cámaras · `CamerasActivity.kt`
+- CAMARAS-PULIDO-2 · 5 dic · Tarjetas de Cámaras con un solo botón «Ver» y menú ⋮ (Editar, Quitar con confirmación); sombra suave en el texto de ayuda · `CamerasActivity.kt`
+- CAMARAS-GRID-2 · 5 dic · `/log` por cámara («con imagen en N s») y un reintento automático de la que no cargue (20 s o error) · `CameraGridActivity.kt`
+- CAMARAS-DIAG-1 · 5 dic · WS-Discovery (UDP 3702) y diagnóstico único con 7 formas de pedir la hora a la cámara; mostró que Habitación no ofrece ONVIF · `Onvif.kt`
+- CAMARAS-PTZ-2 · 5 dic · ONVIF por `Socket` con cabeceras mínimas y 3 `Content-Type` (no bastó para Habitación; ver DIAG-1) · `Onvif.kt`
+- CAMARAS-GRID-1 · 5 dic · «▦ Ver todas juntas»: cuadrícula con flujo ligero y sin sonido; tocar un cuadro abre esa cámara a pantalla completa · `CameraGridActivity.kt`, `CamerasActivity.kt`, `AndroidManifest.xml`
+- PODCASTS-3 · 5 dic · Más › Podcasts › «🔥 Más escuchados» (25 de tu país, o de EE. UU.) · `Podcasts.kt`
+- ETIQUETAS-2 · 5 dic · ⋮ › «Editar título, artista y álbum…» › «Escribir en el archivo MP3…»: guarda título, artista, álbum y carátula propia dentro del MP3 (ID3v2.3); conserva pista, año y género; copia de seguridad temporal y restauración si falla · `Id3Writer.kt`, `MainActivity.kt`
+- INTERFAZ-e1, e2 y e3 · 5 dic · Respaldo, «Nueva lista» y «Salida al abrir la app» pasan a hojas inferiores · `Hojas.kt`, `MainActivity.kt`, `SettingsActivity.kt`
+- RADIO-1c · 5 dic · Más › Radio: «🎼 Por género», «🌐 Por país» y mantener pulsada una emisora = «🎵 qué suena ahora» (ICY) · `Radio.kt`
+- FOTOS-APP-1 · 5 dic · Más › Reproducir y TV › «Ver fotos»: elegir fotos y verlas a pantalla completa (deslizar, pellizcar, doble toque, pase de diapositivas ▶, 📺 a la TV desde la foto actual) · `PhotoViewer.kt`, `MainActivity.kt`
+- PODCASTS-2 · 5 dic · «🔎 Buscar podcasts» dentro de Más › Podcasts (catálogo abierto de Apple, sin clave): escribes un nombre o tema, eliges y se abre como cualquier podcast · `Podcasts.kt`
+- RADIO-1a + 1b · 5 dic · Más › Internet y equipos › «Radio» y «Mis radios»: buscar por nombre o género, más escuchadas de tu país o del mundo, tocar para reproducir según la Salida, ☆/★ para guardar favoritas (viajan en el respaldo) · `Radio.kt`, `Podcasts.kt`, `MainActivity.kt`, `Backup.kt`
+- INTERFAZ-f · 5 dic · El botón 🔀 se esconde con el mini reproductor desplegado y las carátulas con barras negras se recortan en el mini y en «Reproduciendo» · `MainActivity.kt`
+- PODCASTS-1c + 1d · 5 dic · Botón ⬇ por episodio (Descargas/CASTV, con pausa y aviso) y episodios que continúan donde los dejaste, con «✓ escuchado», «▶ sigue en …» y velocidad recordada (por episodio, o la última usada) · `Podcasts.kt`, `MainActivity.kt`, `VideoPlayerActivity.kt`
+- PODCASTS-1a + 1b · 5 dic · Más › Internet y equipos › «Podcasts» y «Añadir podcast»: pegar el RSS (o la página del podcast), lista de episodios con fecha y duración, tocar un episodio lo reproduce según la Salida (teléfono o TV); seguir podcasts con «● N nuevos» y «al día»; mantener … · `Podcasts.kt`, `MainActivity.kt`, `Backup.kt`
+- INTERFAZ-d2 · 5 dic · El gris secundario de Ajustes más cerca del color del texto y con sombra suave · `SettingsActivity.kt`
+- INTERFAZ-c · 5 dic · Mantener pulsado el chip «TV»/«Teléfono» de la barra superior abre el panel «TV» (salida, elegir TV, duplicar pantalla y calidad, fotos, reproducir enlace); tocar el chip sigue cambiando la salida. Aviso de ayuda las 3 primeras veces · `MainActivity.kt`
+- INTERFAZ-d · 5 dic · Pestañas inactivas (Videos/Carpetas/Listas/Taller) con gris menos apagado y sombra suave del texto · `MainActivity.kt`
+- INTERFAZ-a · 5 dic · Canales: «Lista M3U» y «Quitar lista» en un menú ⋮ de la cabecera; el contador de canales siempre en su línea a todo el ancho; botones ☑, Reproducir, Guía, ⚠ y Revisar en una fila desplazable y sin partirse · `M3uActivity.kt`
+- FOTOS-TV-1c · 5 dic · Precarga de la siguiente foto en segundo plano · `FotosTv.kt`
+- FOTOS-TV-1b · 5 dic · Botón de presentación en el panel: a mano / cada 3 / 5 / 10 s; pasa sola a la siguiente y espera si la TV está cargando · `FotosTv.kt`
+- FOTOS-TV-1a · 5 dic · Más › «Reproducir y TV» › «Fotos a la TV»: elegir fotos, panel con ◀ Anterior, Siguiente ▶ y Terminar; cada foto se reduce (1920), se gira por EXIF y se sirve en `/foto/<n>.jpg`; la TV la recibe como imagen DLNA · `FotosTv.kt`, `MediaServer.kt`, `MainActivity.kt`, `TvController.kt`, `TvSend.kt`
+- ESPEJO-1e · 5 dic · La calidad al duplicar viaja en el respaldo · `Backup.kt`
+- ESPEJO-1c y 1d · 5 dic · El espejo sigue al girar el teléfono (codificador nuevo) y hay mosaico «Duplicar pantalla» en ajustes rápidos · `MirrorService.kt`, `MirrorTile.kt`, `MainActivity.kt`, `AndroidManifest.xml`
+- ESPEJO-1b · 5 dic · Sonido del teléfono en la TV (audio interno › AAC › TS, Android 10+; pide el micrófono una vez) · `MirrorTs.kt`, `MirrorService.kt`, `MainActivity.kt`
+- ESPEJO-1a · 5 dic · Más › «Reproducir y TV» › «Duplicar pantalla» (activar/parar) y «Calidad al duplicar» (480p/720p/1080p). Captura › H.264 › TS propio › `/mirror/pantalla.ts` › TV como canal en vivo (`OP=00`). Sin sonido; retraso de varios segundos · `MirrorTs.kt`, `ScreenMirror.kt`, `MirrorService.kt`, `ic_mas_mirror.xml`, `MainActivity.kt`, `MediaServer.kt`, `TvController.kt`, `TvSend.kt`, `AndroidManifest.xml`
+- CAMARAS-PULIDO-1 · 5 dic · Tarjetas de Cámaras con icono, marca y calidad y estado en la red («Responde» / «No responde»); directo con rueda al conectar, etiqueta «En vivo» y botones en píldora · `CamerasActivity.kt`, `CameraViewActivity.kt`
+- NAV-7 · 5 dic · El ⋮ del Navegador es una hoja inferior con iconos y 4 grupos · `BrowserActivity.kt`
+- UI-VACIOS-1 · 5 dic · Pantallas vacías de Mis equipos y Cámaras con icono, título y pasos · `DevicesActivity.kt`, `CamerasActivity.kt`
+- UI-MAS-2 · 5 dic · Marca «NUEVO» en las 6 opciones recientes de Más las 3 primeras aperturas · `MainActivity.kt`
+- UI-MAS-1 · 5 dic · Hoja «Más» con buscador, grupos nuevos en este orden («Internet y equipos», «Ver», «Reproducir y TV», «Reproductor», «Organizar») y grupos plegables (se recuerda) · `MainActivity.kt`
+- UI-TALLER-1 · 5 dic · Taller › «＋ Nuevo proyecto» con buscador y 4 apartados (Cortar y unir, Video y grabaciones, Audio y convertir, Fotos) · `MainActivity.kt`
+- ETIQUETAS-1 · 5 dic · Carátula propia por pista dentro de CASTV (⋮ › «Editar título, artista y álbum…» › «Elegir carátula…», «Cambiar», «Quitar»; «Restaurar original» también la quita). El archivo no se toca · `Thumbs.kt`, `MainActivity.kt`
+- AUDIOLIBRO-1 · 5 dic · Un audio de 20 min o más recuerda su velocidad (aviso «Velocidad guardada para este audio»); la velocidad y el «Continuar desde» ya existían · `Store.kt`, `MainActivity.kt`
+- NAV-6 · 5 dic · ⋮ › «Enviar al TV»: manda a la TV el video de la página (los .mp4 y .m3u8 que carga y los `<video>` con dirección directa) por el mismo camino que los enlaces de la pantalla principal; al volver, la pantalla principal muestra título, ⏸/▶ y duración (de una … · `BrowserActivity.kt`, `MainActivity.kt`
+- NAV-5 · 5 dic · Una página que pide cámara, micrófono o ubicación abre «Permiso del sitio» (esta vez / siempre solo en https y fuera de privadas / no); ⋮ › «Permisos del sitio» para ver y quitar · `BrowserActivity.kt`, `NavStore.kt`, `AndroidManifest.xml`
+- NAV-4 · 5 dic · ⋮ › «Buscar en la página» (contador, anterior/siguiente, ✕), ⋮ › «Sitio de escritorio: sí/no» (solo la pestaña de ahora; no se recuerda) y ⋮ › «Tamaño del texto» (50 a 200 %, para todas las pestañas, se recuerda) · `BrowserActivity.kt`
+- NAV-3b · 5 dic · Arregla el build rojo de NAV-2 y NAV-3: un `/*` dentro de un comentario de `NavDownloads.kt` (origen de R19) · `NavDownloads.kt`
+- NAV-3 · 5 dic · ⋮ › «Descargas»: descargas con avance, velocidad, Pausar, Reanudar (con `Range`), Cancelar y Reintentar; piden confirmación antes de bajar; mantener pulsada una imagen › «Descargar imagen». Se guardan en Descargas/CASTV (Android 10+)
+- NAV-2 · 5 dic · ⋮ › «Favoritos» (con buscador), «Agregar a favoritos» y «Historial» (solo pestañas normales; «Borrar todo»); las pestañas normales se recuerdan al salir y vuelven (las privadas jamás). Los favoritos viajan en el respaldo; el historial y las pestañas no
+- NAV-1 · 5 dic · Más › Internet › «Navegador» y «Navegación privada»: WebView propio con barra de dirección y búsqueda, atrás/adelante/recargar, progreso, pestañas normales y privadas, enlaces con mantener pulsado, subir archivos y pantalla completa de video
+- CAMARAS-6 · 5 dic · Más › Cámaras: el directo usa libvlc (solo ahí) y reproduce la Yoosee
+- LIVE-VELOCIDAD-1 · 5 dic · El `/log` muestra «LIVE velocidad fragmento N: … KB/s» y «LENTO» cuando la fuente baja por debajo de lo que declara. Solo registro. Sirve para decidir FUENTE-VIVO-1 · `MediaServer.kt`
+- FTP-6 · 5 dic · Mis equipos › tocar un video o audio › «Ver en la TV», sin copiarlo
+- FTP-5 · 5 dic · Mis equipos: bajadas y subidas en segundo plano con aviso (barra, «Cancelar»), siguen con la pantalla apagada o fuera de la app; aviso final con «Abrir ubicación». `TransferService.kt` nuevo, `DevicesActivity.kt`, `AndroidManifest.xml`
+- FTP-4 · 5 dic · Mis equipos: mantener pulsado para elegir varios (carpetas completas), «Descargar N elegidos», subir varios archivos, avance «3 de 12 · …»
+- WOL-1 · 5 dic · Más › Mis equipos: mantener pulsada la tarjeta › «Encender (Wake-on-LAN)» (MAC opcional al editar)
+- SMB-3 · 5 dic · Quita un BouncyCastle repetido (el release fallaba por clases duplicadas)
+- SMB-2 · 5 dic · Arregla el único error del build rojo (`withGuestCredentials`)
+- SMB-1 · 5 dic · Mis equipos › casilla «Carpeta compartida de Windows (SMB)»: explorar, bajar y subir (librería `jcifs-ng`)
+- FTP-3 · 5 dic · Más › Mis dispositivos › «Mis equipos» en tarjetas
+- FTP-2 · 5 dic · Servidor FTP en segundo plano, control total y todos los archivos
+- FTP-1 · 5 dic · Más › Mis dispositivos › «Compartir con PC»
+- DOCTOR-TV-1 · 5 dic · «¿No aparece tu TV?» en «¿A qué TV?», en el aviso de «No se encontró ninguna TV» y en Desarrollo › Red y TVs
+- DEV-PRO-3 · 5 dic · Desarrollo › Red y TVs: filtros Todos/TVs/Cámaras/Otros, puertos con nombre, punto de estado y orden por actividad. `NetScanActivity.kt`
+- VERSION-6 · 5 dic · Acerca de ya no muestra «(build N)», solo la versión · `build.yml`
+- ACERCA-3 · 5 dic · Ajustes › Acerca de abre directo la pantalla de Acerca de (logo, versión, redes…), sin otra lista dentro; la Guía de inicio es una fila de esa pantalla. `SettingsActivity.kt`, `AboutActivity.kt`. (ACERCA-2 ⛔ descartado por Ariel.)
+- DEV-ICONOS-2 · 5 dic · Desarrollo › Registro: el botón dice «Pausar»/«Seguir» sin emoji y se resalta en pausa
+- LISTAS-INT-1 · 5 dic · Más › Biblioteca › «Recién añadidas» (últimos 30 días) y «Nunca reproducidas»: lista con artista/duración/fecha, tocar reproduce, «Reproducir todo» reproduce desde la primera. Funciona en música y en video
+- PARTES-2 · 5 dic · Dividir un video; el aviso de partes muestra «Parte N» y «peso · duración» alineados, el total, y tocar una parte la abre (ya no hay «Abrir 1.ª»; sí «Cerrar», «Carpeta» y «Compartir»)
+- AVISO-FIJO-1 · 5 dic · Los avisos de estado («Buscando TV…», «Enviando al TV…», errores) salen como pastilla encima del mini reproductor; la pantalla ya no se mueve
+- DEV-ICONOS-1 · 5 dic · Ajustes › Avanzado › Desarrollo: pestañas de abajo y botones de Servidor y Herramientas con iconos vectoriales en el color del tema (sin emojis)
+- CARPETA-3 · 5 dic · Con una sola carpeta, Más › Carpetas no abre el recuadro y avisa «Todo está en una sola carpeta»
+- ONDA-1 · 5 dic · Taller › Cortar audio: onda del audio sobre las barras (también al cortar video) y casilla «Subir el volumen al máximo (sin distorsionar)» (mide el pico del tramo y sube hasta −1 dB, tope +18 dB; solo audio). `CutAudio.kt` y `CutWave.kt` nuevo
+- ONDA-2 · 5 dic · En el cortador, tocar o arrastrar la onda mueve el Inicio o el Fin (de a 1 s, con rayas en la onda). Va después de ONDA-1. `CutAudio.kt`, `CutWave.kt`
+- ONDA-3 · 5 dic · Cortador: botón «▶ Oír el final» (últimos 3 s del tramo, para comprobar el corte y el fundido de salida). Renombra las etiquetas del código. `CutAudio.kt`
+- ONDA-4 · 5 dic · Cortador: recuerda los fundidos y «Subir el volumen al máximo» de la última vez (`castv_cut`); el destino no se recuerda. `CutAudio.kt`
+- CAMARAS-1 a 5 · 5 dic · Cámaras RTSP: lista, alta y edición, errores con causas, protección contra cierres, ajustes de calidad
+- LOG-RUIDO-1 · 5 dic · «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta · `TvMemoria.kt`
+- RESPALDO-VER-1 · 5 dic · una copia diaria pequeña se descarta una vez y, si al día siguiente pesa parecido, se guarda · `AutoBackup.kt`
