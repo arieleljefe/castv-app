@@ -29,9 +29,14 @@ class Onvif private constructor(
         /** Busca el servicio PTZ de [cam]. Llamar fuera del hilo principal. Devuelve null si no se pudo (el motivo queda en el `/log`). */
         fun connect(cam: Cameras.Cam): Onvif? {
             val pass = CamVault.open(cam.pass)
-            for (port in PORTS) {
-                val base = "http://" + cam.ip + ":" + port
-                val dev = "$base/onvif/device_service"
+            // [CAMARAS-DIAG-1] primero la dirección que la propia cámara anuncia (WS-Discovery), luego los puertos de siempre
+            val cands = ArrayList<String>()
+            for (x in discoverCached(cam.ip)) if (x !in cands) cands.add(x)
+            for (pt in PORTS) { val d = "http://" + cam.ip + ":" + pt + "/onvif/device_service"; if (d !in cands) cands.add(d) }
+            for (dev in cands) {
+                val uri = try { java.net.URI(dev) } catch (e: Exception) { null }
+                val port = uri?.port ?: 0
+                val base = if (uri != null) uri.scheme + "://" + uri.host + (if (uri.port > 0) ":" + uri.port else "") else dev
                 // 1) hora de la cámara (sin firma)
                 val tRes = try { post(dev, envelope(null, "<tds:GetSystemDateAndTime xmlns:tds=\"http://www.onvif.org/ver10/device/wsdl\"/>")) } catch (e: Exception) { log("puerto $port: " + (e.message ?: e.javaClass.simpleName)); continue }
                 if (tRes.first == 0) { log("puerto $port: sin respuesta"); continue }
@@ -52,8 +57,103 @@ class Onvif private constructor(
                 log("perfil PTZ listo")
                 return Onvif(cam.user, pass, ptz, token, skew)
             }
+            if (diagDone.add(cam.ip)) diagnose(cam, pass, cands)
             log("ningún puerto ONVIF respondió (probé " + PORTS.joinToString(", ") + ")")
             return null
+        }
+
+        // ---------------------------------------------------------------- [CAMARAS-DIAG-1] diagnóstico
+
+        private val diagDone: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+        private val discoCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+        private fun discoverCached(ip: String): List<String> = discoCache.getOrPut(ip) { discover(ip) }
+
+        /** WS-Discovery directo a la cámara (UDP 3702): ella dice su dirección ONVIF y su modelo. Lo que anuncia queda en el `/log`. */
+        private fun discover(ip: String): List<String> {
+            val out = ArrayList<String>()
+            try {
+                val xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><e:Envelope xmlns:e=\"http://www.w3.org/2003/05/soap-envelope\" " +
+                    "xmlns:w=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" " +
+                    "xmlns:dn=\"http://www.onvif.org/ver10/network/wsdl\"><e:Header><w:MessageID>uuid:" + java.util.UUID.randomUUID() + "</w:MessageID>" +
+                    "<w:To e:mustUnderstand=\"true\">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>" +
+                    "<w:Action e:mustUnderstand=\"true\">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header>" +
+                    "<e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>"
+                val sock = java.net.DatagramSocket()
+                try {
+                    sock.soTimeout = 2_500
+                    val data = xml.toByteArray(Charsets.UTF_8)
+                    sock.send(java.net.DatagramPacket(data, data.size, java.net.InetAddress.getByName(ip), 3702))
+                    val buf = ByteArray(16 * 1024)
+                    val t0 = System.currentTimeMillis()
+                    var got = 0
+                    while (got < 3 && System.currentTimeMillis() - t0 < 2_500) {
+                        val p = java.net.DatagramPacket(buf, buf.size)
+                        try { sock.receive(p) } catch (e: java.net.SocketTimeoutException) { break }
+                        got++
+                        val txt = String(p.data, 0, p.length, Charsets.UTF_8)
+                        val xa = Regex("XAddrs>([^<]+)<").find(txt)?.groupValues?.get(1)?.trim() ?: ""
+                        val sc = (Regex("Scopes>([^<]+)<").find(txt)?.groupValues?.get(1) ?: "").trim().replace(Regex("\\s+"), " ").take(300)
+                        if (xa.isEmpty()) log("descubrimiento: respuesta sin XAddrs: " + txt.take(200).replace(Regex("[\\r\\n]+"), " "))
+                        else log("descubrimiento: XAddrs=" + xa + (if (sc.isNotEmpty()) " · Scopes=" + sc else ""))
+                        for (u in xa.split(Regex("\\s+"))) if (u.startsWith("http") && u !in out) out.add(u)
+                    }
+                    if (got == 0) log("descubrimiento: la cámara no contestó a WS-Discovery (UDP 3702)")
+                } finally { sock.close() }
+            } catch (e: Exception) { log("descubrimiento: " + (e.message ?: e.javaClass.simpleName)) }
+            return out
+        }
+
+        /** Manda una petición HTTP tal cual y devuelve el principio de la respuesta (o por qué no hubo). */
+        private fun probe(host: String, port: Int, req: String): String {
+            val s = java.net.Socket()
+            try {
+                try { s.connect(java.net.InetSocketAddress(host, port), 3_000) } catch (e: Exception) { return "no conecta" }
+                s.soTimeout = 4_000
+                val os = s.getOutputStream()
+                os.write(req.toByteArray(Charsets.UTF_8)); os.flush()
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                val ins = s.getInputStream()
+                try {
+                    while (out.size() < 2048) { val n = ins.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                } catch (e: java.net.SocketTimeoutException) { }
+                if (out.size() == 0) return "cerró o no contestó"
+                return String(out.toByteArray(), Charsets.ISO_8859_1).take(200).replace(Regex("[\\r\\n]+"), " | ").replace(Regex("[^\\x20-\\x7E]"), "?")
+            } catch (e: Exception) {
+                return e.message ?: e.javaClass.simpleName
+            } finally {
+                try { s.close() } catch (e: Exception) { }
+            }
+        }
+
+        /** Una sola vez por cámara y por arranque de la app, cuando ningún puerto contestó: prueba formas distintas de pedir la hora y lo anota. */
+        private fun diagnose(cam: Cameras.Cam, pass: String, cands: List<String>) {
+            val ports = ArrayList<Int>()
+            for (c in cands) { val pt = try { java.net.URI(c).port } catch (e: Exception) { 0 }; if (pt > 0 && pt !in ports && probe(cam.ip, pt, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n") != "no conecta") ports.add(pt) }
+            if (ports.isEmpty()) { log("diagnóstico: ningún puerto acepta conexión"); return }
+            val act = "http://www.onvif.org/ver10/device/wsdl/GetSystemDateAndTime"
+            val tds = "<tds:GetSystemDateAndTime xmlns:tds=\"http://www.onvif.org/ver10/device/wsdl\"/>"
+            val s12 = envelope(null, tds)
+            val s12sec = envelope(sec(cam.user, pass, 0L), tds)
+            val s11 = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>$tds</s:Body></s:Envelope>"
+            for (pt in ports) {
+                val h = cam.ip + ":" + pt
+                fun req(path: String, ctype: String, body: String, extra: String = ""): String {
+                    val b = body.toByteArray(Charsets.UTF_8).size
+                    return "POST " + path + " HTTP/1.1\r\nHost: " + h + "\r\nContent-Type: " + ctype + "\r\n" + extra + "Content-Length: " + b + "\r\nConnection: close\r\n\r\n" + body
+                }
+                val tests = linkedMapOf(
+                    "GET /" to "GET / HTTP/1.1\r\nHost: $h\r\nConnection: close\r\n\r\n",
+                    "GET /onvif/device_service" to "GET /onvif/device_service HTTP/1.1\r\nHost: $h\r\nConnection: close\r\n\r\n",
+                    "SOAP 1.1 text/xml + SOAPAction" to req("/onvif/device_service", "text/xml; charset=utf-8", s11, "SOAPAction: \"" + act + "\"\r\n"),
+                    "SOAP 1.2 con action en Content-Type" to req("/onvif/device_service", "application/soap+xml; charset=utf-8; action=\"" + act + "\"", s12),
+                    "SOAP 1.2 con clave (WS-Security)" to req("/onvif/device_service", "application/soap+xml; charset=utf-8", s12sec),
+                    "SOAP 1.2 en la ruta /" to req("/", "application/soap+xml; charset=utf-8", s12),
+                    "SOAP 1.2 en /onvif/device_service/" to req("/onvif/device_service/", "application/soap+xml; charset=utf-8", s12)
+                )
+                for ((name, req) in tests) log("diagnóstico puerto " + pt + " [" + name + "]: " + probe(cam.ip, pt, req))
+            }
         }
 
         // ---------------------------------------------------------------- XML y red
