@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v894
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v895
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **ESPEJO ⚠ (5 dic): la TV Hisense da «error de red» al duplicar pantalla** (STOPPED, nunca reproduce). **ESPEJO-2 🧪 (6 dic):** la Hisense (perfil clásico) recibe el espejo como «archivo» con Range y `OP=01`, igual que sus canales en vivo. ESPEJO-DIAG-1 🧪 anota «cerrada tras N KB». Subir DIAG-1 y luego ESPEJO-2 (una línea B+C), duplicar en vertical y horizontal y pasar el `/log`. **ESPEJO-3 🧪 (6 dic):** la captura ya no pasa de 1280 de lado largo en «Media» (576×1280). Si sigue en `STOPPED`: probar «Baja (480p)» y pasar el `/log`.
+- **ESPEJO ⚠ (5 dic): la TV Hisense da «error de red» al duplicar pantalla** (STOPPED, nunca reproduce). **ESPEJO-2 🧪 (6 dic):** la Hisense (perfil clásico) recibe el espejo como «archivo» con Range y `OP=01`, igual que sus canales en vivo. ESPEJO-DIAG-1 🧪 anota «cerrada tras N KB». DIAG-1 y ESPEJO-3 ya están en el repo; falta subir solo ESPEJO-2 (línea B+C), duplicar en vertical y horizontal y pasar el `/log`. **ESPEJO-3 🧪 (6 dic):** la captura ya no pasa de 1280 de lado largo en «Media» (576×1280). Si sigue en `STOPPED`: probar «Baja (480p)» y pasar el `/log`.
 - **CAMARAS-PULIDO-4 🧪 y RADIO-2 🧪** (5 dic): ver la pantalla Cámaras (tarjetas sin «Ver», una fila arriba) y Radio sin internet (mensaje en español y «↻ Reintentar»).
 - **CAMARAS-HABLAR-0 🧪** (5 dic, diagnóstico): abrir las 4 cámaras ~10 s y pasar el `/log` (líneas `CAMARA VOZ`).
 - **CAMARAS-AUDIO-1 🧪** (5 dic): botón 🔊/🔇 en el directo; probar silenciar, salir y volver a entrar. CAMARAS-HABLAR-1 y LUZ-1 ⬜ (Ariel quiere hablar por las cámaras; falta saber si se puede fuera de Yoosee).
