@@ -302,6 +302,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (parts.size == 2 && parts[0] == "live") return serveLive(session, parts[1].substringBeforeLast('.'))
             // [ESPEJO-1] /mirror/pantalla.ts: la pantalla del teléfono como flujo TS en vivo
             if (parts.size == 2 && parts[0] == "mirror") return serveMirror(session)
+            // [CAMARAS-TV-1] /camara/<n>.ts: una cámara RTSP en la TV
+            if (parts.size == 2 && parts[0] == "camara") return serveCamara(session)
             // [FOTOS-TV-1a] /foto/<n>.jpg: la foto que se mostró último en «Fotos a la TV»
             if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
             if (parts.size == 2) {
@@ -1402,6 +1404,70 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         DebugLog.add("  -> ESPEJO2 ${session.method} ${if (partial) "206" else "200"} bytes $start-$end como archivo (perfil clásico, buffer ${MirrorFile.window()})")
         if (!head) MirrorFile.enable()   // [ESPEJO-4] buffer con posiciones fijas: cada Range recibe los bytes de su posición
         val body: InputStream = if (head) ByteArrayInputStream(ByteArray(0)) else MirrorFileStream(start, length)
+        val response = newFixedLengthResponse(
+            if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK, "video/mp2t", body, length)
+        response.addHeader("Accept-Ranges", "bytes")
+        response.addHeader("Cache-Control", "no-cache")
+        if (partial) response.addHeader("Content-Range", "bytes $start-$end/$LIVE_FAKE_LENGTH")
+        response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org",
+            "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        response.addHeader("Connection", "close")
+        return response
+    }
+
+    /** [CAMARAS-TV-1] La cámara que se mandó a la TV. Sin cámara activa: 404. */
+    private fun serveCamara(session: IHTTPSession): Response {
+        if (!CamRelay.activa()) {
+            DebugLog.add("  CAMARA-TV: la TV pidió la cámara pero no hay ninguna enviada")
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No hay cámara en la TV")
+        }
+        CamRelay.tocar()
+        if (!TvProfile.current().liveAsStream) return camaraComoArchivo(session)
+        if (session.method == Method.HEAD) {
+            val r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", "")
+            addLiveHeaders(r)
+            return r
+        }
+        DebugLog.add("  -> CAMARA-TV flujo en vivo para la TV")
+        val response = newChunkedResponse(Response.Status.OK, "video/mp2t", CamLiveStream())
+        addLiveHeaders(response)
+        response.addHeader("Connection", "close")
+        return response
+    }
+
+    /** [CAMARAS-TV-1] Perfil «clásico»: la cámara como archivo de [LIVE_FAKE_LENGTH] bytes pedido por Range (buffer de posiciones fijas, [CamFile]). */
+    private fun camaraComoArchivo(session: IHTTPSession): Response {
+        var start = 0L
+        var end = LIVE_FAKE_LENGTH - 1
+        var partial = false
+        val range = session.headers["range"]
+        if (range != null && range.startsWith("bytes=")) {
+            val spec = range.removePrefix("bytes=").substringBefore(",").trim()
+            val s = spec.substringBefore("-")
+            val e = spec.substringAfter("-", "")
+            try {
+                if (s.isEmpty()) {
+                    start = maxOf(0L, LIVE_FAKE_LENGTH - e.toLong())
+                } else {
+                    start = s.toLong()
+                    if (e.isNotEmpty()) end = minOf(e.toLong(), LIVE_FAKE_LENGTH - 1)
+                }
+                partial = true
+            } catch (_: NumberFormatException) {
+                start = 0L; end = LIVE_FAKE_LENGTH - 1; partial = false
+            }
+        }
+        if (start >= LIVE_FAKE_LENGTH || start > end) {
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+            r.addHeader("Content-Range", "bytes */$LIVE_FAKE_LENGTH")
+            return r
+        }
+        val length = end - start + 1
+        val head = session.method == Method.HEAD
+        DebugLog.add("  -> CAMARA-TV ${session.method} ${if (partial) "206" else "200"} bytes $start-$end como archivo (perfil clásico, buffer ${CamFile.window()})")
+        if (!head) CamRelay.tocar()
+        val body: InputStream = if (head) ByteArrayInputStream(ByteArray(0)) else CamFileStream(start, length)
         val response = newFixedLengthResponse(
             if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK, "video/mp2t", body, length)
         response.addHeader("Accept-Ranges", "bytes")

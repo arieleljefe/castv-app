@@ -19,6 +19,9 @@ object TvSend {
     /** [ESPEJO-1] Pantalla del teléfono duplicada, entregada como flujo TS en vivo (/mirror). */
     fun mirrorUrl(phoneIp: String): String = "http://$phoneIp:${ServerPort.port}/mirror/pantalla.ts"
 
+    /** [CAMARAS-TV-1] Una cámara RTSP vista en la TV, entregada como TS por /camara. El número cambia en cada envío (la TV no reutiliza lo anterior). */
+    fun camUrl(phoneIp: String, n: Int): String = "http://$phoneIp:${ServerPort.port}/camara/$n.ts"
+
     /** [FOTOS-TV-1a] Una foto ya reducida, servida desde la memoria del teléfono por /foto. El número cambia con cada foto. */
     fun fotoUrl(phoneIp: String, n: Int): String = "http://$phoneIp:${ServerPort.port}/foto/$n.jpg"
 

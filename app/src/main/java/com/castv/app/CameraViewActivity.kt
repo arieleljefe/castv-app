@@ -143,6 +143,25 @@ class CameraViewActivity : CastvActivity() {
         styleBtn(mover)
         mover.setOnClickListener { alternarMover() }
         bottom.addView(mover, btnLp())
+        val aTv = TextView(this)   // [CAMARAS-TV-1] ver esta cámara en la TV
+        styleBtn(aTv)
+        fun etiquetaTv() { aTv.text = if (CamRelay.camId == c.id) "📺 Quitar" else "📺 TV" }
+        etiquetaTv()
+        aTv.setOnClickListener {
+            if (CamRelay.camId == c.id) {
+                CamRelay.stopYTv()
+                etiquetaTv()
+            } else {
+                aTv.text = "📺 …"
+                CamRelay.send(applicationContext, c) { msg ->
+                    runOnUiThread {
+                        etiquetaTv()
+                        android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        bottom.addView(aTv, btnLp())
         rootView.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         updateQualityLabel()
 
