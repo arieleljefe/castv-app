@@ -8382,24 +8382,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun promptNewList(onCreated: (String) -> Unit) {
-        val et = EditText(this)
-        et.hint = "Nombre de la lista"
-        et.setSingleLine(true)
-        AlertDialog.Builder(this)
-            .setTitle("Nueva lista")
-            .setView(et)
-            .setPositiveButton("Crear") { _, _ ->
-                val n = et.text.toString().trim()
-                if (n.isEmpty()) {
-                    toast("Escribe un nombre")
-                } else if (!Store.createList(n)) {
-                    toast("Ya existe una lista con ese nombre")
-                } else {
-                    onCreated(n)
-                }
+        Hojas.input(this, "Nueva lista", "Nombre de la lista", "Crear") { txt ->   // [INTERFAZ-e2]
+            val n = txt.trim()
+            if (n.isEmpty()) {
+                toast("Escribe un nombre")
+            } else if (!Store.createList(n)) {
+                toast("Ya existe una lista con ese nombre")
+            } else {
+                onCreated(n)
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
     }
 
     private fun showPlaylists() {
