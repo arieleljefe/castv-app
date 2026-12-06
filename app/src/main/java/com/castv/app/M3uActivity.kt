@@ -2372,9 +2372,22 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("¿Cuánto grabar desde las ${alarmHhmm(at)}?")
             .setItems(labels) { _, which ->
-                if (which in mins.indices) {
-                    if (RecSchedule.schedule(this, c.url, c.name, at, mins[which]))
-                        Toast.makeText(this, "Grabo «${c.name}» desde las ${alarmHhmm(at)} (${labels[which]}). Deja el teléfono encendido y a CASTV sin ahorro de batería.", Toast.LENGTH_LONG).show()
+                if (which in mins.indices) recAtRepeat(c, at, mins[which], labels[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** [REC-REPETIR-1] Tercer paso: si se repite (también se puede cambiar después en Mis grabaciones › Programadas). */
+    private fun recAtRepeat(c: M3uChannel, at: Long, mins: Int, cuanto: String) {
+        val reps = intArrayOf(RecSchedule.REP_NONE, RecSchedule.REP_DAILY, RecSchedule.REP_WEEKDAYS, RecSchedule.REP_WEEKLY)
+        val labels = arrayOf("Solo esta vez", "Todos los días", "De lunes a viernes", "Cada semana")
+        AlertDialog.Builder(this)
+            .setTitle("¿Repetir esta grabación?")
+            .setItems(labels) { _, which ->
+                if (which in reps.indices) {
+                    if (RecSchedule.schedule(this, c.url, c.name, at, mins, reps[which]))
+                        Toast.makeText(this, "Grabo «${c.name}» desde las ${alarmHhmm(at)} ($cuanto" + (if (reps[which] != RecSchedule.REP_NONE) ", " + RecSchedule.repeatLabel(reps[which]) else "") + "). Deja el teléfono encendido y a CASTV sin ahorro de batería.", Toast.LENGTH_LONG).show()
                     else toast("No se pudo programar (máximo 10)")
                 }
             }
