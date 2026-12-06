@@ -545,6 +545,7 @@ class DevicesActivity : CastvActivity() {
                 }
             }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
+            if (!(e.tipo == "smb" && path == "/")) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
     }
@@ -769,6 +770,26 @@ class DevicesActivity : CastvActivity() {
             }
         } catch (x: Exception) { DebugLog.err("EQUIPOS nombre", x) }
         return RutasRemotas.limpio(name) to size
+    }
+
+    /** [REC-PC-1] Elige esta carpeta como destino de las grabaciones nuevas (se suben solas al terminar). */
+    private fun destinoGrabaciones(e: Equipo, path: String) {
+        val hay = RecUpload.destino(this)
+        val ahora = if (hay != null) "\n\nAhora van a: " + hay.nombre + " · " + hay.carpeta + (if (hay.borrar) " (y se borran del teléfono)" else "") else ""
+        fun fijar(borrar: Boolean) {
+            RecUpload.guardar(this, RecUpload.Destino(e.name, e.tipo, e.host, e.port, e.user, e.pass, path, borrar))
+            aviso("Las grabaciones nuevas irán a " + e.name + " · " + path)
+            RecUpload.reintentar(this)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Grabaciones a este equipo")
+            .setMessage("Al terminar cada grabación se sube sola a " + e.name + " · " + path + ". Nunca reemplaza un archivo que ya esté allí." + ahora)
+            .setPositiveButton("Subir y conservar") { _, _ -> fijar(false) }
+            .setNegativeButton("Subir y borrar del teléfono") { _, _ -> fijar(true) }
+            .setNeutralButton(if (hay != null) "Dejar de enviar" else "Cancelar") { _, _ ->
+                if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
+            }
+            .show()
     }
 
     private fun subir(uris: List<Uri>) {
