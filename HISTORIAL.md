@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v900
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v902
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -446,6 +446,7 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - DEV-PRO-1 y DEV-PRO-2 · 3 dic · Registro con «Marca», contadores, A−/A+ y colores; Servidor con semáforo y «Diagnóstico rápido»; «Copiar solo los errores» · `DebugLog.kt`, `DevUi.kt`, `DevLogActivity.kt`, `DevToolsActivity.kt`, `NetScanActivity.kt`
 
 ## Confirmados el 5 dic (Ariel: «todo lo que se ha subido se probó y funcionan todos los parches»)
+- RADIO-2 · 6 dic · ✅ (Ariel: «Ya Radio está bien también»): sin internet sale el mensaje en español con «↻ Reintentar», cabecera «★ Las más escuchadas en…»; igual en Podcasts · `Radio.kt`, `Podcasts.kt`
 - Etiqueta `v3.85` · 6 dic · publicada por Ariel con el lote Espejo (DIAG-1, 2, 3, 4), Cámaras (AUDIO-1, PULIDO-4), Radio, Podcasts y Fotos · `git tag v3.85`
 - CAMARAS-PULIDO-4 · 6 dic · ✅ (Ariel: «ya probé cámaras y va todo bien»): tarjetas sin el botón «Ver» (toda la tarjeta abre el directo), «Añadir» y «Ver todas» en una fila · `CamerasActivity.kt`
 - CAMARAS-AUDIO-1 y CAMARAS-HABLAR-0 · 6 dic · ✅ (Ariel: «todo funciona bien»): botón 🔊/🔇 en el directo, recordado por cámara; el diagnóstico de voz mostró que las 4 cámaras (mismo modelo) no anuncian canal de voz por RTSP, por eso HABLAR-1, LUZ-1, SD-1 y PTZ quedan descartados · `CameraViewActivity.kt`, `CamBackchannel.kt`

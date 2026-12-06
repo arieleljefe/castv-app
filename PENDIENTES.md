@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v900
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v902
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,15 +6,18 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **ESPEJO ✅ (6 dic, Ariel: «Ya funciona, va de maravilla»):** pasó al `HISTORIAL`. Nada por probar del espejo.
-- **CAMARAS-PULIDO-4 ✅ (6 dic, Ariel: «ya probé cámaras y va todo bien») · RADIO-2 🧪:** falta ver Radio sin internet (mensaje en español y «↻ Reintentar»).
+- **Nada por probar (Ariel, 6 dic: «Ya Radio está bien también»):** CAMARAS-PULIDO-4 y RADIO-2 ✅ pasaron al `HISTORIAL`.
 - **CAMARAS-HABLAR-0 ✔ resultado (6 dic, `/log` de Ariel):** las 4 cámaras (Habitación `.8`, Cocina `.13`, Sherley y mariel `.18`, Sala `.6`) contestan 200 al DESCRIBE con `Require: backchannel` y anuncian solo video (H.265 las tres primeras, H.264 la Sala) y UNA pista de audio PCMA/16000 hacia nosotros; ninguna anuncia canal de voz. **CAMARAS-HABLAR-1 ⛔ por RTSP/ONVIF (R9):** sin camino limpio; la voz de Yoosee va por su protocolo propio (cerrado; no copiar ni extraer de la app). Solo si Ariel lo pide y hay una ruta legítima.
 - **CAMARAS-AUDIO-1 ✅ (6 dic, Ariel: «todo funciona bien»):** pasó al `HISTORIAL`. **Cámaras CERRADO (R18):** las 4 son la misma marca y modelo; Habitación no ofrece ONVIF y ninguna anuncia canal de voz, así que PTZ, HABLAR-1, LUZ-1 y SD-1 quedan ⛔ por RTSP/ONVIF (R9). Solo se reabre si Ariel lo pide y hay una ruta legítima.
 - **Nada por probar (Ariel, 5 dic: «todo lo que se ha subido se probó y funcionan todos los parches»).** Todo lo que estaba 🧪 pasó al `HISTORIAL` (sección «Confirmados el 5 dic»), incluidos RADIO, PODCASTS, FOTOS-APP, FOTOS-TV, ESPEJO, INTERFAZ-a a f, NAV-1 a 7, FTP/SMB/WOL, Cámaras (GRID-1/2, PULIDO-1/2/3, MINI-1, DIAG-1, PTZ-2) y los parches chicos de Ajustes, Desarrollo y Taller.
 - **CAMARAS-PTZ-1 ⛔ en las 4 cámaras (6 dic):** mismo modelo que Habitación, que no ofrece ONVIF (ver `HISTORIAL`, DIAG-1); el botón «Mover» queda entregado y no se hace PTZ-3.
 - **Etiqueta `v3.85` ✅ publicada por Ariel el 6 dic (R12)** con el lote Espejo, Cámaras, Radio, Podcasts y Fotos. Para la próxima: comprobar con `git ls-remote --tags origin`.
-- **⬜ Siguiente:** (1) probar RADIO-2 con el APK de `v3.85`; (2) IDIOMA-1 ⏳ sigue en pausa; (3) ideas nuevas de Ariel (R18, cola §1b).
+- **⬜ Siguiente:** nada en cola salvo IDIOMA-1 ⏳ (en pausa por Ariel). Esperar ideas nuevas de Ariel (R18; antes de proponer, R13).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
+- **FTP-AUTO-1 ⬜ (Ariel, 6 dic: «que mi app detecte automáticamente cuando hay un dispositivo con el FTP para pasar archivos»; plan presentado, falta su «Dale»; es lo PRIMERO de mañana):** en Más › Mis equipos, botón «Buscar equipos» que además corre solo al abrir la pantalla; barre la Wi-Fi (solo red local, solo con Wi-Fi) buscando los puertos 21 (FTP), 2121 (apps de FTP en teléfonos) y 445 (carpetas de Windows); cada hallazgo sale como tarjeta «Encontrado: 192.168.100.x · FTP» con «Añadir» (sin escribir IP ni puerto); prueba anónimo y si no deja pide usuario y clave; no repite los ya guardados. SIN detección en segundo plano (batería y avisos). No toca TV (R15). **Ya existe (R13, no repetir):** Mis equipos con alta manual (FTP-1 a 6, SMB-1, WOL-1) y el Barrido de red (NETSCAN-1, DEV-PRO-3; no está comprobado si escanea 21 y 445). **Archivos pedidos (línea A con bucle):** `NetScan.kt`, `DevicesActivity.kt` y los que coincidan con «equipo/ftp/smb/remot»; Ariel aún no los sube. Probar con otro teléfono con un servidor FTP o con «Compartir con PC».
+- **IDEAS por comprobar y ofrecer después de FTP-AUTO-1 (⬜ sin «Dale»; comprobar en `HISTORIAL` y código antes, R13):** recibir archivos desde el botón «Compartir» de Android hacia un equipo de Mis equipos; sincronizar una carpeta del teléfono con la PC al llegar a casa.
+- **IDIOMA-1 ⏳ «el final de los finales» (Ariel, 6 dic):** solo cuando no quede NADA más pendiente, ni ideas nuevas. No proponer antes.
 - **CÁMARAS, IDEAS NUEVAS (Ariel, 5 dic): ⛔ cerradas el 6 dic.** DIAG-1 ✅ ya hecho; AUDIO-1 ✅; HABLAR-1, LUZ-1 y SD-1 ⛔ (las 4 cámaras no ofrecen ONVIF ni canal de voz por RTSP; R9).
 - **CÁMARAS (Ariel, 5 dic):** **CAMARAS-GRID-1 🧪** y **CAMARAS-PTZ-1 🧪** entregados (§1). Queda ⬜ solo lo que salga de probarlos: si ONVIF no mueve la Yoosee, otro protocolo; posiciones guardadas; cuadrícula 3×3 o elegir cuáles ver. Las 4 cámaras de Ariel (Habitación .8, Cocina .13, Sherley y mariel .18, Sala .6) son Yoosee en calidad alta. Ver CAMARAS-6 en §1.
 - **IDIOMA-1 ⏳ EN PAUSA hasta nuevo aviso (Ariel, 5 dic):** no proponer.
