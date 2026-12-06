@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v884
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v885
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,6 +6,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **BUILD VERDE (5 dic, al cerrar):** en `main` y compilando ✔: RADIO-1c, INTERFAZ-e1/e2/e3, ETIQUETAS-2, PODCASTS-3, CAMARAS-GRID-1 y CAMARAS-PTZ-1, además de INTERFAZ-d2, PODCASTS-1ab/1cd, INTERFAZ-f, RADIO-1ab, PODCASTS-2 y FOTOS-APP-1. Falta probar en el teléfono lo anotado en cada uno. **Al retomar: pedir a Ariel lo que encontró, o «funciona» para pasarlos al HISTORIAL.** Nada obligatorio en cola; IDIOMA-1 ⏳ en pausa.
+- **CAMARAS-PULIDO-2 🧪 (`CAMARAS-PULIDO-2.patch`, solo `CamerasActivity.kt`, después de GRID-2):** tarjetas de Cámaras con un solo botón «Ver» y menú ⋮ (Editar, Quitar con confirmación); sombra suave en el texto de ayuda. **Probar:** 1 y 4 cámaras, ⋮ › Editar/Quitar, tocar la tarjeta, tema claro y oscuro. Ideas ⬜ sin «Dale»: «Añadir cámara» en contorno cuando ya hay cámaras; miniatura en vez del icono. **GRID-2 (log 5 dic 21:55):** 4 cámaras con imagen en 3–9 s sin reintentos; falta su «funciona».
 - **CAMARAS-GRID-2 🧪 (`CAMARAS-GRID-2.patch`, solo `CameraGridActivity.kt`):** `/log` por cámara («con imagen en N s») y un reintento automático de la que no cargue (20 s o error). **Probar:** ▦ Ver todas juntas con las 4, pasar el `/log`, girar, salir y volver.
 - **PTZ de Habitación (5 dic 21:40): ⛔ sin ONVIF.** Con DIAG-1 instalado: sin respuesta a WS-Discovery y el puerto 5000 corta ante 7 formas de petición; el resto cerrados. No hay camino limpio (R9). Falta probar «Mover» en Sala `.6`, Cocina `.13` y Sherley y mariel `.18`, y mirar si la app Yoosee tiene un ajuste ONVIF por cámara. PTZ-2 y DIAG-1 se quedan 🧪. Sigue ⬜ CAMARAS-GRID-2.
 - **CAMARAS-DIAG-1 🧪 (`CAMARAS-DIAG-1.patch`, solo `Onvif.kt`, después de PTZ-2):** el `/log` del 5 dic 21:26 mostró que PTZ-2 no bastó (el 5000 sigue cortando). Ahora: WS-Discovery (UDP 3702) para saber la dirección y el modelo que anuncia la cámara, y un diagnóstico único con 7 formas de pedir la hora. **Probar:** Habitación › «Mover» y pasar el `/log` («descubrimiento», «diagnóstico»). Siguen ⬜ CAMARAS-PTZ-3 (adoptar lo que funcione) y CAMARAS-GRID-2.
