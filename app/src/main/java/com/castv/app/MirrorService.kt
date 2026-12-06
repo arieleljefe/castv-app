@@ -150,10 +150,15 @@ class MirrorService : Service() {
         return dm
     }
 
-    /** Tamaño de la captura según la calidad elegida: el lado corto baja a 480, 720 o 1080 y todo en múltiplos de 16. */
+    /** Tamaño de la captura según la calidad elegida: el lado corto baja a 480, 720 o 1080 y todo en múltiplos de 16.
+     *  [ESPEJO-3] Además el lado largo no pasa de 854, 1280 o 1920 (la caja 480p, 720p o 1080p): un teléfono alto (720×1600)
+     *  daba un video más alto que lo que muchas TV decodifican; ahora sale 576×1280 en «Media». */
     private fun captureSize(dm: DisplayMetrics): Pair<Int, Int> {
-        val target = intArrayOf(480, 720, 1080)[ScreenMirror.quality(this)]
-        val scale = minOf(1.0, target / minOf(dm.widthPixels, dm.heightPixels).toDouble())
+        val q = ScreenMirror.quality(this)
+        val target = intArrayOf(480, 720, 1080)[q]
+        val longTarget = intArrayOf(854, 1280, 1920)[q]
+        val scale = minOf(1.0, target / minOf(dm.widthPixels, dm.heightPixels).toDouble(),
+            longTarget / maxOf(dm.widthPixels, dm.heightPixels).toDouble())
         val w = maxOf(16, (dm.widthPixels * scale).toInt() and 0x0f.inv())
         val h = maxOf(16, (dm.heightPixels * scale).toInt() and 0x0f.inv())
         return Pair(w, h)
