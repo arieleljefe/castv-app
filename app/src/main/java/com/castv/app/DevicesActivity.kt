@@ -38,6 +38,7 @@ import java.net.Socket
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
  * [FTP-6] Un video o audio se puede ver en la TV sin copiarlo ([EquipoShare]).
  * [FTP-AUTO-1] Al abrir la pantalla (y con «🔎 Buscar equipos en mi Wi-Fi») se buscan solos los servidores FTP y las carpetas de Windows de la red ([EquipoScan]).
+ * [SHARE-1] «Compartir › Enviar a mis equipos» desde cualquier app: se elige equipo y carpeta y se sube con el mismo avance.
  * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
  */
 class DevicesActivity : CastvActivity() {
@@ -61,6 +62,7 @@ class DevicesActivity : CastvActivity() {
     @Volatile private var buscando = false
     @Volatile private var cancelBusca = false
     private var buscaste = false
+    private var compartidos: List<Uri> = emptyList()      // [SHARE-1] archivos que llegaron con «Compartir › CASTV» y esperan equipo
 
     private val elegir = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) subir(uris) }
 
@@ -111,6 +113,7 @@ class DevicesActivity : CastvActivity() {
                 else abrir(e, ruta.substringBeforeLast('/').ifEmpty { "/" })
             }
         })
+        recibirCompartido(intent)   // [SHARE-1] antes de pintar, para que las tarjetas ya avisen
         tarjetas()
         buscar()   // [FTP-AUTO-1] al abrir la pantalla busca solo
     }
@@ -188,6 +191,10 @@ class DevicesActivity : CastvActivity() {
         val equipos = leer()
         estado.visibility = if (equipos.isEmpty()) View.GONE else View.VISIBLE   // [UI-VACIOS-1]
         estado.text = if (equipos.isEmpty()) "" else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
+        if (compartidos.isNotEmpty()) {   // [SHARE-1]
+            estado.visibility = View.VISIBLE
+            estado.text = "📤 Elige a dónde enviar " + textoCompartidos() + ": toca un equipo, entra a la carpeta y pulsa «Enviar aquí»."
+        }
         if (equipos.isEmpty()) vacio()
         equipos.forEachIndexed { i, e ->
             val dir = (if (e.tipo == "smb") "Windows · " else "") + e.host + ":" + e.port
@@ -204,6 +211,7 @@ class DevicesActivity : CastvActivity() {
         halladosBox.orientation = LinearLayout.VERTICAL
         list.addView(halladosBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pintarHallados()
+        if (compartidos.isNotEmpty()) boton(barra, "Cancelar el envío") { compartidos = emptyList(); tarjetas() }   // [SHARE-1]
         boton(barra, "🔎 Buscar equipos en mi Wi-Fi") { buscar() }
         boton(barra, "＋ Añadir equipo") { editar(-1) }
     }
@@ -295,6 +303,34 @@ class DevicesActivity : CastvActivity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    // ------------------------------------------------------------------ recibir de «Compartir» (SHARE-1)
+
+    private fun textoCompartidos(): String = if (compartidos.size == 1) "1 archivo" else compartidos.size.toString() + " archivos"
+
+    @Suppress("DEPRECATION")
+    private fun uriViejo(i: Intent): Uri? = i.getParcelableExtra(Intent.EXTRA_STREAM)
+
+    @Suppress("DEPRECATION")
+    private fun urisViejos(i: Intent): ArrayList<Uri>? = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+
+    /** «Compartir › Enviar a mis equipos» desde otra app: guarda los archivos (hasta 50) hasta que se elija el equipo y la carpeta. */
+    private fun recibirCompartido(i: Intent?) {
+        if (i == null) return
+        val uris = ArrayList<Uri>()
+        try {
+            if (i.action == Intent.ACTION_SEND) {
+                val u: Uri? = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else uriViejo(i)
+                if (u != null) uris.add(u)
+            } else if (i.action == Intent.ACTION_SEND_MULTIPLE) {
+                val l: ArrayList<Uri>? = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else urisViejos(i)
+                if (l != null) uris.addAll(l)
+            } else return
+        } catch (x: Exception) { DebugLog.err("SHARE-1 leer", x) }
+        if (uris.isEmpty()) { aviso("No llegó ningún archivo para enviar"); return }
+        compartidos = uris.take(50)
+        DebugLog.add("SHARE-1: llegaron ${compartidos.size} archivos para enviar a un equipo")
     }
 
     // ------------------------------------------------------------------ buscar equipos (FTP-AUTO-1)
@@ -501,6 +537,13 @@ class DevicesActivity : CastvActivity() {
             }
             boton(barra, "Cancelar la selección") { sel = null; mostrar(e, path, files) }
         } else {
+            if (compartidos.isNotEmpty() && !(e.tipo == "smb" && path == "/")) {   // [SHARE-1]
+                boton(barra, "📤 Enviar " + textoCompartidos() + " aquí") {
+                    val u = compartidos
+                    compartidos = emptyList()
+                    subir(u)
+                }
+            }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }

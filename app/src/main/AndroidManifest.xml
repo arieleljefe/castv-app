@@ -107,10 +107,22 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- [SHARE-1] «Compartir › Enviar a mis equipos» (fotos, videos, audios y documentos; el texto ya lo recibe MainActivity) -->
         <activity
             android:name=".DevicesActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+            android:label="Enviar a mis equipos (CASTV)"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
+        </activity>
 
         <!-- [FTP-5] bajadas y subidas de «Mis equipos» en segundo plano -->
         <service
