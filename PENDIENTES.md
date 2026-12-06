@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v886
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v887
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,6 +6,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **BUILD VERDE (5 dic, al cerrar):** en `main` y compilando ✔: RADIO-1c, INTERFAZ-e1/e2/e3, ETIQUETAS-2, PODCASTS-3, CAMARAS-GRID-1 y CAMARAS-PTZ-1, además de INTERFAZ-d2, PODCASTS-1ab/1cd, INTERFAZ-f, RADIO-1ab, PODCASTS-2 y FOTOS-APP-1. Falta probar en el teléfono lo anotado en cada uno. **Al retomar: pedir a Ariel lo que encontró, o «funciona» para pasarlos al HISTORIAL.** Nada obligatorio en cola; IDIOMA-1 ⏳ en pausa.
+- **CAMARAS-MINI-1 🧪 (`CAMARAS-MINI-1.patch`, después de PULIDO-3; `CamThumbs.kt` nuevo, `CamerasActivity.kt`, `CameraViewActivity.kt`, `CameraGridActivity.kt`):** miniatura de la última imagen en cada tarjeta de Cámaras (se guarda sin copia en la nube; ⋮ › «Borrar miniatura»; se borra al Quitar). **Probar:** abrir una cámara 5 s y volver, «Ver todas juntas», borrar, quitar y re-añadir, tema claro y oscuro; pasar el `/log` («CAMARA-MINI»). Riesgo: `PixelCopy` puede dar negro con decodificación por hardware.
 - **CAMARAS-PULIDO-3 🧪 (`CAMARAS-PULIDO-3.patch`, solo `CamerasActivity.kt`, después de PULIDO-2; PULIDO-2 en verde):** «＋ Añadir cámara» en contorno cuando ya hay cámaras. **Probar:** 0, 1 y 4 cámaras, tema claro y oscuro.
 - **CAMARAS-PULIDO-2 🧪 (`CAMARAS-PULIDO-2.patch`, solo `CamerasActivity.kt`, después de GRID-2):** tarjetas de Cámaras con un solo botón «Ver» y menú ⋮ (Editar, Quitar con confirmación); sombra suave en el texto de ayuda. **Probar:** 1 y 4 cámaras, ⋮ › Editar/Quitar, tocar la tarjeta, tema claro y oscuro. Ideas ⬜ sin «Dale»: «Añadir cámara» en contorno cuando ya hay cámaras; miniatura en vez del icono. **GRID-2 (log 5 dic 21:55):** 4 cámaras con imagen en 3–9 s sin reintentos; falta su «funciona».
 - **CAMARAS-GRID-2 🧪 (`CAMARAS-GRID-2.patch`, solo `CameraGridActivity.kt`):** `/log` por cámara («con imagen en N s») y un reintento automático de la que no cargue (20 s o error). **Probar:** ▦ Ver todas juntas con las 4, pasar el `/log`, girar, salir y volver.
