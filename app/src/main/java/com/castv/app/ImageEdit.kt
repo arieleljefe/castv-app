@@ -1815,7 +1815,7 @@ object ImageEdit {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                     put(MediaStore.MediaColumns.MIME_TYPE, if (png) "image/png" else "image/jpeg")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, CastvFolders.rel(CastvFolders.FOTOS_EDITADAS))   // [CARPETAS-1]
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val res = act.contentResolver

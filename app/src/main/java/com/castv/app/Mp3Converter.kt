@@ -110,7 +110,7 @@ object Mp3Converter {
         }
     }
 
-    fun openSink(context: Context, displayName: String, mime: String = "audio/mpeg", dest: Int = DEST_DOWNLOADS): Sink {   // [VIDEO-MP3-1b] también lo usa LinkDownload; [TONO-1] dest
+    fun openSink(context: Context, displayName: String, mime: String = "audio/mpeg", dest: Int = DEST_DOWNLOADS, sub: String? = null): Sink {   // [VIDEO-MP3-1b] también lo usa LinkDownload; [TONO-1] dest
         if (Build.VERSION.SDK_INT >= 29) {
             val cr = context.contentResolver
             val cv = ContentValues()
@@ -129,7 +129,7 @@ object Mp3Converter {
                 cv.put(MediaStore.Audio.Media.IS_NOTIFICATION, if (dest == DEST_NOTIFICATION) 1 else 0)
                 cv.put(MediaStore.Audio.Media.IS_ALARM, if (dest == DEST_ALARM) 1 else 0)
             } else {
-                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, CastvFolders.rel(sub ?: CastvFolders.forOutput(displayName, mime)))   // [CARPETAS-1]
             }
             cv.put(MediaStore.MediaColumns.IS_PENDING, 1)
             val u = cr.insert(if (audioDest) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
@@ -141,7 +141,8 @@ object Mp3Converter {
             }
             return Sink(s, cr, u, null)
         }
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val dir0 = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val dir = File(dir0, sub ?: CastvFolders.forOutput(displayName, mime))   // [CARPETAS-1]
         dir.mkdirs()
         var f = File(dir, displayName)
         var i = 1

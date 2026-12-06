@@ -311,7 +311,7 @@ object NavDownloads {
             val cv = ContentValues()
             cv.put(MediaStore.MediaColumns.DISPLAY_NAME, it.name)
             cv.put(MediaStore.MediaColumns.MIME_TYPE, mimeDe(it))
-            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CASTV")
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, CastvFolders.rel(CastvFolders.NAVEGADOR))   // [CARPETAS-1]
             cv.put(MediaStore.MediaColumns.IS_PENDING, 1)
             val r = ctx.contentResolver
             val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IOException("No se pudo crear el archivo en Descargas")
@@ -326,7 +326,7 @@ object NavDownloads {
                 throw e
             }
             it.uri = uri
-            it.msg = "Descargas/CASTV"
+            it.msg = "Descargas/CASTV/" + CastvFolders.NAVEGADOR
         } else {
             val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir
             dir.mkdirs()

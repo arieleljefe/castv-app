@@ -176,7 +176,7 @@ class FtpService : Service() {
 
     /** Carpeta de llegada: Download/CASTV si Android deja escribir ahí; si no, la carpeta propia de la app. */
     private fun carpetaRecibidos(): File {
-        val publica = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "CASTV")
+        val publica = CastvFolders.publica(CastvFolders.RECIBIDOS_FTP)   // [CARPETAS-1]
         val sirve = try {
             publica.mkdirs()
             File.createTempFile("castv", ".tmp", publica).delete()

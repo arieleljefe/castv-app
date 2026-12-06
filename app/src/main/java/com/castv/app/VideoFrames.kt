@@ -116,7 +116,7 @@ object VideoFrames {
                         val cv = ContentValues()
                         cv.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                         cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                        cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + folder)
+                        cv.put(MediaStore.MediaColumns.RELATIVE_PATH, CastvFolders.rel(CastvFolders.VIDEO_A_FOTOS) + "/" + folder)   // [CARPETAS-1]
                         cv.put(MediaStore.MediaColumns.IS_PENDING, 1)
                         val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
                         if (u != null) {

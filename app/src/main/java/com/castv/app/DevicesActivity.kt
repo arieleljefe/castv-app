@@ -553,7 +553,7 @@ class DevicesActivity : CastvActivity() {
     // ------------------------------------------------------------------ transferencias
 
     private fun carpetaBajadas(): File {
-        val publica = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "CASTV")
+        val publica = CastvFolders.publica(CastvFolders.MIS_EQUIPOS)   // [CARPETAS-1]
         val sirve = try {
             publica.mkdirs()
             File.createTempFile("castv", ".tmp", publica).delete()
@@ -724,8 +724,8 @@ class DevicesActivity : CastvActivity() {
         val carpetas = elegidos.count { it.dir }
         AlertDialog.Builder(this)
             .setTitle("Descargar " + elegidos.size + " elementos")
-            .setMessage(if (carpetas > 0) "Las carpetas se bajan completas, con lo que tengan dentro. Se guarda en Download/CASTV. ¿Seguir?"
-                else "Se guardan en Download/CASTV. ¿Seguir?")
+            .setMessage(if (carpetas > 0) "Las carpetas se bajan completas, con lo que tengan dentro. Se guarda en Download/CASTV/Mis equipos. ¿Seguir?"
+                else "Se guardan en Download/CASTV/Mis equipos. ¿Seguir?")
             .setPositiveButton("Descargar") { _, _ ->
                 sel = null
                 transferir("Descargando " + elegidos.size + " elementos", 0L, { c, avance ->
