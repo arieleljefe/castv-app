@@ -185,7 +185,7 @@ object Recordings {
         }
     }
 
-    /** [REC-5] «Grabaciones programadas»: todas las pendientes (canal, hora y duración); tocar una pregunta si se quita. */
+    /** [REC-5] «Grabaciones programadas»: todas las pendientes (canal, hora y duración); tocar una ofrece repetirla [REC-REPETIR-1] o quitarla. */
     fun showScheduled(act: Activity) {
         if (act.isFinishing || act.isDestroyed) return
         val l = RecSchedule.pending(act.applicationContext)
@@ -198,26 +198,63 @@ object Recordings {
         val labels = Array<CharSequence>(l.size) { i ->
             val x = l[i]
             val dur = if (x.minutes >= 60 && x.minutes % 60 == 0) (x.minutes / 60).toString() + " h" else x.minutes.toString() + " min"
-            CastvIcons.item(ic, R.drawable.ic_ch_rec, x.name + " · " + whenLabel(x.at) + " · " + dur)
+            val rep = if (x.repeat != RecSchedule.REP_NONE) " · 🔁 " + RecSchedule.repeatLabel(x.repeat) else ""   // [REC-REPETIR-1]
+            CastvIcons.item(ic, R.drawable.ic_ch_rec, x.name + " · " + whenLabel(x.at) + " · " + dur + rep)
         }
         val dlg = b.setTitle("Grabaciones programadas (" + l.size + ")")
             .setItems(labels) { _, which ->
                 val x = l.getOrNull(which) ?: return@setItems
-                AlertDialog.Builder(act)
-                    .setTitle("Quitar esta grabación")
-                    .setMessage("«" + x.name + "» ya no se grabará " + whenLabel(x.at) + ".")
-                    .setPositiveButton("Quitar") { _, _ ->
-                        RecSchedule.cancel(act.applicationContext, x.id)
-                        Toast.makeText(act.applicationContext, "Grabación programada quitada", Toast.LENGTH_SHORT).show()
-                        showScheduled(act)
-                    }
-                    .setNegativeButton("Cancelar", null)
-                    .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
+                scheduledActions(act, x)
             }
             .setNegativeButton("Cerrar", null)
             .create()
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Themes.accentNow(act))
+    }
+
+    /** [REC-REPETIR-1] Qué hacer con una grabación programada: repetirla o quitarla. */
+    private fun scheduledActions(act: Activity, x: RecSchedule.Item) {
+        AlertDialog.Builder(act)
+            .setTitle(x.name)
+            .setItems(arrayOf<CharSequence>("🔁 Repetir…", "🗑 Quitar")) { _, which ->
+                if (which == 0) chooseRepeat(act, x) else confirmRemove(act, x)
+            }
+            .setNegativeButton("Cancelar") { _, _ -> showScheduled(act) }
+            .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
+    }
+
+    private fun confirmRemove(act: Activity, x: RecSchedule.Item) {
+        val again = if (x.repeat != RecSchedule.REP_NONE) " (y sus repeticiones)" else ""
+        AlertDialog.Builder(act)
+            .setTitle("Quitar esta grabación")
+            .setMessage("«" + x.name + "» ya no se grabará " + whenLabel(x.at) + again + ".")
+            .setPositiveButton("Quitar") { _, _ ->
+                RecSchedule.cancel(act.applicationContext, x.id)
+                Toast.makeText(act.applicationContext, "Grabación programada quitada", Toast.LENGTH_SHORT).show()
+                showScheduled(act)
+            }
+            .setNegativeButton("Cancelar", null)
+            .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
+    }
+
+    /** [REC-REPETIR-1] Elegir cada cuánto se repite (misma hora, mismo canal y misma duración). */
+    private fun chooseRepeat(act: Activity, x: RecSchedule.Item) {
+        val day = java.text.SimpleDateFormat("EEEE", java.util.Locale.forLanguageTag("es")).format(java.util.Date(x.at))
+        val names = arrayOf<CharSequence>("No repetir", "Todos los días", "De lunes a viernes", "Cada semana ($day)")
+        val values = intArrayOf(RecSchedule.REP_NONE, RecSchedule.REP_DAILY, RecSchedule.REP_WEEKDAYS, RecSchedule.REP_WEEKLY)
+        var sel = values.indexOf(x.repeat).coerceAtLeast(0)
+        AlertDialog.Builder(act)
+            .setTitle("Repetir «" + x.name + "»")
+            .setSingleChoiceItems(names, sel) { _, w -> sel = w }
+            .setPositiveButton("Guardar") { _, _ ->
+                RecSchedule.setRepeat(act.applicationContext, x.id, values[sel])
+                val msg = if (values[sel] == RecSchedule.REP_NONE) "Ya no se repite"
+                    else "Se grabará " + RecSchedule.repeatLabel(values[sel])
+                Toast.makeText(act.applicationContext, msg, Toast.LENGTH_SHORT).show()
+                showScheduled(act)
+            }
+            .setNegativeButton("Cancelar") { _, _ -> showScheduled(act) }
+            .create().also { d -> d.show(); tint(act, d) }   // [DIALOGOS-3]
     }
 
     /** [DIALOGOS-3] Botones del diálogo con el color de acento. */

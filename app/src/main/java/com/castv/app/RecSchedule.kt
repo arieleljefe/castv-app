@@ -23,13 +23,48 @@ import org.json.JSONObject
  * un servicio en primer plano ([RecService]) que mantiene viva la app mientras graba. Archivo propio `castv_recsched` (fuera de los
  * respaldos: R9); no se admiten canales con usuario y clave. Límites: tras reiniciar o actualizar se vuelven a poner las alarmas [ARRANQUE-1]; el teléfono debe
  * estar encendido, con red y con CASTV sin restricción de batería. Hasta 10 grabaciones programadas.
+ * [REC-REPETIR-1] Una grabación puede repetirse (todos los días, de lunes a viernes o cada semana, a la misma hora): al sonar la alarma
+ * se deja ya puesta la siguiente vez; si el teléfono estuvo apagado, esa vez se pierde y sigue con la próxima [ARRANQUE-1].
  */
 object RecSchedule {
     private const val PREFS = "castv_recsched"
     private const val KEY = "list"
     private const val MAX = 10
 
-    class Item(val id: Int, val url: String, val name: String, val at: Long, val minutes: Int)
+    const val REP_NONE = 0       // [REC-REPETIR-1]
+    const val REP_DAILY = 1
+    const val REP_WEEKDAYS = 2   // lunes a viernes
+    const val REP_WEEKLY = 3
+
+    class Item(val id: Int, val url: String, val name: String, val at: Long, val minutes: Int, val repeat: Int = REP_NONE)
+
+    /** [REC-REPETIR-1] Texto corto de la repetición para las listas (vacío si no se repite). */
+    fun repeatLabel(r: Int): String = when (r) {
+        REP_DAILY -> "todos los días"
+        REP_WEEKDAYS -> "de lunes a viernes"
+        REP_WEEKLY -> "cada semana"
+        else -> ""
+    }
+
+    /** [REC-REPETIR-1] La próxima vez posterior a [from] (ms), a la misma hora del reloj aunque cambie el horario de verano. */
+    fun nextAfter(at: Long, repeat: Int, from: Long): Long {
+        if (repeat == REP_NONE) return at
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = at
+        var guard = 0
+        do {
+            when (repeat) {
+                REP_WEEKLY -> c.add(java.util.Calendar.DAY_OF_YEAR, 7)
+                REP_WEEKDAYS -> {
+                    do { c.add(java.util.Calendar.DAY_OF_YEAR, 1) }
+                    while (c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SATURDAY || c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY)
+                }
+                else -> c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+            guard++
+        } while (c.timeInMillis <= from && guard < 4000)
+        return c.timeInMillis
+    }
 
     private fun read(ctx: Context): MutableList<Item> {
         val out = ArrayList<Item>()
@@ -38,7 +73,7 @@ object RecSchedule {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t"), o.optInt("m", 30)))
+                out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t"), o.optInt("m", 30), o.optInt("r", REP_NONE)))
             }
         } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo leer la lista (" + e.javaClass.simpleName + ")") }
         return out
@@ -47,7 +82,7 @@ object RecSchedule {
     private fun write(ctx: Context, l: List<Item>) {
         try {
             val arr = JSONArray()
-            for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.name).put("t", x.at).put("m", x.minutes))
+            for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.name).put("t", x.at).put("m", x.minutes).put("r", x.repeat))
             ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
         } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo guardar la lista (" + e.javaClass.simpleName + ")") }
     }
@@ -75,11 +110,11 @@ object RecSchedule {
 
     /** Programa grabar [url] a la hora [at] (ms) durante [minutes] minutos. Un canal tiene una sola: la nueva reemplaza a la anterior. false si no se pudo. */
     @Synchronized
-    fun schedule(ctx: Context, url: String, name: String, at: Long, minutes: Int): Boolean {
+    fun schedule(ctx: Context, url: String, name: String, at: Long, minutes: Int, repeat: Int = REP_NONE): Boolean {
         val app = ctx.applicationContext
         try {
             val now = System.currentTimeMillis()
-            val l = read(app).filter { it.at > now }.toMutableList()
+            val l = read(app).filter { it.at > now || it.repeat != REP_NONE }.toMutableList()   // [REC-REPETIR-1] una repetición atrasada se conserva
             l.filter { it.url == url }.forEach { cancelAlarm(app, it.id) }
             l.removeAll { it.url == url }
             if (l.size >= MAX) return false
@@ -90,7 +125,7 @@ object RecSchedule {
             )
             val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePi(app, id))
-            l.add(Item(id, url, name, at, minutes))
+            l.add(Item(id, url, name, at, minutes, repeat))
             write(app, l)
             return true
         } catch (e: Exception) {
@@ -108,7 +143,15 @@ object RecSchedule {
         val app = ctx.applicationContext
         val now = System.currentTimeMillis()
         val all = read(app)
-        val live = all.filter { it.at > now }
+        val live = ArrayList<Item>()
+        var moved = false
+        for (x in all) {
+            if (x.at > now) live.add(x)
+            else if (x.repeat != REP_NONE) {   // [REC-REPETIR-1] se perdió esa vez (teléfono apagado): sigue con la próxima
+                live.add(Item(x.id, x.url, x.name, nextAfter(x.at, x.repeat, now), x.minutes, x.repeat))
+                moved = true
+            }
+        }
         val show = PendingIntent.getActivity(
             app, 0, Intent(app, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -117,7 +160,7 @@ object RecSchedule {
         for (x in live) {
             try { am.setAlarmClock(AlarmManager.AlarmClockInfo(x.at, show), firePi(app, x.id)) } catch (e: Exception) { DebugLog.err("ARRANQUE-1 grabación", e) }
         }
-        if (live.size != all.size) write(app, live)
+        if (moved || live.size != all.size) write(app, live)
     }
 
     @Synchronized
@@ -127,12 +170,39 @@ object RecSchedule {
         write(app, read(app).filter { it.id != id })
     }
 
-    /** Lo llama el receptor: saca la grabación de la lista y la devuelve (null si ya no existe). */
+    /** [REC-REPETIR-1] Cambia la repetición de una grabación pendiente (la hora no cambia). false si ya no existe. */
+    @Synchronized
+    fun setRepeat(ctx: Context, id: Int, repeat: Int): Boolean {
+        val app = ctx.applicationContext
+        val l = read(app)
+        val x = l.firstOrNull { y -> y.id == id } ?: return false
+        write(app, l.map { y -> if (y.id == id) Item(x.id, x.url, x.name, x.at, x.minutes, repeat) else y })
+        return true
+    }
+
+    /** Lo llama el receptor: devuelve la grabación (null si ya no existe). Si no se repite, sale de la lista;
+     *  si se repite [REC-REPETIR-1], se queda con la hora de la próxima vez y su alarma ya puesta. */
     @Synchronized
     internal fun take(ctx: Context, id: Int): Item? {
         val l = read(ctx)
         val it = l.firstOrNull { x -> x.id == id } ?: return null
-        write(ctx, l.filter { x -> x.id != id })
+        if (it.repeat == REP_NONE) {
+            write(ctx, l.filter { x -> x.id != id })
+            return it
+        }
+        val app = ctx.applicationContext
+        val next = nextAfter(it.at, it.repeat, System.currentTimeMillis())
+        val rest = ArrayList<Item>(l.filter { x -> x.id != id })
+        rest.add(Item(it.id, it.url, it.name, next, it.minutes, it.repeat))
+        write(app, rest)
+        try {
+            val show = PendingIntent.getActivity(
+                app, 0, Intent(app, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+                .setAlarmClock(AlarmManager.AlarmClockInfo(next, show), firePi(app, it.id))
+        } catch (e: Exception) { DebugLog.err("REC-REPETIR-1 siguiente vez", e) }
         return it
     }
 }
