@@ -1,12 +1,13 @@
 package com.castv.app
 
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
+import android.provider.OpenableColumns
 
 /**
  * [REC-PC-1] Al terminar una grabación, la sube sola a una carpeta de un equipo de «Mis equipos» (FTP o carpetas de Windows),
@@ -62,16 +63,28 @@ object RecUpload {
         prefs(ctx).edit().putString("espera", a.toString()).apply()
     }
 
-    /** Lo llama quien termina una grabación (el archivo ya está cerrado). No hace nada si no hay destino elegido. */
-    fun alTerminarGrabacion(ctx: Context, f: File) {
-        if (destino(ctx) == null || !f.isFile || f.length() <= 0L) return
+    /** Lo llama [Recordings.noteDuration] cuando LiveRecorder guarda una grabación. No hace nada si no hay destino elegido. */
+    fun alTerminarGrabacion(ctx: Context, uri: Uri?) {
+        if (uri == null || destino(ctx) == null) return
         val l = enEspera(ctx).toMutableList()
-        if (!l.contains(f.absolutePath)) l.add(f.absolutePath)
+        if (!l.contains(uri.toString())) l.add(uri.toString())
         guardarEspera(ctx, l)
         reintentar(ctx)
     }
 
-    /** Sube lo que esté en espera, de una en una y en un hilo aparte. Seguro llamarlo varias veces (p. ej. al abrir la app). */
+    private fun nombreDe(ctx: Context, uri: Uri): String {
+        try {
+            ctx.contentResolver.query(uri, null, null, null, null)?.use { q ->
+                if (q.moveToFirst()) {
+                    val i = q.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0) return RutasRemotas.limpio(q.getString(i) ?: "grabacion.ts", "grabacion.ts")
+                }
+            }
+        } catch (x: Exception) { DebugLog.err("RECUP nombre", x) }
+        return "grabacion.ts"
+    }
+
+    /** Sube lo que esté en espera, de una en una y en un hilo aparte. Seguro llamarlo varias veces (p. ej. al abrir Mis grabaciones). */
     fun reintentar(ctx: Context) {
         val app = ctx.applicationContext
         val d = destino(app) ?: return
@@ -79,28 +92,36 @@ object RecUpload {
         corriendo = true
         Thread {
             try {
-                val pend = enEspera(app).toMutableList()
+                val pend = enEspera(app)
                 val hechas = ArrayList<String>()
                 var aviso: String? = null
                 try {
-                    val c = EquipoShare.Origen(d.tipo, d.host, d.port, d.user, d.sellada).conectar()
-                    c.use { r ->
-                        for (ruta in pend) {
-                            val f = File(ruta)
-                            if (!f.isFile) { hechas.add(ruta); continue }   // ya no existe: se olvida
-                            val destinoRuta = libre(r, d.carpeta, RutasRemotas.limpio(f.name))
-                            f.inputStream().use { src -> r.upload(destinoRuta, src) { } }
+                    EquipoShare.Origen(d.tipo, d.host, d.port, d.user, d.sellada).conectar().use { r ->
+                        for (u in pend) {
+                            val uri = Uri.parse(u)
+                            val src = try { app.contentResolver.openInputStream(uri) } catch (x: Exception) { null }
+                            if (src == null) {
+                                // todavía abriéndose o ya borrada: si no existe se olvida, si no se deja para luego
+                                val existe = try { app.contentResolver.query(uri, null, null, null, null)?.use { it.moveToFirst() } ?: false } catch (x: Exception) { false }
+                                if (!existe) hechas.add(u)
+                                continue
+                            }
+                            val nombre = nombreDe(app, uri)
+                            val destinoRuta = libre(r, d.carpeta, nombre)
+                            var local = 0L
+                            src.use { s2 -> r.upload(destinoRuta, s2) { x -> local = x } }
                             val remoto = try { r.size(destinoRuta) } catch (x: Exception) { -1L }
-                            if (d.borrar && (remoto == f.length() || remoto < 0L)) f.delete()
-                            hechas.add(ruta)
-                            aviso = "Grabación enviada a " + d.nombre + ": " + f.name
+                            if (d.borrar && local > 0L && (remoto == local || remoto < 0L)) {
+                                try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
+                            }
+                            hechas.add(u)
+                            aviso = "Grabación enviada a " + d.nombre + ": " + nombre
                         }
                     }
                 } catch (x: Exception) {
                     DebugLog.err("RECUP subir", x)   // sin red o equipo apagado: queda en espera
                 }
-                val resto = enEspera(app).filter { !hechas.contains(it) }
-                guardarEspera(app, resto)
+                guardarEspera(app, enEspera(app).filter { !hechas.contains(it) })
                 val msg = aviso
                 if (msg != null) Handler(Looper.getMainLooper()).post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() }
             } finally {

@@ -39,6 +39,7 @@ object Recordings {
     /** Lo llama LiveRecorder al guardar: duración grabada en segundos de ese archivo. */
     fun noteDuration(ctx: Context, uri: Uri?, sec: Long) {
         if (uri == null || sec <= 0L) return
+        RecUpload.alTerminarGrabacion(ctx, uri)   // [REC-PC-1] la sube sola si Ariel eligió un destino
         try { prefs(ctx).edit().putLong("d|" + ContentUris.parseId(uri), sec).apply() } catch (e: Exception) { }   // [REC-3] por número: Descargas y Archivos dan enlaces distintos al mismo archivo
     }
 
@@ -77,6 +78,7 @@ object Recordings {
 
     /** Abre la lista. */
     fun show(act: Activity) {
+        RecUpload.reintentar(act)   // [REC-PC-1] las que quedaron en espera por falta de red
         if (act.isFinishing || act.isDestroyed) return
         if (Build.VERSION.SDK_INT < 29) {
             Toast.makeText(act.applicationContext, "Mis grabaciones necesita Android 10 o más", Toast.LENGTH_LONG).show()
