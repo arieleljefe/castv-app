@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
 
 /**
  * [NETSCAN-1] Ajustes › Avanzado › «Barrido de red»: lista los equipos de tu Wi-Fi (TVs, router, Chromecast…), con sus
@@ -168,6 +169,8 @@ class NetScanActivity : CastvActivity() {
     }
 
     private fun showResult(res: NetScan.Result) {
+        val tvsVinculadas = tvIpsVinculadas()   // [VINCULADOS-1] antes de guardar este barrido: una TV recién vista sale como nueva
+        val eqIps = equiposGuardados().map { it.host }.toSet()
         val before = NetScan.lastKnown(this)
         val hadBefore = before.isNotEmpty()
         val shown = res.devices.filter { !it.isPhone }
@@ -189,12 +192,17 @@ class NetScanActivity : CastvActivity() {
             { if (news.contains(it.ip)) 0 else 1 },
             { -it.ports.size },
             { it.ip.substringAfterLast('.').toIntOrNull() ?: 0 }))
-        for (d in ordered) {
+        // [VINCULADOS-1] arriba solo lo que aún no tienes guardado; lo vinculado va aparte, abajo
+        val sinVincular = ordered.filter { it.isPhone || !(tvsVinculadas.contains(it.ip) || eqIps.contains(it.ip)) }
+        val cuenta = sinVincular.count { !it.isPhone }
+        list.addView(sectionTitle("Sin vincular · $cuenta"))
+        if (cuenta == 0) list.addView(plain("Todo lo que apareció ya está vinculado (ver abajo).", mutedColor))
+        for (d in sinVincular) {
             val v = card(d, news.contains(d.ip))
             v.tag = if (d.isPhone) null else category(d)
             list.addView(v)
         }
-        addKnownTvs("TVs guardadas que no están ahora", res.devices.map { it.ip }.toSet())   // [TV-MEMORIA-1]
+        addVinculados(nowIps, sinVincular.map { it.ip }.toSet())   // [TV-MEMORIA-1] + [VINCULADOS-1]
         if (gone.isNotEmpty()) {
             list.addView(sectionTitle("Ya no aparecen (estaban en el barrido anterior)"))
             for ((ip, label) in gone) list.addView(plain("✖ $ip · $label", mutedColor))
@@ -211,6 +219,7 @@ class NetScanActivity : CastvActivity() {
             sb.append(" · puertos: ").append(if (d.ports.isEmpty()) "-" else d.ports.joinToString(", ") { portName(it) })
             if (d.dlna) sb.append(" · DLNA ").append(d.dlnaPort)
             if (news.contains(d.ip)) sb.append(" · NUEVO")
+            if (tvsVinculadas.contains(d.ip) || eqIps.contains(d.ip)) sb.append(" · VINCULADO")
             sb.append('\n')
         }
         for ((ip, label) in gone) sb.append(ip).append(" · YA NO APARECE · ").append(label).append('\n')
@@ -221,22 +230,112 @@ class NetScanActivity : CastvActivity() {
         filterBar.visibility = View.GONE   // [DEV-PRO-3] los filtros salen al barrer
         list.removeAllViews()
         list.addView(plain("Aún no has barrido en esta sesión. Toca «Barrer la red».", mutedColor))
-        addKnownTvs("TVs guardadas", emptySet())   // [TV-MEMORIA-1]
+        addVinculados(null, emptySet())   // [TV-MEMORIA-1] + [VINCULADOS-1]
         addHistory()
     }
 
-    /** [TV-MEMORIA-1] TVs guardadas (menos las de [skip]), con cuándo se vieron por última vez. */
-    private fun addKnownTvs(title: String, skip: Set<String>) {
-        val known = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
-        if (known.isEmpty()) return
-        val head = sectionTitle(title)
-        head.tag = "tv"   // [DEV-PRO-3]
-        list.addView(head)
-        for (k in known) {
-            val v = knownCard(k)
-            v.tag = "tv"
+    private class EquipoVinc(val name: String, val host: String, val port: Int, val tipo: String)
+
+    /** [VINCULADOS-1] Los equipos de Más › Mis equipos (FTP y carpetas de Windows). Solo lee; se edita en Mis equipos. */
+    private fun equiposGuardados(): List<EquipoVinc> {
+        val out = ArrayList<EquipoVinc>()
+        try {
+            val a = JSONArray(getSharedPreferences("castv_devices", MODE_PRIVATE).getString("list", "[]") ?: "[]")
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                out.add(EquipoVinc(o.optString("name"), o.optString("host"), o.optInt("port", 2121), o.optString("tipo", "ftp")))
+            }
+        } catch (e: Exception) { DebugLog.err("VINCULADOS-1 equipos", e) }
+        return out
+    }
+
+    private fun tvIpsVinculadas(): Set<String> =
+        try { TvMemoria.all(this).map { it.ip }.toSet() } catch (e: Exception) { emptySet() }
+
+    /**
+     * [VINCULADOS-1] «Dispositivos vinculados»: lo que ya tienes guardado, aparte de lo que sale en el barrido.
+     * TVs guardadas (con «Olvidar») y equipos de Mis equipos. [nowIps] = quién contestó en el último barrido
+     * (null = aún sin barrer); [skip] = IPs que ya se muestran arriba como nuevas.
+     */
+    private fun addVinculados(nowIps: Set<String>?, skip: Set<String>) {
+        val tvs = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
+        val eqs = equiposGuardados()
+        if (tvs.isEmpty() && eqs.isEmpty()) return
+        list.addView(sectionTitle("Dispositivos vinculados · " + (tvs.size + eqs.size)))
+        for (k in tvs) {
+            val v = knownCard(k, nowIps?.contains(k.ip) == true)
+            v.tag = "tv"   // [DEV-PRO-3]
             list.addView(v)
         }
+        for (e in eqs) {
+            val v = equipoCard(e, nowIps?.contains(e.host) == true)
+            v.tag = "otro"
+            list.addView(v)
+        }
+    }
+
+    /** [VINCULADOS-1] Un equipo de Mis equipos: estado, tipo y atajo para editarlo o quitarlo allá. */
+    private fun equipoCard(e: EquipoVinc, present: Boolean): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val g = GradientDrawable()
+        g.cornerRadius = dp(16).toFloat()
+        g.setColor(surface)
+        g.setStroke(dp(1), line)
+        box.background = g
+
+        val t1 = TextView(this)
+        val title = android.text.SpannableString("●  " + e.name.ifEmpty { e.host })
+        title.setSpan(android.text.style.ForegroundColorSpan(if (present) DevUi.GREEN else mutedColor), 0, 1, 0)
+        t1.text = title
+        t1.contentDescription = e.name.ifEmpty { e.host } + (if (present) ", en la red" else ", guardado")
+        t1.textSize = 16f
+        t1.setTypeface(null, Typeface.BOLD)
+        t1.setTextColor(txtColor)
+        box.addView(t1)
+
+        val t2 = TextView(this)
+        t2.text = if (e.tipo == "smb") "Carpetas de Windows (SMB) · Mis equipos" else "Servidor FTP · Mis equipos"
+        t2.textSize = 13f
+        t2.setTextColor(txtColor)
+        box.addView(t2)
+
+        val t3 = TextView(this)
+        t3.text = e.host + ":" + e.port
+        t3.textSize = 12f
+        t3.typeface = Typeface.MONOSPACE
+        t3.setTextColor(mutedColor)
+        box.addView(t3)
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(0, dp(6), 0, 0)
+        val edit = pill("Editar o quitar", true) { startActivity(Intent(this, DevicesActivity::class.java)) }
+        edit.textSize = 13f
+        row.addView(edit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val copy = pill("Copiar IP", false) {
+            try {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("IP", e.host))
+                toast("📋 ${e.host} copiada")
+            } catch (x: Exception) { toast("No se pudo copiar") }
+        }
+        copy.textSize = 13f
+        val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        clp.marginStart = dp(8)
+        row.addView(copy, clp)
+        box.addView(row)
+
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        box.layoutParams = lp
+        return box
+    }
+
+    override fun onRestart() {   // [VINCULADOS-1] al volver de Mis equipos, repintar lo vinculado (si aún no hay barrido en pantalla)
+        super.onRestart()
+        if (!running && report.isEmpty()) showHistoryOnly()
     }
 
     // ------------------------------------------------------------------ [DEV-PRO-3] filtros, puertos y estado
@@ -275,9 +374,9 @@ class NetScanActivity : CastvActivity() {
     }
 
     /** Una TV guardada: mismas acciones que una del barrido (Usar como TV, Ficha, Probar), más «Olvidar». */
-    private fun knownCard(k: TvMemoria.Conocida): View {
+    private fun knownCard(k: TvMemoria.Conocida, present: Boolean = false): View {
         val dev = NetScan.Device(k.ip, listOf(k.port), "TV guardada (DLNA)", k.name, k.info, true, k.port, k.path, false, k.udn)
-        val v = card(dev, false, false)
+        val v = card(dev, false, present)   // [VINCULADOS-1] punto verde si contestó en este barrido
         val box = v as LinearLayout
         val seen = TextView(this)
         seen.text = "Vista " + TvMemoria.ago(k.last) + " (" + TvMemoria.fecha(k.last) + ") · " + k.seen + " veces · " + k.via

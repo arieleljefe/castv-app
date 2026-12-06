@@ -145,15 +145,29 @@ class DevicesActivity : CastvActivity() {
 
     private fun tarjeta(titulo: String, detalle: String, alTocar: () -> Unit, alMantener: (() -> Unit)?): TextView {
         val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
+        box.orientation = LinearLayout.HORIZONTAL   // [VINCULADOS-1] texto a la izquierda y «⋮» visible a la derecha
+        box.gravity = android.view.Gravity.CENTER_VERTICAL
         box.background = DevUi.card(this)
-        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        box.setPadding(dp(14), dp(10), dp(6), dp(10))
         box.minimumHeight = dp(56)
-        box.addView(texto(titulo, 16f, false))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.addView(texto(titulo, 16f, false))
         val sub = texto(detalle, 12f, true)
-        box.addView(sub)
+        col.addView(sub)
+        box.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.setOnClickListener { alTocar() }
-        if (alMantener != null) box.setOnLongClickListener { alMantener(); true }
+        if (alMantener != null) {
+            box.setOnLongClickListener { alMantener(); true }
+            val mas = TextView(this)
+            mas.text = "⋮"
+            mas.textSize = 24f
+            mas.gravity = android.view.Gravity.CENTER
+            mas.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
+            mas.contentDescription = "Opciones: encender, editar o quitar"
+            mas.setOnClickListener { alMantener() }
+            box.addView(mas, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(8)
         list.addView(box, lp)
@@ -190,7 +204,7 @@ class DevicesActivity : CastvActivity() {
         barra.removeAllViews()
         val equipos = leer()
         estado.visibility = if (equipos.isEmpty()) View.GONE else View.VISIBLE   // [UI-VACIOS-1]
-        estado.text = if (equipos.isEmpty()) "" else "Toca para entrar. Mantén pulsado para encender, editar o quitar."
+        estado.text = if (equipos.isEmpty()) "" else "Toca para entrar. Usa «⋮» (o mantén pulsado) para encender, editar o quitar."
         if (compartidos.isNotEmpty()) {   // [SHARE-1]
             estado.visibility = View.VISIBLE
             estado.text = "📤 Elige a dónde enviar " + textoCompartidos() + ": toca un equipo, entra a la carpeta y pulsa «Enviar aquí»."
@@ -242,10 +256,17 @@ class DevicesActivity : CastvActivity() {
                 if (w == 0) encender(e)
                 else if (w == 1) editar(i)
                 else {
-                    val l = leer()
-                    if (i in l.indices) l.removeAt(i)
-                    guardar(l)
-                    tarjetas()
+                    AlertDialog.Builder(this)   // [VINCULADOS-1] confirmar antes de quitar
+                        .setTitle("¿Quitar «" + e.name + "»?")
+                        .setMessage("Solo se borra de esta lista; no se toca nada en el equipo.")
+                        .setPositiveButton("Quitar") { _, _ ->
+                            val l = leer()
+                            if (i in l.indices) l.removeAt(i)
+                            guardar(l)
+                            tarjetas()
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
                 }
             }
             .show()
