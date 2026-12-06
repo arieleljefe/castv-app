@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v877
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v879
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **BUILD VERDE (5 dic, al cerrar):** en `main` y compilando ✔: RADIO-1c, INTERFAZ-e1/e2/e3, ETIQUETAS-2, PODCASTS-3, CAMARAS-GRID-1 y CAMARAS-PTZ-1, además de INTERFAZ-d2, PODCASTS-1ab/1cd, INTERFAZ-f, RADIO-1ab, PODCASTS-2 y FOTOS-APP-1. Falta probar en el teléfono lo anotado en cada uno. **Al retomar: pedir a Ariel lo que encontró, o «funciona» para pasarlos al HISTORIAL.** Nada obligatorio en cola; IDIOMA-1 ⏳ en pausa.
 - **CAMARAS-GRID-1 y CAMARAS-PTZ-1 🧪 (`CAMARAS-GRID-1.patch` y `CAMARAS-PTZ-1.patch`, en ese orden, después de PODCASTS-3; `CameraGridActivity.kt` y `Onvif.kt` nuevos, `CamerasActivity.kt`, `CameraViewActivity.kt`, `AndroidManifest.xml`):** «▦ Ver todas juntas» (cuadrícula con flujo ligero, tocar = pantalla completa) y botón «Mover» con cruceta y zoom (ONVIF). **Probar:** las 4 Yoosee juntas (carga, calor, girar, tocar una); «Mover» con ▲ ▼ ◀ ▶ y zoom, soltar para parar; si no se mueve, pasar el `/log` (líneas «CAMARA PTZ»). Se prueban con Cámaras y FTP al final, de golpe.
 - **PODCASTS-3 🧪 (`PODCASTS-3.patch`, solo `Podcasts.kt`, después de ETIQUETAS-2):** Más › Podcasts › «🔥 Más escuchados» (25 de tu país, o de EE. UU.). **Probar:** con y sin internet, abrir y seguir uno, la búsqueda 🔎 igual que antes.
 - **ETIQUETAS-2 🧪 (`ETIQUETAS-2.patch`, después de INTERFAZ-e3; `Id3Writer.kt` nuevo y `MainActivity.kt`):** ⋮ › «Editar título, artista y álbum…» › «Escribir en el archivo MP3…»: guarda título, artista, álbum y carátula propia dentro del MP3 (ID3v2.3); conserva pista, año y género; copia de seguridad temporal y restauración si falla. **Probar con un MP3 de prueba:** con y sin carátula propia, abrirlo en otro reproductor, uno con carátula y pista ya puestas, negar el permiso. Límites: solo MP3; Android puede tardar en indexarlo. **Con esto ETIQUETAS-1 queda entregado entero (R18).**
@@ -84,6 +85,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **⬜ Siguiente:** el tema NAVEGADOR (NAV-1 a 6) está entregado entero; Ariel prueba CAMARAS-6, FTP y NAV al final, de golpe. Mientras tanto, la cola de §1b (LIVE-ATASCO-1 ⏳, LOG-RUIDO-1, RESPALDO-VER-1) o lo de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
+- **CÁMARAS, IDEAS NUEVAS (Ariel, 5 dic; ⬜ sin «Dale»; después de probar CAMARAS-GRID-1 y PTZ-1):** CAMARAS-DIAG-1 (primero: qué servicios ONVIF anuncia cada Yoosee en el `/log`), CAMARAS-AUDIO-1 (🔊/🔇; el directo individual ya trae audio), CAMARAS-HABLAR-1 (backchannel; depende del modelo), CAMARAS-LUZ-1 (relé/Imaging; depende del modelo), CAMARAS-SD-1 (grabaciones de la SD por ONVIF Perfil G; depende del modelo). Ariel dice que sus cámaras captan sonido, se puede hablar por ellas, encienden luz y tienen SD con grabaciones viejas (hoy solo en la app Yoosee). Si no salen por ONVIF no hay camino limpio (R9).
 - **CÁMARAS (Ariel, 5 dic):** **CAMARAS-GRID-1 🧪** y **CAMARAS-PTZ-1 🧪** entregados (§1). Queda ⬜ solo lo que salga de probarlos: si ONVIF no mueve la Yoosee, otro protocolo; posiciones guardadas; cuadrícula 3×3 o elegir cuáles ver. Las 4 cámaras de Ariel (Habitación .8, Cocina .13, Sherley y mariel .18, Sala .6) son Yoosee en calidad alta. Ver CAMARAS-6 en §1.
 - **IDIOMA-1 ⏳ EN PAUSA hasta nuevo aviso (Ariel, 5 dic):** no proponer.
 - **PLAN «hasta terminar todo» (Ariel, 5 dic, R2b):** RADIO-1c ✔ e INTERFAZ-e1/e2/e3 ✔ entregados › ETIQUETAS-2 ✔ entregado › IDIOMA-1 (`Tr.t`, muy pesado) › etiqueta `v3.79`. Fuera: lo ⛔ y ⏳ de §5, TV-DIAG-1 D (necesita TV real) y PULIDO-TEXTOS (solo con capturas, R14).
