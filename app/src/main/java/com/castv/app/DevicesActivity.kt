@@ -37,6 +37,7 @@ import java.net.Socket
  * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
  * [FTP-6] Un video o audio se puede ver en la TV sin copiarlo ([EquipoShare]).
+ * [FTP-AUTO-1] Al abrir la pantalla (y con «🔎 Buscar equipos en mi Wi-Fi») se buscan solos los servidores FTP y las carpetas de Windows de la red ([EquipoScan]).
  * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
  */
 class DevicesActivity : CastvActivity() {
@@ -54,6 +55,12 @@ class DevicesActivity : CastvActivity() {
     private var vista: List<FtpClient.Entry> = emptyList()
     @Volatile private var detalle = ""               // [FTP-4] «3 de 12 · » delante del avance
     @Volatile private var totalVivo = 0L             // [FTP-4] total de bytes cuando se conoce después de empezar
+
+    private lateinit var halladosBox: LinearLayout          // [FTP-AUTO-1] equipos encontrados en la Wi-Fi
+    private var hallados: List<EquipoScan.Hallazgo> = emptyList()
+    @Volatile private var buscando = false
+    @Volatile private var cancelBusca = false
+    private var buscaste = false
 
     private val elegir = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) subir(uris) }
 
@@ -105,9 +112,11 @@ class DevicesActivity : CastvActivity() {
             }
         })
         tarjetas()
+        buscar()   // [FTP-AUTO-1] al abrir la pantalla busca solo
     }
 
     override fun onDestroy() {
+        cancelBusca = true
         turno++
         if (!TransferService.activo) enCurso?.close()   // [FTP-5] una transferencia en marcha sigue sin la pantalla
         super.onDestroy()
@@ -191,6 +200,11 @@ class DevicesActivity : CastvActivity() {
                 runOnUiThread { if (mio == turno) sub.text = dir + (if (ok) " · 🟢 disponible" else " · ⚪ no contesta") }
             }.start()
         }
+        halladosBox = LinearLayout(this)   // [FTP-AUTO-1]
+        halladosBox.orientation = LinearLayout.VERTICAL
+        list.addView(halladosBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pintarHallados()
+        boton(barra, "🔎 Buscar equipos en mi Wi-Fi") { buscar() }
         boton(barra, "＋ Añadir equipo") { editar(-1) }
     }
 
@@ -208,7 +222,7 @@ class DevicesActivity : CastvActivity() {
         t.setTypeface(null, android.graphics.Typeface.BOLD)
         t.setPadding(0, dp(12), 0, dp(8))
         box.addView(t)
-        box.addView(texto("Un equipo es otro celular o una PC de tu misma Wi-Fi con archivos compartidos.\n\n1. En el otro celular: Más › Compartir con PC › Encender.\n2. Aquí toca «＋ Añadir equipo» y escribe su dirección.\n3. Toca el equipo para ver sus archivos.", 14f, true))
+        box.addView(texto("Un equipo es otro celular o una PC de tu misma Wi-Fi con archivos compartidos.\n\n1. En el otro celular: Más › Compartir con PC › Encender.\n2. Aquí toca «🔎 Buscar equipos en mi Wi-Fi»: sale solo. Si no sale, «＋ Añadir equipo» y escribe su dirección.\n3. Toca el equipo para ver sus archivos.", 14f, true))
         list.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -229,9 +243,9 @@ class DevicesActivity : CastvActivity() {
             .show()
     }
 
-    private fun editar(i: Int) {
+    private fun editar(i: Int, pre: Equipo? = null) {
         val l = leer()
-        val e = l.getOrNull(i)
+        val e = l.getOrNull(i) ?: pre   // [FTP-AUTO-1] pre = datos de un equipo encontrado, aún sin guardar
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), 0)
@@ -248,7 +262,7 @@ class DevicesActivity : CastvActivity() {
         val host = campo("IP (192.168.1.20)", e?.host ?: "", plano)
         val puerto = campo("Puerto", (e?.port ?: 2121).toString(), InputType.TYPE_CLASS_NUMBER)
         val usuario = campo("Usuario", e?.user ?: "castv", plano)
-        val clave = campo("Clave", if (e == null) "" else CamVault.open(e.pass),
+        val clave = campo("Clave", if (e == null || i !in l.indices) "" else CamVault.open(e.pass),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val mac = campo("MAC para encenderlo (opcional, AA:BB:CC:DD:EE:FF)", e?.mac ?: "", plano)
         val smb = CheckBox(this)
@@ -262,7 +276,7 @@ class DevicesActivity : CastvActivity() {
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
-            .setTitle(if (e == null) "Añadir equipo" else "Editar equipo")
+            .setTitle(if (i !in l.indices) "Añadir equipo" else "Editar equipo")
             .setView(scroll)
             .setPositiveButton("Guardar") { _, _ ->
                 val h = host.text.toString().trim().removePrefix("ftp://").substringBefore('/').substringBefore(':')
@@ -281,6 +295,88 @@ class DevicesActivity : CastvActivity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    // ------------------------------------------------------------------ buscar equipos (FTP-AUTO-1)
+
+    /** Busca en la Wi-Fi servidores FTP y carpetas de Windows; solo cuando se abre la pantalla o se toca el botón. */
+    private fun buscar() {
+        if (buscando) return
+        buscando = true
+        cancelBusca = false
+        pintarHallados()
+        Thread {
+            val res = try { EquipoScan.buscar { cancelBusca || isDestroyed } } catch (x: Exception) { DebugLog.err("FTP-AUTO-1 buscar", x); null }
+            runOnUiThread {
+                buscando = false
+                if (res != null) { hallados = res; buscaste = true }
+                if (!isDestroyed) pintarHallados()
+            }
+        }.start()
+    }
+
+    private fun pintarHallados() {
+        if (!::halladosBox.isInitialized) return
+        halladosBox.removeAllViews()
+        val guardados = leer()
+        val nuevos = hallados.filter { h -> guardados.none { it.host == h.ip && it.tipo == h.tipo } }
+        if (buscando) {
+            val t = texto("Buscando equipos en tu Wi-Fi…", 13f, true)
+            t.setPadding(dp(4), dp(8), dp(4), dp(8))
+            halladosBox.addView(t)
+        }
+        if (nuevos.isNotEmpty()) {
+            val t = texto("Encontrados en tu Wi-Fi", 14f, true)
+            t.setTypeface(null, android.graphics.Typeface.BOLD)
+            t.setPadding(dp(4), dp(8), dp(4), dp(6))
+            halladosBox.addView(t)
+            for (h in nuevos) tarjetaHallada(h)
+        } else if (buscaste && !buscando) {
+            val t = texto("No se encontró ningún equipo nuevo con FTP o carpetas de Windows. Si es un celular, enciende «Compartir con PC» en él y busca otra vez.", 13f, true)
+            t.setPadding(dp(4), dp(8), dp(4), dp(8))
+            halladosBox.addView(t)
+        }
+    }
+
+    private fun esCastv(h: EquipoScan.Hallazgo) = h.detalle.contains("CASTV", ignoreCase = true)
+
+    private fun nombreDe(h: EquipoScan.Hallazgo): String =
+        (if (h.tipo == "smb") "Windows " else if (esCastv(h)) "Celular " else "Equipo ") + h.ip.substringAfterLast('.')
+
+    private fun tarjetaHallada(h: EquipoScan.Hallazgo) {
+        val titulo = (if (h.tipo == "smb") "Windows · " else if (esCastv(h)) "Celular con CASTV · " else "Servidor FTP · ") + h.ip
+        val sub = when {
+            h.tipo == "smb" -> "Carpetas compartidas · puerto ${h.port} · toca para añadir"
+            h.abierto -> "FTP abierto, sin clave · puerto ${h.port} · toca para añadir"
+            else -> "FTP · puerto ${h.port}" + (if (h.detalle.isNotEmpty()) " · " + h.detalle else "") + " · toca para añadir"
+        }
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.background = DevUi.card(this)
+        box.setPadding(dp(14), dp(10), dp(14), dp(10))
+        box.minimumHeight = dp(56)
+        box.addView(texto(titulo, 16f, false))
+        box.addView(texto(sub, 12f, true))
+        box.setOnClickListener { anadirHallado(h) }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(8)
+        halladosBox.addView(box, lp)
+    }
+
+    /** Un celular con CASTV o un FTP abierto se guarda y se abre en el acto (de CASTV solo se pide la clave del momento);
+     *  un Windows o un FTP con usuario propio abre «Añadir equipo» con la dirección y el puerto ya escritos. */
+    private fun anadirHallado(h: EquipoScan.Hallazgo) {
+        val mac = try { WakeOnLan.fromArp(h.ip) } catch (x: Exception) { "" }
+        if (h.tipo == "smb" || (!h.abierto && !esCastv(h))) {
+            editar(-1, Equipo(nombreDe(h), h.ip, h.port, "", "", mac, h.tipo))
+            return
+        }
+        val l = leer()
+        val sellada = CamVault.seal(if (h.abierto) "anonymous@" else "") ?: ""
+        val nuevo = Equipo(nombreDe(h), h.ip, h.port, if (esCastv(h)) "castv" else "anonymous", sellada, mac, "ftp")
+        l.add(nuevo)
+        guardar(l)
+        abrir(nuevo, "/")
     }
 
     // ------------------------------------------------------------------ encender (WOL-1)
