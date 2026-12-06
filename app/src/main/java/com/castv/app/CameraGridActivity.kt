@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -28,6 +29,7 @@ import org.videolan.libvlc.util.VLCVideoLayout
  * [CAMARAS-GRID-1] Todas las cámaras juntas, al mismo tiempo (Más › Cámaras › «▦ Ver todas juntas»). Cuadrícula de 2 columnas
  * (3 en horizontal) con el flujo ligero de cada cámara (el principal si la marca no tiene ligero) y sin sonido; tocar un cuadro abre
  * esa cámara a pantalla completa (`CameraViewActivity`). Se conecta de una en una (cada 400 ms) y todo se libera al salir de la pantalla.
+ * [CAMARAS-GRID-2] Cada cámara anota en el `/log` cuándo tuvo imagen y, si no carga en 20 s o da error, se reintenta una vez.
  * Una sola instancia de libvlc para toda la cuadrícula. El decodificador por hardware se usa solo en las primeras 4 (el teléfono
  * tiene pocos): las demás se decodifican por programa.
  */
@@ -37,6 +39,10 @@ class CameraGridActivity : CastvActivity() {
         var player: MediaPlayer? = null
         var conImagen = false
         var timeout: Runnable? = null
+        // [CAMARAS-GRID-2] para el /log y para reintentar una vez la cámara que no carga
+        var hw = false
+        var inicio = 0L
+        var intentos = 0
     }
 
     private var vlc: LibVLC? = null
@@ -160,6 +166,7 @@ class CameraGridActivity : CastvActivity() {
         DebugLog.add("CAMARAS-GRID: abriendo " + tiles.size + " cámaras")
         for ((i, t) in tiles.withIndex()) {
             t.conImagen = false
+            t.intentos = 0
             t.status.visibility = View.VISIBLE
             t.status.text = "Conectando…"
             val r = Runnable { conectar(t, i < 4) }
@@ -170,6 +177,8 @@ class CameraGridActivity : CastvActivity() {
 
     private fun conectar(t: Tile, hw: Boolean) {
         val c = t.cam
+        t.hw = hw
+        t.inicio = SystemClock.elapsedRealtime()
         // flujo ligero si la marca lo tiene (copia: no se cambia la calidad guardada de la cámara)
         val use = Cameras.Cam(c.id, c.name, c.ip, c.port, c.user, c.pass, c.brand, Cameras.hasSub(c), c.custom)
         try {
@@ -197,8 +206,8 @@ class CameraGridActivity : CastvActivity() {
             p.play()
             val to = Runnable {
                 if (t.player === p && !t.conImagen) {
-                    DebugLog.add("CAMARAS-GRID: 20 s sin imagen en " + c.name)
-                    t.status.text = "Sin respuesta"
+                    DebugLog.add("CAMARAS-GRID: 20 s sin imagen en " + c.name + (if (t.intentos > 0) " (reintento)" else ""))
+                    if (t.intentos == 0) reintentar(t) else t.status.text = "Sin respuesta"
                 }
             }
             t.timeout = to
@@ -213,11 +222,14 @@ class CameraGridActivity : CastvActivity() {
         if (t.player !== p) return
         if (tipo == MediaPlayer.Event.Vout && salidas > 0) {
             t.conImagen = true
+            val seg = String.format(java.util.Locale.US, "%.1f", (SystemClock.elapsedRealtime() - t.inicio) / 1000.0)
+            DebugLog.add("CAMARAS-GRID: " + t.cam.name + " con imagen en " + seg + " s" + (if (t.intentos > 0) " (reintento)" else ""))
             t.timeout?.let { reloj.removeCallbacks(it) }
             t.status.visibility = View.GONE
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             t.timeout?.let { reloj.removeCallbacks(it) }
-            DebugLog.add("CAMARAS-GRID: error de libvlc en " + t.cam.name)
+            DebugLog.add("CAMARAS-GRID: error de libvlc en " + t.cam.name + (if (t.intentos > 0) " (reintento)" else ""))
+            if (t.intentos == 0) { reintentar(t); return }
             t.status.visibility = View.VISIBLE
             t.status.text = "Sin señal"
         } else if (tipo == MediaPlayer.Event.EndReached) {
@@ -226,21 +238,35 @@ class CameraGridActivity : CastvActivity() {
         }
     }
 
+    /** [CAMARAS-GRID-2] Una sola vez por cuadro: suelta el reproductor que no cargó y vuelve a conectar a los 1,5 s. */
+    private fun reintentar(t: Tile) {
+        soltarTile(t)
+        t.intentos++
+        DebugLog.add("CAMARAS-GRID: reintentando " + t.cam.name)
+        t.status.visibility = View.VISIBLE
+        t.status.text = "Reintentando…"
+        val r = Runnable { conectar(t, t.hw) }
+        arranques.add(r)
+        reloj.postDelayed(r, 1_500L)
+    }
+
     /** Suelta la imagen aquí y `stop` en un hilo aparte (puede tardar si la cámara no contesta). */
     private fun soltarTodo() {
         for (r in arranques) reloj.removeCallbacks(r)
         arranques.clear()
-        for (t in tiles) {
-            t.timeout?.let { reloj.removeCallbacks(it) }
-            val p = t.player ?: continue
-            t.player = null
-            try {
-                p.setEventListener(null)
-                p.detachViews()
-            } catch (e: Exception) { DebugLog.err("GRID soltar imagen", e) }
-            Thread {
-                try { p.stop(); p.release() } catch (e: Exception) { DebugLog.err("GRID liberar", e) }
-            }.start()
-        }
+        for (t in tiles) soltarTile(t)
+    }
+
+    private fun soltarTile(t: Tile) {
+        t.timeout?.let { reloj.removeCallbacks(it) }
+        val p = t.player ?: return
+        t.player = null
+        try {
+            p.setEventListener(null)
+            p.detachViews()
+        } catch (e: Exception) { DebugLog.err("GRID soltar imagen", e) }
+        Thread {
+            try { p.stop(); p.release() } catch (e: Exception) { DebugLog.err("GRID liberar", e) }
+        }.start()
     }
 }
