@@ -50,6 +50,7 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var liveTag: TextView   // [CAMARAS-PULIDO-1]
     private lateinit var soundBtn: TextView  // [CAMARAS-AUDIO-1]
     private var mudo = false
+    private var vozPreguntada = false   // [CAMARAS-HABLAR-0]
     private lateinit var spinner: ProgressBar
     private var ptz: Onvif? = null                       // [CAMARAS-PTZ-1] control de movimiento (null = aún no encontrado)
     private var ptzBuscando = false
@@ -398,6 +399,11 @@ class CameraViewActivity : CastvActivity() {
             showStatus(null)
             liveTag.visibility = View.VISIBLE
             DebugLog.add("CAMARA: con imagen")
+            val cv = cam   // [CAMARAS-HABLAR-0] una vez por apertura, con la imagen ya estable
+            if (cv != null && !vozPreguntada) {
+                vozPreguntada = true
+                reloj.postDelayed({ if (!isFinishing) Thread { CamBackchannel.probe(cv) }.start() }, 4_000L)
+            }
             val cid = cam?.id   // [CAMARAS-MINI-1] miniatura de la tarjeta, a los 2,5 s de ver imagen
             if (cid != null) reloj.postDelayed({ if (!isFinishing && p === player && conImagen) CamThumbs.capture(this, cid, video) }, 2_500L)
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
