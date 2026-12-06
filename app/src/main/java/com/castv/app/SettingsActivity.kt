@@ -2205,15 +2205,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun outStartIdx(): Int = prefs().getInt("out_start", 0).let { if (it in 0..2) it else 0 }
 
     private fun pickOutStart() {
-        AlertDialog.Builder(this)
-            .setTitle("Salida al abrir la app")
-            .setSingleChoiceItems(outStartNames, outStartIdx()) { d, which ->
-                prefs().edit().putInt("out_start", which).apply()
-                d.dismiss()
-                toast("Se aplica la próxima vez que abras la app")
-                render()
-            }
-            .show()
+        Hojas.choice(this, "Salida al abrir la app", outStartNames, outStartIdx()) { which ->   // [INTERFAZ-e3]
+            prefs().edit().putInt("out_start", which).apply()
+            toast("Se aplica la próxima vez que abras la app")
+            render()
+        }
     }
 
     /** [TEXTO-TAM-1] Pequeño / Normal / Grande: multiplica el tamaño de letra del sistema en todas las pantallas de CASTV. */
