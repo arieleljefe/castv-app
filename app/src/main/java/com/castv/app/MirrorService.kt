@@ -122,7 +122,7 @@ class MirrorService : Service() {
         val surface = c.createInputSurface()
         c.start()
         val audioOn = canCaptureAudio()   // [ESPEJO-1b]
-        val mux = MirrorTs(audioOn) { chunk, key -> MirrorHub.publish(chunk, key) }
+        val mux = MirrorTs(audioOn) { chunk, key -> MirrorFile.append(chunk, key); MirrorHub.publish(chunk, key) }   // [ESPEJO-4]
         running = true
         ScreenMirror.active = true
         ScreenMirror.service = this
@@ -387,6 +387,7 @@ class MirrorService : Service() {
         ScreenMirror.active = false
         ScreenMirror.service = null
         MirrorHub.closeAll()
+        MirrorFile.reset()   // [ESPEJO-4]
         try { display?.release() } catch (e: Exception) { }
         display = null
         try { codec?.stop() } catch (e: Exception) { }

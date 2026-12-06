@@ -1399,8 +1399,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         val length = end - start + 1
         val head = session.method == Method.HEAD
-        DebugLog.add("  -> ESPEJO2 ${session.method} ${if (partial) "206" else "200"} bytes $start-$end como archivo (perfil clásico)")
-        val body: InputStream = if (head) ByteArrayInputStream(ByteArray(0)) else MirrorStream(MirrorHub.subscribe())
+        DebugLog.add("  -> ESPEJO2 ${session.method} ${if (partial) "206" else "200"} bytes $start-$end como archivo (perfil clásico, buffer ${MirrorFile.window()})")
+        if (!head) MirrorFile.enable()   // [ESPEJO-4] buffer con posiciones fijas: cada Range recibe los bytes de su posición
+        val body: InputStream = if (head) ByteArrayInputStream(ByteArray(0)) else MirrorFileStream(start, length)
         val response = newFixedLengthResponse(
             if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK, "video/mp2t", body, length)
         response.addHeader("Accept-Ranges", "bytes")
