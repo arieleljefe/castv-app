@@ -1353,6 +1353,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             DebugLog.add("  ESPEJO: la TV pidió el flujo pero no se está duplicando la pantalla")
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "La pantalla no se está duplicando")
         }
+        if (!TvProfile.current().liveAsStream) return serveMirrorAsFile(session)   // [ESPEJO-2] la Hisense lo pide como los canales
         if (session.method == Method.HEAD) {
             val r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", "")
             addLiveHeaders(r)
@@ -1362,6 +1363,52 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         DebugLog.add("  -> ESPEJO flujo en vivo para la TV")
         val response = newChunkedResponse(Response.Status.OK, "video/mp2t", MirrorStream(sub))
         addLiveHeaders(response)
+        response.addHeader("Connection", "close")
+        return response
+    }
+
+    /** [ESPEJO-2] Perfil «clásico» (Hisense/Vidaa): la TV rechazaba el espejo como flujo sin tamaño (`STOPPED`, nunca `PLAYING`),
+     *  pero reproduce los canales en vivo como un «archivo» de [LIVE_FAKE_LENGTH] bytes pedido por Range (`DLNA.ORG_OP=01`).
+     *  Aquí el espejo sale igual: 200 o 206 con tamaño falso; el contenido siempre es la pantalla en directo (la posición pedida
+     *  solo se refleja en `Content-Range`). HEAD contesta solo con las cabeceras. */
+    private fun serveMirrorAsFile(session: IHTTPSession): Response {
+        var start = 0L
+        var end = LIVE_FAKE_LENGTH - 1
+        var partial = false
+        val range = session.headers["range"]
+        if (range != null && range.startsWith("bytes=")) {
+            val spec = range.removePrefix("bytes=").substringBefore(",").trim()
+            val s = spec.substringBefore("-")
+            val e = spec.substringAfter("-", "")
+            try {
+                if (s.isEmpty()) {
+                    start = maxOf(0L, LIVE_FAKE_LENGTH - e.toLong())
+                } else {
+                    start = s.toLong()
+                    if (e.isNotEmpty()) end = minOf(e.toLong(), LIVE_FAKE_LENGTH - 1)
+                }
+                partial = true
+            } catch (_: NumberFormatException) {
+                start = 0L; end = LIVE_FAKE_LENGTH - 1; partial = false
+            }
+        }
+        if (start >= LIVE_FAKE_LENGTH || start > end) {
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+            r.addHeader("Content-Range", "bytes */$LIVE_FAKE_LENGTH")
+            return r
+        }
+        val length = end - start + 1
+        val head = session.method == Method.HEAD
+        DebugLog.add("  -> ESPEJO2 ${session.method} ${if (partial) "206" else "200"} bytes $start-$end como archivo (perfil clásico)")
+        val body: InputStream = if (head) ByteArrayInputStream(ByteArray(0)) else MirrorStream(MirrorHub.subscribe())
+        val response = newFixedLengthResponse(
+            if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK, "video/mp2t", body, length)
+        response.addHeader("Accept-Ranges", "bytes")
+        response.addHeader("Cache-Control", "no-cache")
+        if (partial) response.addHeader("Content-Range", "bytes $start-$end/$LIVE_FAKE_LENGTH")
+        response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org",
+            "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
         response.addHeader("Connection", "close")
         return response
     }

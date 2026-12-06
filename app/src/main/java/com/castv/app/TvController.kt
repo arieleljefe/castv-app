@@ -560,7 +560,7 @@ $innerXml
         DebugLog.add("ENVIANDO al TV $tvIp:$tvPort -> $mediaUrl ($mime)" + (if (rec.id != "base") " receta=${rec.id}" else ""))
         val upnpClass = if (mime.startsWith("image/")) "object.item.imageItem.photo"   // [FOTOS-TV-1a]
             else if (isMusic) "object.item.audioItem.musicTrack" else "object.item.videoItem"
-        val op = if ((mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) || mediaUrl.contains("/mirror/")) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda; [ESPEJO-1] la pantalla duplicada también
+        val op = if ((mediaUrl.contains("/live/") && TvProfile.current().liveAsStream) || (mediaUrl.contains("/mirror/") && TvProfile.current().liveAsStream)) "00" else "01"   // [COMPAT-TV-1c] flujo en vivo sin búsqueda; [ESPEJO-1] la pantalla duplicada también; [ESPEJO-2] la clásica (Hisense) lo pide como archivo, OP=01
         val protocolInfo = when (rec.proto) {   // [TV-DIAG-1 C] «full» = lo de siempre
             "simple" -> "http-get:*:$mime:*"
             "op00" -> "http-get:*:$mime:DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
