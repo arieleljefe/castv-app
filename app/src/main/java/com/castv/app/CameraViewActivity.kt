@@ -48,6 +48,8 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var status: TextView
     private lateinit var qualityBtn: TextView
     private lateinit var liveTag: TextView   // [CAMARAS-PULIDO-1]
+    private lateinit var soundBtn: TextView  // [CAMARAS-AUDIO-1]
+    private var mudo = false
     private lateinit var spinner: ProgressBar
     private var ptz: Onvif? = null                       // [CAMARAS-PTZ-1] control de movimiento (null = aún no encontrado)
     private var ptzBuscando = false
@@ -125,6 +127,12 @@ class CameraViewActivity : CastvActivity() {
         styleBtn(retry)
         retry.setOnClickListener { start() }
         bottom.addView(retry, btnLp())
+        soundBtn = TextView(this)   // [CAMARAS-AUDIO-1] silenciar o escuchar; se recuerda por cámara
+        styleBtn(soundBtn)
+        mudo = prefsSonido().getBoolean("mudo_" + c.id, false)
+        soundBtn.setOnClickListener { alternarSonido() }
+        updateSoundLabel()
+        bottom.addView(soundBtn, btnLp())
         qualityBtn = TextView(this)
         styleBtn(qualityBtn)
         qualityBtn.setOnClickListener { toggleQuality() }
@@ -245,12 +253,32 @@ class CameraViewActivity : CastvActivity() {
         }.start()
     }
 
+    private fun prefsSonido() = getSharedPreferences("castv_cam_sonido", MODE_PRIVATE)
+
+    private fun alternarSonido() {
+        mudo = !mudo
+        cam?.let { prefsSonido().edit().putBoolean("mudo_" + it.id, mudo).apply() }
+        updateSoundLabel()
+        aplicarSonido()
+    }
+
+    private fun updateSoundLabel() {
+        soundBtn.text = if (mudo) "🔇" else "🔊"
+        soundBtn.contentDescription = if (mudo) "Activar sonido" else "Silenciar"
+    }
+
+    /** [CAMARAS-AUDIO-1] El volumen de libvlc solo prende cuando la salida de audio ya existe: se aplica al pulsar y con cada aviso. */
+    private fun aplicarSonido() {
+        val p = player ?: return
+        try { p.volume = if (mudo) 0 else 100 } catch (e: Exception) { DebugLog.err("CAMARA sonido", e) }
+    }
+
     private fun styleBtn(t: TextView) {
         t.textSize = 14f
         t.setTextColor(Color.WHITE)
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)
-        t.setPadding(dp(20), 0, dp(20), 0)
+        t.setPadding(dp(14), 0, dp(14), 0)
         val g = GradientDrawable()   // [CAMARAS-PULIDO-1] botones en píldora translúcida
         g.cornerRadius = dp(24).toFloat()
         g.setColor(0x33FFFFFF)
@@ -259,7 +287,7 @@ class CameraViewActivity : CastvActivity() {
 
     private fun btnLp(): LinearLayout.LayoutParams {
         val l = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        l.setMargins(dp(6), dp(4), dp(6), dp(4))
+        l.setMargins(dp(4), dp(4), dp(4), dp(4))
         return l
     }
 
@@ -362,6 +390,8 @@ class CameraViewActivity : CastvActivity() {
 
     private fun alEvento(p: MediaPlayer, tipo: Int, salidas: Int) {
         if (p !== player) return   // un aviso de un intento anterior
+        if (tipo == MediaPlayer.Event.Playing || tipo == MediaPlayer.Event.ESAdded ||
+            tipo == MediaPlayer.Event.Vout || tipo == MediaPlayer.Event.TimeChanged) aplicarSonido()   // [CAMARAS-AUDIO-1]
         if (tipo == MediaPlayer.Event.Vout && salidas > 0) {
             conImagen = true
             reloj.removeCallbacks(sinRespuesta)
