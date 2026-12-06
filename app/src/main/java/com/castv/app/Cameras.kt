@@ -13,8 +13,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * [CAMARAS-1] Cámaras RTSP guardadas (Más › Cámaras). Preferencias propias `castv_cams`, que NO están en `Backup.FILES`,
- * así que no viajan en los respaldos de CASTV (R9). La contraseña se guarda cifrada con una clave del Android Keystore
+ * [CAMARAS-1] Cámaras RTSP guardadas (Más › Cámaras). Preferencias propias `castv_cams`. [RESPALDO-EQUIPOS-1] Viajan en
+ * los respaldos de CASTV SIN la contraseña (`Backup.stripSecrets`); al restaurar se conserva la de este teléfono. La contraseña se guarda cifrada con una clave del Android Keystore
  * (AES-GCM): si el archivo se copiara a otro teléfono, no se podría leer. La dirección ([safeUrl]) nunca lleva usuario
  * ni clave: se pasan aparte al reproductor.
  */

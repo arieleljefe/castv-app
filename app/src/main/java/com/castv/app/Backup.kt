@@ -15,7 +15,7 @@ import java.io.InputStream
  * [XTFAV-1] Los canales Xtream (favoritos, ocultos, Continuar, historial) viajan sin usuario ni clave (`xtream://<id>/…`); al restaurar se
  * conserva lo de Xtream que ya había y se une con lo del respaldo.
  *
- * Importar REEMPLAZA los datos actuales. Antes de tocar nada, todo el archivo se lee y se valida.
+ * [RESPALDO-EQUIPOS-1] Mis equipos (`castv_devices`) y las cámaras (`castv_cams`) viajan SIN clave: la clave va cifrada con la llave de\n * cada teléfono y en otro no se podría abrir. Al restaurar, lo que ya hay aquí se conserva (con su clave) y se une con lo del respaldo.\n *\n * Importar REEMPLAZA los datos actuales. Antes de tocar nada, todo el archivo se lee y se valida.
  *
  * [AUTORESPALDO-1] Los archivos PARCIALES (v = 2, con la marca "part") traen solo el historial o solo los
  * canales favoritos para compartirlos con otra persona: al importarlos se AÑADEN a lo que ya hay y no se borra nada.
@@ -25,7 +25,7 @@ object Backup {
     private const val APP = "castv"
     private const val VERSION = 1         // los respaldos completos siguen siendo v1 (cualquier CASTV los lee)
     private const val MAX_READABLE = 2    // [AUTORESPALDO-1] v2 = parcial; una versión vieja de CASTV lo rechaza
-    private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio")   // [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
+    private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
     private val SKIP = setOf("tvIp", "pin_hash")   // [BACKUP-1] propios de cada teléfono/red: no se respaldan ni se tocan al importar
 
     /** [BACKUP-2] Qué claves de cada archivo se respaldan: en castv_stats solo las marcas "visto" (v|...). */
@@ -33,6 +33,7 @@ object Backup {
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
+        "castv_devices", "castv_cams" -> k == "list"   // [RESPALDO-EQUIPOS-1]
         else -> true
     }
 
@@ -77,6 +78,57 @@ object Backup {
         }
     }
 
+    // ------------------------------------------------- [RESPALDO-EQUIPOS-1] Mis equipos y cámaras
+
+    private val SECRET_LISTS = setOf("castv_devices", "castv_cams")
+
+    /** Quita la clave (campo "pass") de cada equipo o cámara; si el texto no se puede leer, no viaja nada. */
+    internal fun stripSecrets(v: String): String = try {
+        val a = JSONArray(v)
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            out.put(JSONObject(o.toString()).put("pass", ""))
+        }
+        out.toString()
+    } catch (e: Exception) { "[]" }
+
+    /**
+     * Une la lista del respaldo ([inc], sin claves) con la de este teléfono ([cur]): lo que coincide (cámara por id; equipo por IP, puerto
+     * y tipo) toma los datos del respaldo pero conserva su clave de aquí; lo que solo existe aquí se queda. Un equipo con FTP abierto
+     * («anonymous») recupera su clave estándar.
+     */
+    internal fun mergeSecretList(name: String, cur: JSONArray, inc: JSONArray): JSONArray {
+        fun key(o: JSONObject): String =
+            if (name == "castv_cams") o.optString("id") else o.optString("host") + ":" + o.optInt("port") + ":" + o.optString("tipo", "ftp")
+        val mine = LinkedHashMap<String, JSONObject>()
+        for (i in 0 until cur.length()) { val o = cur.optJSONObject(i) ?: continue; mine[key(o)] = o }
+        val out = JSONArray()
+        val used = HashSet<String>()
+        for (i in 0 until inc.length()) {
+            val o = inc.optJSONObject(i) ?: continue
+            val k = key(o)
+            val l = mine[k]
+            if (o.optString("pass").isEmpty()) {
+                if (l != null && l.optString("pass").isNotEmpty()) o.put("pass", l.optString("pass"))
+                else if (name == "castv_devices" && o.optString("user") == "anonymous") o.put("pass", CamVault.seal("anonymous@") ?: "")
+            }
+            used.add(k)
+            out.put(o)
+        }
+        for ((k, l) in mine) if (!used.contains(k)) out.put(l)
+        return out
+    }
+
+    private fun withLocalSecrets(name: String, sp: android.content.SharedPreferences, m: Map<String, Any>): Map<String, Any> {
+        val inc = m["list"] as? String ?: return m
+        return try {
+            val out = LinkedHashMap<String, Any>(m)
+            out["list"] = mergeSecretList(name, JSONArray(sp.getString("list", "[]") ?: "[]"), JSONArray(inc)).toString()
+            out
+        } catch (e: Exception) { m }
+    }
+
     /** Arma el JSON con las preferencias de la app. */
     fun build(ctx: Context): String {
         val leaks = Xtream.leakFilter(ctx)   // [XTREAM-1]
@@ -93,7 +145,7 @@ object Backup {
                 if (!keep(name, k)) continue@loop
                 val e = JSONObject()
                 when (v) {
-                    is String -> e.put("t", "s").put("v", if (name == "castv_lib") scrub(k, Xtream.portabilize(k, v, xt), leaks) else v)   // [XTREAM-1] [XTFAV-1]
+                    is String -> e.put("t", "s").put("v", if (name == "castv_lib") scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1]
                     is Int -> e.put("t", "i").put("v", v)
                     is Long -> e.put("t", "l").put("v", v)
                     is Float -> e.put("t", "f").put("v", v.toDouble())
@@ -172,7 +224,7 @@ object Backup {
         // 2) Aplicar: reemplaza lo actual (salvo lo que no se respalda)
         for ((name, m0) in staged) {
             val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
-            val m = if (name == "castv_lib") withXtream(ctx, sp, m0) else m0   // [XTFAV-1]
+            val m = if (name == "castv_lib") withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1]
             val ed = sp.edit()
             for (k in sp.all.keys) {
                 if (!keep(name, k)) continue

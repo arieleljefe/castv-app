@@ -32,7 +32,7 @@ import java.net.Socket
 
 /**
  * [FTP-3] Más › «Mis equipos»: tarjetas de celulares y PC con servidor FTP. Explorar, bajar (a Download/CASTV) y subir.
- * Las claves se guardan cifradas ([CamVault]) en `castv_devices`, que no entra en el respaldo de CASTV.
+ * Las claves se guardan cifradas ([CamVault]) en `castv_devices`; [RESPALDO-EQUIPOS-1] el respaldo de CASTV guarda los equipos sin la clave.
  * [FTP-4] Varios archivos: mantener pulsado un elemento para elegir (carpetas incluidas, se bajan completas) y «Descargar»; subir varios a la vez con avance total.
  * [SMB-1] Un equipo puede ser una PC con carpetas compartidas de Windows (SMB 2/3): se explora igual que por FTP ([RemoteFs]).
  * [WOL-1] Mantener pulsada una tarjeta › «Encender (Wake-on-LAN)»: manda el paquete mágico a la MAC guardada del equipo.
