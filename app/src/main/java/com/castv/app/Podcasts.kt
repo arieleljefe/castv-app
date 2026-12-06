@@ -240,7 +240,11 @@ object PodSearch {
         } finally {
             c.disconnect()
         }
-        val arr = JSONObject(text).optJSONArray("results") ?: return emptyList()
+        return hits(JSONObject(text).optJSONArray("results"))
+    }
+
+    private fun hits(arr: org.json.JSONArray?): List<Hit> {
+        if (arr == null) return emptyList()
         val seen = HashSet<String>()
         val out = ArrayList<Hit>()
         for (i in 0 until arr.length()) {
@@ -250,6 +254,60 @@ object PodSearch {
             val name = o.optString("collectionName").ifBlank { o.optString("trackName") }.trim()
             if (name.isEmpty()) continue
             out.add(Hit(name, o.optString("artistName").trim(), feed, o.optInt("trackCount"), o.optString("primaryGenreName").trim()))
+        }
+        return out
+    }
+
+    private fun fetch(u: String): String {
+        val c = URL(u).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 10_000
+            c.setRequestProperty("User-Agent", "CASTV/1.0")
+            val code = c.responseCode
+            if (code != 200) throw Exception(if (code == 403 || code == 429) "Demasiadas consultas seguidas: prueba en un minuto" else "El catálogo contestó con error $code")
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            c.inputStream.use { ins ->
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > 2 * 1024 * 1024) throw Exception("respuesta demasiado grande")
+                }
+            }
+            return String(out.toByteArray(), Charsets.UTF_8)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** [PODCASTS-3] Los podcasts más escuchados de un país (lista abierta de Apple); si ese país no tiene, los de Estados Unidos. */
+    fun top(country: String): List<Hit> {
+        val cc = if (country.length == 2) country.lowercase(Locale.US) else "us"
+        val ids = try { topIds(cc) } catch (e: Exception) { if (cc == "us") throw e else topIds("us") }
+        if (ids.isEmpty()) return emptyList()
+        val look = JSONObject(fetch("https://itunes.apple.com/lookup?entity=podcast&id=" + ids.joinToString(",")))
+        val byId = HashMap<String, Int>()
+        ids.forEachIndexed { i, id -> byId[id] = i }
+        val got = hits(look.optJSONArray("results"))
+        val arr = look.optJSONArray("results")
+        // se conserva el orden de la lista de más escuchados
+        val order = HashMap<String, Int>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            order[o.optString("feedUrl").trim()] = byId[o.optLong("collectionId").toString()] ?: 999
+        }
+        return got.sortedBy { order[it.feedUrl] ?: 999 }
+    }
+
+    private fun topIds(cc: String): List<String> {
+        val j = JSONObject(fetch("https://itunes.apple.com/$cc/rss/toppodcasts/limit=25/json"))
+        val e = j.optJSONObject("feed")?.optJSONArray("entry") ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until e.length()) {
+            val id = e.optJSONObject(i)?.optJSONObject("id")?.optJSONObject("attributes")?.optString("im:id") ?: continue
+            if (id.isNotBlank()) out.add(id)
         }
         return out
     }
@@ -308,6 +366,7 @@ object Podcasts {
         root.addView(title(a, "Podcasts"))
         val subs = PodStore.subs(a)
         root.addView(action(a, "🔎 Buscar podcasts", "Por nombre o tema, sin salir de la app") { sheet.dismiss(); askSearch(a, play) })   // [PODCASTS-2]
+        root.addView(action(a, "🔥 Más escuchados", "Los podcasts más populares de tu país") { sheet.dismiss(); showTop(a, play) })   // [PODCASTS-3]
         root.addView(action(a, "＋ Añadir podcast", "Pegar el RSS o la página del podcast") { sheet.dismiss(); askAdd(a, play) })
         val badges = HashMap<String, TextView>()
         if (subs.isEmpty()) {
@@ -382,24 +441,37 @@ object Podcasts {
 
     private fun showFound(a: Activity, q: String, play: (String, String) -> Unit) {
         if (q.length < 2) { toast(a, "Escribe al menos 2 letras"); return }
+        showHits(a, "Podcasts: $q", "Buscando…", "No encontré podcasts con ese nombre. Prueba con otra palabra.", play) {
+            val cc = Locale.getDefault().country
+            var hits = PodSearch.search(q, cc)
+            if (hits.isEmpty() && cc.length == 2) hits = PodSearch.search(q, "")   // si en tu país no hay, se prueba sin país
+            hits
+        }
+    }
+
+    /** [PODCASTS-3] Los más escuchados de tu país. */
+    private fun showTop(a: Activity, play: (String, String) -> Unit) {
+        val cc = Locale.getDefault().country
+        showHits(a, "Más escuchados" + if (cc.length == 2) " ($cc)" else "", "Cargando…", "No pude traer la lista de más escuchados.", play) { PodSearch.top(cc) }
+    }
+
+    private fun showHits(a: Activity, ttl: String, loading: String, empty: String, play: (String, String) -> Unit, load: () -> List<PodSearch.Hit>) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
         val root = sheetRoot(a)
-        root.addView(title(a, "Podcasts: $q"))
+        root.addView(title(a, ttl))
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        holder.addView(note(a, "Buscando…"))
+        holder.addView(note(a, loading))
         root.addView(holder)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
         sheet.show()
         thread {
             try {
-                val cc = Locale.getDefault().country
-                var hits = PodSearch.search(q, cc)
-                if (hits.isEmpty() && cc.length == 2) hits = PodSearch.search(q, "")   // si en tu país no hay, se prueba sin país
+                val hits = load()
                 a.runOnUiThread {
                     if (a.isFinishing || !sheet.isShowing) return@runOnUiThread
                     holder.removeAllViews()
-                    if (hits.isEmpty()) { holder.addView(note(a, "No encontré podcasts con ese nombre. Prueba con otra palabra.")); return@runOnUiThread }
+                    if (hits.isEmpty()) { holder.addView(note(a, empty)); return@runOnUiThread }
                     for (h in hits) {
                         val parts = ArrayList<String>()
                         if (h.artist.isNotEmpty()) parts.add(h.artist)
@@ -409,7 +481,7 @@ object Podcasts {
                     }
                 }
             } catch (e: Exception) {
-                DebugLog.err("PODCASTS buscar", e)
+                DebugLog.err("PODCASTS lista", e)
                 a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(note(a, "⚠️ " + (e.message ?: "Sin conexión"))) } }
             }
         }
