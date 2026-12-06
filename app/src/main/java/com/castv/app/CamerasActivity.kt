@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 class CamerasActivity : CastvActivity() {
 
     private lateinit var list: LinearLayout
+    private var todasBtn: View? = null   // [CAMARAS-GRID-1] solo con 2 o más cámaras
 
     private var txtColor = Color.BLACK
     private var mutedColor = Color.GRAY
@@ -101,6 +102,12 @@ class CamerasActivity : CastvActivity() {
         val alp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         alp.setMargins(dp(12), 0, dp(12), dp(4))
         root.addView(add, alp)
+        val todas = pill("▦ Ver todas juntas", false) { startActivity(Intent(this, CameraGridActivity::class.java)) }   // [CAMARAS-GRID-1]
+        val tlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        tlp.setMargins(dp(12), 0, dp(12), dp(4))
+        todas.visibility = if (Cameras.count(this) >= 2) View.VISIBLE else View.GONE
+        todasBtn = todas
+        root.addView(todas, tlp)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
@@ -129,6 +136,7 @@ class CamerasActivity : CastvActivity() {
         list.removeAllViews()
         crashCard()   // [CAMARAS-4]
         val cams = Cameras.all(this)
+        todasBtn?.visibility = if (cams.size >= 2) View.VISIBLE else View.GONE   // [CAMARAS-GRID-1]
         if (cams.isEmpty()) {
             list.addView(vacio())   // [UI-VACIOS-1]
             return

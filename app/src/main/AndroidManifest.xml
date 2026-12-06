@@ -122,6 +122,10 @@
             android:name=".CamerasActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- [CAMARAS-GRID-1] todas las cámaras juntas -->
+        <activity
+            android:name=".CameraGridActivity"
+            android:exported="false" />
         <activity
             android:name=".CameraViewActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
