@@ -92,6 +92,9 @@ internal object MirrorHub {
 internal class MirrorStream(private val sub: MirrorHub.Sub) : InputStream() {
     private var cur: ByteArray? = null
     private var pos = 0
+    private var enviados = 0L   // [ESPEJO-DIAG-1] bytes que la TV ya leyó
+    private val desde = System.currentTimeMillis()
+    private var cerrado = false
     private val nulls = ByteArray(188 * 4).also {
         for (k in 0 until 4) {
             val o = k * 188
@@ -112,6 +115,7 @@ internal class MirrorStream(private val sub: MirrorHub.Sub) : InputStream() {
                 val n = minOf(len, c.size - pos)
                 System.arraycopy(c, pos, b, off, n)
                 pos += n
+                enviados += n
                 return n
             }
             val next = try { sub.q.poll(1, TimeUnit.SECONDS) } catch (e: InterruptedException) { return -1 }
@@ -125,5 +129,11 @@ internal class MirrorStream(private val sub: MirrorHub.Sub) : InputStream() {
         }
     }
 
-    override fun close() { MirrorHub.unsubscribe(sub) }
+    override fun close() {
+        MirrorHub.unsubscribe(sub)
+        if (!cerrado) {   // [ESPEJO-DIAG-1] cuánto leyó la TV antes de cerrar: dice si rechazó el flujo o lo cortó después
+            cerrado = true
+            DebugLog.add("  ESPEJO: conexión de la TV cerrada tras " + (enviados / 1024) + " KB en " + ((System.currentTimeMillis() - desde) / 1000.0) + " s")
+        }
+    }
 }
