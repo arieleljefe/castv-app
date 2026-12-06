@@ -43,7 +43,7 @@ object NetScan {
 
     class Result(val prefix: String, val phoneIp: String, val devices: List<Device>, val seconds: Int)
 
-    private val PORTS = intArrayOf(80, 443, 8008, 8009, 8060, 3000, 8001, 9197, 55000, 38400, 16502, 16955, 554, 445, 22, 5555)
+    private val PORTS = intArrayOf(80, 443, 8008, 8009, 8060, 3000, 3001, 8001, 9197, 55000, 38400, 16502, 16955, 554, 445, 22, 5555)
 
     private val RE_LOC = Regex("(?im)^LOCATION:\\s*(\\S+)")
     private val RE_ST = Regex("(?im)^ST:\\s*(\\S+)")
@@ -224,7 +224,7 @@ object NetScan {
         dlna -> "TV o reproductor DLNA (CASTV lo puede usar)"
         8008 in ports || 8009 in ports -> "Chromecast / Google TV (solo Cast)"
         8060 in ports -> "Roku"
-        3000 in ports && 80 !in ports -> "LG webOS (probable)"
+        (3000 in ports || 3001 in ports) && 80 !in ports -> "LG webOS (probable)"
         8001 in ports || 9197 in ports || 55000 in ports -> "Samsung Smart TV (probable)"
         38400 in ports || 16502 in ports || 16955 in ports -> "TV con DLNA (no contestó al SSDP)"
         554 in ports -> "Cámara o grabador (RTSP)"

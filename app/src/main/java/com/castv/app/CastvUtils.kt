@@ -78,6 +78,26 @@ object CastvNet {
                 }
             }
         } catch (e: Exception) { DebugLog.err("RED ip-interfaces", e) }
+        return hotspotIp()
+    }
+
+    /** [RED-HOTSPOT-1] Si el teléfono no es cliente de ningún Wi-Fi pero está dando la red (zona Wi-Fi o anclaje USB), su IP es la de esa
+     *  interfaz (en Samsung `swlan0`; en otros `ap0` o `rndis0`). Solo se usa cuando no hay IP de Wi-Fi: con Wi-Fi todo sigue igual que antes. */
+    private fun hotspotIp(): String? {
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                val n = iface.name.lowercase()
+                if (!(n.startsWith("swlan") || n.startsWith("ap") || n.startsWith("softap") || n.startsWith("rndis"))) continue
+                if (!iface.isUp) continue
+                val addresses = iface.inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val addr = addresses.nextElement()
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) return addr.hostAddress
+                }
+            }
+        } catch (e: Exception) { DebugLog.err("RED ip-zona-wifi", e) }
         return null
     }
 }
