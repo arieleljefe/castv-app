@@ -5031,6 +5031,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
     private val reqFotosTv = 4728     // [FOTOS-TV-1a] elegir las fotos para mandarlas a la TV
     private val reqFotosVer = 4729    // [FOTOS-APP-1] elegir las fotos para verlas en el teléfono
+    private val reqId3 = 4730         // [ETIQUETAS-2] permiso del sistema para modificar un MP3
+    private var id3Pending: Id3Writer.Req? = null   // [ETIQUETAS-2] escritura que espera el permiso
     private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
     private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
@@ -7502,6 +7504,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     if (got.isNotEmpty()) PhotoViewer.show(this, got) { list -> fotosVerToTv(list) }   // lo que suene sigue sonando
                 }
             }
+            reqId3 -> {   // [ETIQUETAS-2]
+                val r0 = id3Pending
+                id3Pending = null
+                if (resultCode == RESULT_OK && r0 != null) writeId3(r0) else if (r0 != null) toast("No se dio permiso para modificar el archivo")
+            }
             reqCover -> {   // [ETIQUETAS-1]
                 val it0 = coverItem
                 coverItem = null
@@ -8337,6 +8344,21 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             } catch (e: Exception) { toast("No se pudo abrir el selector de imágenes") }
         }
         box.addView(btnCover)
+        if (item.name.endsWith(".mp3", ignoreCase = true)) {   // [ETIQUETAS-2]
+            val btnFile = android.widget.Button(this)
+            btnFile.text = "Escribir en el archivo MP3…"
+            btnFile.setOnClickListener {
+                val t = etT.text.toString().trim()
+                val req = Id3Writer.Req(item, t, etA.text.toString(), etB.text.toString(), Thumbs.customFile(this, item))
+                AlertDialog.Builder(this)
+                    .setTitle("Escribir en el archivo")
+                    .setMessage("Se guardarán el título, el artista, el álbum y la carátula propia dentro del MP3 (el audio no cambia). Los demás datos de su etiqueta se conservan. Si algo falla, se restaura el original.")
+                    .setPositiveButton("Escribir") { _, _ -> writeId3(req) }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            box.addView(btnFile)
+        }
         if (hasCover) {
             val btnNoCover = android.widget.Button(this)
             btnNoCover.text = "Quitar carátula"
@@ -8369,6 +8391,30 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         bld.show()
+    }
+
+    /** [ETIQUETAS-2] Escribe la etiqueta dentro del MP3 (hilo aparte). Si Android pide permiso, lo muestra y reintenta al volver. */
+    private fun writeId3(req: Id3Writer.Req) {
+        toast("Escribiendo en el archivo…")
+        val app = applicationContext
+        Thread {
+            val r = Id3Writer.write(app, req)
+            runOnUiThread {
+                when (r) {
+                    is Id3Writer.Result.Ok -> {
+                        Thumbs.forget(req.item)
+                        loadMedia(showingMusic, true)
+                        toast("✅ Guardado dentro del archivo")
+                    }
+                    is Id3Writer.Result.NeedGrant -> {
+                        id3Pending = req
+                        try { startIntentSenderForResult(r.sender, reqId3, null, 0, 0, 0) }
+                        catch (e: Exception) { id3Pending = null; toast("No se pudo pedir el permiso") }
+                    }
+                    is Id3Writer.Result.Fail -> toast("⚠️ " + r.msg)
+                }
+            }
+        }.start()
     }
 
     /** [EDITAR-TAG-1] Pasa lo recién editado a la lista, la cola y la pista que suena. */
