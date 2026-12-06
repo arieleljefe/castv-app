@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v897
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 6 dic 2026 · v898
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -7,12 +7,12 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 ## 1. Por probar (🧪)
 - **ESPEJO ✅ (6 dic, Ariel: «Ya funciona, va de maravilla»):** pasó al `HISTORIAL`. Nada por probar del espejo.
 - **CAMARAS-PULIDO-4 🧪 y RADIO-2 🧪** (5 dic): ver la pantalla Cámaras (tarjetas sin «Ver», una fila arriba) y Radio sin internet (mensaje en español y «↻ Reintentar»).
-- **CAMARAS-HABLAR-0 🧪** (5 dic, diagnóstico): abrir las 4 cámaras ~10 s y pasar el `/log` (líneas `CAMARA VOZ`).
+- **CAMARAS-HABLAR-0 ✔ resultado (6 dic, `/log` de Ariel):** las 4 cámaras (Habitación `.8`, Cocina `.13`, Sherley y mariel `.18`, Sala `.6`) contestan 200 al DESCRIBE con `Require: backchannel` y anuncian solo video (H.265 las tres primeras, H.264 la Sala) y UNA pista de audio PCMA/16000 hacia nosotros; ninguna anuncia canal de voz. **CAMARAS-HABLAR-1 ⛔ por RTSP/ONVIF (R9):** sin camino limpio; la voz de Yoosee va por su protocolo propio (cerrado; no copiar ni extraer de la app). Solo si Ariel lo pide y hay una ruta legítima.
 - **CAMARAS-AUDIO-1 🧪** (5 dic): botón 🔊/🔇 en el directo; probar silenciar, salir y volver a entrar. CAMARAS-HABLAR-1 y LUZ-1 ⬜ (Ariel quiere hablar por las cámaras; falta saber si se puede fuera de Yoosee).
 - **Nada por probar (Ariel, 5 dic: «todo lo que se ha subido se probó y funcionan todos los parches»).** Todo lo que estaba 🧪 pasó al `HISTORIAL` (sección «Confirmados el 5 dic»), incluidos RADIO, PODCASTS, FOTOS-APP, FOTOS-TV, ESPEJO, INTERFAZ-a a f, NAV-1 a 7, FTP/SMB/WOL, Cámaras (GRID-1/2, PULIDO-1/2/3, MINI-1, DIAG-1, PTZ-2) y los parches chicos de Ajustes, Desarrollo y Taller.
 - **CAMARAS-PTZ-1 ⛔ en Habitación (5 dic 21:40):** el botón «Mover» está entregado, pero Habitación (`192.168.100.8`) no ofrece ONVIF: no contesta a WS-Discovery y el puerto 5000 corta ante 7 formas de petición (ver `HISTORIAL`, DIAG-1). Sin camino limpio (R9). Pendiente si Ariel lo prueba: «Mover» en Sala `.6`, Cocina `.13` o Sherley y mariel `.18`, y un ajuste ONVIF en la app Yoosee. No se hace PTZ-3 salvo que alguna cámara sí conteste.
 - **Etiqueta:** `v3.79` sin publicar; solo cuando Ariel lo diga (R12; comprobar con `git ls-remote --tags origin`).
-- **⬜ Siguiente:** probar CAMARAS-AUDIO-1; después investigar CAMARAS-HABLAR-1.
+- **⬜ Siguiente:** (1) Ariel prueba CAMARAS-AUDIO-1 (🔊/🔇: silenciar, salir y volver a entrar); (2) Ariel prueba «Mover» (ya entregado) en Sala `.6`, Cocina `.13` o Sherley y mariel `.18` y pasa el `/log`; solo Habitación se sabe que no ofrece ONVIF. Con (2) se decide CAMARAS-LUZ-1 y CAMARAS-SD-1 (dependen de ONVIF). Si ninguna contesta ONVIF, el tema Cámaras queda cerrado en lo que ofrece RTSP (R18).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **CÁMARAS, IDEAS NUEVAS (Ariel, 5 dic; ⬜ sin «Dale»; después de probar CAMARAS-GRID-1 y PTZ-1):** CAMARAS-DIAG-1 (primero: qué servicios ONVIF anuncia cada Yoosee en el `/log`), CAMARAS-AUDIO-1 (🔊/🔇; el directo individual ya trae audio), CAMARAS-HABLAR-1 (backchannel; depende del modelo), CAMARAS-LUZ-1 (relé/Imaging; depende del modelo), CAMARAS-SD-1 (grabaciones de la SD por ONVIF Perfil G; depende del modelo). Ariel dice que sus cámaras captan sonido, se puede hablar por ellas, encienden luz y tienen SD con grabaciones viejas (hoy solo en la app Yoosee). Si no salen por ONVIF no hay camino limpio (R9).
