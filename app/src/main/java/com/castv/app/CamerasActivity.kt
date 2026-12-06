@@ -98,20 +98,24 @@ class CamerasActivity : CastvActivity() {
         info.setPadding(dp(16), 0, dp(16), dp(8))
         // [CAMARAS-PULIDO-2] sombra suave del texto para leerlo sobre el fondo con imagen (la transparencia no se toca, R14)
         info.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), if (night) 0xCC000000.toInt() else 0xCCFFFFFF.toInt())
-        info.text = "Ve en directo tus cámaras de la misma Wi-Fi (RTSP). La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
+        info.text = "Toca una cámara para verla en directo; el ⋮ de cada una sirve para editarla o quitarla. Solo funcionan con la misma Wi-Fi. La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
         root.addView(info)
 
         val add = pill("＋ Añadir cámara", true) { editDialog(null, "", "") }
         addBtn = add
-        val alp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        alp.setMargins(dp(12), 0, dp(12), dp(4))
-        root.addView(add, alp)
-        val todas = pill("▦ Ver todas juntas", false) { startActivity(Intent(this, CameraGridActivity::class.java)) }   // [CAMARAS-GRID-1]
-        val tlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        tlp.setMargins(dp(12), 0, dp(12), dp(4))
+        val acciones = LinearLayout(this)   // [CAMARAS-PULIDO-4] «Añadir» y «Ver todas» en una sola fila
+        acciones.orientation = LinearLayout.HORIZONTAL
+        val alp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        acciones.addView(add, alp)
+        val todas = pill("▦ Ver todas", false) { startActivity(Intent(this, CameraGridActivity::class.java)) }   // [CAMARAS-GRID-1]
+        val tlp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        tlp.marginStart = dp(8)
         todas.visibility = if (Cameras.count(this) >= 2) View.VISIBLE else View.GONE
         todasBtn = todas
-        root.addView(todas, tlp)
+        acciones.addView(todas, tlp)
+        val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        flp.setMargins(dp(12), 0, dp(12), dp(4))
+        root.addView(acciones, flp)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
@@ -141,7 +145,7 @@ class CamerasActivity : CastvActivity() {
         crashCard()   // [CAMARAS-4]
         val cams = Cameras.all(this)
         todasBtn?.visibility = if (cams.size >= 2) View.VISIBLE else View.GONE   // [CAMARAS-GRID-1]
-        addBtn?.let { estilo(it, cams.isEmpty()) }   // [CAMARAS-PULIDO-3] con cámaras, «Ver» manda y «Añadir» queda en contorno
+        addBtn?.let { estilo(it, cams.isEmpty()); it.text = if (cams.size >= 2) "＋ Añadir" else "＋ Añadir cámara" }   // [CAMARAS-PULIDO-4] texto corto si comparte fila   // [CAMARAS-PULIDO-3] con cámaras, «Ver» manda y «Añadir» queda en contorno
         if (cams.isEmpty()) {
             list.addView(vacio())   // [UI-VACIOS-1]
             return
@@ -225,7 +229,7 @@ class CamerasActivity : CastvActivity() {
     private fun card(c: Cameras.Cam): View {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(14), dp(12), dp(14), dp(12))
+        box.setPadding(dp(14), dp(10), dp(8), dp(10))
         val g = GradientDrawable()
         g.cornerRadius = dp(16).toFloat()
         g.setColor(surface)
@@ -303,12 +307,7 @@ class CamerasActivity : CastvActivity() {
         box.addView(head)
         comprobar(c, st)
 
-        val see = pill("Ver", true) { openCam(c) }
-        see.textSize = 13f
-        val slp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        slp.topMargin = dp(10)
-        box.addView(see, slp)
-
+        // [CAMARAS-PULIDO-4] sin botón «Ver»: toda la tarjeta abre el directo (el texto de arriba lo explica)
         box.setOnClickListener { openCam(c) }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(10)
