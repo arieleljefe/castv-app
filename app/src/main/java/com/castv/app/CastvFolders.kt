@@ -22,7 +22,8 @@ object CastvFolders {
     const val VIDEOS_REDUCIDOS = "Videos reducidos"
     const val VIDEOS_SIN_AUDIO = "Videos sin audio"
     const val VIDEOS_EDITADOS = "Videos editados"
-    const val GRABACIONES = "Grabaciones convertidas"
+    const val GRABACIONES = "Grabaciones"                 // los .ts de LiveRecorder
+    const val GRABACIONES_CONV = "Grabaciones convertidas"   // los .mp4 de RecConvert
     const val MP3 = "MP3 convertidos"
     const val MUSICA_EDITADA = "Música editada"
     const val ENLACES = "Descargas de enlaces"
@@ -52,13 +53,14 @@ object CastvFolders {
             }
             mime == "application/pdf" -> PDF
             mime.startsWith("video/") -> when {
+                mime == "video/mp2t" || n.endsWith(".ts") -> GRABACIONES   // [REC-CARPETA-1]
                 has("(parte ") -> VIDEOS_DIVIDIDOS
                 has("(corte)") -> VIDEOS_CORTADOS
                 has("(unido)") -> VIDEOS_UNIDOS
                 has("(reducido)") -> VIDEOS_REDUCIDOS
                 has("(sin audio)") -> VIDEOS_SIN_AUDIO
+                has("(grabación") -> GRABACIONES_CONV
                 has("(al revés)") || has("(editado)") || has("(convertido)") -> VIDEOS_EDITADOS
-                has("(grabación") -> GRABACIONES
                 else -> ENLACES
             }
             mime.startsWith("audio/") -> if (n.endsWith(".mp3") && !has("(corte)")) MP3 else MUSICA_EDITADA
