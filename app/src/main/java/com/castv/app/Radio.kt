@@ -40,6 +40,43 @@ object RadioApi {
         throw Exception("No se pudo consultar el catálogo de radios (" + (last?.message ?: "sin red") + ")")
     }
 
+    /** [RADIO-1c] Canción que suena ahora, leída de los metadatos ICY del propio flujo (null si la emisora no los da). */
+    fun nowPlaying(url: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 8_000
+            c.setRequestProperty("User-Agent", "CASTV/1.0")
+            c.setRequestProperty("Icy-MetaData", "1")
+            if (c.responseCode != 200) return null
+            val every = c.getHeaderField("icy-metaint")?.trim()?.toIntOrNull() ?: return null
+            if (every <= 0 || every > 256 * 1024) return null
+            c.inputStream.use { ins ->
+                var left = every.toLong()
+                val skipBuf = ByteArray(8192)
+                while (left > 0) {
+                    val n = ins.read(skipBuf, 0, minOf(skipBuf.size.toLong(), left).toInt())
+                    if (n < 0) return null
+                    left -= n
+                }
+                val len = ins.read()
+                if (len <= 0) return null
+                val block = ByteArray(len * 16)
+                var got = 0
+                while (got < block.size) {
+                    val n = ins.read(block, got, block.size - got)
+                    if (n < 0) break
+                    got += n
+                }
+                val txt = String(block, 0, got, Charsets.UTF_8)
+                val m = Regex("StreamTitle='(.*?)';").find(txt) ?: return null
+                return m.groupValues[1].trim().ifEmpty { null }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun get(u: String): String {
         val c = URL(u).openConnection() as HttpURLConnection
         try {
@@ -124,6 +161,44 @@ object RadioStore {
  * Más › Mis radios para volver a ellas. Todo son hojas y cuadros sobre `MainActivity` (sin pantalla nueva ni manifest).
  */
 object Radio {
+    /** [RADIO-1c] Países (código de 2 letras) y géneros (etiqueta del catálogo) que se ofrecen para elegir. */
+    private val COUNTRIES = arrayOf(
+        "Argentina" to "AR", "Bolivia" to "BO", "Brasil" to "BR", "Chile" to "CL", "Colombia" to "CO", "Costa Rica" to "CR",
+        "Cuba" to "CU", "Ecuador" to "EC", "El Salvador" to "SV", "España" to "ES", "Estados Unidos" to "US", "Francia" to "FR",
+        "Guatemala" to "GT", "Honduras" to "HN", "Italia" to "IT", "México" to "MX", "Nicaragua" to "NI", "Panamá" to "PA",
+        "Paraguay" to "PY", "Perú" to "PE", "Portugal" to "PT", "Puerto Rico" to "PR", "Reino Unido" to "GB",
+        "República Dominicana" to "DO", "Uruguay" to "UY", "Venezuela" to "VE")
+    private val GENRES = arrayOf(
+        "Pop" to "pop", "Rock" to "rock", "Jazz" to "jazz", "Clásica" to "classical", "Salsa" to "salsa", "Reggaetón" to "reggaeton",
+        "Urbana" to "urban", "Electrónica" to "electronic", "Hip hop" to "hip hop", "Baladas" to "baladas", "Vallenato" to "vallenato",
+        "Regional mexicana" to "regional mexicano", "Noticias" to "news", "Deportes" to "sports", "Charlas" to "talk",
+        "Cristiana" to "christian", "Country" to "country", "Blues" to "blues", "Reggae" to "reggae", "Relajación" to "chillout",
+        "Años 80" to "80s", "Años 90" to "90s", "Infantil" to "kids")
+
+    /** [RADIO-1c] Mantener pulsada una emisora: qué canción suena ahora. */
+    private fun whatsPlaying(a: Activity, name: String, url: String) {
+        Podcasts.toast(a, "Consultando qué suena en $name…")
+        thread {
+            val t = try { RadioApi.nowPlaying(url) } catch (e: Exception) { DebugLog.err("RADIO suena", e); null }
+            a.runOnUiThread {
+                if (a.isFinishing) return@runOnUiThread
+                AlertDialog.Builder(a)
+                    .setTitle(name)
+                    .setMessage(if (t != null) "🎵 $t" else "Esta emisora no informa qué canción suena (o no respondió).")
+                    .setPositiveButton("Cerrar", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun pickList(a: Activity, title: String, items: Array<Pair<String, String>>, onPick: (Pair<String, String>) -> Unit) {
+        AlertDialog.Builder(a)
+            .setTitle(title)
+            .setItems(Array(items.size) { items[it].first }) { _, i -> onPick(items[i]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     /** Hoja principal. [favsOnly] abre directo «Mis radios». [play] recibe (enlace, nombre) y decide el destino según la Salida. */
     fun show(a: Activity, favsOnly: Boolean, play: (String, String) -> Unit) {
         if (favsOnly) showFavs(a, play) else showTop(a, Locale.getDefault().country, play)
@@ -142,12 +217,14 @@ object Radio {
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, "Radio"))
         root.addView(Podcasts.action(a, "🔎 Buscar una radio", "Por nombre o por género (jazz, rock, noticias…)") { sheet.dismiss(); askSearch(a, country, play) })
+        root.addView(Podcasts.action(a, "🎼 Por género", "Pop, rock, jazz, salsa, noticias…") { pickList(a, "Género", GENRES) { g -> sheet.dismiss(); showResults(a, g.second, play, byTag = true, label = g.first) } })   // [RADIO-1c]
+        root.addView(Podcasts.action(a, "🌐 Por país", "Las más escuchadas de otro país") { pickList(a, "País", COUNTRIES) { c -> sheet.dismiss(); showTop(a, c.second, play) } })   // [RADIO-1c]
         val hasCountry = country.length == 2
         if (hasCountry) {
-            root.addView(Podcasts.action(a, "🌍 Más escuchadas del mundo", "En lugar de las de $country") { sheet.dismiss(); showTop(a, "", play) })
+            root.addView(Podcasts.action(a, "🌍 Más escuchadas del mundo", "En lugar de las de ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}") { sheet.dismiss(); showTop(a, "", play) })
         }
         root.addView(Podcasts.action(a, "★ Mis radios", "Las que guardaste") { sheet.dismiss(); showFavs(a, play) })
-        root.addView(Podcasts.note(a, if (hasCountry) "Más escuchadas en $country" else "Más escuchadas del mundo"))
+        root.addView(Podcasts.note(a, if (hasCountry) "Más escuchadas en ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}" else "Más escuchadas del mundo"))
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         holder.addView(Podcasts.note(a, "Cargando radios…"))
         root.addView(holder)
@@ -180,6 +257,7 @@ object Radio {
                 sheet.dismiss()
                 play(s.url, s.name)
             }
+            row.setOnLongClickListener { whatsPlaying(a, s.name, s.url); true }   // [RADIO-1c]
             holder.addView(row)
         }
     }
@@ -203,11 +281,12 @@ object Radio {
             .show()
     }
 
-    private fun showResults(a: Activity, q: String, play: (String, String) -> Unit) {
+    private fun showResults(a: Activity, q: String, play: (String, String) -> Unit, byTag: Boolean = false, label: String = q) {
         if (q.length < 2) { Podcasts.toast(a, "Escribe al menos 2 letras"); return }
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
         val root = Podcasts.sheetRoot(a)
-        root.addView(Podcasts.title(a, "Radios: $q"))
+        root.addView(Podcasts.title(a, "Radios: $label"))
+        root.addView(Podcasts.note(a, "Mantén pulsada una emisora para ver qué canción suena."))   // [RADIO-1c]
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         holder.addView(Podcasts.note(a, "Buscando…"))
         root.addView(holder)
@@ -216,8 +295,8 @@ object Radio {
         sheet.show()
         thread {
             try {
-                var list = RadioApi.search(q, "")
-                if (list.isEmpty()) list = RadioApi.search(q, "", byTag = true)   // si no hay por nombre, se prueba como género
+                var list = RadioApi.search(q, "", byTag = byTag)
+                if (list.isEmpty() && !byTag) list = RadioApi.search(q, "", byTag = true)   // si no hay por nombre, se prueba como género
                 a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) fill(a, sheet, holder, list, play) }
             } catch (e: Exception) {
                 DebugLog.err("RADIO buscar", e)
@@ -235,14 +314,16 @@ object Radio {
             root.addView(Podcasts.note(a, "Aún no guardaste ninguna. En Más › Radio toca ☆ junto a una emisora."))
         } else {
             for (f in favs) {
-                root.addView(Podcasts.action(a, f.name, f.info, extra = {
+                val frow = Podcasts.action(a, f.name, f.info, extra = {
                     RadioStore.toggle(a, f.name, f.url, f.info)
                     Podcasts.toast(a, "Quitada de Mis radios")
                     sheet.dismiss(); showFavs(a, play)
                 }, extraText = "★") {
                     sheet.dismiss()
                     play(f.url, f.name)
-                })
+                }
+                frow.setOnLongClickListener { whatsPlaying(a, f.name, f.url); true }   // [RADIO-1c]
+                root.addView(frow)
             }
         }
         root.addView(Podcasts.action(a, "＋ Buscar más radios", "") { sheet.dismiss(); showTop(a, Locale.getDefault().country, play) })
