@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v872
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 5 dic 2026 · v874
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **INTERFAZ-e1, e2 y e3 🧪 (`INTERFAZ-e1.patch`, `-e2`, `-e3`, en ese orden, después de RADIO-1c; `Hojas.kt` nuevo, `MainActivity.kt`, `SettingsActivity.kt`):** Respaldo, «Nueva lista» y «Salida al abrir la app» pasan a hojas inferiores. **Probar:** Más › Respaldo (4 opciones), crear lista (vacía, repetida, con teclado, desde Listas y desde «Añadir a lista»), Ajustes › Salida al abrir, girar.
+- **RADIO-1c 🧪 (`RADIO-1c.patch`, solo `Radio.kt`, después de FOTOS-APP-1):** Más › Radio: «🎼 Por género», «🌐 Por país» y mantener pulsada una emisora = «🎵 qué suena ahora» (ICY). **Probar:** Jazz, México, mantener pulsada en Radio, resultados y Mis radios, sin internet; emisora sin ICY (avisa).
 - **FOTOS-APP-1 🧪 (`FOTOS-APP-1.patch`, `PhotoViewer.kt` nuevo y `MainActivity.kt`, después de PODCASTS-2):** Más › Reproducir y TV › «Ver fotos»: elegir fotos y verlas a pantalla completa (deslizar, pellizcar, doble toque, pase de diapositivas ▶, 📺 a la TV desde la foto actual). **Probar:** 1 y varias fotos, foto vertical de cámara, ▶, 📺 con y sin TV elegida, con música sonando, girar el teléfono.
 - **PODCASTS-2 🧪 (`PODCASTS-2.patch`, solo `Podcasts.kt`, después de RADIO-1ab):** «🔎 Buscar podcasts» dentro de Más › Podcasts (catálogo abierto de Apple, sin clave): escribes un nombre o tema, eliges y se abre como cualquier podcast. **Probar:** «radio ambulante» y un tema, con y sin internet, seguir un resultado y volver a Podcasts, una búsqueda sin resultados.
 - **RADIO-1a + 1b 🧪 (`RADIO-1ab.patch`, después de INTERFAZ-f; `Radio.kt` nuevo, `Podcasts.kt`, `MainActivity.kt`, `Backup.kt`):** Más › Internet y equipos › «Radio» y «Mis radios»: buscar por nombre o género, más escuchadas de tu país o del mundo, tocar para reproducir según la Salida, ☆/★ para guardar favoritas (viajan en el respaldo). **Probar:** con y sin internet, buscar «jazz», una emisora al teléfono y a la TV (si la TV rechaza el stream, pasar el `/log`), ☆, «Mis radios», respaldo.
@@ -79,7 +81,8 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **⬜ Siguiente:** el tema NAVEGADOR (NAV-1 a 6) está entregado entero; Ariel prueba CAMARAS-6, FTP y NAV al final, de golpe. Mientras tanto, la cola de §1b (LIVE-ATASCO-1 ⏳, LOG-RUIDO-1, RESPALDO-VER-1) o lo de §2 a §4 (con «Dale» o con capturas).
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
-- **RADIO-1 🧪 (a y b entregados, §1):** queda ⬜ RADIO-1c (países y géneros, canción en vivo) solo si Ariel lo pide.
+- **PLAN «hasta terminar todo» (Ariel, 5 dic, R2b):** RADIO-1c ✔ e INTERFAZ-e1/e2/e3 ✔ entregados › ETIQUETAS-1 completo (escribir dentro del MP3, pesado) › IDIOMA-1 (`Tr.t`, muy pesado) › etiqueta `v3.79`. Fuera: lo ⛔ y ⏳ de §5, TV-DIAG-1 D (necesita TV real) y PULIDO-TEXTOS (solo con capturas, R14).
+- **RADIO-1 🧪 (a, b y c entregados, §1):** nada por entregar.
 - **FOTOS-TV-1 (R18): entregado entero.** 1a, 1b y 1c 🧪 (queda ⬜ solo ajustar calidad si el `/log` de la Hisense lo pide) y, con el «Dale» de Ariel (5 dic), podcasts, radio por internet y el visor de fotos en la app (FOTOS-APP-1), todos 🧪 en §1.
 - **LIVE-ATASCO-1 ⏳ (Ariel, 3 dic: «lo dejamos para más tarde, creo que es el Internet de mi pana»; falta el test de velocidad del teléfono; sin «Dale»; hipótesis):** en canales con audio aparte, no reabrir el canal por «sin datos 12 s» mientras el fragmento se esté bajando (contar los bytes de red, no solo los que llegan al hub). Antes de tocar, comprobar con el test de velocidad del teléfono y con otro `/log` si reabrir ayuda o estorba (tras reabrir, algunos fragmentos llegaron en 4–7 s). Toca el vigilante del hub y `joinAudio` en `MediaServer.kt` (R17).
 - **LOG-RUIDO-1 🧪 (`LOG-RUIDO-1.patch`, solo `TvMemoria.kt`):** «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta (antes, cada ~11 s). **Probar:** «Elegir TV» abierto 2 min con una TV recordada fuera del barrido (una sola línea en el `/log`); apagar y encender la TV (línea nueva).
@@ -92,7 +95,7 @@ Conclusión: no hace falta reestructurar la app; la barra inferior, «Más», Aj
 - **b) Pestaña «Taller» ⛔ (descartado, 5 dic):** al leer `activity_main.xml` las 4 pestañas miden lo mismo y no hay scroll; no estaba cortada, solo apagada sobre el fondo. Se atiende en d).
 - **c) Panel «TV» 🧪:** entregado como INTERFAZ-c (ver §1).
 - **d) Legibilidad 🧪:** pestañas = INTERFAZ-d y texto gris de Ajustes = INTERFAZ-d2 (ver §1); queda ⬜ solo lo que Ariel vea con capturas. Texto original del plan: el texto gris secundario de Ajustes › Interfaz y las pestañas inactivas (Videos/Carpetas/Listas/Taller, color `vlc_muted`, 12 sp) se pierden sobre el fondo; más contraste o sombra suave del TEXTO (p. ej. `setShadowLayer` en `updateTabs`), SIN tocar la transparencia (R14). Espera el «Dale» de Ariel.
-- **e) Diálogos ⬜:** Respaldo, Nueva lista, «Salida al abrir la app» y otros `AlertDialog` clásicos pasan a hojas; poco a poco y solo con capturas.
+- **e) Diálogos 🧪 (parcial):** Respaldo, Nueva lista y «Salida al abrir la app» entregados como INTERFAZ-e1/e2/e3 (§1). Los demás `AlertDialog` ⬜ poco a poco y solo con capturas.
 - **Falta ver (pedir a Ariel):** solo la app con la TV conectada (la grabación del 5 dic ya mostró «Reproduciendo», el mini reproductor y el video en vertical; salió INTERFAZ-f, ver §1). Por decidir con Ariel: si el mini desplegado debe ocupar menos alto.
 - **PODCASTS-1 🧪 (entregado entero, 1a a 1d; ver §1):** nada por entregar. Siguen sin «Dale»: radio por internet y visor de fotos en la app. Texto del plan original (en pausa por la interfaz): plan 1a (Más › Podcasts, pegar RSS, lista de episodios, reproducir como «Reproducir enlace»), 1b (suscripciones, nuevos y respaldo), 1c (descargas), 1d (continuar y velocidad, ver AUDIOLIBRO-1). Archivos pedidos y no subidos: `MainActivity`, `Store`, `Backup`, `NavStore`, `Link*.kt`, `grep_podcast.txt`. Después, sin «Dale»: radio por internet, visor de fotos, subtítulos en línea, letras automáticas.
 
