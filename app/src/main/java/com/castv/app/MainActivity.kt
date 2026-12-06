@@ -2531,40 +2531,34 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     @Suppress("DEPRECATION")
     private fun showBackupMenu() {
-        val bldBk = AlertDialog.Builder(this)   // [ICONOS-9]
-        val icBk = bldBk.context
-        bldBk
-            .setTitle("Respaldo")
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icBk, R.drawable.ic_mn_upload, "Exportar respaldo"),
-                CastvIcons.item(icBk, R.drawable.ic_mn_download, "Importar respaldo"),
-                CastvIcons.item(icBk, R.drawable.ic_mn_share, "Compartir…"),
-                CastvIcons.item(icBk, R.drawable.ic_mn_history, "Restaurar copia automática…"))) { _, which ->
-                when (which) {
-                    2 -> showShareMenu()        // [AUTORESPALDO-1]
-                    3 -> showAutoRestore()      // [AUTORESPALDO-1]
-                    else -> try {
-                        if (which == 0) {
-                            val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                                .format(java.util.Date())
-                            val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("application/json")
-                                .putExtra(Intent.EXTRA_TITLE, "castv_respaldo_$day.json")
-                            startActivityForResult(i, reqBackupOut)
-                        } else {
-                            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("*/*")
-                            startActivityForResult(i, reqBackupIn)
-                        }
-                    } catch (e: Exception) {
-                        toast("No se pudo abrir el selector de archivos")
+        Hojas.menu(this, "Respaldo", listOf(   // [INTERFAZ-e1]
+            "⬆ Exportar respaldo" to "Guarda tus datos en un archivo",
+            "⬇ Importar respaldo" to "Recupera tus datos desde un archivo",
+            "📤 Compartir…" to "Enviarlo a otro teléfono o a la nube",
+            "🕘 Restaurar copia automática…" to "Volver a una copia diaria")) { which ->
+            when (which) {
+                2 -> showShareMenu()        // [AUTORESPALDO-1]
+                3 -> showAutoRestore()      // [AUTORESPALDO-1]
+                else -> try {
+                    if (which == 0) {
+                        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                            .format(java.util.Date())
+                        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json")
+                            .putExtra(Intent.EXTRA_TITLE, "castv_respaldo_$day.json")
+                        startActivityForResult(i, reqBackupOut)
+                    } else {
+                        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*")
+                        startActivityForResult(i, reqBackupIn)
                     }
+                } catch (e: Exception) {
+                    toast("No se pudo abrir el selector de archivos")
                 }
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        }
     }
 
     private fun doExport(uri: Uri) {
