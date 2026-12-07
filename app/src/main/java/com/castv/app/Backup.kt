@@ -15,7 +15,12 @@ import java.io.InputStream
  * [XTFAV-1] Los canales Xtream (favoritos, ocultos, Continuar, historial) viajan sin usuario ni clave (`xtream://<id>/…`); al restaurar se
  * conserva lo de Xtream que ya había y se une con lo del respaldo.
  *
- * [RESPALDO-EQUIPOS-1] Mis equipos (`castv_devices`) y las cámaras (`castv_cams`) viajan SIN clave: la clave va cifrada con la llave de\n * cada teléfono y en otro no se podría abrir. Al restaurar, lo que ya hay aquí se conserva (con su clave) y se une con lo del respaldo.\n *\n * Importar REEMPLAZA los datos actuales. Antes de tocar nada, todo el archivo se lee y se valida.
+ * [RESPALDO-EQUIPOS-1] Mis equipos (`castv_devices`) y las cámaras (`castv_cams`) viajan SIN clave: la clave va cifrada con la llave de\n * cada teléfono y en otro no se podría abrir. Al restaurar, lo que ya hay aquí se conserva (con su clave) y se une con lo del respaldo.\n *\n * [RESPALDO-TODO-1] Fuera a propósito: `castv_resume` (puntos de reanudación de archivos del teléfono), `castv_netscan` (barridos de la red de cada lugar) y
+ * `castv_rec` (grabaciones programadas: sus alarmas no se recrean al importar).
+ * [RESPALDO-TODO-2] También fuera: `castv_top` (veces que viste cada canal: las claves son los enlaces, con el usuario y la clave de Xtream;
+ * además lleva las últimas búsquedas, que el modo incógnito no guarda) y `castv_bad` (copia de seguridad interna del original antes de una escritura).
+ *
+ * Importar REEMPLAZA los datos actuales. Antes de tocar nada, todo el archivo se lee y se valida.
  *
  * [AUTORESPALDO-1] Los archivos PARCIALES (v = 2, con la marca "part") traen solo el historial o solo los
  * canales favoritos para compartirlos con otra persona: al importarlos se AÑADEN a lo que ya hay y no se borra nada.
@@ -25,7 +30,8 @@ object Backup {
     private const val APP = "castv"
     private const val VERSION = 1         // los respaldos completos siguen siendo v1 (cualquier CASTV los lee)
     private const val MAX_READABLE = 2    // [AUTORESPALDO-1] v2 = parcial; una versión vieja de CASTV lo rechaza
-    private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
+    private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams",
+        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
     private val SKIP = setOf("tvIp", "pin_hash")   // [BACKUP-1] propios de cada teléfono/red: no se respaldan ni se tocan al importar
 
     /** [BACKUP-2] Qué claves de cada archivo se respaldan: en castv_stats solo las marcas "visto" (v|...). */
@@ -34,6 +40,8 @@ object Backup {
         "castv_stats" -> k.startsWith("v|")
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
         "castv_devices", "castv_cams" -> k == "list"   // [RESPALDO-EQUIPOS-1]
+        "castv_subs" -> k == "ia_model" || k.startsWith("style_")   // [RESPALDO-TODO-2] modelo de subtítulos con IA elegido y estilo (tamaño, color, fondo)
+        "castv_mirror" -> k == "q"   // [RESPALDO-TODO-1] solo la calidad al duplicar; `audio_asked` (aviso del micrófono) es de cada teléfono
         else -> true
     }
 
