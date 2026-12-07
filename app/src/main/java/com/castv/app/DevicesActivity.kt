@@ -451,6 +451,34 @@ class DevicesActivity : CastvActivity() {
                 if (!isDestroyed) aviso(if (ok) "Señal enviada a " + e.name + ". Si no enciende en un minuto, activa Wake-on-LAN en su BIOS y en la tarjeta de red."
                     else "No se pudo enviar la señal. ¿Estás conectado al Wi-Fi?")
             }
+            if (ok) vigilarEncendido(e)   // [WOL-VIGILA-1] solo si la señal salió
+        }.start()
+    }
+
+    /**
+     * [WOL-VIGILA-1] Tras mandar la señal, mira cada 5 s (hasta 2 min) si el equipo ya contesta en su puerto; cuando sí,
+     * avisa y, si estás en la lista de equipos, repinta para que el punto pase a 🟢 sin tener que salir y entrar.
+     */
+    private fun vigilarEncendido(e: Equipo) {
+        Thread {
+            var intento = 0
+            while (intento < 24 && !isDestroyed) {
+                try { Thread.sleep(5000) } catch (x: InterruptedException) { return@Thread }
+                intento++
+                val vivo = try {
+                    Socket().use { s -> s.connect(InetSocketAddress(e.host, e.port), 1500) }
+                    true
+                } catch (x: Exception) { false }
+                if (vivo) {
+                    runOnUiThread {
+                        if (!isDestroyed) {
+                            aviso("🟢 " + e.name + " ya está encendido")
+                            if (actual == null) tarjetas()   // solo si estás en la lista: no te saca de una carpeta abierta
+                        }
+                    }
+                    return@Thread
+                }
+            }
         }.start()
     }
 
