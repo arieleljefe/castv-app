@@ -49,7 +49,9 @@ object Cameras {
         var pass: String,      // cifrada («v1:…»); vacía si no hay
         var brand: String,
         var sub: Boolean,
-        var custom: String     // solo con «Otra ruta»
+        var custom: String,    // solo con «Otra ruta»
+        var extHost: String = "",   // [CAMARAS-REMOTO-1] dirección externa opcional (p. ej. micasa.duckdns.org)
+        var extPort: Int = 0
     )
 
     fun newId(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + (1000 + (Math.random() * 8999).toInt())
@@ -63,7 +65,8 @@ object Cameras {
                 out.add(Cam(
                     o.optString("id"), o.optString("name"), o.optString("ip"), o.optInt("port", 554),
                     o.optString("user"), o.optString("pass"), o.optString("brand", presets[0].name),
-                    o.optBoolean("sub", false), o.optString("custom")
+                    o.optBoolean("sub", false), o.optString("custom"),
+                    o.optString("xhost"), o.optInt("xport", 0)
                 ))
             }
         } catch (e: Exception) { DebugLog.err("CAMARAS leer", e) }
@@ -77,7 +80,8 @@ object Cameras {
                 arr.put(JSONObject()
                     .put("id", c.id).put("name", c.name).put("ip", c.ip).put("port", c.port)
                     .put("user", c.user).put("pass", c.pass).put("brand", c.brand)
-                    .put("sub", c.sub).put("custom", c.custom))
+                    .put("sub", c.sub).put("custom", c.custom)
+                    .put("xhost", c.extHost).put("xport", c.extPort))
             }
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
         } catch (e: Exception) { DebugLog.err("CAMARAS guardar", e) }
@@ -102,6 +106,31 @@ object Cameras {
 
     /** Para el registro y la pantalla: sin usuario ni clave. */
     fun safeUrl(c: Cam): String = "rtsp://" + c.ip + ":" + c.port + path(c)
+
+    /** [CAMARAS-REMOTO-1] true si la cámara tiene dirección externa guardada. */
+    fun hasExt(c: Cam): Boolean = c.extHost.isNotEmpty() && c.extPort in 1..65535
+
+    /** [CAMARAS-REMOTO-1] Por dónde se llega a la cámara ahora: [ext] true = por internet. */
+    class Route(val host: String, val port: Int, val ext: Boolean)
+
+    private fun open(host: String, port: Int, ms: Int): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), ms) }
+        true
+    } catch (e: Exception) { false }
+
+    /**
+     * [CAMARAS-REMOTO-1] BLOQUEA hasta 3,5 s: llamar siempre desde un hilo. Prueba primero la IP de la casa (1 s); si no contesta y
+     * hay dirección externa, prueba esa (2,5 s). Si ninguna contesta devuelve la de casa, así el aviso de error es el de siempre.
+     */
+    fun resolve(c: Cam): Route {
+        val local = Route(c.ip, c.port, false)
+        if (!hasExt(c)) return local
+        if (open(c.ip, c.port, 1000)) return local
+        return if (open(c.extHost, c.extPort, 2500)) Route(c.extHost, c.extPort, true) else local
+    }
+
+    /** Dirección RTSP para [r] (sin usuario ni clave). NO escribirla en el /log si [Route.ext] (R9). */
+    fun urlFor(c: Cam, r: Route): String = "rtsp://" + r.host + ":" + r.port + path(c)
 }
 
 /** [CAMARAS-1] Cifrado de la contraseña con el Android Keystore (AES-GCM de 256 bits; la clave no sale del teléfono). */

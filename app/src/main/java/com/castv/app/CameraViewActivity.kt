@@ -341,7 +341,10 @@ class CameraViewActivity : CastvActivity() {
     }
 
     /** `stop` puede tardar si la cámara no contesta: se suelta la imagen aquí y el resto en un hilo aparte. */
+    private var arranque = 0   // [CAMARAS-REMOTO-1] invalida una resolución de ruta en curso
+
     private fun release() {
+        arranque++
         reloj.removeCallbacks(sinRespuesta)
         val p = player ?: return
         player = null
@@ -387,7 +390,21 @@ class CameraViewActivity : CastvActivity() {
         release()
         conImagen = false
         showStatus("Conectando…", true)
-        DebugLog.add("CAMARA: conectando " + Cameras.safeUrl(c))   // sin usuario ni clave
+        val mi = arranque
+        // [CAMARAS-REMOTO-1] elegir ruta (casa o externa) en un hilo: prueba un socket y puede tardar unos segundos
+        Thread {
+            val r = Cameras.resolve(c)
+            runOnUiThread {
+                if (mi != arranque || isFinishing || cam == null) return@runOnUiThread
+                if (r.ext) showStatus("Conectando por internet…", true)
+                abrir(c, r)
+            }
+        }.start()
+    }
+
+    private fun abrir(c: Cameras.Cam, r: Cameras.Route) {
+        // sin usuario ni clave; la dirección externa NO se escribe en el /log (R9)
+        DebugLog.add("CAMARA: conectando " + (if (r.ext) "por internet (dirección externa)" else Cameras.safeUrl(c)))
         try {
             val lib = vlc ?: LibVLC(applicationContext, arrayListOf("--rtsp-tcp")).also { vlc = it }
             val p = MediaPlayer(lib)
@@ -401,7 +418,7 @@ class CameraViewActivity : CastvActivity() {
                 }
             })
             // usuario y clave van como opciones, no dentro de la dirección
-            val m = Media(lib, Uri.parse(Cameras.safeUrl(c)))
+            val m = Media(lib, Uri.parse(Cameras.urlFor(c, r)))
             m.setHWDecoderEnabled(true, false)
             m.addOption(":network-caching=600")
             if (c.user.isNotEmpty()) {
@@ -438,7 +455,7 @@ class CameraViewActivity : CastvActivity() {
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             reloj.removeCallbacks(sinRespuesta)
             DebugLog.add("CAMARA: error de libvlc")
-            showStatus("No se pudo abrir el directo.\nRevisa usuario, contraseña, marca o ruta (Más › Cámaras › Editar) y que estés en la misma Wi-Fi.")
+            showStatus("No se pudo abrir el directo.\nRevisa usuario, contraseña, marca o ruta (Más › Cámaras › Editar) y que estés en la misma Wi-Fi (o que tenga dirección externa).")
         } else if (tipo == MediaPlayer.Event.EndReached) {
             reloj.removeCallbacks(sinRespuesta)
             DebugLog.add("CAMARA: la cámara cerró la señal")

@@ -43,6 +43,7 @@ class CameraGridActivity : CastvActivity() {
         var hw = false
         var inicio = 0L
         var intentos = 0
+        var gen = 0   // [CAMARAS-REMOTO-1] invalida una resolución de ruta en curso
     }
 
     private var vlc: LibVLC? = null
@@ -180,7 +181,20 @@ class CameraGridActivity : CastvActivity() {
         t.hw = hw
         t.inicio = SystemClock.elapsedRealtime()
         // flujo ligero si la marca lo tiene (copia: no se cambia la calidad guardada de la cámara)
-        val use = Cameras.Cam(c.id, c.name, c.ip, c.port, c.user, c.pass, c.brand, Cameras.hasSub(c), c.custom)
+        val use = Cameras.Cam(c.id, c.name, c.ip, c.port, c.user, c.pass, c.brand, Cameras.hasSub(c), c.custom, c.extHost, c.extPort)
+        val mi = ++t.gen
+        // [CAMARAS-REMOTO-1] elegir ruta (casa o externa) en un hilo
+        Thread {
+            val r = Cameras.resolve(use)
+            runOnUiThread {
+                if (mi != t.gen || isFinishing) return@runOnUiThread
+                conectarYa(t, hw, use, r)
+            }
+        }.start()
+    }
+
+    private fun conectarYa(t: Tile, hw: Boolean, use: Cameras.Cam, r: Cameras.Route) {
+        val c = t.cam
         try {
             val lib = vlc ?: LibVLC(applicationContext, arrayListOf("--rtsp-tcp")).also { vlc = it }
             val p = MediaPlayer(lib)
@@ -193,7 +207,7 @@ class CameraGridActivity : CastvActivity() {
                     runOnUiThread { alEvento(t, p, tipo, salidas) }
                 }
             })
-            val m = Media(lib, Uri.parse(Cameras.safeUrl(use)))
+            val m = Media(lib, Uri.parse(Cameras.urlFor(use, r)))
             m.setHWDecoderEnabled(hw, false)
             m.addOption(":network-caching=300")
             m.addOption(":no-audio")
@@ -260,6 +274,7 @@ class CameraGridActivity : CastvActivity() {
     }
 
     private fun soltarTile(t: Tile) {
+        t.gen++
         t.timeout?.let { reloj.removeCallbacks(it) }
         val p = t.player ?: return
         t.player = null

@@ -334,6 +334,7 @@ class CamerasActivity : CastvActivity() {
     private fun comprobar(c: Cameras.Cam, st: TextView) {
         Thread {
             var ok = false
+            var porInternet = false   // [CAMARAS-REMOTO-1]
             try {
                 java.net.Socket().use { s ->
                     s.connect(java.net.InetSocketAddress(c.ip, c.port), 1500)
@@ -342,9 +343,18 @@ class CamerasActivity : CastvActivity() {
             } catch (e: Exception) {
                 ok = false
             }
+            if (!ok && Cameras.hasExt(c)) {
+                try {
+                    java.net.Socket().use { s ->
+                        s.connect(java.net.InetSocketAddress(c.extHost, c.extPort), 2500)
+                        ok = true
+                        porInternet = true
+                    }
+                } catch (e: Exception) { }
+            }
             runOnUiThread {
                 if (isFinishing || !st.isAttachedToWindow) return@runOnUiThread
-                st.text = if (ok) "● Responde en la red" else "● No responde ahora"
+                st.text = if (ok) (if (porInternet) "● Responde por internet" else "● Responde en la red") else "● No responde ahora"
                 st.setTextColor(if (ok) 0xFF2E9E5B.toInt() else 0xFFE0A030.toInt())
             }
         }.start()
@@ -412,6 +422,10 @@ class CamerasActivity : CastvActivity() {
         val etIp = field("192.168.1.20", old?.ip ?: ip0, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         label("Puerto")
         val etPort = field("554", (old?.port ?: 554).toString(), InputType.TYPE_CLASS_NUMBER)
+        label("Dirección externa (opcional, para verla fuera de casa)")
+        val etExt = field("micasa.duckdns.org", old?.extHost ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        label("Puerto externo")
+        val etExtPort = field("8554", if ((old?.extPort ?: 0) > 0) old!!.extPort.toString() else "", InputType.TYPE_CLASS_NUMBER)
         label("Usuario")
         val etUser = field("admin", old?.user ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         label("Contraseña")
@@ -470,6 +484,20 @@ class CamerasActivity : CastvActivity() {
                     toast("El puerto debe estar entre 1 y 65535")
                     return@setOnClickListener
                 }
+                // [CAMARAS-REMOTO-1] dirección externa: vacía = sin ruta externa
+                val extHost = etExt.text.toString().trim()
+                var extPort = 0
+                if (extHost.isNotEmpty()) {
+                    if (!Regex("[A-Za-z0-9._-]+").matches(extHost)) {
+                        toast("La dirección externa solo puede llevar letras, números, punto y guion")
+                        return@setOnClickListener
+                    }
+                    extPort = etExtPort.text.toString().trim().toIntOrNull() ?: 0
+                    if (extPort < 1 || extPort > 65535) {
+                        toast("Escribe el puerto externo (entre 1 y 65535)")
+                        return@setOnClickListener
+                    }
+                }
                 val all = Cameras.all(this)
                 var nm = etName.text.toString().trim()
                 if (nm.isEmpty()) nm = "Cámara " + (all.size + 1)
@@ -485,7 +513,7 @@ class CamerasActivity : CastvActivity() {
                 }
                 val cam = Cameras.Cam(
                     old?.id ?: Cameras.newId(), nm, ip, port, etUser.text.toString().trim(), sealed,
-                    brand, cbSub.isChecked, etPath.text.toString().trim()
+                    brand, cbSub.isChecked, etPath.text.toString().trim(), extHost, extPort
                 )
                 if (old == null) all.add(cam) else {
                     val i = all.indexOfFirst { it.id == old.id }
