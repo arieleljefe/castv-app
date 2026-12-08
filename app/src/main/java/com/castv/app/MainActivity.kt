@@ -2115,6 +2115,56 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val q = norm(query.trim())
             val filtering = q.isNotEmpty()
             var any = false
+            // [MAS-AJUSTES-1] «Ajustes» arriba, en su propia tarjeta (mismo relleno translúcido, R14); abre la misma pantalla que el ⋮.
+            if (!filtering || norm("Ajustes interfaz video tv respaldo red").contains(q)) {
+                any = true
+                val setCard = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
+                    }
+                    clipToOutline = true
+                }
+                val setRow = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(58)
+                    setPadding(dp(16), dp(8), dp(14), dp(8))
+                    setBackgroundResource(sel.resourceId)
+                    setOnClickListener {
+                        sheet.dismiss()
+                        startActivityForResult(Intent(this@MainActivity, SettingsActivity::class.java), reqSettings)
+                    }
+                }
+                setRow.addView(android.widget.ImageView(this).apply {
+                    setImageResource(R.drawable.ic_mas_settings)
+                    setColorFilter(col(R.color.vlc_muted))
+                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+                })
+                val setTexts = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+                }
+                setTexts.addView(TextView(this).apply {
+                    text = "Ajustes"
+                    textSize = 15f
+                    setTextColor(col(R.color.vlc_text))
+                })
+                setTexts.addView(TextView(this).apply {
+                    text = "Interfaz, video, TV, respaldo y más"
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(col(R.color.vlc_muted))
+                })
+                setRow.addView(setTexts)
+                setCard.addView(setRow, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                content.addView(setCard, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(8), dp(16), 0) })
+            }
             for ((name, ids) in groups) {
                 val shown = ids.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
                 if (shown.isEmpty()) continue
