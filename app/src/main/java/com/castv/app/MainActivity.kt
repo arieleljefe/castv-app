@@ -2123,7 +2123,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val head = android.widget.LinearLayout(this).apply {
                     orientation = android.widget.LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(dp(20), dp(14), dp(20), dp(4))
+                    setPadding(dp(28), dp(16), dp(24), dp(6))   // [MAS-CLAUDE-1]
                     if (!filtering) {
                         setBackgroundResource(sel.resourceId)
                         setOnClickListener {
@@ -2135,8 +2135,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 head.addView(TextView(this).apply {
                     text = if (!filtering && !isOpen) name + " · " + shown.size else name
                     textSize = 13f
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(accentColor())
+                    setTextColor(col(R.color.vlc_muted))   // [MAS-CLAUDE-1] título gris, como en Claude
                     layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 if (!filtering) {
@@ -2148,12 +2147,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 content.addView(head)
                 if (!filtering && !isOpen) continue
-                for (pairIds in shown.chunked(2)) {   // [MENUS-2] dos opciones por fila: la hoja ocupa la mitad de alto
-                    val pair = android.widget.LinearLayout(this).apply {
-                        orientation = android.widget.LinearLayout.HORIZONTAL
-                        setPadding(dp(8), 0, dp(8), 0)
+                // [MAS-CLAUDE-1] Una tarjeta redondeada por grupo, una opción por fila y línea fina entre filas.
+                // El relleno sigue siendo translúcido (R14): mismo tono que el buscador.
+                val card = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
                     }
-                    for (id in pairIds) {
+                    clipToOutline = true
+                }
+                run {
+                    for ((idx, id) in shown.withIndex()) {
+                        if (idx > 0) {
+                            card.addView(View(this).apply {
+                                setBackgroundColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x33000000)
+                            }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(56) })
+                        }
                         // [MAS-1] Fila con icono propio, título y estado en texto gris pequeño debajo.
                         val full = (titles[id] ?: "").removePrefix("📁 ")
                         val cut = full.indexOf(": ")
@@ -2203,8 +2213,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         val row = android.widget.LinearLayout(this).apply {
                             orientation = android.widget.LinearLayout.HORIZONTAL
                             gravity = android.view.Gravity.CENTER_VERTICAL
-                            minimumHeight = dp(56)
-                            setPadding(dp(12), dp(8), dp(8), dp(8))   // [MENUS-2]
+                            minimumHeight = dp(58)
+                            setPadding(dp(16), dp(8), dp(14), dp(8))   // [MENUS-2] [MAS-CLAUDE-1]
                             setBackgroundResource(sel.resourceId)
                             setOnClickListener {
                                 sheet.dismiss()
@@ -2219,11 +2229,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         val texts = android.widget.LinearLayout(this).apply {
                             orientation = android.widget.LinearLayout.VERTICAL
                             layoutParams = android.widget.LinearLayout.LayoutParams(
-                                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) }   // [MENUS-2]
+                                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }   // [MENUS-2] [MAS-CLAUDE-1]
                         }
                         texts.addView(TextView(this).apply {
                             text = label
-                            textSize = 14f   // [MENUS-2]
+                            textSize = 15f   // [MENUS-2] [MAS-CLAUDE-1]
                             maxLines = 2
                             ellipsize = android.text.TextUtils.TruncateAt.END
                             setTextColor(col(R.color.vlc_text))
@@ -2251,11 +2261,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                                 }
                             })
                         }
-                        pair.addView(row, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))   // [MENUS-2]
+                        card.addView(row, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))   // [MAS-CLAUDE-1]
                     }
-                    if (pairIds.size == 1) pair.addView(View(this), android.widget.LinearLayout.LayoutParams(0, 1, 1f))   // [MENUS-2] hueco para que la opción suelta no se estire
-                    content.addView(pair)
                 }
+                content.addView(card, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), 0, dp(16), dp(2)) })
             }
             if (!any) {
                 content.addView(TextView(this).apply {
