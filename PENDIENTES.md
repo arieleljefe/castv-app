@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 8 dic 2026 · v923
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 8 dic 2026 · v924
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **MAS-CLAUDE-1 🧪 (`MAS-CLAUDE-1.patch`; solo `MainActivity.kt`, función `showMoreSheet`; `git apply --check` OK sobre el archivo subido; llaves y paréntesis balanceados; sin compilar aquí, R4):** la hoja «Más» toma el estilo de la pantalla de Configuración de Claude: una tarjeta redondeada (16 dp) por grupo, UNA opción por fila (antes dos), icono a la izquierda, título de 15 sp y el estado en gris de 12 sp debajo, línea fina entre filas (empieza tras el icono) y títulos de grupo en gris, sin negrita (antes con el color de acento). Se mantienen: buscador, grupos que se pliegan con ▾/▸ (y su «· N» al plegar), la marca «NUEVO», los iconos y qué opción va en qué grupo (R16). **R14:** el relleno de la tarjeta es translúcido, del mismo tono que el buscador; no se tocó la opacidad del panel. **Límite:** con una columna la hoja es más larga y se desplaza más. **Probar:** Más › abrir y plegar grupos, buscar «cam», tocar una opción con estado (Salida, Volumen extra) y otra con «NUEVO»; probar con un fondo claro y con uno oscuro. Si falla la compilación, pásame el mensaje de GitHub Actions.
 - **ESPEJO ✅ (6 dic, Ariel: «Ya funciona, va de maravilla»):** pasó al `HISTORIAL`. Nada por probar del espejo.
 - **Nada por probar (Ariel, 6 dic: «Ya Radio está bien también»):** CAMARAS-PULIDO-4 y RADIO-2 ✅ pasaron al `HISTORIAL`.
 - **CAMARAS-HABLAR-0 ✔ resultado (6 dic, `/log` de Ariel):** las 4 cámaras (Habitación `.8`, Cocina `.13`, Sherley y mariel `.18`, Sala `.6`) contestan 200 al DESCRIBE con `Require: backchannel` y anuncian solo video (H.265 las tres primeras, H.264 la Sala) y UNA pista de audio PCMA/16000 hacia nosotros; ninguna anuncia canal de voz. **CAMARAS-HABLAR-1 ⛔ por RTSP/ONVIF (R9):** sin camino limpio; la voz de Yoosee va por su protocolo propio (cerrado; no copiar ni extraer de la app). Solo si Ariel lo pide y hay una ruta legítima.
