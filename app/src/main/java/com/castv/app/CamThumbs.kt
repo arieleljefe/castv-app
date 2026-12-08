@@ -11,7 +11,11 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * [CAMARAS-MINI-1] Miniatura (la última imagen vista) de cada cámara para su tarjeta en Más › Cámaras.
@@ -87,6 +91,78 @@ object CamThumbs {
                 DebugLog.add("CAMARA-MINI: miniatura guardada (" + (f.length() / 1024) + " KB)")
             } catch (e: Throwable) {
                 DebugLog.add("CAMARA-MINI guardar: " + e.javaClass.simpleName)
+            }
+        }.start()
+    }
+
+    /**
+     * [CAMARAS-FOTO-1] Foto del cuadro que se ve ahora en [layout] (un `VLCVideoLayout`), guardada como JPG (calidad 92) en
+     * Descargas/CASTV/Fotos de cámaras. Tiene el tamaño con que la imagen se ve en pantalla. Llamar en el hilo principal;
+     * [done] recibe siempre (también en el hilo principal) el aviso para mostrar. Una imagen casi negra no se guarda.
+     * En el `/log` solo queda el resultado y el tamaño: nunca la IP, el usuario ni la clave de la cámara.
+     */
+    fun photo(ctx: Context, camName: String, layout: View, done: (String) -> Unit) {
+        val app = ctx.applicationContext
+        val ui = Handler(Looper.getMainLooper())
+        fun fin(msg: String) { ui.post { done(msg) } }
+        try {
+            val sv = find(layout) { it is SurfaceView } as? SurfaceView
+            if (sv != null) {
+                if (Build.VERSION.SDK_INT < 24) { DebugLog.add("CAMARA-FOTO: Android 6 o menos, sin PixelCopy"); fin("Esta versión de Android no permite sacar fotos de la cámara"); return }
+                if (sv.width <= 0 || sv.height <= 0 || !sv.holder.surface.isValid) { DebugLog.add("CAMARA-FOTO: sin imagen todavía"); fin("Aún no hay imagen para guardar"); return }
+                val bmp = Bitmap.createBitmap(sv.width, sv.height, Bitmap.Config.ARGB_8888)
+                PixelCopy.request(sv, bmp, PixelCopy.OnPixelCopyFinishedListener { r ->
+                    if (r == PixelCopy.SUCCESS) guardarFoto(app, camName, bmp) { m -> fin(m) }
+                    else { DebugLog.add("CAMARA-FOTO: no se pudo copiar la imagen (código " + r + ")"); fin("No se pudo copiar la imagen") }
+                }, ui)
+                return
+            }
+            val tv = find(layout) { it is TextureView } as? TextureView
+            val b = if (tv != null && tv.isAvailable && tv.width > 0) tv.getBitmap() else null
+            if (b != null) { guardarFoto(app, camName, b) { m -> fin(m) }; return }
+            DebugLog.add("CAMARA-FOTO: sin imagen para copiar")
+            fin("Aún no hay imagen para guardar")
+        } catch (e: Throwable) {
+            DebugLog.add("CAMARA-FOTO: " + e.javaClass.simpleName)
+            fin("No se pudo guardar la foto")
+        }
+    }
+
+    private fun casiNegra(bmp: Bitmap): Boolean {
+        var suma = 0L
+        var n = 0
+        for (yy in 1..11) for (xx in 1..19) {
+            val c = bmp.getPixel(bmp.width * xx / 20, bmp.height * yy / 12)
+            suma += (((c shr 16) and 0xFF) * 3 + ((c shr 8) and 0xFF) * 6 + (c and 0xFF)) / 10
+            n++
+        }
+        return suma / n < 10
+    }
+
+    private fun guardarFoto(app: Context, camName: String, bmp: Bitmap, fin: (String) -> Unit) {
+        Thread {
+            var sink: Mp3Converter.Sink? = null
+            try {
+                if (casiNegra(bmp)) {
+                    DebugLog.add("CAMARA-FOTO: la imagen salió negra, no se guarda")
+                    fin("La imagen salió negra y no se guardó. Prueba la calidad «ligera» y toca «Reintentar».")
+                    return@Thread
+                }
+                val bytes = ByteArrayOutputStream()
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, 92, bytes)) { fin("No se pudo guardar la foto"); return@Thread }
+                val nombre = camName.replace(Regex("[\\\\/:*?\"<>|\\r\\n]+"), " ").trim().ifEmpty { "Cámara" }
+                val fecha = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
+                val s = Mp3Converter.openSink(app, nombre + " (foto de cámara) " + fecha + ".jpg", "image/jpeg", sub = CastvFolders.FOTOS_CAMARAS)
+                sink = s
+                s.stream.write(bytes.toByteArray())
+                s.commit()
+                sink = null
+                DebugLog.add("CAMARA-FOTO: guardada (" + (bytes.size() / 1024) + " KB)")
+                fin("Foto guardada en Descargas/CASTV/Fotos de cámaras")
+            } catch (e: Throwable) {
+                try { sink?.abort() } catch (x: Exception) { }
+                DebugLog.add("CAMARA-FOTO guardar: " + e.javaClass.simpleName)
+                fin("No se pudo guardar la foto")
             }
         }.start()
     }

@@ -15,6 +15,7 @@ object CastvFolders {
     const val FOTOS_DE_VIDEOS = "Fotos de videos"
     const val VIDEO_A_FOTOS = "Video a fotos"
     const val GIFS = "GIFs"
+    const val FOTOS_CAMARAS = "Fotos de cámaras"          // [CAMARAS-FOTO-1]
     const val PDF = "PDF de fotos"
     const val VIDEOS_DIVIDIDOS = "Videos divididos"
     const val VIDEOS_CORTADOS = "Videos cortados"
@@ -47,6 +48,7 @@ object CastvFolders {
         fun has(s: String) = n.contains(s)
         return when {
             mime.startsWith("image/") -> when {
+                has("(foto de cámara)") -> FOTOS_CAMARAS   // [CAMARAS-FOTO-1] antes que «(foto », que también lo contiene
                 has("(foto ") -> FOTOS_DE_VIDEOS
                 has("(gif)") || mime == "image/gif" -> GIFS
                 else -> FOTOS_EDITADAS

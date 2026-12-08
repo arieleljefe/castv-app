@@ -143,6 +143,16 @@ class CameraViewActivity : CastvActivity() {
         styleBtn(mover)
         mover.setOnClickListener { alternarMover() }
         bottom.addView(mover, btnLp())
+        val foto = TextView(this)   // [CAMARAS-FOTO-1] guarda la imagen de ahora como foto
+        foto.text = "📷 Foto"
+        foto.contentDescription = "Guardar una foto de esta cámara"
+        styleBtn(foto)
+        foto.setOnClickListener {
+            val cv = cam ?: return@setOnClickListener
+            if (!conImagen) { android.widget.Toast.makeText(this, "Aún no hay imagen para guardar", android.widget.Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+            CamThumbs.photo(this, cv.name, video) { msg -> if (!isFinishing) android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() }
+        }
+        bottom.addView(foto, btnLp())
         val aTv = TextView(this)   // [CAMARAS-TV-1] ver esta cámara en la TV
         styleBtn(aTv)
         fun etiquetaTv() { aTv.text = if (CamRelay.camId == c.id) "📺 Quitar" else "📺 TV" }
