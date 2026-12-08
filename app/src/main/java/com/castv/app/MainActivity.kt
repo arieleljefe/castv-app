@@ -148,6 +148,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // Controles de la notificación
     companion object {
+        /** [MAS-VOLVER-1] true mientras una pantalla abierta desde «Más» sigue abierta: al volver con Atrás se reabre «Más». */
+        @Volatile var moreReturn = false
+
         const val ACT_PREV = "com.castv.app.ACT_PREV"
         const val ACT_TOGGLE = "com.castv.app.ACT_TOGGLE"
         const val ACT_NEXT = "com.castv.app.ACT_NEXT"
@@ -510,9 +513,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {}
         })
         btnSearch.setOnClickListener { toggleSearch() }
-        btnMenu.setOnClickListener {   // [UI-1b] el ⋮ abre la pantalla Ajustes
-            startActivityForResult(Intent(this, SettingsActivity::class.java), reqSettings)
-        }
+        btnMenu.setOnClickListener { showAudioMenu() }   // [MAS-AUDIO-1] el ⋮ es el menú de audio; Ajustes vive en Más
         btnQuick.setOnClickListener { if (playingItem == null && !linkOnTv) step(+1) else togglePlayPause() }
         val toggleExpand = View.OnClickListener { setPlayerExpanded(!CastvMotion.isOpen(playerExpanded)) }   // [ANIM-1b]
         btnExpand.setOnClickListener(toggleExpand)
@@ -1907,7 +1908,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    /** Rellena las opciones de la hoja "Más" (el ⋮ de arriba abre Ajustes, no un menú). */
+    /** Rellena las opciones de la hoja "Más" y del menú de audio ⋮ ([MAS-AUDIO-1]: ids 1, 5, 6, 7, 8, 9 y 28 se muestran en el ⋮, no en Más). */
     private fun fillMainMenu(menu: Menu) {
         menu.add(0, 1, 0, "Ordenar: " + sortMode.label.removePrefix("↕ "))
         menu.add(0, 2, 1, when {
@@ -2057,6 +2058,32 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    /** [MAS-AUDIO-1] Menú del ⋮ de arriba: todo lo que tiene que ver con el audio (orden, filtros, ecualizador,
+     *  volumen extra, velocidad y temporizador). Cada fila llama a la misma acción que antes tenía Más (`runMenuAction`). */
+    private fun showAudioMenu() {
+        val ids = ArrayList<Int>()
+        val rows = ArrayList<Pair<Int, String>>()
+        fun add(id: Int, icon: Int, text: String) { ids.add(id); rows.add(icon to text) }
+        add(1, R.drawable.ic_mas_sort, "Ordenar: " + sortMode.label.removePrefix("↕ "))
+        if (showingMusic) {
+            add(5, R.drawable.ic_mas_person, "Filtrar por artista")
+            add(6, R.drawable.ic_mas_album, "Filtrar por álbum")
+        }
+        add(9, R.drawable.ic_mas_eq, "Ecualizador (teléfono)")
+        if (showingMusic) add(28, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
+        add(8, R.drawable.ic_mas_speed, "Velocidad: " + speedShort() + " (teléfono)")
+        add(7, R.drawable.ic_mas_timer, sleepLabel())
+        val bld = AlertDialog.Builder(this)
+        val ic = bld.context
+        bld
+            .setTitle("Audio")
+            .setItems(Array<CharSequence>(rows.size) { CastvIcons.item(ic, rows[it].first, rows[it].second) }) { _, which ->
+                runMenuAction(ids[which])
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
     // ------------------------------------------- Hoja "Más" [UI-1]
 
     private fun showMoreSheet() {
@@ -2077,11 +2104,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36, 43, 44, 45, 46))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3] [PODCASTS-1a] 43 y 44 (pareja, R16)
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 42, 47))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42
-        groups.add("Reproductor" to listOf(7, 8, 9, 28, 19))
-        groups.add("Organizar" to listOf(1, 4, 18, 5, 6, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 42, 47, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42
+        // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
+        groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
         val known = groups.flatMap { it.second }.toSet()
-        val inSettings = setOf(11, 12, 13, 14, 16, 17)   // [UI-1b] viven en la pantalla Ajustes
+        val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
         val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
         if (extra.isNotEmpty()) groups.add("Más" to extra)
 
@@ -2115,56 +2142,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val q = norm(query.trim())
             val filtering = q.isNotEmpty()
             var any = false
-            // [MAS-AJUSTES-1] «Ajustes» arriba, en su propia tarjeta (mismo relleno translúcido, R14); abre la misma pantalla que el ⋮.
-            if (!filtering || norm("Ajustes interfaz video tv respaldo red").contains(q)) {
-                any = true
-                val setCard = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(16).toFloat()
-                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
-                    }
-                    clipToOutline = true
-                }
-                val setRow = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(58)
-                    setPadding(dp(16), dp(8), dp(14), dp(8))
-                    setBackgroundResource(sel.resourceId)
-                    setOnClickListener {
-                        sheet.dismiss()
-                        startActivityForResult(Intent(this@MainActivity, SettingsActivity::class.java), reqSettings)
-                    }
-                }
-                setRow.addView(android.widget.ImageView(this).apply {
-                    setImageResource(R.drawable.ic_mas_settings)
-                    setColorFilter(col(R.color.vlc_muted))
-                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
-                })
-                val setTexts = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL
-                    layoutParams = android.widget.LinearLayout.LayoutParams(
-                        0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
-                }
-                setTexts.addView(TextView(this).apply {
-                    text = "Ajustes"
-                    textSize = 15f
-                    setTextColor(col(R.color.vlc_text))
-                })
-                setTexts.addView(TextView(this).apply {
-                    text = "Interfaz, video, TV, respaldo y más"
-                    textSize = 12f
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(col(R.color.vlc_muted))
-                })
-                setRow.addView(setTexts)
-                setCard.addView(setRow, android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                content.addView(setCard, android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(8), dp(16), 0) })
-            }
             for ((name, ids) in groups) {
                 val shown = ids.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
                 if (shown.isEmpty()) continue
@@ -2267,6 +2244,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             setPadding(dp(16), dp(8), dp(14), dp(8))   // [MENUS-2] [MAS-CLAUDE-1]
                             setBackgroundResource(sel.resourceId)
                             setOnClickListener {
+                                if (id in 34..39) moreReturn = true   // [MAS-VOLVER-1] pantallas que se abren desde Más
                                 sheet.dismiss()
                                 runMenuAction(id)
                             }
@@ -2316,6 +2294,57 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 content.addView(card, android.widget.LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), 0, dp(16), dp(2)) })
+            }
+            // [MAS-AJUSTES-1] «Ajustes» casi al final, en su propia tarjeta [MAS-AUDIO-1] (mismo relleno translúcido, R14); pantalla Ajustes.
+            if (!filtering || norm("Ajustes interfaz video tv respaldo red").contains(q)) {
+                any = true
+                val setCard = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
+                    }
+                    clipToOutline = true
+                }
+                val setRow = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(58)
+                    setPadding(dp(16), dp(8), dp(14), dp(8))
+                    setBackgroundResource(sel.resourceId)
+                    setOnClickListener {
+                        moreReturn = true   // [MAS-VOLVER-1]
+                        sheet.dismiss()
+                        startActivityForResult(Intent(this@MainActivity, SettingsActivity::class.java), reqSettings)
+                    }
+                }
+                setRow.addView(android.widget.ImageView(this).apply {
+                    setImageResource(R.drawable.ic_mas_settings)
+                    setColorFilter(col(R.color.vlc_muted))
+                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+                })
+                val setTexts = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+                }
+                setTexts.addView(TextView(this).apply {
+                    text = "Ajustes"
+                    textSize = 15f
+                    setTextColor(col(R.color.vlc_text))
+                })
+                setTexts.addView(TextView(this).apply {
+                    text = "Interfaz, video, TV, respaldo y más"
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(col(R.color.vlc_muted))
+                })
+                setRow.addView(setTexts)
+                setCard.addView(setRow, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                content.addView(setCard, android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(14), dp(16), dp(4)) })
             }
             if (!any) {
                 content.addView(TextView(this).apply {
@@ -3512,6 +3541,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             loadMedia(showingMusic, keepFilters = true)
         }
         applyNavHandoff()   // [NAV-6]
+        if (moreReturn) {   // [MAS-VOLVER-1] Atrás desde una pantalla abierta en Más vuelve a Más, no a la principal
+            moreReturn = false
+            window.decorView.post { if (!isFinishing && !isDestroyed) showMoreSheet() }
+        }
         if (!updateAsked) { updateAsked = true; maybeAnnounceUpdate() }   // [UPDATE-2]
     }
 
@@ -7649,6 +7682,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (resultCode == RESULT_OK && u != null && item != null) importLrc(u, item)
             }
             reqSettings -> {
+                if (data?.getStringExtra("action") != null) moreReturn = false   // [MAS-VOLVER-1] Ajustes pidió otra cosa: no reabrir Más encima
                 // [UI-1b] Ajustes pide abrir el respaldo o las redes
                 when (data?.getStringExtra("action")) {
                     "backup" -> showBackupMenu()
