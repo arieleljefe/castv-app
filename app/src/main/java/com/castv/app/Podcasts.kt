@@ -389,7 +389,7 @@ object Podcasts {
                     AlertDialog.Builder(a)
                         .setTitle("Dejar de seguir")
                         .setMessage("«${s.title}»")
-                        .setPositiveButton("Dejar de seguir") { _, _ -> PodStore.remove(a, s.url); sheet.dismiss(); show(a, false, play) }
+                        .setPositiveButton("Dejar de seguir") { _, _ -> PodStore.remove(a, s.url); sheet.dismiss(); show(a, false, onBack, play0) }   // [MAS-VOLVER-2]
                         .setNegativeButton("Cancelar", null)
                         .show()
                     true
