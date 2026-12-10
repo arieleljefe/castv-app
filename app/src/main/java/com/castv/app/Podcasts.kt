@@ -358,10 +358,19 @@ object Podcasts {
     internal fun dp(a: Activity, v: Int): Int = (v * a.resources.displayMetrics.density).toInt()
     internal fun colr(a: Activity, id: Int): Int = ContextCompat.getColor(a, id)
 
-    /** Hoja principal. [play] recibe (enlace, título) y decide el destino según la Salida; [add] abre directo «Añadir podcast». */
-    fun show(a: Activity, add: Boolean, play: (String, String) -> Unit) {
+    /** [MAS-VOLVER-2] Qué hacer cuando una hoja o diálogo de Podcasts o Radio se cierra con Atrás o tocando fuera: reabrir «Más».
+     *  Se borra al elegir un episodio o una emisora (ya se está reproduciendo) y al usarse. */
+    @Volatile internal var back: (() -> Unit)? = null
+    internal fun volver() { val b = back; back = null; b?.invoke() }
+
+    /** Hoja principal. [play0] recibe (enlace, título) y decide el destino según la Salida; [add] abre directo «Añadir podcast».
+     *  [onBack] (MAS-VOLVER-2) se llama si se sale con Atrás sin elegir nada. */
+    fun show(a: Activity, add: Boolean, onBack: (() -> Unit)? = null, play0: (String, String) -> Unit) {
+        back = onBack
+        val play: (String, String) -> Unit = { u, t -> back = null; play0(u, t) }
         if (add) { askAdd(a, play); return }
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { volver() }   // [MAS-VOLVER-2]
         val root = sheetRoot(a)
         root.addView(title(a, "Podcasts"))
         val subs = PodStore.subs(a)
@@ -435,7 +444,8 @@ object Podcasts {
             .setTitle("Buscar podcasts")
             .setView(box)
             .setPositiveButton("Buscar") { _, _ -> showFound(a, input.text.toString().trim(), play) }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> volver() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { volver() }
             .show()
     }
 
@@ -457,6 +467,7 @@ object Podcasts {
 
     private fun showHits(a: Activity, ttl: String, loading: String, empty: String, play: (String, String) -> Unit, load: () -> List<PodSearch.Hit>) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { volver() }   // [MAS-VOLVER-2]
         val root = sheetRoot(a)
         root.addView(title(a, ttl))
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -508,7 +519,8 @@ object Podcasts {
             .setTitle("Añadir podcast")
             .setView(box)
             .setPositiveButton("Abrir") { _, _ -> openFeed(a, input.text.toString().trim(), play) }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> volver() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { volver() }
             .show()
     }
 
@@ -531,6 +543,7 @@ object Podcasts {
 
     private fun showEpisodes(a: Activity, f: PodcastRss.Feed, shown: Int, play: (String, String) -> Unit) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { volver() }   // [MAS-VOLVER-2]
         val root = sheetRoot(a)
         root.addView(title(a, f.title))
         val newest = f.episodes.firstOrNull()?.date ?: 0L

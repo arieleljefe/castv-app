@@ -1564,6 +1564,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         compact: Boolean = false,                          // [CARPETA-2] filas más juntas
         onLong: ((Int, AlertDialog) -> Unit)? = null,      // [CARPETA-2] pulsación larga (índice original, diálogo)
         hidden: List<String> = emptyList(),                // [ALBUM-3]
+        back: (() -> Unit)? = null,                        // [MAS-VOLVER-2] Atrás o Cancelar vuelve a Más
         onPick: (Int) -> Unit
     ) {
         val all: List<String> = if (hidden.isEmpty()) labels else labels + hidden   // [ALBUM-3]
@@ -1597,8 +1598,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val dlg = AlertDialog.Builder(this)
             .setTitle(title)
             .setView(col)
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
             .create()
+        dlg.setOnCancelListener { back?.invoke() }
         box.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -1642,7 +1644,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             labels.add("📁 $name (${counts[f]})")
         }
         // [CARPETA-2] filas más juntas y buscador; [CARPETAS-1] mantener pulsada una carpeta la oculta de la biblioteca
-        pickWithSearch("Carpeta", labels, compact = true, onLong = { idx, dlg ->
+        pickWithSearch("Carpeta", labels, compact = true, back = moreBack(), onLong = { idx, dlg ->
             if (idx > 0) confirmHideFolder(folders[idx - 1], dlg)
         }) { which ->
             selectedFolder = if (which == 0) null else folders[which - 1]
@@ -1980,6 +1982,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Ejecuta la acción de una opción del menú principal por su id. */
+    /** [MAS-VOLVER-2] true solo mientras `runMenuAction` corre desde una fila de «Más»: las funciones que abren un diálogo
+     *  lo leen al entrar (`moreBack()`) y, si se cierra con Atrás, Cancelar o Cerrar, se reabre «Más» (como MAS-VOLVER-1). */
+    private var fromMore = false
+    private fun reopenMore() { window.decorView.post { if (!isFinishing && !isDestroyed) showMoreSheet() } }
+    private fun moreBack(): (() -> Unit)? {
+        val f: () -> Unit = { reopenMore() }
+        return if (fromMore) f else null
+    }
+
     private fun runMenuAction(id: Int) {
         when (id) {
             1 -> pickSort()
@@ -2037,10 +2048,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             37 -> startActivity(Intent(this, DevicesActivity::class.java))   // [FTP-3]
             38 -> startActivity(Intent(this, BrowserActivity::class.java))   // [NAV-1]
             39 -> startActivity(Intent(this, BrowserActivity::class.java).putExtra("private", true))   // [NAV-1]
-            43 -> Podcasts.show(this, false) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a]
-            44 -> Podcasts.show(this, true) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a]
-            45 -> Radio.show(this, false) { u, t -> radioPlay(u, t) }   // [RADIO-1a]
-            46 -> Radio.show(this, true) { u, t -> radioPlay(u, t) }   // [RADIO-1b]
+            43 -> Podcasts.show(this, false, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
+            44 -> Podcasts.show(this, true, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
+            45 -> Radio.show(this, false, onBack = moreBack()) { u, t -> radioPlay(u, t) }   // [RADIO-1a] [MAS-VOLVER-2]
+            46 -> Radio.show(this, true, onBack = moreBack()) { u, t -> radioPlay(u, t) }   // [RADIO-1b] [MAS-VOLVER-2]
             29 -> {   // [VIDEO-GRID-1]
                 val on = !RowStyle.grid(this)
                 RowStyle.setGrid(this, on)
@@ -2246,7 +2257,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             setOnClickListener {
                                 if (id in 34..39) moreReturn = true   // [MAS-VOLVER-1] pantallas que se abren desde Más
                                 sheet.dismiss()
-                                runMenuAction(id)
+                                fromMore = true   // [MAS-VOLVER-2]
+                                try { runMenuAction(id) } finally { fromMore = false }
                             }
                         }
                         row.addView(android.widget.ImageView(this).apply {
@@ -2406,6 +2418,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [TOP-1] Más › «Lo más visto»: los 10 de música y los 10 de video del teléfono con más reproducciones
      *  (`castv_stats`). Los canales no se cuentan. Tocar uno lo reproduce. */
     private fun showTop() {
+        val back = moreBack()   // [MAS-VOLVER-2]
         toast("Buscando lo más visto…")
         thread {
             val hide = hiddenFolderSet()
@@ -2422,7 +2435,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("Aún no hay reproducciones guardadas (en incógnito no se cuentan)")
                 } else {
                     val startMusic = if (showingMusic) (m.isNotEmpty() || v.isEmpty()) else v.isEmpty()
-                    showTopDialog(startMusic, m, v)
+                    showTopDialog(startMusic, m, v, back)
                 }
             }
         }
@@ -2434,6 +2447,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
      *  (sin ninguna reproducción guardada, las más nuevas primero). Usa lo que ya está cargado en la pestaña actual
      *  (música o video); no escanea de nuevo ni guarda nada. Tocar una la reproduce; «Reproducir todo» pone la lista en cola. */
     private fun showSmartList(recent: Boolean) {
+        val back = moreBack()   // [MAS-VOLVER-2]
         val hide = hiddenFolderSet()
         val base = allItems.filter { it.folder !in hide }.distinctBy { Store.key(it) }
         val limit = System.currentTimeMillis() / 1000L - 30L * 86400L
@@ -2476,7 +2490,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setTitle(title + " · " + (if (found.size == 1) "1" else "${found.size}"))
             .setAdapter(ad) { _, idx -> go(idx) }
             .setPositiveButton("Reproducir todo") { _, _ -> go(0) }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
@@ -2485,6 +2500,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [RESUMEN-1] Más › «Tu resumen»: lo escuchado y visto, el artista y el canal más abiertos y la racha de días.
      *  Lee `castv_stats` y `castv_top` sin cambiar lo guardado. El tiempo de música es un estimado (reproducciones × duración). */
     private fun showSummary() {
+        val back = moreBack()   // [MAS-VOLVER-2]
         toast("Armando tu resumen…")
         thread {
             val hide = hiddenFolderSet()
@@ -2554,8 +2570,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     AlertDialog.Builder(this)
                         .setTitle("📊 Tu resumen")
                         .setMessage(sb.toString().trim())
-                        .setPositiveButton("Cerrar", null)
+                        .setPositiveButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
                         .setNeutralButton("Lo más visto") { _, _ -> showTop() }
+                        .setOnCancelListener { back?.invoke() }
                         .show()
                 }
             }
@@ -2573,7 +2590,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         return t.ifEmpty { prettyTitle(p) }
     }
 
-    private fun showTopDialog(music: Boolean, m: List<MediaItem>, v: List<MediaItem>) {
+    private fun showTopDialog(music: Boolean, m: List<MediaItem>, v: List<MediaItem>, back: (() -> Unit)? = null) {
         // [VENT-1] título limpio solo para mostrar; la misma canción con «_1», «_2»… se suma en una fila;
         // el conteo va en la misma línea («19 ×»); filas de hasta 2 líneas con «…»
         val raw = if (music) m else v
@@ -2610,9 +2627,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 playingFromQueue = false
                 if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0) }
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { back?.invoke() }
         val other = if (music) v else m
-        if (other.isNotEmpty()) b.setNeutralButton(if (music) "🎬 Videos" else "🎵 Música") { _, _ -> showTopDialog(!music, m, v) }
+        if (other.isNotEmpty()) b.setNeutralButton(if (music) "🎬 Videos" else "🎵 Música") { _, _ -> showTopDialog(!music, m, v, back) }
         b.show()
     }
 
@@ -3159,6 +3177,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Pide una URL (mp4 o HLS .m3u8) y deja elegir destino: 📺 TV o 📱 móvil. */
     private fun askLinkAndPlay() {
+        val back = moreBack()   // [MAS-VOLVER-2]
         val input = EditText(this).apply {
             hint = "http://…/video.mp4  o  …/lista.m3u8"
             setSingleLine(true)
@@ -3181,6 +3200,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setPositiveButton("📺 Al TV") { _, _ -> val u = input.text.toString().trim(); TvElegir.antesDeEnviar(this) { playLink(u, true) } }
             .setNegativeButton("📱 En el teléfono") { _, _ -> playLink(input.text.toString().trim(), false) }
             .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory() }
+            .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
             .show()
     }
 
@@ -3204,6 +3224,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Pide un enlace directo a un archivo y deja elegir: 🎵 convertirlo a MP3 o ⬇ descargarlo (los dos van a Descargas). */
     private fun askLinkToMp3() {
+        val back = moreBack()   // [MAS-VOLVER-2]
         val input = EditText(this).apply {
             hint = "https://…/video.mp4"
             setSingleLine(true)
@@ -3225,7 +3246,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(box)
             .setPositiveButton("🎵 A MP3") { _, _ -> runLinkJob(input.text.toString().trim(), true) }
             .setNegativeButton("⬇ Descargar") { _, _ -> runLinkJob(input.text.toString().trim(), false) }
-            .setNeutralButton("Cancelar", null)
+            .setNeutralButton("Cancelar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
@@ -8535,6 +8557,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showPlaylists() {
+        val back = moreBack()   // [MAS-VOLVER-2]
         val names = Store.listNames()
         val bldPl2 = AlertDialog.Builder(this)   // [ICONOS-10]
         val icPl2 = bldPl2.context
@@ -8550,6 +8573,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     openPlaylistMenu(names[which])
                 }
             }
+            .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
             .show()
     }
 

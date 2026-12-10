@@ -206,8 +206,11 @@ object Radio {
             .show()
     }
 
-    /** Hoja principal. [favsOnly] abre directo «Mis radios». [play] recibe (enlace, nombre) y decide el destino según la Salida. */
-    fun show(a: Activity, favsOnly: Boolean, play: (String, String) -> Unit) {
+    /** Hoja principal. [favsOnly] abre directo «Mis radios». [play0] recibe (enlace, nombre) y decide el destino según la Salida.
+     *  [onBack] (MAS-VOLVER-2) se llama si se sale con Atrás sin elegir nada. */
+    fun show(a: Activity, favsOnly: Boolean, onBack: (() -> Unit)? = null, play0: (String, String) -> Unit) {
+        Podcasts.back = onBack
+        val play: (String, String) -> Unit = { u, n -> Podcasts.back = null; play0(u, n) }
         if (favsOnly) showFavs(a, play) else showTop(a, Locale.getDefault().country, play)
     }
 
@@ -221,6 +224,7 @@ object Radio {
 
     private fun showTop(a: Activity, country: String, play: (String, String) -> Unit) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { Podcasts.volver() }   // [MAS-VOLVER-2]
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, "Radio"))
         root.addView(Podcasts.action(a, "🔎 Buscar una radio", "Por nombre o por género (jazz, rock, noticias…)") { sheet.dismiss(); askSearch(a, country, play) })
@@ -293,13 +297,15 @@ object Radio {
             .setTitle("Buscar una radio")
             .setView(box)
             .setPositiveButton("Buscar") { _, _ -> showResults(a, input.text.toString().trim(), play) }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> Podcasts.volver() }   // [MAS-VOLVER-2]
+            .setOnCancelListener { Podcasts.volver() }
             .show()
     }
 
     private fun showResults(a: Activity, q: String, play: (String, String) -> Unit, byTag: Boolean = false, label: String = q) {
         if (q.length < 2) { Podcasts.toast(a, "Escribe al menos 2 letras"); return }
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { Podcasts.volver() }   // [MAS-VOLVER-2]
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, "Radios: $label"))
         root.addView(Podcasts.note(a, "Mantén pulsada una emisora para ver qué canción suena."))   // [RADIO-1c]
@@ -323,6 +329,7 @@ object Radio {
 
     private fun showFavs(a: Activity, play: (String, String) -> Unit) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { Podcasts.volver() }   // [MAS-VOLVER-2]
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, "Mis radios"))
         val favs = RadioStore.favs(a)
