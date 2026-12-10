@@ -69,6 +69,7 @@ import androidx.core.view.WindowInsetsControllerCompat
  * pestañas (el WebView del sistema no los separa), así que una pestaña privada no cierra tus sesiones ni te las oculta.
  * Sin extensiones, sin DRM (Netflix y similares no reproducen) y sin cuenta de Google.
  * [NAV-2] Favoritos, historial (solo pestañas normales) y pestañas abiertas que se recuerdan (solo las normales): ver [NavStore].
+ * [WEB-ANCLAS-1] «Mis sitios»: cuadrícula de mosaicos con los favoritos y «+ Añadir sitio» (se pega el enlace).
  * [NAV-3] Descargas con avance, pausa y reanudación (ver [NavDownloads]); se guardan en Descargas/CASTV.
  * [NAV-4] Buscar en la página, sitio de escritorio (por pestaña) y tamaño del texto (para todas las pestañas).
  * [NAV-5] Permisos de sitio (cámara, micrófono y ubicación: siempre se pregunta; «Siempre» solo en sitios https y fuera de las
@@ -714,7 +715,7 @@ class BrowserActivity : CastvActivity() {
         groups.add("Pestañas" to listOf(
             Op(1, "Nueva pestaña", "", R.drawable.ic_vp_add),
             Op(2, "Nueva pestaña privada", "", R.drawable.ic_mas_incognito),
-            Op(3, "Inicio", "", R.drawable.ic_mas_globe),
+            Op(3, "Mis sitios", "", R.drawable.ic_mas_globe),   // [WEB-ANCLAS-1] antes «Inicio» (el inicio del buscador sigue en esa hoja)
             Op(8, "Cerrar navegador", "", R.drawable.ic_web_close)))
         val saved = ArrayList<Op>()
         saved.add(Op(9, "Favoritos", "", R.drawable.ic_vp_star))
@@ -742,7 +743,7 @@ class BrowserActivity : CastvActivity() {
             when (id) {
                 1 -> newTab(null, false)
                 2 -> newTab(null, true)
-                3 -> t.web.loadUrl(NavUrl.home(this))
+                3 -> showSitios()
                 4 -> if (web) compartir(link) else toast("No hay un enlace que compartir")
                 5 -> if (web) copiar(link) else toast("No hay un enlace que copiar")
                 6 -> if (web) {
@@ -957,6 +958,251 @@ class BrowserActivity : CastvActivity() {
             .setNegativeButton("Cerrar", null)
         if (clearAll != null) b.setNeutralButton("Borrar todo") { _, _ -> clearAll() }
         dlg = b.show()
+    }
+
+    // ------------------------------------------------------------------ [WEB-ANCLAS-1] Mis sitios
+
+    private var sitiosDlg: AlertDialog? = null
+    private val tileColors = intArrayOf(
+        0xFF2563EB.toInt(), 0xFF7C3AED.toInt(), 0xFFDB2777.toInt(), 0xFFEA580C.toInt(),
+        0xFF059669.toInt(), 0xFF0891B2.toInt(), 0xFF65A30D.toInt(), 0xFF475569.toInt())
+
+    private fun siteTitle(e: NavStore.Entry): String = e.title.ifEmpty { hostOf(e.url).removePrefix("www.") }.ifEmpty { e.url }
+
+    private fun siteLetter(e: NavStore.Entry): String {
+        val c = siteTitle(e).firstOrNull { it.isLetterOrDigit() } ?: return "•"
+        return c.toString().uppercase()
+    }
+
+    private fun siteColor(e: NavStore.Entry): Int {
+        val h = hostOf(e.url).removePrefix("www.").hashCode()
+        return tileColors[((h % tileColors.size) + tileColors.size) % tileColors.size]
+    }
+
+    /** Hoja «Mis sitios»: los favoritos como mosaicos (letra inicial, nombre y dominio) y «+ Añadir sitio». Sin red: no baja logos. */
+    private fun showSitios() {
+        hideKeyboard()
+        sitiosDlg?.dismiss()
+        val cols = 3
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(10), dp(8), dp(10), dp(4))
+        val sv = ScrollView(this)
+        sv.addView(box)
+
+        fun fill() {
+            box.removeAllViews()
+            val favs = NavStore.favs(this)
+            val items = ArrayList<NavStore.Entry?>()   // null = el mosaico «+ Añadir sitio»
+            items.add(null)
+            items.addAll(favs)
+            for (chunk in items.chunked(cols)) {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                for (k in 0 until cols) {
+                    val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+                    if (k >= chunk.size) { row.addView(View(this), lp); continue }
+                    val e = chunk[k]
+                    val cell = LinearLayout(this)
+                    cell.orientation = LinearLayout.VERTICAL
+                    cell.gravity = Gravity.CENTER_HORIZONTAL
+                    cell.setPadding(dp(6), dp(12), dp(6), dp(10))
+                    cell.background = DevUi.card(this)
+                    val badge = TextView(this)
+                    badge.gravity = Gravity.CENTER
+                    badge.textSize = 20f
+                    badge.setTypeface(null, Typeface.BOLD)
+                    val circle = GradientDrawable()
+                    circle.shape = GradientDrawable.OVAL
+                    if (e == null) {
+                        badge.text = "+"
+                        badge.setTextColor(accent)
+                        circle.setColor(Color.TRANSPARENT)
+                        circle.setStroke(dp(2), accent)
+                    } else {
+                        badge.text = siteLetter(e)
+                        badge.setTextColor(Color.WHITE)
+                        circle.setColor(siteColor(e))
+                    }
+                    badge.background = circle
+                    cell.addView(badge, LinearLayout.LayoutParams(dp(44), dp(44)))
+                    val name = TextView(this)
+                    name.text = if (e == null) "Añadir sitio" else siteTitle(e)
+                    name.textSize = 13f
+                    name.setTypeface(null, Typeface.BOLD)
+                    name.setTextColor(txt)
+                    name.gravity = Gravity.CENTER
+                    name.isSingleLine = true
+                    name.ellipsize = TextUtils.TruncateAt.END
+                    val nlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    nlp.topMargin = dp(8)
+                    cell.addView(name, nlp)
+                    val sub = TextView(this)
+                    sub.text = if (e == null) "Pega un enlace" else hostOf(e.url).removePrefix("www.")
+                    sub.textSize = 11f
+                    sub.setTextColor(muted)
+                    sub.gravity = Gravity.CENTER
+                    sub.isSingleLine = true
+                    sub.ellipsize = TextUtils.TruncateAt.END
+                    cell.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    if (e == null) {
+                        cell.contentDescription = "Añadir sitio"
+                        cell.setOnClickListener { anclarSitio { fill() } }
+                    } else {
+                        cell.contentDescription = siteTitle(e)
+                        cell.setOnClickListener {
+                            sitiosDlg?.dismiss()
+                            val cw = tabs.getOrNull(cur)
+                            if (cw != null) { cw.errSkips = 0; cw.web.loadUrl(e.url) } else newTab(e.url, false)
+                        }
+                        cell.setOnLongClickListener { sitioMenu(e) { fill() }; true }
+                    }
+                    row.addView(cell, lp)
+                }
+                box.addView(row)
+            }
+            if (favs.isEmpty()) {
+                val hint = TextView(this)
+                hint.text = "Todavía no hay sitios. Toca «Añadir sitio» y pega un enlace."
+                hint.textSize = 13f
+                hint.setTextColor(muted)
+                hint.setPadding(dp(8), dp(10), dp(8), dp(6))
+                box.addView(hint)
+            }
+        }
+
+        fill()
+        sitiosDlg = AlertDialog.Builder(this)
+            .setTitle("Mis sitios")
+            .setView(sv)
+            .setNegativeButton("Cerrar", null)
+            .setNeutralButton("Inicio") { _, _ -> tabs.getOrNull(cur)?.web?.loadUrl(NavUrl.home(this)) }
+            .show()
+    }
+
+    /** Cuadro «Añadir sitio»: enlace (se rellena solo si el portapapeles trae uno válido) y nombre opcional. Es un favorito. */
+    private fun anclarSitio(done: () -> Unit) {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(20), dp(8), dp(20), 0)
+        val link = EditText(this)
+        link.isSingleLine = true
+        link.textSize = 15f
+        link.setTextColor(txt)
+        link.setHintTextColor(muted)
+        link.hint = "Enlace (por ejemplo ejemplo.com)"
+        link.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        link.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        col.addView(link, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val name = EditText(this)
+        name.isSingleLine = true
+        name.textSize = 15f
+        name.setTextColor(txt)
+        name.setHintTextColor(muted)
+        name.hint = "Nombre (opcional)"
+        name.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        name.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        col.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = cm.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val s = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty().trim()
+                if (s.length <= 2000 && NavUrl.site(s) != null) { link.setText(s); link.selectAll() }
+            }
+        } catch (ex: Exception) { }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Añadir sitio")
+            .setView(col)
+            .setPositiveButton("Anclar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val url = NavUrl.site(link.text.toString())
+                if (url == null) { toast("Escribe una dirección web válida (http o https, sin usuario ni clave)"); return@setOnClickListener }
+                if (NavStore.isFav(this, url)) { toast("Ese sitio ya está en Mis sitios"); return@setOnClickListener }
+                if (NavStore.addFav(this, name.text.toString(), url)) {
+                    toast("Sitio anclado")
+                    dlg.dismiss()
+                    done()
+                } else toast("No se pudo anclar (máximo " + NavStore.MAX_FAVS + ")")
+            }
+        }
+        dlg.show()
+    }
+
+    /** Mantener pulsado un mosaico. */
+    private fun sitioMenu(e: NavStore.Entry, done: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(siteTitle(e))
+            .setItems(arrayOf("Abrir en pestaña nueva", "Abrir en pestaña privada", "Renombrar", "Quitar de Mis sitios", "Añadir al inicio del teléfono")) { _, w ->
+                when (w) {
+                    0 -> { sitiosDlg?.dismiss(); newTab(e.url, false) }
+                    1 -> { sitiosDlg?.dismiss(); newTab(e.url, true) }
+                    2 -> renombrarSitio(e, done)
+                    3 -> { NavStore.removeFav(this, e.url); toast("Quitado de Mis sitios"); done() }
+                    else -> accesoSitio(e)
+                }
+            }
+            .show()
+    }
+
+    private fun renombrarSitio(e: NavStore.Entry, done: () -> Unit) {
+        val col = LinearLayout(this)
+        col.setPadding(dp(20), dp(8), dp(20), 0)
+        val box = EditText(this)
+        box.isSingleLine = true
+        box.textSize = 15f
+        box.setTextColor(txt)
+        box.setHintTextColor(muted)
+        box.hint = hostOf(e.url).removePrefix("www.")
+        box.setText(e.title)
+        box.setSelection(box.text.length)
+        box.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        col.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        AlertDialog.Builder(this)
+            .setTitle("Renombrar")
+            .setView(col)
+            .setPositiveButton("Guardar") { _, _ -> NavStore.renameFav(this, e.url, box.text.toString()); done() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** Acceso directo del sitio en la pantalla de inicio del teléfono: abre el navegador en ese enlace. Icono con la letra, sin red. */
+    private fun accesoSitio(e: NavStore.Entry) {
+        try {
+            if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+                toast("Tu pantalla de inicio no permite crear accesos directos")
+                return
+            }
+            val go = Intent(this, BrowserActivity::class.java)
+            go.action = Intent.ACTION_VIEW
+            go.putExtra("url", e.url)
+            val info = androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "web-" + Integer.toHexString(e.url.hashCode()))
+                .setShortLabel(siteTitle(e).take(25))
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(letterIcon(e)))
+                .setIntent(go)
+                .build()
+            androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(this, info, null)
+            toast("Confirma el acceso directo en la pantalla que aparece")
+        } catch (ex: Exception) { DebugLog.err("NAV acceso-sitio", ex); toast("No se pudo crear el acceso directo") }
+    }
+
+    private fun letterIcon(e: NavStore.Entry): Bitmap {
+        val size = 192
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = siteColor(e)
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+        p.color = Color.WHITE
+        p.textSize = size * 0.5f
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        c.drawText(siteLetter(e), size / 2f, size / 2f - (p.descent() + p.ascent()) / 2f, p)
+        return bmp
     }
 
     // ------------------------------------------------------------------ [NAV-3] Descargas
@@ -1603,6 +1849,7 @@ class BrowserActivity : CastvActivity() {
 
     override fun onDestroy() {
         permDlg?.dismiss()
+        sitiosDlg?.dismiss()   // [WEB-ANCLAS-1]
         uiHandler.removeCallbacks(hideNote)
         exitFull()
         fileCb?.onReceiveValue(null)
@@ -1653,6 +1900,29 @@ object NavUrl {
     }
 
     fun home(ctx: Context): String = homes[engine(ctx)]
+
+    /**
+     * [WEB-ANCLAS-1] Dirección para anclar un sitio: con o sin «https://», o null si no es una dirección web (una búsqueda,
+     * javascript:, file:…), si trae usuario o clave, o si es demasiado larga. Nunca devuelve una búsqueda.
+     */
+    fun site(raw: String): String? {
+        val t = raw.trim()
+        if (t.isEmpty() || t.length > 2000) return null
+        val lower = t.lowercase()
+        val full: String
+        if (lower.startsWith("http://") || lower.startsWith("https://")) full = t
+        else {
+            if (schemeLike.containsMatchIn(t) || t.any { it.isWhitespace() }) return null
+            val host = t.substringBefore('/').substringBefore('?')
+            val isLan = lan.matches(host) || host.endsWith(".local", ignoreCase = true)
+            if (!isLan && !t.contains('.')) return null
+            full = (if (isLan) "http://" else "https://") + t
+        }
+        return try {
+            val u = Uri.parse(full)
+            if ((u.host ?: "").isEmpty() || u.userInfo != null) null else full
+        } catch (e: Exception) { null }
+    }
 
     fun resolve(ctx: Context, raw: String): String {
         val t = raw.trim()

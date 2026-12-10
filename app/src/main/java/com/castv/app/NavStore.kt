@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * [NAV-2] Datos del navegador (Más › Navegador): favoritos, historial y pestañas abiertas. Todo en `castv_nav`.
- * - Favoritos (`favs`): viajan en el respaldo (Backup). El historial y las pestañas NO viajan: son de este teléfono.
+ * - Favoritos (`favs`): son también los sitios de «Mis sitios» ([WEB-ANCLAS-1]); viajan en el respaldo (Backup). El historial y las pestañas NO viajan: son de este teléfono.
  * - Historial (`hist`): solo de pestañas normales, nunca de las privadas; máximo [MAX_HIST]; una dirección repetida seguida solo sube.
  * - Pestañas (`tabs`): solo las normales; las privadas jamás se guardan.
  * Solo se guardan direcciones http y https.
@@ -63,6 +63,12 @@ object NavStore {
 
     fun removeFav(ctx: Context, url: String) {
         write(ctx, "favs", favs(ctx).filter { it.url != url })
+    }
+
+    /** [WEB-ANCLAS-1] Cambia el nombre de un favorito sin moverlo de sitio. Nombre vacío = se muestra el dominio. */
+    fun renameFav(ctx: Context, url: String, title: String) {
+        val t = title.trim().take(200)
+        write(ctx, "favs", favs(ctx).map { if (it.url == url) Entry(t, it.url, it.time) else it })
     }
 
     // ------------------------------------------------------------------ Historial (el más nuevo primero)
