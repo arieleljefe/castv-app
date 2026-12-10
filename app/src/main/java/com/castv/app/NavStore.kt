@@ -65,7 +65,24 @@ object NavStore {
         write(ctx, "favs", favs(ctx).filter { it.url != url })
     }
 
-    /** [WEB-ANCLAS-1] Cambia el nombre de un favorito sin moverlo de sitio. Nombre vacío = se muestra el dominio. */
+    /** [WEB-ANCLAS-2] Un favorito sin nombre toma el título de la página la primera vez que se visita (se busca por la misma
+     *  dirección o, si fue a otra por una redirección, por el mismo dominio cuando solo hay uno sin nombre). Devuelve true si cambió algo. */
+    fun autoTitle(ctx: Context, loadedUrl: String, pageTitle: String): Boolean {
+        val t = pageTitle.trim().take(200)
+        if (t.isEmpty() || t.startsWith("http://", true) || t.startsWith("https://", true) || t.equals(loadedUrl, true)) return false
+        val list = favs(ctx)
+        val blank = list.filter { it.title.isEmpty() }
+        if (blank.isEmpty()) return false
+        fun host(u: String): String = (try { android.net.Uri.parse(u).host } catch (e: Exception) { null } ?: "").removePrefix("www.").lowercase()
+        val target = blank.firstOrNull { it.url == loadedUrl }
+            ?: blank.filter { host(it.url) == host(loadedUrl) && host(loadedUrl).isNotEmpty() }.singleOrNull()
+            ?: return false
+        write(ctx, "favs", list.map { if (it.url == target.url) Entry(t, it.url, it.time) else it })
+        return true
+    }
+
+    /** [WEB-ANCLAS-1] Cambia el nombre de un favorito sin moverlo de sitio. Nombre vacío = se muestra el dominio
+     *  hasta la primera visita y después el título de la página ([WEB-ANCLAS-2]). */
     fun renameFav(ctx: Context, url: String, title: String) {
         val t = title.trim().take(200)
         write(ctx, "favs", favs(ctx).map { if (it.url == url) Entry(t, it.url, it.time) else it })

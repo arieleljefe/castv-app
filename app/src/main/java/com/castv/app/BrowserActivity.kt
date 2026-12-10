@@ -372,6 +372,13 @@ class BrowserActivity : CastvActivity() {
         t.web.loadUrl(if (url.isNullOrBlank()) NavUrl.home(this) else NavUrl.resolve(this, url))
     }
 
+    /** [WEB-ANCLAS-2] Pestaña nueva pedida por la persona (sin enlace): carga el inicio del buscador y, si ya hay sitios guardados,
+     *  abre «Mis sitios» encima para elegir uno (cerrar la hoja deja el buscador). Las pestañas con enlace no pasan por aquí. */
+    private fun nuevaVacia(priv: Boolean) {
+        newTab(null, priv)
+        if (NavStore.favs(this).isNotEmpty()) window.decorView.post { if (!isFinishing && !isDestroyed) showSitios() }
+    }
+
     /** [NAV-2] Abre de nuevo las pestañas normales guardadas. Solo se carga la que se ve; las demás cargan al tocarlas. */
     private fun restoreTabs() {
         val saved = NavStore.savedTabs(this).take(maxTabs)
@@ -479,8 +486,8 @@ class BrowserActivity : CastvActivity() {
         dlg = AlertDialog.Builder(this)
             .setTitle("Pestañas (" + tabs.size + ")")
             .setView(sv)
-            .setPositiveButton("Nueva") { _, _ -> newTab(null, false) }
-            .setNeutralButton("Nueva privada") { _, _ -> newTab(null, true) }
+            .setPositiveButton("Nueva") { _, _ -> nuevaVacia(false) }   // [WEB-ANCLAS-2]
+            .setNeutralButton("Nueva privada") { _, _ -> nuevaVacia(true) }
             .setNegativeButton("Cerrar", null)
             .show()
     }
@@ -566,7 +573,10 @@ class BrowserActivity : CastvActivity() {
                 desktopViewport(t)   // [NAV-4]
                 t.url = url ?: t.url
                 if (t.errSkips > 0) t.errSkips--
-                else if (!t.priv) NavStore.visit(this@BrowserActivity, t.title.ifEmpty { view.title ?: "" }, t.url)   // [NAV-2]
+                else if (!t.priv) {
+                    NavStore.visit(this@BrowserActivity, t.title.ifEmpty { view.title ?: "" }, t.url)   // [NAV-2]
+                    NavStore.autoTitle(this@BrowserActivity, t.url, t.title.ifEmpty { view.title ?: "" })   // [WEB-ANCLAS-2]
+                }
                 if (tabs.getOrNull(cur) === t) updateBar()
             }
 
@@ -741,8 +751,8 @@ class BrowserActivity : CastvActivity() {
             val link = t.url
             val web = NavStore.isWeb(link)
             when (id) {
-                1 -> newTab(null, false)
-                2 -> newTab(null, true)
+                1 -> nuevaVacia(false)   // [WEB-ANCLAS-2]
+                2 -> nuevaVacia(true)
                 3 -> showSitios()
                 4 -> if (web) compartir(link) else toast("No hay un enlace que compartir")
                 5 -> if (web) copiar(link) else toast("No hay un enlace que copiar")
@@ -1100,7 +1110,7 @@ class BrowserActivity : CastvActivity() {
         name.textSize = 15f
         name.setTextColor(txt)
         name.setHintTextColor(muted)
-        name.hint = "Nombre (opcional)"
+        name.hint = "Nombre (opcional; vacío = título de la página)"
         name.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         name.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
         col.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1157,7 +1167,7 @@ class BrowserActivity : CastvActivity() {
         box.textSize = 15f
         box.setTextColor(txt)
         box.setHintTextColor(muted)
-        box.hint = hostOf(e.url).removePrefix("www.")
+        box.hint = "Vacío = título de la página"   // [WEB-ANCLAS-2]
         box.setText(e.title)
         box.setSelection(box.text.length)
         box.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
