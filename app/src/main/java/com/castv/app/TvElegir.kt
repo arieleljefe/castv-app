@@ -39,7 +39,10 @@ object TvElegir {
     }
 
     /** Muestra el selector. [alElegir] corre en el hilo principal, con la TV ya conectada. */
-    fun mostrar(act: Activity, alElegir: () -> Unit) {
+    fun mostrar(act: Activity, alElegir: () -> Unit) = mostrarDesdeMas(act, null, alElegir)
+
+    /** [MAS-VOLVER-3] Igual que [mostrar]; si se cierra con Atrás o Cancelar se llama [alVolver] (reabre «Más»). */
+    fun mostrarDesdeMas(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
         if (act.isFinishing || act.isDestroyed) return
         val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
         val guardadas = try { TvMemoria.all(act) } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
@@ -47,10 +50,10 @@ object TvElegir {
             .map { Fila(TvController.Tv(it.name.ifEmpty { it.ip }, it.ip, it.port, it.path), "comprobando…") }
             .toMutableList()   // [TV-ELEGIR-2] la lista se reordena cuando se sabe quién contesta
         if (filas.isEmpty()) {
-            buscar(act, alElegir)
+            buscar(act, alVolver, alElegir)
             return
         }
-        abrir(act, filas, ultima, alElegir)
+        abrir(act, filas, ultima, alVolver, alElegir)
     }
 
     /** [VISUAL-1] Una fila: tarjeta con icono, nombre y estado; la última usada lleva borde de acento. */
@@ -94,7 +97,7 @@ object TvElegir {
         return marco
     }
 
-    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alElegir: () -> Unit) {
+    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
         val builder = AlertDialog.Builder(act)
         val ad = object : BaseAdapter() {
             override fun getCount(): Int = filas.size
@@ -106,9 +109,10 @@ object TvElegir {
         val dialog = builder
             .setTitle("¿A qué TV?")
             .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) }
-            .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alElegir) }
+            .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alVolver, alElegir) }
             .setPositiveButton("¿No aparece?") { _, _ -> TvDoctor.open(act, alElegir) }   // [DOCTOR-TV-1]
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }   // [MAS-VOLVER-3]
+            .setOnCancelListener { alVolver?.invoke() }
             .create()
         dialog.show()
         dialog.listView?.divider = null
@@ -117,7 +121,7 @@ object TvElegir {
                 TvMemoria.forget(act, filas[i].tv.ip)
                 Toast.makeText(act, "TV olvidada: " + filas[i].tv.name, Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
-                mostrar(act, alElegir)
+                mostrarDesdeMas(act, alVolver, alElegir)
             }
             true
         }
@@ -148,13 +152,13 @@ object TvElegir {
         }
     }
 
-    private fun buscar(act: Activity, alElegir: () -> Unit) {
+    private fun buscar(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
         var cancelado = false
         val espera = AlertDialog.Builder(act)
             .setTitle("🔎 Buscando TVs…")
             .setMessage("Unos segundos. Las TVs deben estar encendidas y en el mismo Wi-Fi.")
-            .setNegativeButton("Cancelar") { _, _ -> cancelado = true }
-            .setOnCancelListener { cancelado = true }
+            .setNegativeButton("Cancelar") { _, _ -> cancelado = true; alVolver?.invoke() }
+            .setOnCancelListener { cancelado = true; alVolver?.invoke() }
             .create()
         espera.show()
         Thread {
@@ -166,13 +170,14 @@ object TvElegir {
                     AlertDialog.Builder(act)
                         .setTitle("No se encontró ninguna TV")
                         .setMessage("¿Está encendida y en el mismo Wi-Fi que el teléfono?")
-                        .setPositiveButton("Reintentar") { _, _ -> buscar(act, alElegir) }
+                        .setPositiveButton("Reintentar") { _, _ -> buscar(act, alVolver, alElegir) }
                         .setNeutralButton("¿No aparece?") { _, _ -> TvDoctor.open(act, alElegir) }   // [DOCTOR-TV-1]
-                        .setNegativeButton("Cancelar", null)
+                        .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }
+                        .setOnCancelListener { alVolver?.invoke() }
                         .show()
                 } else {
                     val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
-                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alElegir)
+                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alVolver, alElegir)
                 }
             }
         }.start()

@@ -482,7 +482,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             setStatus((if (outPhone) "📱 La música y los videos se verán en el teléfono"
                       else "📺 La música y los videos irán al TV") + tvPanelHint())   // [INTERFAZ-c]
-            if (!outPhone) offerTvPicker()   // [TV-2]
+            if (!outPhone) offerTvPicker(if (carryItem == null) moreBack() else null)   // [TV-2] [MAS-VOLVER-3]
             if (!outPhone && carryItem != null) offerSendToTv(carryItem, carryPos)   // [LLEVAR-TV-1]
             if (outPhone && !localActive && playingItem != null && !linkOnTv && Zap.nowTitle == null) offerBringToPhone()   // [TRAER-1]
         }
@@ -3176,8 +3176,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [Etapa 13-A] Reproducir enlace
 
     /** Pide una URL (mp4 o HLS .m3u8) y deja elegir destino: 📺 TV o 📱 móvil. */
-    private fun askLinkAndPlay() {
-        val back = moreBack()   // [MAS-VOLVER-2]
+    private fun askLinkAndPlay(back: (() -> Unit)? = moreBack()) {   // [MAS-VOLVER-2]
         val input = EditText(this).apply {
             hint = "http://…/video.mp4  o  …/lista.m3u8"
             setSingleLine(true)
@@ -3199,7 +3198,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(box)
             .setPositiveButton("📺 Al TV") { _, _ -> val u = input.text.toString().trim(); TvElegir.antesDeEnviar(this) { playLink(u, true) } }
             .setNegativeButton("📱 En el teléfono") { _, _ -> playLink(input.text.toString().trim(), false) }
-            .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory() }
+            .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory(back?.let { b -> { askLinkAndPlay(b) } }) }   // [MAS-VOLVER-3]
             .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
             .show()
     }
@@ -3331,25 +3330,28 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Últimos enlaces usados y favoritos (★). */
-    private fun showLinkHistory() {
+    private fun showLinkHistory(back: (() -> Unit)? = null) {
         val saved = Store.links()
         if (saved.isEmpty()) {
             toast("Aún no hay enlaces guardados")
+            back?.invoke()
             return
         }
         val labels = saved.map { (if (it.fav) "★ " else "") + it.title + "  ·  " + (Uri.parse(it.url).host ?: "") }
         AlertDialog.Builder(this)
             .setTitle("Historial de enlaces")
-            .setItems(labels.toTypedArray()) { _, which -> showLinkActions(saved[which]) }
+            .setItems(labels.toTypedArray()) { _, which -> showLinkActions(saved[which], back) }
             .setNeutralButton("Eliminar historial") { _, _ ->
                 Store.clearRecentLinks()
                 toast("Historial borrado (los favoritos se conservan)")
+                back?.invoke()
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
-    private fun showLinkActions(l: SavedLink) {
+    private fun showLinkActions(l: SavedLink, back: (() -> Unit)? = null) {
         val b = AlertDialog.Builder(this)   // [ICONOS-7]
         val ic = b.context
         val labels = arrayOf<CharSequence>(
@@ -3363,11 +3365,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 when (which) {
                     0 -> TvElegir.antesDeEnviar(this) { playLink(l.url, true) }
                     1 -> playLink(l.url, false)
-                    2 -> { Store.toggleLinkFav(l.url); showLinkHistory() }
-                    3 -> { Store.removeLink(l.url); showLinkHistory() }
+                    2 -> { Store.toggleLinkFav(l.url); showLinkHistory(back) }
+                    3 -> { Store.removeLink(l.url); showLinkHistory(back) }
                 }
             }
-            .setNegativeButton("Atrás") { _, _ -> showLinkHistory() }
+            .setNegativeButton("Atrás") { _, _ -> showLinkHistory(back) }
+            .setOnCancelListener { if (back != null) showLinkHistory(back) }
             .show()
     }
 
@@ -7599,6 +7602,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 } else toast("Duplicación cancelada")
             }
             reqFotosTv -> {   // [FOTOS-TV-1a]
+                if (resultCode != RESULT_OK) moreReturn = true   // [MAS-VOLVER-3] cancelar el selector vuelve a Más
                 if (resultCode == RESULT_OK && data != null) {
                     val got = ArrayList<Uri>()
                     val clip = data.clipData
@@ -7611,6 +7615,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
             }
             reqFotosVer -> {   // [FOTOS-APP-1]
+                if (resultCode != RESULT_OK) moreReturn = true   // [MAS-VOLVER-3] cancelar el selector vuelve a Más
                 if (resultCode == RESULT_OK && data != null) {
                     val got = ArrayList<Uri>()
                     val clip = data.clipData
@@ -8556,8 +8561,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun showPlaylists() {
-        val back = moreBack()   // [MAS-VOLVER-2]
+    private fun showPlaylists(back: (() -> Unit)? = moreBack()) {   // [MAS-VOLVER-2]
         val names = Store.listNames()
         val bldPl2 = AlertDialog.Builder(this)   // [ICONOS-10]
         val icPl2 = bldPl2.context
@@ -8570,14 +8574,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (which == names.size) {
                     promptNewList { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
                 } else {
-                    openPlaylistMenu(names[which])
+                    openPlaylistMenu(names[which], back?.let { b -> { showPlaylists(b) } })   // [MAS-VOLVER-3]
                 }
             }
             .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
             .show()
     }
 
-    private fun openPlaylistMenu(name: String) {
+    private fun openPlaylistMenu(name: String, onBack: (() -> Unit)? = null) {
         val bldPl = AlertDialog.Builder(this)   // [ICONOS-9]
         val icPl = bldPl.context
         bldPl
@@ -8603,6 +8607,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     else -> confirmRemovePlaylist(name)
                 }
             }
+            .setOnCancelListener { onBack?.invoke() }   // [MAS-VOLVER-3]
             .show()
     }
 
@@ -8873,7 +8878,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickTv() {
         // [TV-ELEGIR-1] el mismo selector que al enviar (TVs guardadas, buscar nueva, olvidar)
-        TvElegir.mostrar(this) {
+        TvElegir.mostrarDesdeMas(this, moreBack()) {   // [MAS-VOLVER-3]
             tvFails = 0
             tvOnline = true
             updateOutputButton()
@@ -8906,7 +8911,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
      * varios (o uno distinto del elegido) → recuadro para elegir; ninguno → aviso con Reintentar
      * (si ya había un TV elegido, solo se avisa en la barra de estado y se sigue con ese).
      */
-    private fun offerTvPicker() {
+    private fun offerTvPicker(back: (() -> Unit)? = null) {
         if (tvScanBusy) return
         tvScanBusy = true
         setStatus("🔎 Buscando TVs en la red...")
@@ -8922,19 +8927,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             setStatus("⚠️ No se encontró ningún TV ahora; se sigue con " +
                                 TvController.tvName.ifEmpty { cur })
                         } else {
-                            showNoTvDialog()
+                            showNoTvDialog(back)
                         }
                     }
                     tvs.size == 1 && cur == null -> connectTv(tvs[0])
                     tvs.size == 1 && tvs[0].ip == cur ->
                         setStatus("✅ TV: " + TvController.tvName.ifEmpty { tvs[0].name })
-                    else -> showTvDialog(tvs)
+                    else -> showTvDialog(tvs, back)
                 }
             }
         }
     }
 
-    private fun showTvDialog(tvs: List<TvController.Tv>) {
+    private fun showTvDialog(tvs: List<TvController.Tv>, back: (() -> Unit)? = null) {
         val labels = tvs.map { t ->
             (if (t.ip == TvController.tvIp) "✓ " else "") + t.name + "  (" + t.ip + ")"
         }
@@ -8942,18 +8947,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("📺 TVs en tu Wi-Fi")
             .setItems(labels.toTypedArray()) { _, which -> connectTv(tvs[which]) }
-            .setNeutralButton("Reintentar") { _, _ -> offerTvPicker() }
-            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Reintentar") { _, _ -> offerTvPicker(back) }
+            .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
-    private fun showNoTvDialog() {
+    private fun showNoTvDialog(back: (() -> Unit)? = null) {
         setStatus("⚠️ No se encontró ningún TV en esta red")
         AlertDialog.Builder(this)
             .setTitle("No encontré TVs")
             .setMessage("Revisa que el TV esté encendido y en el mismo Wi-Fi que el teléfono.")
-            .setPositiveButton("Reintentar") { _, _ -> offerTvPicker() }
-            .setNegativeButton("Cerrar", null)
+            .setPositiveButton("Reintentar") { _, _ -> offerTvPicker(back) }
+            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
