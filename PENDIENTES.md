@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v936
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v937
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **MAS-VOLVER-4 🧪 (10 dic, `MAS-VOLVER-4.patch`):** visor de fotos, «¿No aparece?» y «Nueva lista» vuelven atrás. **Probar:** Atrás y ✕ o Cerrar en cada uno; 📺 del visor no reabre Más. Tema volver a Más entregado entero (MAS-VOLVER-2, 3 y 4).
 - **MAS-VOLVER-3 🧪 (10 dic, `MAS-VOLVER-3.patch`; `MainActivity.kt`, `TvElegir.kt`):** Elegir TV, Salida, Fotos a la TV, Ver fotos (al cancelar el selector), listas e Historial de enlaces vuelven atrás en orden hasta Más. **Probar:** ver el changelog. **Límites:** visor de fotos, «¿No aparece?» y «Nueva lista».
 - **Lote PULIDO:** build en verde (#796); falta probarlo.
 - **▶ AL RETOMAR (10 dic, noche; Ariel: «sigamos más tarde»):** 1) `git log --oneline -8` para ver si subieron MAS-VOLVER-2, MAS-VOLVER-2b, WEB-ANCLAS-2 y SYNC-2 (en ese orden); 2) si el build falla, pedir el log (`e: file:`); 3) con build en verde, Ariel prueba los tres y dice «ya funciona» (R3); 4) después, la idea 4 de Ariel, la etiqueta (R12) y lo demás de §1. Detalle en el changelog («PARA MÁS TARDE», 10 dic).
