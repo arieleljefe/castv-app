@@ -40,6 +40,7 @@ import java.net.Socket
  * [FTP-AUTO-1] Al abrir la pantalla (y con «🔎 Buscar equipos en mi Wi-Fi») se buscan solos los servidores FTP y las carpetas de Windows de la red ([EquipoScan]).
  * [SHARE-1] «Compartir › Enviar a mis equipos» desde cualquier app: se elige equipo y carpeta y se sube con el mismo avance.
  * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
+ * [SYNC-1] Dentro de una carpeta del equipo, «🔄 Sincronizar una carpeta del teléfono aquí»; mantener pulsada la tarjeta › «Sincronización de carpetas» ([FolderSync]).
  */
 class DevicesActivity : CastvActivity() {
 
@@ -65,6 +66,10 @@ class DevicesActivity : CastvActivity() {
     private var compartidos: List<Uri> = emptyList()      // [SHARE-1] archivos que llegaron con «Compartir › CASTV» y esperan equipo
 
     private val elegir = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) subir(uris) }
+
+    private var syncPara: Equipo? = null      // [SYNC-1] equipo y carpeta destino mientras se elige la carpeta del teléfono
+    private var syncRuta = "/"
+    private val elegirCarpeta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) sincronizarElegida(uri) }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
@@ -252,14 +257,16 @@ class DevicesActivity : CastvActivity() {
         val e = leer().getOrNull(i) ?: return
         AlertDialog.Builder(this)
             .setTitle(e.name)
-            .setItems(arrayOf("Encender (Wake-on-LAN)", "Editar", "Quitar")) { _, w ->
+            .setItems(arrayOf("Encender (Wake-on-LAN)", "Sincronización de carpetas", "Editar", "Quitar")) { _, w ->
                 if (w == 0) encender(e)
-                else if (w == 1) editar(i)
+                else if (w == 1) sincronizaciones(e)   // [SYNC-1]
+                else if (w == 2) editar(i)
                 else {
                     AlertDialog.Builder(this)   // [VINCULADOS-1] confirmar antes de quitar
                         .setTitle("¿Quitar «" + e.name + "»?")
-                        .setMessage("Solo se borra de esta lista; no se toca nada en el equipo.")
+                        .setMessage("Solo se borra de esta lista; no se toca nada en el equipo. Sus sincronizaciones de carpetas se detienen.")
                         .setPositiveButton("Quitar") { _, _ ->
+                            FolderSync.quitarDe(this, e.host, e.port, e.tipo)   // [SYNC-1]
                             val l = leer()
                             if (i in l.indices) l.removeAt(i)
                             guardar(l)
@@ -595,6 +602,7 @@ class DevicesActivity : CastvActivity() {
             }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
+            if (!(e.tipo == "smb" && path == "/")) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
     }
@@ -837,6 +845,91 @@ class DevicesActivity : CastvActivity() {
             .setNegativeButton("Subir y borrar del teléfono") { _, _ -> fijar(true) }
             .setNeutralButton(if (hay != null) "Dejar de enviar" else "Cancelar") { _, _ ->
                 if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
+            }
+            .show()
+    }
+
+    // ------------------------------------------------------------------ [SYNC-1] Sincronizar carpetas
+
+    /** Ya se eligió la carpeta del teléfono: preguntar si solo lo nuevo o también lo que ya hay, y guardar. */
+    private fun sincronizarElegida(uri: Uri) {
+        val e = syncPara ?: return
+        val path = syncRuta
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (x: Exception) {
+            DebugLog.err("SYNC permiso", x)
+            aviso("No se pudo recordar el permiso de esa carpeta")
+            return
+        }
+        val local = try { android.provider.DocumentsContract.getTreeDocumentId(uri).substringAfterLast('/').substringAfter(':').ifEmpty { "Carpeta" } }
+            catch (x: Exception) { "Carpeta" }
+        fun guardarPar(soloNuevo: Boolean) {
+            val par = FolderSync.Par(FolderSync.nuevoId(), e.name, e.tipo, e.host, e.port, path, uri.toString(), local, true, "Recién creada")
+            aviso("Preparando…")
+            Thread {
+                var msg: String? = null
+                try { msg = FolderSync.agregar(this, par, soloNuevo) }
+                catch (x: Exception) { DebugLog.err("SYNC agregar", x); msg = "No se pudo leer esa carpeta" }
+                val fin = msg
+                runOnUiThread {
+                    if (fin != null) aviso(fin)
+                    else {
+                        aviso("Listo: «" + local + "» se sincroniza con " + e.name)
+                        if (!soloNuevo) FolderSync.ahora(this, par.id)
+                    }
+                }
+            }.start()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Sincronizar «" + local + "» con " + e.name)
+            .setMessage("Se suben a " + e.name + " · " + path + " los archivos de esa carpeta (sin subcarpetas). Nunca se borra ni se reemplaza nada.\n\n" +
+                "Corre sola cada ~30 min cuando el teléfono está en una Wi-Fi sin límite de datos y el equipo contesta; hasta 50 archivos por vez. " +
+                "Al terminar avisa.")
+            .setPositiveButton("Solo lo nuevo desde ahora") { _, _ -> guardarPar(true) }
+            .setNegativeButton("También lo que ya hay") { _, _ -> guardarPar(false) }
+            .setNeutralButton("Cancelar", null)
+            .show()
+    }
+
+    /** Mantener pulsada la tarjeta › «Sincronización de carpetas»: las carpetas que se sincronizan con este equipo. */
+    private fun sincronizaciones(e: Equipo) {
+        val mias = FolderSync.pares(this).filter { it.host == e.host && it.port == e.port && it.tipo == e.tipo }
+        if (mias.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Sincronización con " + e.name)
+                .setMessage("Todavía no hay carpetas sincronizadas con este equipo.\n\nEntra al equipo, abre la carpeta de destino y toca «🔄 Sincronizar una carpeta del teléfono aquí».")
+                .setPositiveButton("Entendido", null)
+                .show()
+            return
+        }
+        val nombres = mias.map { (if (it.activo) "🟢 " else "⏸ ") + it.local + " → " + it.carpeta + "\n" + it.ultimo }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Sincronización con " + e.name)
+            .setItems(nombres) { _, w -> accionesSync(mias[w]) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun accionesSync(p: FolderSync.Par) {
+        val nuevo = !p.activo
+        AlertDialog.Builder(this)
+            .setTitle(p.local + " → " + p.carpeta)
+            .setItems(arrayOf("Sincronizar ahora", if (p.activo) "Pausar" else "Reanudar", "Quitar")) { _, w ->
+                if (w == 0) {
+                    FolderSync.ahora(this, p.id)
+                    aviso("Sincronizando en segundo plano; te aviso al terminar")
+                } else if (w == 1) {
+                    FolderSync.activar(this, p.id, nuevo)
+                    aviso(if (nuevo) "Sincronización reanudada" else "Sincronización en pausa")
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("¿Quitar esta sincronización?")
+                        .setMessage("Solo se deja de sincronizar; no se borra nada del teléfono ni del equipo.")
+                        .setPositiveButton("Quitar") { _, _ -> FolderSync.quitar(this, p.id); aviso("Sincronización quitada") }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
             }
             .show()
     }
