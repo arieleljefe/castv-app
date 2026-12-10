@@ -29,7 +29,10 @@ object TvDoctor {
     private class Diagnostico(val titulo: String, val consejo: String, val tvs: List<TvController.Tv>)
 
     /** [alElegir] corre en el hilo principal cuando se elige una TV desde aquí. */
-    fun open(act: Activity, alElegir: () -> Unit) {
+    fun open(act: Activity, alElegir: () -> Unit) = openDesdeMas(act, null, alElegir)
+
+    /** [MAS-VOLVER-4] Igual que [open]; si se cierra con Atrás, Cerrar o Cancelar se llama [alVolver] (reabre «Más»). */
+    fun openDesdeMas(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
         if (act.isFinishing || act.isDestroyed) return
         val d = act.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
@@ -50,7 +53,8 @@ object TvDoctor {
         val dialog = AlertDialog.Builder(act)
             .setTitle("Doctor de TV")
             .setView(scroll)
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Cerrar") { _, _ -> alVolver?.invoke() }
+            .setOnCancelListener { alVolver?.invoke() }
             .create()
         dialog.setOnDismissListener { cerrado = true }
         dialog.show()
@@ -85,8 +89,8 @@ object TvDoctor {
             act.runOnUiThread {
                 if (cerrado || act.isFinishing || act.isDestroyed) return@runOnUiThread
                 for (tv in res.tvs) boton("Usar " + DevUi.nombre(tv.name, tv.ip)) { dialog.dismiss(); usar(act, tv, alElegir) }
-                boton("Revisar otra vez") { dialog.dismiss(); open(act, alElegir) }
-                boton("Escribir la IP de la TV") { dialog.dismiss(); pedirIp(act, alElegir) }
+                boton("Revisar otra vez") { dialog.dismiss(); openDesdeMas(act, alVolver, alElegir) }
+                boton("Escribir la IP de la TV") { dialog.dismiss(); pedirIp(act, alVolver, alElegir) }
                 boton("Copiar informe") {
                     try {
                         val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -174,7 +178,7 @@ object TvDoctor {
         }.start()
     }
 
-    private fun pedirIp(act: Activity, alElegir: () -> Unit) {
+    private fun pedirIp(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
         val campo = EditText(act)
         campo.hint = "192.168.1.50"
         campo.inputType = InputType.TYPE_CLASS_PHONE
@@ -187,6 +191,7 @@ object TvDoctor {
                 val partes = ip.split('.')
                 if (partes.size != 4 || partes.any { (it.toIntOrNull() ?: -1) !in 0..255 }) {
                     Toast.makeText(act, "Esa IP no es válida", Toast.LENGTH_SHORT).show()
+                    alVolver?.invoke()
                 } else {
                     Toast.makeText(act, "Preguntando a $ip…", Toast.LENGTH_SHORT).show()
                     Thread {
@@ -197,14 +202,16 @@ object TvDoctor {
                             else AlertDialog.Builder(act)
                                 .setTitle("Esa IP no contesta como TV")
                                 .setMessage("Comprueba que la TV esté encendida, con DLNA activado y que la IP sea la suya.")
-                                .setPositiveButton("Otra IP") { _, _ -> pedirIp(act, alElegir) }
-                                .setNegativeButton("Cerrar", null)
+                                .setPositiveButton("Otra IP") { _, _ -> pedirIp(act, alVolver, alElegir) }
+                                .setNegativeButton("Cerrar") { _, _ -> alVolver?.invoke() }
+                                .setOnCancelListener { alVolver?.invoke() }
                                 .show()
                         }
                     }.start()
                 }
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }
+            .setOnCancelListener { alVolver?.invoke() }
             .show()
     }
 

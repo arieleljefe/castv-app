@@ -7621,7 +7621,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     val clip = data.clipData
                     if (clip != null) { for (k in 0 until clip.itemCount) got.add(clip.getItemAt(k).uri) }
                     else data.data?.let { got.add(it) }
-                    if (got.isNotEmpty()) PhotoViewer.show(this, got) { list -> fotosVerToTv(list) }   // lo que suene sigue sonando
+                    if (got.isNotEmpty()) PhotoViewer.show(this, got, { reopenMore() }) { list -> fotosVerToTv(list) }   // lo que suene sigue sonando
                 }
             }
             reqId3 -> {   // [ETIQUETAS-2]
@@ -8548,8 +8548,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         updateQueueBadge()
     }
 
-    private fun promptNewList(onCreated: (String) -> Unit) {
-        Hojas.input(this, "Nueva lista", "Nombre de la lista", "Crear") { txt ->   // [INTERFAZ-e2]
+    private fun promptNewList(onBack: (() -> Unit)? = null, onCreated: (String) -> Unit) {
+        val hoja = Hojas.input(this, "Nueva lista", "Nombre de la lista", "Crear") { txt ->   // [INTERFAZ-e2]
             val n = txt.trim()
             if (n.isEmpty()) {
                 toast("Escribe un nombre")
@@ -8559,6 +8559,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 onCreated(n)
             }
         }
+        if (onBack != null) hoja.setOnCancelListener { onBack() }   // [MAS-VOLVER-4]
     }
 
     private fun showPlaylists(back: (() -> Unit)? = moreBack()) {   // [MAS-VOLVER-2]
@@ -8572,7 +8573,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setTitle("Mis listas de reproducción")   // [LISTA-NOMBRE-1]
             .setItems(labels.toTypedArray()) { _, which ->
                 if (which == names.size) {
-                    promptNewList { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
+                    promptNewList(back?.let { b -> { showPlaylists(b) } }) { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
                 } else {
                     openPlaylistMenu(names[which], back?.let { b -> { showPlaylists(b) } })   // [MAS-VOLVER-3]
                 }

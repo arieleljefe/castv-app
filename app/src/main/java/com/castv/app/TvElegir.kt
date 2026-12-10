@@ -110,7 +110,7 @@ object TvElegir {
             .setTitle("¿A qué TV?")
             .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) }
             .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alVolver, alElegir) }
-            .setPositiveButton("¿No aparece?") { _, _ -> TvDoctor.open(act, alElegir) }   // [DOCTOR-TV-1]
+            .setPositiveButton("¿No aparece?") { _, _ -> TvDoctor.openDesdeMas(act, alVolver, alElegir) }   // [DOCTOR-TV-1]
             .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }   // [MAS-VOLVER-3]
             .setOnCancelListener { alVolver?.invoke() }
             .create()
@@ -171,7 +171,7 @@ object TvElegir {
                         .setTitle("No se encontró ninguna TV")
                         .setMessage("¿Está encendida y en el mismo Wi-Fi que el teléfono?")
                         .setPositiveButton("Reintentar") { _, _ -> buscar(act, alVolver, alElegir) }
-                        .setNeutralButton("¿No aparece?") { _, _ -> TvDoctor.open(act, alElegir) }   // [DOCTOR-TV-1]
+                        .setNeutralButton("¿No aparece?") { _, _ -> TvDoctor.openDesdeMas(act, alVolver, alElegir) }   // [DOCTOR-TV-1]
                         .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }
                         .setOnCancelListener { alVolver?.invoke() }
                         .show()

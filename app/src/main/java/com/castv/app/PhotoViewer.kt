@@ -32,7 +32,7 @@ import kotlin.concurrent.thread
 object PhotoViewer {
     private const val SLIDE_MS = 4000L
 
-    fun show(a: Activity, uris: List<Uri>, toTv: (List<Uri>) -> Unit) {
+    fun show(a: Activity, uris: List<Uri>, alVolver: (() -> Unit)? = null, toTv: (List<Uri>) -> Unit) {
         if (uris.isEmpty()) return
         val dm = a.resources.displayMetrics
         val maxDim = (maxOf(dm.widthPixels, dm.heightPixels) * 1.5f).toInt().coerceIn(1024, 3072)
@@ -124,7 +124,7 @@ object PhotoViewer {
             barsOn = !barsOn
             bar.visibility = if (barsOn) View.VISIBLE else View.GONE
         }
-        close.setOnClickListener { dlg.dismiss() }
+        close.setOnClickListener { dlg.cancel() }
         play.setOnClickListener { setSlide(!slide) }
         tv.setOnClickListener {
             val from = index
@@ -132,6 +132,7 @@ object PhotoViewer {
             toTv(uris.subList(from, uris.size) + uris.subList(0, from))
         }
         dlg.setOnDismissListener { slide = false; ui.removeCallbacks(tick); cache.clear() }
+        dlg.setOnCancelListener { alVolver?.invoke() }   // [MAS-VOLVER-4] Atrás o ✕ (no al mandar a la TV)
         dlg.setContentView(root)
         dlg.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         dlg.show()

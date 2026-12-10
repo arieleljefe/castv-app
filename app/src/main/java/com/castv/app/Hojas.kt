@@ -49,7 +49,7 @@ object Hojas {
     }
 
     /** Cuadro de texto en una hoja: [okText] confirma (si el texto está vacío no cierra), «Cancelar» cierra. */
-    fun input(a: Activity, title: String, hint: String, okText: String, onOk: (String) -> Unit) {
+    fun input(a: Activity, title: String, hint: String, okText: String, onOk: (String) -> Unit): BottomSheetDialog {
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, title))
         val et = EditText(a).apply {
@@ -69,7 +69,7 @@ object Hojas {
         val ok = Podcasts.action(a, okText, "") { sheet.dismiss(); onOk(et.text.toString()) }
         hide(ok, "")
         root.addView(ok)
-        val cancel = Podcasts.action(a, "Cancelar", "") { sheet.dismiss() }
+        val cancel = Podcasts.action(a, "Cancelar", "") { sheet.cancel() }   // [MAS-VOLVER-4] mismo aviso que Atrás
         hide(cancel, "")
         root.addView(cancel)
         sheet = mostrar(a, root, expand = true)
@@ -78,5 +78,6 @@ object Hojas {
             (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }, 200)
+        return sheet
     }
 }
