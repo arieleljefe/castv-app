@@ -1,8 +1,11 @@
 package com.castv.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * [NAV-2] Datos del navegador (Más › Navegador): favoritos, historial y pestañas abiertas. Todo en `castv_nav`.
@@ -63,6 +66,44 @@ object NavStore {
 
     fun removeFav(ctx: Context, url: String) {
         write(ctx, "favs", favs(ctx).filter { it.url != url })
+        val k = iconKey(url)
+        if (k.isNotEmpty() && favs(ctx).none { iconKey(it.url) == k }) iconFile(ctx, k).delete()   // [WEB-ANCLAS-3]
+    }
+
+    // ------------------------------------------------------------------ [WEB-ANCLAS-3] Logos de «Mis sitios»
+
+    /** Dominio sin «www.» ni «m.»; vacío si no es una dirección web. */
+    private fun iconKey(url: String): String {
+        if (!isWeb(url)) return ""
+        val h = try { android.net.Uri.parse(url).host } catch (e: Exception) { null } ?: ""
+        return h.lowercase().removePrefix("www.").removePrefix("m.").filter { it.isLetterOrDigit() || it == '.' || it == '-' }
+    }
+
+    private fun iconFile(ctx: Context, key: String) = File(File(ctx.filesDir, "nav_icons"), key + ".png")
+
+    /** Guarda el logo solo si ese dominio está en «Mis sitios» (no deja rastro de lo demás). Se queda con el más grande. */
+    fun saveIcon(ctx: Context, url: String, icon: Bitmap) {
+        val k = iconKey(url)
+        if (k.isEmpty() || icon.width < 16 || icon.height < 16 || favs(ctx).none { iconKey(it.url) == k }) return
+        try {
+            val img = if (icon.width > 192 || icon.height > 192) Bitmap.createScaledBitmap(icon, 192, 192, true) else icon
+            val f = iconFile(ctx, k)
+            if (f.exists()) {
+                val o = BitmapFactory.Options()
+                o.inJustDecodeBounds = true
+                BitmapFactory.decodeFile(f.path, o)
+                if (o.outWidth >= img.width) return
+            }
+            f.parentFile?.mkdirs()
+            f.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (e: Exception) { DebugLog.err("NAV guardar-logo", e) }
+    }
+
+    fun icon(ctx: Context, url: String): Bitmap? {
+        val k = iconKey(url)
+        if (k.isEmpty()) return null
+        val f = iconFile(ctx, k)
+        return if (f.exists()) BitmapFactory.decodeFile(f.path) else null
     }
 
     /** [WEB-ANCLAS-2] Un favorito sin nombre toma el título de la página la primera vez que se visita (se busca por la misma

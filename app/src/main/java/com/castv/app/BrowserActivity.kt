@@ -82,6 +82,8 @@ class BrowserActivity : CastvActivity() {
     private class Tab(val web: WebView, val priv: Boolean) {
         var title = ""
         var url = ""
+        var icon: Bitmap? = null      // [WEB-ANCLAS-3] logo de la página actual
+        var iconUrl = ""
         var loading = false
         var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
@@ -135,6 +137,11 @@ class BrowserActivity : CastvActivity() {
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // [WEB-ANCLAS-3] sin abrir esta base (obsoleta) el WebView no entrega los logos en `onReceivedIcon`
+        try {
+            @Suppress("DEPRECATION")
+            android.webkit.WebIconDatabase.getInstance().open(getDir("nav_icondb", Context.MODE_PRIVATE).path)
+        } catch (e: Exception) { DebugLog.err("NAV logos", e) }
         super.onCreate(savedInstanceState)
         Store.init(this)
         Themes.apply(this)
@@ -559,6 +566,7 @@ class BrowserActivity : CastvActivity() {
                 t.loading = true
                 t.url = url ?: t.url
                 t.title = ""
+                t.icon = null   // [WEB-ANCLAS-3]
                 if (tabs.getOrNull(cur) === t) {
                     progress.progress = 5
                     progress.visibility = View.VISIBLE
@@ -610,6 +618,14 @@ class BrowserActivity : CastvActivity() {
                 if (tabs.getOrNull(cur) !== t) return
                 progress.progress = newProgress
                 progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.INVISIBLE
+            }
+
+            override fun onReceivedIcon(view: WebView, icon: Bitmap?) {   // [WEB-ANCLAS-3]
+                if (t.priv || icon == null) return
+                val u = view.url ?: t.url
+                t.icon = icon
+                t.iconUrl = u
+                NavStore.saveIcon(this@BrowserActivity, u, icon)
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {
@@ -989,7 +1005,8 @@ class BrowserActivity : CastvActivity() {
         return tileColors[((h % tileColors.size) + tileColors.size) % tileColors.size]
     }
 
-    /** Hoja «Mis sitios»: los favoritos como mosaicos (letra inicial, nombre y dominio) y «+ Añadir sitio». Sin red: no baja logos. */
+    /** Hoja «Mis sitios»: los favoritos como mosaicos (logo o letra inicial, nombre y dominio) y «+ Añadir sitio».
+     *  [WEB-ANCLAS-3] El logo lo entrega el propio WebView al visitar el sitio; no se pide a ningún servicio. */
     private fun showSitios() {
         hideKeyboard()
         sitiosDlg?.dismiss()
@@ -999,6 +1016,9 @@ class BrowserActivity : CastvActivity() {
         box.setPadding(dp(10), dp(8), dp(10), dp(4))
         val sv = ScrollView(this)
         sv.addView(box)
+
+        // [WEB-ANCLAS-3] un sitio recién añadido desde una pestaña abierta ya sale con su logo
+        for (t in tabs) { val ic = t.icon; if (!t.priv && ic != null) NavStore.saveIcon(this, t.iconUrl, ic) }
 
         fun fill() {
             box.removeAllViews()
@@ -1036,7 +1056,16 @@ class BrowserActivity : CastvActivity() {
                         circle.setColor(siteColor(e))
                     }
                     badge.background = circle
-                    cell.addView(badge, LinearLayout.LayoutParams(dp(44), dp(44)))
+                    val logo = if (e == null) null else NavStore.icon(this, e.url)   // [WEB-ANCLAS-3]
+                    if (logo == null) cell.addView(badge, LinearLayout.LayoutParams(dp(44), dp(44)))
+                    else {
+                        circle.setColor(Color.WHITE)   // fondo claro para que se vean los logos oscuros
+                        val img = ImageView(this)
+                        img.setImageBitmap(logo)
+                        img.setPadding(dp(9), dp(9), dp(9), dp(9))
+                        img.background = circle
+                        cell.addView(img, LinearLayout.LayoutParams(dp(44), dp(44)))
+                    }
                     val name = TextView(this)
                     name.text = if (e == null) "Añadir sitio" else siteTitle(e)
                     name.textSize = 13f
@@ -1180,7 +1209,7 @@ class BrowserActivity : CastvActivity() {
             .show()
     }
 
-    /** Acceso directo del sitio en la pantalla de inicio del teléfono: abre el navegador en ese enlace. Icono con la letra, sin red. */
+    /** Acceso directo del sitio en la pantalla de inicio del teléfono: abre el navegador en ese enlace. Icono con el logo guardado o, si no hay uno nítido, con la letra. */
     private fun accesoSitio(e: NavStore.Entry) {
         try {
             if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
@@ -1205,6 +1234,14 @@ class BrowserActivity : CastvActivity() {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val logo = NavStore.icon(this, e.url)   // [WEB-ANCLAS-3]
+        if (logo != null && logo.width >= 48) {
+            p.color = Color.WHITE
+            c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+            p.isFilterBitmap = true
+            c.drawBitmap(logo, null, android.graphics.RectF(40f, 40f, size - 40f, size - 40f), p)
+            return bmp
+        }
         p.color = siteColor(e)
         c.drawCircle(size / 2f, size / 2f, size / 2f, p)
         p.color = Color.WHITE
