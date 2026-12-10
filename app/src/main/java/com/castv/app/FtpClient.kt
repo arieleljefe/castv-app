@@ -146,6 +146,13 @@ class FtpClient(private val host: String, private val port: Int) : RemoteFs {
         }
     }
 
+    /** [SYNC-2] MKD; si contesta que no (lo normal cuando ya existe), se comprueba entrando en ella. Las rutas son siempre completas. */
+    override fun mkdir(path: String) {
+        val r = send("MKD $path")
+        if (r.first / 100 == 2) return
+        if (send("CWD $path").first / 100 != 2) throw IOException(r.second.take(120))
+    }
+
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {
         transfer("STOR $path") { d ->
             val o = d.getOutputStream()

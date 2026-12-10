@@ -17,4 +17,6 @@ interface RemoteFs : Closeable {
     fun size(path: String): Long
     /** [FTP-6] Lee el archivo a partir del byte [offset]. Es el último uso de la conexión: después hay que cerrar el cliente. */
     fun open(path: String, offset: Long): InputStream
+    /** [SYNC-2] Crea la carpeta [path] si no existe (no falla si ya está). Los equipos que no lo sepan hacer avisan con un error. */
+    fun mkdir(path: String) { throw java.io.IOException("Este equipo no permite crear carpetas") }
 }

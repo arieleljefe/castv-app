@@ -90,6 +90,13 @@ class SmbClient(private val host: String) : RemoteFs {
         s
     }
 
+    /** [SYNC-2] Crea la carpeta si no existe. */
+    override fun mkdir(path: String) = guard {
+        val d = node(path, true)
+        if (!d.exists()) { d.mkdir() }
+        Unit
+    }
+
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) = guard {
         node(path, false).openOutputStream().use { o ->
             copy(source, o, progress)

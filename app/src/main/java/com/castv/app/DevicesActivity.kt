@@ -864,8 +864,14 @@ class DevicesActivity : CastvActivity() {
         }
         val local = try { android.provider.DocumentsContract.getTreeDocumentId(uri).substringAfterLast('/').substringAfter(':').ifEmpty { "Carpeta" } }
             catch (x: Exception) { "Carpeta" }
+        val conSub = android.widget.CheckBox(this).apply {   // [SYNC-2]
+            text = "Incluir subcarpetas"
+            isChecked = true
+            val m = (20 * resources.displayMetrics.density).toInt()
+            setPadding(m, 0, m, 0)
+        }
         fun guardarPar(soloNuevo: Boolean) {
-            val par = FolderSync.Par(FolderSync.nuevoId(), e.name, e.tipo, e.host, e.port, path, uri.toString(), local, true, "Recién creada")
+            val par = FolderSync.Par(FolderSync.nuevoId(), e.name, e.tipo, e.host, e.port, path, uri.toString(), local, true, "Recién creada", conSub.isChecked)
             aviso("Preparando…")
             Thread {
                 var msg: String? = null
@@ -883,9 +889,11 @@ class DevicesActivity : CastvActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Sincronizar «" + local + "» con " + e.name)
-            .setMessage("Se suben a " + e.name + " · " + path + " los archivos de esa carpeta (sin subcarpetas). Nunca se borra ni se reemplaza nada.\n\n" +
+            .setMessage("Se suben a " + e.name + " · " + path + " los archivos de esa carpeta y, si dejas marcada la casilla, los de sus subcarpetas " +
+                "(se crean carpetas con el mismo nombre en el equipo). Nunca se borra ni se reemplaza nada.\n\n" +
                 "Corre sola cada ~30 min cuando el teléfono está en una Wi-Fi sin límite de datos y el equipo contesta; hasta 50 archivos por vez. " +
                 "Al terminar avisa.")
+            .setView(conSub)
             .setPositiveButton("Solo lo nuevo desde ahora") { _, _ -> guardarPar(true) }
             .setNegativeButton("También lo que ya hay") { _, _ -> guardarPar(false) }
             .setNeutralButton("Cancelar", null)
@@ -903,7 +911,7 @@ class DevicesActivity : CastvActivity() {
                 .show()
             return
         }
-        val nombres = mias.map { (if (it.activo) "🟢 " else "⏸ ") + it.local + " → " + it.carpeta + "\n" + it.ultimo }.toTypedArray()
+        val nombres = mias.map { (if (it.activo) "🟢 " else "⏸ ") + it.local + (if (it.sub) " (con subcarpetas)" else "") + " → " + it.carpeta + "\n" + it.ultimo }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Sincronización con " + e.name)
             .setItems(nombres) { _, w -> accionesSync(mias[w]) }
@@ -915,13 +923,16 @@ class DevicesActivity : CastvActivity() {
         val nuevo = !p.activo
         AlertDialog.Builder(this)
             .setTitle(p.local + " → " + p.carpeta)
-            .setItems(arrayOf("Sincronizar ahora", if (p.activo) "Pausar" else "Reanudar", "Quitar")) { _, w ->
+            .setItems(arrayOf("Sincronizar ahora", if (p.activo) "Pausar" else "Reanudar",
+                if (p.sub) "Subcarpetas: sí (tocar para apagar)" else "Subcarpetas: no (tocar para incluirlas)", "Quitar")) { _, w ->
                 if (w == 0) {
                     FolderSync.ahora(this, p.id)
                     aviso("Sincronizando en segundo plano; te aviso al terminar")
                 } else if (w == 1) {
                     FolderSync.activar(this, p.id, nuevo)
                     aviso(if (nuevo) "Sincronización reanudada" else "Sincronización en pausa")
+                } else if (w == 2) {
+                    cambiarSub(p)   // [SYNC-2]
                 } else {
                     AlertDialog.Builder(this)
                         .setTitle("¿Quitar esta sincronización?")
@@ -931,6 +942,29 @@ class DevicesActivity : CastvActivity() {
                         .show()
                 }
             }
+            .show()
+    }
+
+    /** [SYNC-2] Incluir o dejar de incluir las subcarpetas de una sincronización que ya existe. Al incluirlas se pregunta si lo que
+     *  ya hay en ellas se sube o solo lo nuevo desde ahora (así no se manda de golpe todo el contenido de las subcarpetas). */
+    private fun cambiarSub(p: FolderSync.Par) {
+        fun aplicar(on: Boolean, soloNuevo: Boolean) {
+            aviso("Preparando…")
+            Thread {
+                var msg = if (on) "Ahora también se sincronizan las subcarpetas" else "Las subcarpetas ya no se sincronizan"
+                try { FolderSync.subcarpetas(this, p.id, on, soloNuevo) }
+                catch (x: Exception) { DebugLog.err("SYNC subcarpetas", x); msg = "No se pudo leer la carpeta del teléfono" }
+                val fin = msg
+                runOnUiThread { aviso(fin); if (on && !soloNuevo) FolderSync.ahora(this, p.id) }
+            }.start()
+        }
+        if (p.sub) { aplicar(false, true); return }
+        AlertDialog.Builder(this)
+            .setTitle("Incluir subcarpetas")
+            .setMessage("Se crean carpetas con el mismo nombre en el equipo y se suben sus archivos. Nunca se borra ni se reemplaza nada.")
+            .setPositiveButton("Solo lo nuevo desde ahora") { _, _ -> aplicar(true, true) }
+            .setNegativeButton("También lo que ya hay") { _, _ -> aplicar(true, false) }
+            .setNeutralButton("Cancelar", null)
             .show()
     }
 

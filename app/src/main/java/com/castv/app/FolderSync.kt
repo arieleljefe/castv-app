@@ -28,7 +28,9 @@ import java.util.concurrent.TimeUnit
 /**
  * [SYNC-1] Sincronizar una carpeta del teléfono con una carpeta de un equipo de «Mis equipos» (FTP o Windows).
  * - Solo SUBE lo nuevo: nunca borra ni reemplaza (si el nombre ya existe en el equipo, lo deja y lo anota como hecho).
- * - Solo los archivos de la carpeta elegida, sin subcarpetas (el cliente de equipos no crea carpetas).
+ * - Los archivos de la carpeta elegida y, si la sincronización lo tiene activado ([Par.sub], SYNC-2), los de sus subcarpetas
+ *   (hasta [MAX_NIVEL] niveles y [MAX_LOCALES] archivos; se saltan las carpetas que empiezan con punto): en el equipo se crean
+ *   carpetas con el mismo nombre. Las sincronizaciones de antes (SYNC-1) siguen sin subcarpetas hasta que se activen.
  * - Corre solo con WorkManager (cada 30 min, con Wi-Fi sin límite de datos y batería no baja) y el equipo debe contestar;
  *   «Sincronizar ahora» lo lanza en el momento. Máximo [POR_VEZ] archivos por vez. No usa [TransferService]: Android no deja
  *   arrancar un servicio en primer plano desde el fondo, así que el trabajo va en el propio worker y avisa al terminar.
@@ -44,7 +46,9 @@ object FolderSync {
     private const val ID_AVISO = 7130
     const val MAX_PARES = 5
     private const val POR_VEZ = 50
-    private const val MAX_HECHOS = 3000
+    private const val MAX_HECHOS = 5000   // [SYNC-2] antes 3000: con subcarpetas hay más archivos
+    private const val MAX_NIVEL = 6       // [SYNC-2] niveles de subcarpetas
+    private const val MAX_LOCALES = 5000  // [SYNC-2] tope de archivos que se miran por vuelta
     private const val RECIEN = 60_000L   // un archivo tocado hace menos de un minuto se espera: puede estar escribiéndose
 
     class Par(
@@ -57,10 +61,12 @@ object FolderSync {
         val arbol: String,
         val local: String,
         var activo: Boolean,
-        var ultimo: String
+        var ultimo: String,
+        var sub: Boolean = false   // [SYNC-2] incluir subcarpetas
     )
 
-    class Local(val docId: String, val name: String, val size: Long, val mod: Long)
+    /** [dir] = subcarpeta relativa a la elegida («» = la propia, «2024/Viaje» = dentro de ella) [SYNC-2]. */
+    class Local(val docId: String, val name: String, val size: Long, val mod: Long, val dir: String = "")
 
     @Volatile private var corriendo = false
 
@@ -82,7 +88,8 @@ object FolderSync {
                 val id = o.optString("id")
                 if (id.isEmpty() || o.optString("arbol").isEmpty()) continue
                 out.add(Par(id, o.optString("equipo"), o.optString("tipo", "ftp"), o.optString("host"), o.optInt("port"),
-                    o.optString("carpeta", "/"), o.optString("arbol"), o.optString("local"), o.optBoolean("activo", true), o.optString("ultimo")))
+                    o.optString("carpeta", "/"), o.optString("arbol"), o.optString("local"), o.optBoolean("activo", true), o.optString("ultimo"),
+                    o.optBoolean("sub", false)))
             }
         } catch (e: Exception) { DebugLog.err("SYNC leer", e) }
         return out
@@ -93,7 +100,7 @@ object FolderSync {
         val a = JSONArray()
         for (p in l) {
             a.put(JSONObject().put("id", p.id).put("equipo", p.equipo).put("tipo", p.tipo).put("host", p.host).put("port", p.port)
-                .put("carpeta", p.carpeta).put("arbol", p.arbol).put("local", p.local).put("activo", p.activo).put("ultimo", p.ultimo))
+                .put("carpeta", p.carpeta).put("arbol", p.arbol).put("local", p.local).put("activo", p.activo).put("ultimo", p.ultimo).put("sub", p.sub))
         }
         sp(ctx).edit().putString("pares", a.toString()).apply()
     }
@@ -143,7 +150,7 @@ object FolderSync {
         }
         if (soloNuevo) {
             val hechos = LinkedHashSet<String>()
-            for (l in archivos(ctx, Uri.parse(p.arbol))) hechos.add(clave(l))
+            for (l in archivos(ctx, Uri.parse(p.arbol), p.sub)) hechos.add(clave(l))
             guardarHechos(ctx, p.id, hechos)
         }
         synchronized(this) { escribir(ctx, pares(ctx) + p) }
@@ -164,6 +171,22 @@ object FolderSync {
     /** Al quitar un equipo de «Mis equipos» se detienen sus sincronizaciones. */
     fun quitarDe(ctx: Context, host: String, port: Int, tipo: String) {
         for (p in pares(ctx)) if (p.host == host && p.port == port && p.tipo == tipo) quitar(ctx, p.id)
+    }
+
+    /** [SYNC-2] Activa o apaga las subcarpetas de una sincronización. Al activarlas con [soloNuevo] se anota lo que ya hay en ellas
+     *  para no subirlo (llamar desde un hilo; lanza SecurityException si falta el permiso de la carpeta). */
+    fun subcarpetas(ctx: Context, id: String, on: Boolean, soloNuevo: Boolean) {
+        val p = pares(ctx).firstOrNull { it.id == id } ?: return
+        if (on && soloNuevo) {
+            val hechos = leerHechos(ctx, id)
+            for (l in archivos(ctx, Uri.parse(p.arbol), true)) if (l.dir.isNotEmpty()) hechos.add(clave(l))
+            guardarHechos(ctx, id, hechos)
+        }
+        synchronized(this) {
+            val l = pares(ctx)
+            l.firstOrNull { it.id == id }?.sub = on
+            escribir(ctx, l)
+        }
     }
 
     fun activar(ctx: Context, id: String, on: Boolean) {
@@ -205,25 +228,36 @@ object FolderSync {
 
     // ------------------------------------------------------------------ Trabajo
 
-    /** Archivos (no carpetas) de la carpeta elegida con el selector del sistema. */
-    fun archivos(ctx: Context, arbol: Uri): List<Local> {
+    /** Archivos (no carpetas) de la carpeta elegida con el selector del sistema; con [recursivo] también los de sus subcarpetas [SYNC-2]. */
+    fun archivos(ctx: Context, arbol: Uri, recursivo: Boolean = false): List<Local> {
         val out = ArrayList<Local>()
-        val raiz = DocumentsContract.getTreeDocumentId(arbol)
-        val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(arbol, raiz)
         val cols = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
             DocumentsContract.Document.COLUMN_SIZE,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-        ctx.contentResolver.query(hijos, cols, null, null, null)?.use { q ->
-            while (q.moveToNext()) {
-                if ((q.getString(2) ?: "") == DocumentsContract.Document.MIME_TYPE_DIR) continue
-                val id = q.getString(0) ?: continue
-                val name = q.getString(1) ?: continue
-                out.add(Local(id, name, if (q.isNull(3)) -1L else q.getLong(3), if (q.isNull(4)) 0L else q.getLong(4)))
+        fun leer(docId: String, rel: String, nivel: Int) {
+            val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(arbol, docId)
+            val subs = ArrayList<Pair<String, String>>()
+            ctx.contentResolver.query(hijos, cols, null, null, null)?.use { q ->
+                while (q.moveToNext()) {
+                    val id = q.getString(0) ?: continue
+                    val name = q.getString(1) ?: continue
+                    if ((q.getString(2) ?: "") == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (recursivo && nivel < MAX_NIVEL && !name.startsWith(".")) subs.add(id to name)   // .thumbnails y parecidas, no
+                        continue
+                    }
+                    if (out.size >= MAX_LOCALES) break
+                    out.add(Local(id, name, if (q.isNull(3)) -1L else q.getLong(3), if (q.isNull(4)) 0L else q.getLong(4), rel))
+                }
+            }
+            for ((id, n) in subs) {
+                if (out.size >= MAX_LOCALES) break
+                leer(id, if (rel.isEmpty()) n else "$rel/$n", nivel + 1)
             }
         }
+        leer(DocumentsContract.getTreeDocumentId(arbol), "", 0)
         return out
     }
 
@@ -270,7 +304,7 @@ object FolderSync {
             return 0
         }
         val arbol = Uri.parse(p.arbol)
-        val locales = try { archivos(ctx, arbol) } catch (e: SecurityException) {
+        val locales = try { archivos(ctx, arbol, p.sub) } catch (e: SecurityException) {
             activar(ctx, p.id, false)
             nota(ctx, p.id, "Se perdió el permiso de la carpeta: quita esta sincronización y vuelve a elegirla")
             return 0
@@ -290,12 +324,37 @@ object FolderSync {
         var subidos = 0
         var yaEstaban = 0
         var otroPeso = 0
+        var sinCarpeta = 0
         var motivo: String? = null
+        val base = p.carpeta.trimEnd('/')
+        val creadas = HashSet<String>()   // [SYNC-2] carpetas del equipo ya comprobadas en esta vuelta
+        val malas = HashSet<String>()     // [SYNC-2] carpetas que no se pudieron crear: sus archivos esperan a la próxima vuelta
         try {
             origen.conectar().use { c ->
                 for (l in nuevos) {
                     if (parar()) { motivo = "detenida; sigue la próxima vez"; break }
-                    val destino = (if (p.carpeta.endsWith("/")) p.carpeta else p.carpeta + "/") + RutasRemotas.limpio(l.name)
+                    var carpetaDestino = base
+                    if (l.dir.isNotEmpty()) {
+                        var falla = false
+                        for (seg in l.dir.split('/')) {
+                            carpetaDestino += "/" + RutasRemotas.limpio(seg)
+                            if (carpetaDestino in malas) { falla = true; break }
+                            if (carpetaDestino in creadas) continue
+                            try { c.mkdir(carpetaDestino); creadas.add(carpetaDestino) }
+                            catch (e: Exception) {
+                                DebugLog.err("SYNC carpeta", e)
+                                malas.add(carpetaDestino)
+                                falla = true
+                                break
+                            }
+                        }
+                        if (falla) {
+                            sinCarpeta++
+                            if (malas.size >= 3) throw java.io.IOException("no se pueden crear carpetas")   // casi seguro es la conexión: se corta la vuelta
+                            continue
+                        }
+                    }
+                    val destino = carpetaDestino + "/" + RutasRemotas.limpio(l.name)
                     if (c.exists(destino)) {
                         hechos.add(clave(l))
                         guardarHechos(ctx, p.id, hechos)
@@ -320,6 +379,7 @@ object FolderSync {
         val txt = (if (subidos > 0) "Subidos " + subidos else "Nada nuevo subido") +
             (if (yaEstaban > 0) " · ya estaban " + yaEstaban else "") +
             (if (otroPeso > 0) " · " + otroPeso + " con otro peso: revísalos" else "") +
+            (if (sinCarpeta > 0) " · " + sinCarpeta + " esperan: no se pudo crear su carpeta en el equipo" else "") +
             (if (fallo != null) " · " + fallo else "") + " · " + hora()
         nota(ctx, p.id, txt)
         if (subidos > 0 || (fallo != null && manual)) avisar(ctx, p, subidos, fallo)
