@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v956
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v957
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **NAV-TV-3a 🧪 (11 dic, `NAV-TV-3.patch`, va después de NAV-TV-2b; solo `BrowserActivity.kt`):** «Enviar al TV» ignora piezas sueltas (`init-*.mp4`, `.m4s`) y publicidad, y pone primero la lista HLS maestra. **Probar:** monoschinos.st (no Mega), video en marcha, ⋮ › «Enviar al TV». Sin compilar aquí (R4).
+- **NAV-TV-3b ⬜ (11 dic, sin «Dale» aún; tema Nav TV, R18):** convertir al vuelo el HLS fMP4 con audio aparte a MPEG-TS en `LiveHttp` (`Fmp4ToTs.kt` NUEVO) y avisar antes de enviar si no se puede. La TV Hisense HL1 tiene `hls=NO`, `ts=si`, `mp4=si`. **Antes:** pedir `MediaServer.kt`, `NavHeaders.kt`, `TvSend.kt` y `TvController.kt` con la línea A (R20).
 - **NAV-TV-2b 🧪 (11 dic, `NAV-TV-2b.patch`, va después de NAV-TV-2; solo `NavHeaders.kt`):** arregla el error de compilación `MediaServer.kt:398` (`String?` vs `String`): `NavHeaders.apply` acepta `url: String?`. **Probar:** que el build de `main` salga en verde; luego, NAV-TV-2. Sin compilar aquí (R4).
 - **NAV-TV-2 🧪 (12 dic, `NAV-TV-2.patch`):** «Enviar al TV» del Navegador con detección más amplia y cabeceras del navegador. **Probar:** monoschinos.st (no Mega), poner el video a reproducir, ⋮ › «Enviar al TV». **Límites:** Mega, YouTube, Netflix y DRM no se pueden enviar; cookies de terceros bloqueadas en el WebView; sin compilar aquí (R4). **Siguiente si no basta:** script en los reproductores (androidx.webkit).
 - **▶ AL RETOMAR (12 dic):** NAV-TV-2 entregado (ver §1). Lo de LLENAR-1 y LLENAR-2 sigue igual: 1) `git log --oneline -6` para ver si subieron ESPEJO-LLENAR-1 y ESPEJO-LLENAR-2 (en ese orden); 2) si el build falla, pedir el log (`e: file:`, sobre todo `MirrorGl.kt`); 3) con build en verde, Ariel prueba el espejo (Más › «Llenar la TV al duplicar»: Centro 16:9 y Automático, con el video del navegador a pantalla completa en horizontal) y dice «ya funciona» (R3); 4) después **NAV-TV-2** (§1b): pedir `BrowserActivity.kt`, `MediaServer.kt`, `TvSend.kt` y `TvController.kt` con la línea A (R20), plan en 🧪 y «Dale»; 5) etiqueta `v3.89` (R12) y lo demás de §1. Detalle en el changelog («ESTADO ACTUAL», 11 dic, v954).
