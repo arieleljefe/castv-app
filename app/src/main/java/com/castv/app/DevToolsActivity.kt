@@ -210,10 +210,12 @@ class DevToolsActivity : CastvActivity() {
             val c3 = card("REGISTRO")
             kv(c3, "lineas", "Líneas")
             kv(c3, "ultima", "Última falla")
+            kv(c3, "cierres", "Cierres inesperados")   // [CRASH-1]
 
             button(R.drawable.ic_dev_refresh, "Actualizar") { refresh() }
             button(R.drawable.ic_dev_tv, "Elegir TV") { TvElegir.mostrar(this) { refresh() } }
             button(R.drawable.ic_dev_copy, "Copiar datos técnicos") { copy(DevReport.resumen(this)) }
+            button(R.drawable.ic_dev_pulse, "Cierres inesperados\nPor qué se cerró sola la app, con las claves tapadas") { showCrashes() }   // [CRASH-1]
         } else {
             button(R.drawable.ic_dev_copy, "Copiar informe completo\nRed, TVs y registro, para pegarlo") { copy(DevReport.build(this)) }
             button(R.drawable.ic_dev_share, "Compartir informe completo\nEnviarlo por otra app") { share(DevReport.build(this)) }
@@ -272,6 +274,8 @@ class DevToolsActivity : CastvActivity() {
         if (err != null) problems.add("El servidor falló: $err")
         if (ip == null) notes.add("No hay TV elegida (Más › Elegir TV).")
         if (st.errors > 0) notes.add(st.errors.toString() + " errores en el registro (Registro › Errores).")
+        val crashes = CrashLog.list(this)   // [CRASH-1]
+        if (crashes.isNotEmpty()) notes.add("La app se cerró sola " + crashes.size + (if (crashes.size == 1) " vez" else " veces") + " (Cierres inesperados).")
         val level = if (problems.isNotEmpty()) 2 else if (notes.isNotEmpty()) 1 else 0
         ht.text = when (level) { 2 -> "● Hay un problema"; 1 -> "● Revisa esto"; else -> "● Todo en orden" }
         ht.setTextColor(when (level) { 2 -> DevUi.RED; 1 -> DevUi.AMBER; else -> DevUi.GREEN })
@@ -293,6 +297,7 @@ class DevToolsActivity : CastvActivity() {
 
         set("lineas", st.total.toString() + " desde " + TvMemoria.ago(st.since))
         set("ultima", if (st.errors == 0) "ninguna" else TvMemoria.ago(st.lastErrorAt) + " · " + st.lastError.take(90))
+        set("cierres", if (crashes.isEmpty()) "ninguno" else crashes.size.toString() + " · el último " + TvMemoria.ago(crashes[0].at))   // [CRASH-1]
     }
 
     @Suppress("DEPRECATION")
@@ -407,6 +412,27 @@ class DevToolsActivity : CastvActivity() {
                 if (!isFinishing && !isDestroyed) refresh()
             }
         }.start()
+    }
+
+    /** [CRASH-1] Los últimos cierres inesperados (traza con claves tapadas) y los que anotó Android, para copiar o borrar. */
+    private fun showCrashes() {
+        val txt = CrashLog.report(this)
+        val tv = TextView(this)
+        tv.text = txt
+        tv.textSize = 11f
+        tv.typeface = Typeface.MONOSPACE
+        tv.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
+        tv.setTextIsSelectable(true)
+        tv.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val sv = ScrollView(this)
+        sv.addView(tv)
+        AlertDialog.Builder(this)
+            .setTitle("Cierres inesperados")
+            .setView(sv)
+            .setPositiveButton("Copiar") { _, _ -> copy(txt) }
+            .setNeutralButton("Borrar") { _, _ -> CrashLog.clear(this); refresh(); toast("🧹 Borrado") }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     private fun copy(text: String) {

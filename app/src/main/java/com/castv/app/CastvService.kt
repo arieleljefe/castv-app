@@ -23,6 +23,7 @@ class CastvService : Service() {
     @Suppress("DEPRECATION")
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)   // [CRASH-1]
         createChannel()
         val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("CASTV activo")

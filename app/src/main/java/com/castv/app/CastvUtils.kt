@@ -178,6 +178,11 @@ object CastvTextSize {
 
 /** [TEXTO-TAM-1] Base de las pantallas: aplican el tamaño de texto elegido en Ajustes. */
 open class CastvActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        CrashLog.install(this)   // [CRASH-1] guarda el motivo si la app se cierra sola
+        super.onCreate(savedInstanceState)
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(CastvTextSize.wrap(newBase))
     }

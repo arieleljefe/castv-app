@@ -349,6 +349,8 @@ object DevReport {
             for (h in hist) sb.append(h).append('\n')
         }
 
+        sb.append("\n— Cierres inesperados —\n").append(CrashLog.report(ctx)).append('\n')   // [CRASH-1]
+
         val lines = try { DebugLog.dump().lines().filter { it.isNotBlank() } } catch (e: Exception) { emptyList<String>() }
         sb.append("\n— Registro (últimas ").append(minOf(logLines, lines.size)).append(" de ").append(lines.size).append(") —\n")
         for (l in lines.takeLast(logLines)) sb.append(l).append('\n')
