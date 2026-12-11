@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v952
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v953
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **ESPEJO-LLENAR-1 🧪 (11 dic, `ESPEJO-LLENAR-1.patch`; `MirrorGl.kt` NUEVO, `MirrorService.kt`, `ScreenMirror.kt`, `MainActivity.kt`, `Backup.kt`):** «Llenar la TV al duplicar» en Más (Sí/No, apagada por defecto): con el teléfono en horizontal recorta el centro 16:9 y llena la TV con un video a pantalla completa. **Probar:** ver el changelog. **Límites:** un video 4:3 o vertical queda recortado; sin compilar aquí (R4), si falla el build pasar el `e: file:`.
+- **ESPEJO-LLENAR-1 🧪 + ESPEJO-LLENAR-2 🧪 (11 dic, `ESPEJO-LLENAR-1.patch` y `ESPEJO-LLENAR-2.patch`, en ese orden; `MirrorGl.kt` NUEVO, `MirrorService.kt`, `ScreenMirror.kt`, `MainActivity.kt`, `Backup.kt`):** Más › «Llenar la TV al duplicar» con 3 modos (No, Centro 16:9, Automático): en horizontal el Automático detecta el video por sus franjas negras y lo ajusta a la TV sin cortarlo. **Probar:** ver el changelog. **Límites:** escenas muy oscuras o controles sobre la franja pueden mover el recuadro un momento; sin compilar aquí (R4).
 - **LIVE-ATASCO-PLUTO-1 ⬜ (11 dic, observado en el `/log` de Pluto TV antes de LIVE-AUDIO-1; sin «Dale»):** el canal deja de entregar datos ~10 s (HUECO, «atasco: sin datos 12 s», reconexiones 1/6 a 3/6) tras 50 fragmentos y luego tras 3 o 4 de cada reconexión; cada fragmento baja en milisegundos. **Antes de tocar:** pedir un `/log` nuevo con LIVE-AUDIO-1 instalado para ver si se repite; puede ser la sesión del canal o la lista que tarda en publicar. Toca `MediaServer.kt` (R17).
 - **▶ RONDA DE PRUEBAS 1 (11 dic, Ariel dijo «Dale»; `PRUEBAS_RONDA1.md`, 15 pruebas):** responde «funciona» o «falla» por ítem; lo que funcione pasa al HISTORIAL. Con todo confirmado, etiqueta `v3.89` (la sube Ariel). Después: LIVE-ATASCO-1 (antes, test de velocidad del teléfono), TV-DIAG-1 D (TV de su amigo) o pulido con capturas.
 - **SHARE-2 🧪 (10 dic, `SHARE-2.patch`, va después de SUBIDAS-LARGAS-1; solo `DevicesActivity.kt`):** «Enviar a mis equipos» y «Subir archivos aquí» siguen aunque se salga de la pantalla (copia en caché / permiso guardado). **Probar:** ver el changelog. **Tema subidas a equipos CERRADO entero (R18).**
