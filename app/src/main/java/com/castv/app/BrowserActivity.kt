@@ -1450,12 +1450,41 @@ class BrowserActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ [NAV-6] Enviar al TV
 
+    private val PIECE_NAME = Regex("(^|[-_])(init|segment|chunk|fragment|seg)[-_0-9.]")
+    private val AD_WORDS = listOf("/notifications/", "/banner", "/ads/", "/adserver", "doubleclick", "googlesyndication", "popunder", "gambling", "casino", "/preroll", "/promo/")
+
     private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8")
 
     private fun mediaLike(url: String): Boolean {
         val p = url.substringBefore('?').substringBefore('#').lowercase()
         return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8")
     }
+
+    /** [NAV-TV-3] Una pieza suelta de un video por partes (init-v1.mp4, .m4s, .ts, .aac): no es el video; mandarla a la TV no reproduce nada. */
+    private fun isPiece(url: String): Boolean {
+        val name = url.substringBefore('?').substringBefore('#').lowercase().substringAfterLast('/')
+        if (name.endsWith(".m4s") || name.endsWith(".ts") || name.endsWith(".aac") || name.endsWith(".cmfv") || name.endsWith(".cmfa")) return true
+        return (name.endsWith(".mp4") || name.endsWith(".m4v")) && PIECE_NAME.containsMatchIn(name)
+    }
+
+    /** [NAV-TV-3] Videos de publicidad que las páginas cargan aparte (avisos, banners, casinos): no se ofrecen para la TV. */
+    private fun adLike(url: String): Boolean {
+        val u = url.lowercase()
+        return AD_WORDS.any { u.contains(it) }
+    }
+
+    /** [NAV-TV-3] Orden de preferencia: lista HLS maestra, otra lista HLS, mp4 o m4v, y al final los que solo parecen video. */
+    private fun rank(url: String): Int {
+        val p = url.substringBefore('?').substringBefore('#').lowercase()
+        return when {
+            p.endsWith(".m3u8") && p.substringAfterLast('/').contains("master") -> 0
+            p.endsWith(".m3u8") -> 1
+            p.endsWith(".mp4") || p.endsWith(".m4v") -> 2
+            else -> 3
+        }
+    }
+
+    private fun folderOf(url: String): String = url.substringBefore('?').substringBefore('#').substringBeforeLast('/')
 
     private fun header(h: Map<String, String>?, name: String): String? =
         h?.entries?.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
@@ -1476,6 +1505,7 @@ class BrowserActivity : CastvActivity() {
     private fun noteMedia(t: Tab, url: String, hdr: Map<String, String>?) {
         if (!NavStore.isWeb(url)) return
         if (!mediaLike(url) && !probableVideo(url, hdr)) return
+        if (isPiece(url) || adLike(url)) return   // [NAV-TV-3] ni piezas sueltas ni publicidad
         NavHeaders.noteSeen(url, header(hdr, "Referer"), header(hdr, "Origin"))
         synchronized(t.media) {
             if (t.media.contains(url)) return
@@ -1513,7 +1543,10 @@ class BrowserActivity : CastvActivity() {
                 for (u in t.media.reversed()) all.add(u)
             }
             if (NavStore.isWeb(t.url) && mediaLike(t.url)) all.add(t.url)
-            val list = all.toList().take(10)
+            // [NAV-TV-3] sin piezas ni publicidad; si hay lista maestra, sus listas hermanas sobran; maestra primero
+            val cleaned = all.filter { !isPiece(it) && !adLike(it) }
+            val masters = cleaned.filter { rank(it) == 0 }.map { folderOf(it) }
+            val list = cleaned.filter { rank(it) != 1 || folderOf(it) !in masters }.sortedBy { rank(it) }.take(10)
             when {
                 list.isEmpty() -> AlertDialog.Builder(this)
                     .setTitle("No encontré un video para enviar")
@@ -1524,7 +1557,7 @@ class BrowserActivity : CastvActivity() {
                 else -> {
                     val labels = Array(list.size) { i ->
                         val u = list[i]
-                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) " (lista HLS)" else if (!mediaLike(u)) " (video probable)" else "")
+                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) (if (rank(u) == 0) " (lista HLS maestra)" else " (lista HLS)") else if (!mediaLike(u)) " (video probable)" else "")
                     }
                     AlertDialog.Builder(this)
                         .setTitle("¿Cuál video?")
