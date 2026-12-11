@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v941
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v942
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **REC-PC-4 🧪 (10 dic, `REC-PC-4.patch`, va después de REC-PC-3; solo `RecUpload.kt`):** las grabaciones en espera se suben solas con WorkManager cuando el equipo vuelve, sin abrir la app; notificación al terminar; usa la clave actual de Mis equipos. **Probar:** ver el changelog.
+- **Etiquetas:** publicadas hasta `v3.88` (10 dic); la próxima, `v3.89`, con el build en verde (R12).
 - **REC-PC-3 🧪 (10 dic, `REC-PC-3.patch`, va después de SYNC-3; solo `RecUpload.kt`):** la subida automática de grabaciones completa lo que se cortó en vez de dejar un resto y subir otro con « (2)»; no borra del teléfono si no leyó la grabación entera. **Probar:** ver el changelog. Tema subidas a equipos entregado entero.
 - **SYNC-3 🧪 (10 dic, `SYNC-3.patch`; build en verde el 10 dic):** las subidas cortadas a un equipo se completan en vez de darse por hechas. **Probar:** ver el changelog.
 - **WEB-ANCLAS-4 🧪 (10 dic, `WEB-ANCLAS-4.patch`):** interruptor «Mostrar al abrir pestaña nueva» al final de «Mis sitios».
