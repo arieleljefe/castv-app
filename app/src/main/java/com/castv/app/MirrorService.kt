@@ -136,7 +136,7 @@ class MirrorService : Service() {
             wake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "castv:mirror").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
         } catch (e: Exception) { DebugLog.err("ESPEJO candado", e) }
         DebugLog.add("ESPEJO: capturando ${w}x$h a ${bitrate / 1000} kbps (${ScreenMirror.qualityLabel(this)})" +
-            (if (pipe.gl != null) " · llenar la TV: ${pipe.encW}x${pipe.encH}" else ""))
+            (if (pipe.gl != null) " · llenar la TV (${if (plan.mode == 2) "automático" else "centro"}): ${pipe.encW}x${pipe.encH}" else ""))
 
         mux0 = mux
         val g = gen
@@ -170,20 +170,24 @@ class MirrorService : Service() {
 
     /** [ESPEJO-LLENAR-1] Tamaño de la pantalla virtual (cap) y del codificador (enc). Con «Llenar la TV» y la pantalla en horizontal,
      *  el codificador es 16:9 y [MirrorGl] le dibuja solo el centro; si no, enc = cap y todo va directo como siempre. */
-    private class Plan(val capW: Int, val capH: Int, val encW: Int, val encH: Int)
+    private class Plan(val capW: Int, val capH: Int, val encW: Int, val encH: Int, val mode: Int)
 
     private class Pipe(val codec: MediaCodec, val surface: android.view.Surface, val gl: MirrorGl?, val encW: Int, val encH: Int)
 
     private fun makePlan(dm: DisplayMetrics): Plan {
         val (w, h) = captureSize(dm)
-        if (ScreenMirror.fill(this) && w > h) {
+        val mode = ScreenMirror.fillMode(this)
+        if (mode != 0 && w > h) {
             val ew: Int
             val eh: Int
-            if (w * 9 >= h * 16) { eh = h; ew = (h * 16 / 9) and 0x0f.inv() }   // más ancha que 16:9: se recorta a los lados
-            else { ew = w; eh = (w * 9 / 16) and 0x0f.inv() }                    // más cuadrada que 16:9: se recorta arriba y abajo
-            if (ew >= 16 && eh >= 16 && (ew != w || eh != h)) return Plan(w, h, ew, eh)
+            if (mode == 2) {   // [ESPEJO-LLENAR-2] Automático: salida 16:9 al menos tan grande como la pantalla (el video se ajusta dentro, sin cortarlo)
+                if (w * 9 >= h * 16) { ew = w; eh = (w * 9 / 16) and 0x0f.inv() }
+                else { eh = h; ew = (h * 16 / 9) and 0x0f.inv() }
+            } else if (w * 9 >= h * 16) { eh = h; ew = (h * 16 / 9) and 0x0f.inv() }   // Centro 16:9, más ancha que 16:9: se recorta a los lados
+            else { ew = w; eh = (w * 9 / 16) and 0x0f.inv() }                           // más cuadrada que 16:9: se recorta arriba y abajo
+            if (ew >= 16 && eh >= 16 && (mode == 2 || ew != w || eh != h)) return Plan(w, h, ew, eh, mode)
         }
-        return Plan(w, h, w, h)
+        return Plan(w, h, w, h, 0)
     }
 
     /** [ESPEJO-LLENAR-1] Crea el codificador del plan y la superficie a la que dibuja la pantalla virtual. Sin recorte es la entrada
@@ -193,15 +197,15 @@ class MirrorService : Service() {
         val c = buildCodec(ew, eh, bitrate, true) ?: buildCodec(ew, eh, bitrate, false) ?: return null
         val surface = c.createInputSurface()
         c.start()
-        if (ew == plan.capW && eh == plan.capH) return Pipe(c, surface, null, ew, eh)
-        val g = MirrorGl(plan.capW, plan.capH, ew, eh, surface)
+        if (plan.mode == 0) return Pipe(c, surface, null, ew, eh)
+        val g = MirrorGl(plan.capW, plan.capH, ew, eh, surface, plan.mode)
         val gin = if (g.start()) g.input else null
         if (gin != null) return Pipe(c, gin, g, ew, eh)
         DebugLog.add("ESPEJO: «Llenar la TV» no pudo usar OpenGL; se duplica sin recorte")
         try { g.release() } catch (e: Exception) { }
         try { c.stop() } catch (e: Exception) { }
         try { c.release() } catch (e: Exception) { }
-        return buildPipe(Plan(plan.capW, plan.capH, plan.capW, plan.capH), bitrate)
+        return buildPipe(Plan(plan.capW, plan.capH, plan.capW, plan.capH, 0), bitrate)
     }
 
     /** [ESPEJO-1c] Al girar el teléfono la pantalla virtual y el codificador se rehacen con el tamaño nuevo y el flujo sigue

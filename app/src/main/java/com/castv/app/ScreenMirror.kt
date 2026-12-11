@@ -30,17 +30,24 @@ object ScreenMirror {
         return q
     }
 
-    /** [ESPEJO-LLENAR-1] «Llenar la TV»: al duplicar en horizontal recorta el centro 16:9 de la pantalla (apagado por defecto). */
-    fun fill(ctx: Context): Boolean =
-        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).getBoolean("fill", false)
+    /** [ESPEJO-LLENAR-1] [ESPEJO-LLENAR-2] «Llenar la TV al duplicar» (solo con la pantalla en horizontal): 0 = No (apagado, por defecto),
+     *  1 = Centro 16:9 (recorta el centro), 2 = Automático (busca el recuadro del video por sus franjas negras y lo ajusta a la TV).
+     *  Se guarda en `fm`; las copias de LLENAR-1 solo tenían `fill` (sí/no) y cuentan como 1. */
+    fun fillMode(ctx: Context): Int {
+        val sp = ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE)
+        val m = if (sp.contains("fm")) sp.getInt("fm", 0) else if (sp.getBoolean("fill", false)) 1 else 0
+        return if (m in 0..2) m else 0
+    }
 
-    fun fillLabel(ctx: Context): String = if (fill(ctx)) "Sí" else "No"
+    fun fill(ctx: Context): Boolean = fillMode(ctx) != 0
 
-    /** Enciende o apaga «Llenar la TV» y lo recuerda; devuelve el valor nuevo. */
-    fun toggleFill(ctx: Context): Boolean {
-        val v = !fill(ctx)
-        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putBoolean("fill", v).apply()
-        return v
+    fun fillLabel(ctx: Context): String = arrayOf("No", "Centro 16:9", "Automático")[fillMode(ctx)]
+
+    /** Pasa al modo siguiente (No › Centro 16:9 › Automático › No) y lo recuerda; devuelve el modo nuevo. */
+    fun cycleFill(ctx: Context): Int {
+        val m = (fillMode(ctx) + 1) % 3
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("fm", m).putBoolean("fill", m != 0).apply()
+        return m
     }
 
     fun start(ctx: Context, resultCode: Int, data: Intent) {
