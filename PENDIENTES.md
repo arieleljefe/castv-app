@@ -1,10 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v943
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v944
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **SHARE-2 🧪 (10 dic, `SHARE-2.patch`, va después de SUBIDAS-LARGAS-1; solo `DevicesActivity.kt`):** «Enviar a mis equipos» y «Subir archivos aquí» siguen aunque se salga de la pantalla (copia en caché / permiso guardado). **Probar:** ver el changelog. **Tema subidas a equipos CERRADO entero (R18).**
+- **Build:** REC-PC-3, REC-PC-4 y SUBIDAS-LARGAS-1 en verde (10 dic; «Sigamos» = verde, R21).
 - **SUBIDAS-LARGAS-1 🧪 (10 dic, `SUBIDAS-LARGAS-1.patch`, va después de REC-PC-4; `WorkPrimerPlano.kt` NUEVO, `FolderSync.kt`, `RecUpload.kt`, `AndroidManifest.xml`):** sincronización y subida de grabaciones en primer plano con aviso de avance y «Cancelar», sin el corte de ~10 min. **Límite:** con la app cerrada (Android 12+) sigue como antes. **Probar:** ver el changelog.
 - **REC-PC-4 🧪 (10 dic, `REC-PC-4.patch`, va después de REC-PC-3; solo `RecUpload.kt`):** las grabaciones en espera se suben solas con WorkManager cuando el equipo vuelve, sin abrir la app; notificación al terminar; usa la clave actual de Mis equipos. **Probar:** ver el changelog.
 - **Etiquetas:** publicadas hasta `v3.88` (10 dic); la próxima, `v3.89`, con el build en verde (R12).
@@ -108,6 +110,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **R15:** todo lo de TV pasa por `TvController` y listas; cualquier protocolo o TV nuevo debe registrar su IP con `NetGuard.noteTv` antes de mandar una URL.
 - **R2b:** «quiero todo» = todo lo pendiente, sin pedir «Dale».
 - **R4:** no hay compilador de Kotlin aquí; el build de GitHub es la prueba (si falla, pasar el log con `e: file:`).
+- **R21:** «Sigamos» = build en verde; no preguntar; todo 🧪 hasta la ronda de pruebas final.
 - **R8:** cada entrega lleva `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` (mismo número) y la línea B+C.
 
 ## 7. Cómo retomar
