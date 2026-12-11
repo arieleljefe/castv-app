@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v944
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v945
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,7 +6,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **SHARE-2 🧪 (10 dic, `SHARE-2.patch`, va después de SUBIDAS-LARGAS-1; solo `DevicesActivity.kt`):** «Enviar a mis equipos» y «Subir archivos aquí» siguen aunque se salga de la pantalla (copia en caché / permiso guardado). **Probar:** ver el changelog. **Tema subidas a equipos CERRADO entero (R18).**
-- **Build:** REC-PC-3, REC-PC-4 y SUBIDAS-LARGAS-1 en verde (10 dic; «Sigamos» = verde, R21).
+- **Build:** REC-PC-3, REC-PC-4, SUBIDAS-LARGAS-1 y SHARE-2 en verde (10 dic; «Sigamos» = verde, R21). **Propuesta:** etiqueta `v3.89` (R12), pendiente de que Ariel la pida.
 - **SUBIDAS-LARGAS-1 🧪 (10 dic, `SUBIDAS-LARGAS-1.patch`, va después de REC-PC-4; `WorkPrimerPlano.kt` NUEVO, `FolderSync.kt`, `RecUpload.kt`, `AndroidManifest.xml`):** sincronización y subida de grabaciones en primer plano con aviso de avance y «Cancelar», sin el corte de ~10 min. **Límite:** con la app cerrada (Android 12+) sigue como antes. **Probar:** ver el changelog.
 - **REC-PC-4 🧪 (10 dic, `REC-PC-4.patch`, va después de REC-PC-3; solo `RecUpload.kt`):** las grabaciones en espera se suben solas con WorkManager cuando el equipo vuelve, sin abrir la app; notificación al terminar; usa la clave actual de Mis equipos. **Probar:** ver el changelog.
 - **Etiquetas:** publicadas hasta `v3.88` (10 dic); la próxima, `v3.89`, con el build en verde (R12).
