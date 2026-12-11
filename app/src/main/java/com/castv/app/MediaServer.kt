@@ -449,7 +449,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 response = newFixedLengthResponse(status, mime, "")
                 if (len >= 0) response.addHeader("Content-Length", len.toString())
             } else {
-                val stream = RelayStream(c)
+                val stream: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
                 response = if (len >= 0) newFixedLengthResponse(status, mime, stream, len)
                            else newChunkedResponse(status, mime, stream)
             }
@@ -463,6 +463,70 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             try { conn?.disconnect() } catch (_: Exception) {}
             DebugLog.add("  RELAY ERROR: ${e.javaClass.simpleName}: ${e.message}")
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
+        }
+    }
+
+    /** [NAV-TV-3c] Un MP4 por enlace se revisa una sola vez por parte (inicio y final): el /log dice qué códec trae. */
+    private val diagSeen = HashSet<String>()
+
+    private fun relayDiag(c: HttpURLConnection, mime: String, token: String, contentRange: String?, len: Long): InputStream? {
+        if (mime != "video/mp4") return null
+        val start = contentRange?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull() ?: 0L
+        val head = start == 0L
+        if (!head && (len <= 0L || len > 16_000_000L)) return null
+        val key = token + (if (head) "|h" else "|t")
+        val fresh = synchronized(diagSeen) {
+            if (diagSeen.size > 40) diagSeen.clear()
+            diagSeen.add(key)
+        }
+        if (!fresh) return null
+        val limit = if (head) 2_000_000 else minOf(len, 4_000_000L).toInt()
+        val where = if (head) "inicio del archivo" else "final del archivo, desde el byte $start"
+        return DiagStream(c, limit) { b, n -> DebugLog.add("  " + Mp4Diag.report(b, n, where)) }
+    }
+
+    /** [NAV-TV-3c] Como RelayStream, pero guarda una copia de los primeros [limit] bytes y avisa una sola vez (al llenarse,
+     *  al terminar o al cerrar) para revisarlos. No cambia lo que lee el TV. */
+    private class DiagStream(
+        private val conn: HttpURLConnection,
+        private val limit: Int,
+        private val onDone: (ByteArray, Int) -> Unit
+    ) : FilterInputStream(conn.inputStream) {
+        private val buf = ByteArray(limit)
+        private var n = 0
+        private var fired = false
+
+        private fun fire() {
+            if (fired) return
+            fired = true
+            try { onDone(buf, n) } catch (_: Exception) {}
+        }
+
+        private fun take(b: ByteArray, off: Int, k: Int) {
+            val c = minOf(k, limit - n)
+            if (c > 0) {
+                System.arraycopy(b, off, buf, n, c)
+                n += c
+                if (n >= limit) fire()
+            }
+        }
+
+        override fun read(): Int {
+            val v = super.read()
+            if (v >= 0) take(byteArrayOf(v.toByte()), 0, 1) else fire()
+            return v
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val r = super.read(b, off, len)
+            if (r > 0) take(b, off, r) else if (r < 0) fire()
+            return r
+        }
+
+        override fun close() {
+            fire()
+            try { super.close() } catch (_: Exception) {}
+            try { conn.disconnect() } catch (_: Exception) {}
         }
     }
 
