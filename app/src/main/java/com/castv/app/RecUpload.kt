@@ -2,12 +2,23 @@ package com.castv.app
 
 import android.content.Context
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
 import org.json.JSONArray
 import org.json.JSONObject
 import android.provider.OpenableColumns
+import java.util.concurrent.TimeUnit
 
 /**
  * [REC-PC-1] Al terminar una grabación, la sube sola a una carpeta de un equipo de «Mis equipos» (FTP o carpetas de Windows),
@@ -16,12 +27,18 @@ import android.provider.OpenableColumns
  * si al reintentar lo que hay en el equipo es más chico que la grabación, se sube encima en vez de crear « (2)».
  * Solo borra la grabación del teléfono si Ariel lo eligió Y el equipo confirma el mismo peso (o no lo dice y la subida no dio error).
  * Si el equipo no responde (otra Wi-Fi, apagado), la grabación queda en la lista de espera y se reintenta con [reintentar].
+ * [REC-PC-4] La subida la hace WorkManager ([RecUploadWorker]): sigue aunque se cierre la app, espera a que haya red y reintenta
+ * sola (cada vez más espaciado) sin tener que abrir Mis grabaciones; al terminar avisa con una notificación. La clave del equipo
+ * se lee de «Mis equipos» en cada intento (si la cambias allí, se sigue); la guardada al elegir el destino queda de reserva.
  * El destino se elige en Más › Mis equipos › entrar a una carpeta › «📼 Guardar mis grabaciones aquí».
  */
 object RecUpload {
 
     private const val P = "castv_recupload"
     private const val MAX_ESPERA = 30
+    private const val TRABAJO = "castv_recupload"   // [REC-PC-4]
+    private const val CANAL = "castv_recupload"
+    private const val ID_AVISO = 7131
 
     class Destino(val nombre: String, val tipo: String, val host: String, val port: Int, val user: String, val sellada: String, val carpeta: String, val borrar: Boolean)
 
@@ -105,19 +122,57 @@ object RecUpload {
         return "grabacion.ts"
     }
 
-    /** Sube lo que esté en espera, de una en una y en un hilo aparte. Seguro llamarlo varias veces (p. ej. al abrir Mis grabaciones). */
+    /** Pone a subir lo que esté en espera [REC-PC-4]: con WorkManager, en cuanto haya red. Seguro llamarlo varias veces (p. ej. al abrir Mis grabaciones). */
     fun reintentar(ctx: Context) {
         val app = ctx.applicationContext
-        val d = destino(app) ?: return
-        if (enEspera(app).isEmpty() || corriendo) return
-        corriendo = true
-        Thread {
-            try {
-                val pend = enEspera(app)
+        if (destino(app) == null || enEspera(app).isEmpty()) return
+        try {
+            // [REC-PC-4] si no está subiendo ya, se reemplaza la espera entre intentos para probar en el acto
+            val req = OneTimeWorkRequest.Builder(RecUploadWorker::class.java)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(app).enqueueUniqueWork(TRABAJO,
+                if (corriendo) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, req)
+        } catch (x: Exception) { DebugLog.err("RECUP programar", x) }
+    }
+
+    /** [REC-PC-4] Conexión al equipo con la clave que tenga ahora en «Mis equipos»; si ya no está allí, la guardada con el destino. */
+    private fun origen(ctx: Context, d: Destino): EquipoShare.Origen {
+        try {
+            val a = JSONArray(ctx.getSharedPreferences("castv_devices", Context.MODE_PRIVATE).getString("list", "[]") ?: "[]")
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                if (o.optString("host") == d.host && o.optInt("port", 2121) == d.port && o.optString("tipo", "ftp") == d.tipo) {
+                    return EquipoShare.Origen(d.tipo, d.host, d.port, o.optString("user"), o.optString("pass"))
+                }
+            }
+        } catch (x: Exception) { DebugLog.err("RECUP equipo", x) }
+        return EquipoShare.Origen(d.tipo, d.host, d.port, d.user, d.sellada)
+    }
+
+    /** [REC-PC-4] Sube lo que esté en espera, de una en una (lo llama [RecUploadWorker], fuera del hilo principal).
+     *  Devuelve true si quedó algo por subir (sin red, equipo apagado o grabación aún sin cerrar): WorkManager lo reintenta. */
+    internal fun subirAhora(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        synchronized(this) {
+            if (corriendo) return true   // otra vuelta sigue subiendo: este intento se repite más tarde
+            corriendo = true
+        }
+        try {
+            val d = destino(app) ?: return false
+            val probadas = HashSet<String>()
+            var enviadas = 0
+            var ultima = ""
+            while (true) {
+                // las grabaciones que terminen mientras sube se toman en la vuelta siguiente
+                val pend = enEspera(app).filter { it !in probadas }
+                if (pend.isEmpty()) break
+                probadas.addAll(pend)
                 val hechas = ArrayList<String>()
-                var aviso: String? = null
+                var fallo = false
                 try {
-                    EquipoShare.Origen(d.tipo, d.host, d.port, d.user, d.sellada).conectar().use { r ->
+                    origen(app, d).conectar().use { r ->
                         for (u in pend) {
                             val uri = Uri.parse(u)
                             val src = try { app.contentResolver.openInputStream(uri) } catch (x: Exception) { null }
@@ -145,7 +200,8 @@ object RecUpload {
                                             try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                                         }
                                         hechas.add(u)
-                                        aviso = "Grabación enviada a " + d.nombre + ": " + nombre
+                                        enviadas++
+                                        ultima = nombre
                                         continue
                                     }
                                     if (tam > 0L && remoto0 in 0L until tam) reusar = previa   // resto cortado: se sube encima
@@ -168,19 +224,44 @@ object RecUpload {
                                 try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                             }
                             hechas.add(u)
-                            aviso = "Grabación enviada a " + d.nombre + ": " + nombre
+                            enviadas++
+                            ultima = nombre
                         }
                     }
                 } catch (x: Exception) {
                     DebugLog.err("RECUP subir", x)   // sin red o equipo apagado: queda en espera
+                    fallo = true
                 }
                 guardarEspera(app, enEspera(app).filter { !hechas.contains(it) })
-                val msg = aviso
-                if (msg != null) Handler(Looper.getMainLooper()).post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() }
-            } finally {
-                corriendo = false
+                if (fallo) break
             }
-        }.start()
+            if (enviadas > 0) avisar(app, d, enviadas, ultima)
+            return enEspera(app).isNotEmpty()
+        } finally {
+            corriendo = false
+        }
+    }
+
+    /** [REC-PC-4] Notificación al terminar (un Toast no se ve con la app cerrada). Solo el nombre del equipo y del archivo (R9). */
+    private fun avisar(ctx: Context, d: Destino, n: Int, ultima: String) {
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CANAL) == null) {
+                nm.createNotificationChannel(NotificationChannel(CANAL, "Grabaciones enviadas a equipos", NotificationManager.IMPORTANCE_LOW))
+            }
+            val texto = if (n == 1) "Grabación enviada a " + d.nombre + ": " + ultima
+                else "Se enviaron " + n + " grabaciones a " + d.nombre
+            val b = NotificationCompat.Builder(ctx, CANAL)
+                .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+                .setContentTitle("CASTV · Mis grabaciones")
+                .setContentText(texto)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+                .setAutoCancel(true)
+            val abrir = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            if (abrir != null) b.setContentIntent(PendingIntent.getActivity(ctx, 4, abrir,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            nm.notify(ID_AVISO, b.build())
+        } catch (x: Exception) { DebugLog.err("RECUP aviso", x) }
     }
 
     /** Nombre que no pisa nada: «x.mp4», «x (2).mp4», «x (3).mp4»… */
@@ -197,5 +278,17 @@ object RecUpload {
             i++
         }
         return unir(base + " (" + System.currentTimeMillis() + ")" + ext)
+    }
+}
+
+/** [REC-PC-4] El trabajo que WorkManager lanza para subir las grabaciones en espera. Si queda alguna, se reintenta más tarde
+ *  (2 min, 4, 8… hasta 5 h); tras 12 intentos se deja y vuelve a empezar al terminar otra grabación o al abrir Mis grabaciones. */
+class RecUploadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
+    override fun doWork(): Result {
+        val quedan = try { RecUpload.subirAhora(applicationContext) } catch (e: Exception) {
+            DebugLog.err("RECUP worker", e)
+            true
+        }
+        return if (quedan && runAttemptCount < 12) Result.retry() else Result.success()
     }
 }
