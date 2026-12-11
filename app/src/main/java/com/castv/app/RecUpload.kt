@@ -153,7 +153,7 @@ object RecUpload {
 
     /** [REC-PC-4] Sube lo que esté en espera, de una en una (lo llama [RecUploadWorker], fuera del hilo principal).
      *  Devuelve true si quedó algo por subir (sin red, equipo apagado o grabación aún sin cerrar): WorkManager lo reintenta. */
-    internal fun subirAhora(ctx: Context): Boolean {
+    internal fun subirAhora(ctx: Context, avance: (String, Int) -> Unit = { _, _ -> }, parar: () -> Boolean = { false }): Boolean {
         val app = ctx.applicationContext
         synchronized(this) {
             if (corriendo) return true   // otra vuelta sigue subiendo: este intento se repite más tarde
@@ -215,7 +215,13 @@ object RecUpload {
                             guardarRuta(app, u, destinoRuta)
                             FolderSync.marcar(app, m)   // [REC-PC-3] si esto se corta, el próximo intento lo completa
                             var local = 0L
-                            src.use { s2 -> r.upload(destinoRuta, s2) { x -> local = x } }
+                            val paso = nombre + " · " + d.nombre   // [SUBIDAS-LARGAS-1]
+                            avance(paso, -1)
+                            src.use { s2 -> r.upload(destinoRuta, s2) { x ->
+                                local = x
+                                if (parar()) throw java.io.IOException("cancelada")   // la marca queda: REC-PC-3 la completa luego
+                                if (tam > 0L) avance(paso, (x * 100 / tam).toInt())
+                            } }
                             FolderSync.desmarcar(app, m)
                             olvidarRuta(app, u)
                             val remoto = try { r.size(destinoRuta) } catch (x: Exception) { -1L }
@@ -285,10 +291,15 @@ object RecUpload {
  *  (2 min, 4, 8… hasta 5 h); tras 12 intentos se deja y vuelve a empezar al terminar otra grabación o al abrir Mis grabaciones. */
 class RecUploadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
-        val quedan = try { RecUpload.subirAhora(applicationContext) } catch (e: Exception) {
+        // [SUBIDAS-LARGAS-1] en primer plano mientras sube, con «Cancelar»; sin primer plano no se corta al parar (como antes)
+        val pp = WorkPrimerPlano(this, 7133, "castv_recupload", "Grabaciones enviadas a equipos", "CASTV · Enviando grabación", true)
+        val quedan = try {
+            RecUpload.subirAhora(applicationContext, { t, pct -> pp.avance(t, pct) }) { isStopped && pp.activo }
+        } catch (e: Exception) {
             DebugLog.err("RECUP worker", e)
             true
-        }
+        } finally { pp.terminar() }
+        if (isStopped) return Result.success()   // cancelada: queda en espera hasta la próxima grabación o abrir Mis grabaciones
         return if (quedan && runAttemptCount < 12) Result.retry() else Result.success()
     }
 }

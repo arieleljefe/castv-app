@@ -70,6 +70,9 @@ object FolderSync {
 
     @Volatile private var corriendo = false
 
+    /** [SUBIDAS-LARGAS-1] Lo pone [SyncWorker] mientras corre: texto y porcentaje del aviso de avance. */
+    @Volatile var alAvanzar: ((String, Int) -> Unit)? = null
+
     private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun nuevoId(): String = java.util.UUID.randomUUID().toString().take(8)
@@ -353,8 +356,9 @@ object FolderSync {
         val malas = HashSet<String>()     // [SYNC-2] carpetas que no se pudieron crear: sus archivos esperan a la próxima vuelta
         try {
             origen.conectar().use { c ->
-                for (l in nuevos) {
+                for ((i, l) in nuevos.withIndex()) {
                     if (parar()) { motivo = "detenida; sigue la próxima vez"; break }
+                    val paso = "Archivo " + (i + 1) + " de " + nuevos.size + " · " + p.equipo   // [SUBIDAS-LARGAS-1]
                     var carpetaDestino = base
                     if (l.dir.isNotEmpty()) {
                         var falla = false
@@ -388,7 +392,11 @@ object FolderSync {
                     val src = ctx.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(arbol, l.docId))
                         ?: throw java.io.IOException("sin acceso")
                     marcar(ctx, m)   // [SYNC-3] si esto se corta, la próxima vuelta lo completa
-                    src.use { s -> c.upload(destino, s) { _ -> if (parar()) throw java.io.IOException("detenida") } }
+                    alAvanzar?.invoke(paso, -1)   // [SUBIDAS-LARGAS-1] el aviso sale solo si de verdad hay algo que subir
+                    src.use { s -> c.upload(destino, s) { x ->
+                        if (parar()) throw java.io.IOException("detenida")
+                        if (l.size > 0L) alAvanzar?.invoke(paso, (x * 100 / l.size).toInt())
+                    } }
                     desmarcar(ctx, m)
                     val peso = try { c.size(destino) } catch (e: Exception) { -1L }
                     if (l.size >= 0 && peso >= 0 && peso != l.size) otroPeso++
@@ -438,9 +446,17 @@ object FolderSync {
 /** [SYNC-1] El trabajo que WorkManager lanza: una vuelta de [FolderSync]. Siempre termina bien: los fallos se reintentan en la próxima vuelta. */
 class SyncWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
+        // [SUBIDAS-LARGAS-1] en primer plano mientras sube; «Cancelar» solo en «Sincronizar ahora» (cancelar la periódica la quitaría)
+        val manual = inputData.getString("id") != null
+        val pp = WorkPrimerPlano(this, 7132, "castv_sync", "Sincronización de carpetas", "CASTV · Sincronizando", manual)
+        FolderSync.alAvanzar = { t, pct -> pp.avance(t, pct) }
         try {
             FolderSync.correr(applicationContext, inputData.getString("id")) { isStopped }
         } catch (e: Exception) { DebugLog.err("SYNC worker", e) }
+        finally {
+            FolderSync.alAvanzar = null
+            pp.terminar()
+        }
         return Result.success()
     }
 }
