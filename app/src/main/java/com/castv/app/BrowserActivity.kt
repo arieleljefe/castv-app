@@ -557,7 +557,7 @@ class BrowserActivity : CastvActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                noteMedia(t, request.url.toString())   // [NAV-6] solo anota; la página sigue igual
+                noteMedia(t, request.url.toString(), request.requestHeaders)   // [NAV-6] [NAV-TV-2] solo anota; la página sigue igual
                 return null
             }
 
@@ -1457,13 +1457,30 @@ class BrowserActivity : CastvActivity() {
         return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8")
     }
 
-    /** Anota un video que la página pidió (corre en un hilo del WebView). Solo direcciones http(s) de .mp4, .m4v y .m3u8. */
-    private fun noteMedia(t: Tab, url: String) {
-        if (!NavStore.isWeb(url) || !mediaLike(url)) return
+    private fun header(h: Map<String, String>?, name: String): String? =
+        h?.entries?.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    /** [NAV-TV-2] Un pedido con Range de algo que no es página, imagen, letra, script ni trozo de lista: casi seguro lo pidió un reproductor
+     *  (así piden el video los sitios cuyo enlace no termina en .mp4 ni .m3u8). */
+    private fun probableVideo(url: String, h: Map<String, String>?): Boolean {
+        val r = header(h, "Range") ?: return false
+        if (!r.lowercase().startsWith("bytes=")) return false
+        val p = url.substringBefore('?').substringBefore('#').lowercase()
+        val ext = p.substringAfterLast('/', "").substringAfterLast('.', "")
+        return ext !in setOf("js", "css", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2", "ttf", "otf", "json",
+            "html", "htm", "vtt", "srt", "ass", "xml", "pdf", "zip", "apk", "ts", "m4s", "aac", "m4a", "mp3", "key", "wasm", "map")
+    }
+
+    /** Anota un video que la página pidió (corre en un hilo del WebView): los .mp4, .m4v y .m3u8, y [NAV-TV-2] los pedidos con Range que parecen video.
+     *  También recuerda con qué Referer y Origin se pidió, para repetirlo al mandarlo a la TV. */
+    private fun noteMedia(t: Tab, url: String, hdr: Map<String, String>?) {
+        if (!NavStore.isWeb(url)) return
+        if (!mediaLike(url) && !probableVideo(url, hdr)) return
+        NavHeaders.noteSeen(url, header(hdr, "Referer"), header(hdr, "Origin"))
         synchronized(t.media) {
             if (t.media.contains(url)) return
             t.media.add(url)
-            while (t.media.size > 12) t.media.removeAt(0)
+            while (t.media.size > 16) t.media.removeAt(0)
         }
     }
 
@@ -1490,20 +1507,24 @@ class BrowserActivity : CastvActivity() {
         scanVideos(t) { found ->
             val all = LinkedHashSet<String>()
             for (u in found) if (NavStore.isWeb(u)) all.add(u)
-            synchronized(t.media) { for (u in t.media.reversed()) all.add(u) }
+            // [NAV-TV-2] primero los enlaces seguros (.mp4, .m4v, .m3u8) y después los que solo parecen video, los más nuevos arriba
+            synchronized(t.media) {
+                for (u in t.media.reversed()) if (mediaLike(u)) all.add(u)
+                for (u in t.media.reversed()) all.add(u)
+            }
             if (NavStore.isWeb(t.url) && mediaLike(t.url)) all.add(t.url)
             val list = all.toList().take(10)
             when {
                 list.isEmpty() -> AlertDialog.Builder(this)
                     .setTitle("No encontré un video para enviar")
-                    .setMessage("La página no está cargando ningún video que se pueda mandar. Funcionan los enlaces directos (.mp4 y listas .m3u8) sin protección; YouTube, Netflix y similares no se pueden enviar. Si el video aún no empezó, ponlo a reproducir y vuelve a intentarlo.")
+                    .setMessage("La página no está cargando ningún video que se pueda mandar. Si el video aún no empezó, ponlo a reproducir y vuelve a intentarlo. Si la página tiene varios servidores, prueba otro (Mega, YouTube, Netflix y similares cifran el video en el navegador y no se pueden enviar).")
                     .setPositiveButton("Entendido", null)
                     .show()
                 list.size == 1 -> sendToTv(list[0], nameOf(t), t.priv)
                 else -> {
                     val labels = Array(list.size) { i ->
                         val u = list[i]
-                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) " (lista HLS)" else "")
+                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) " (lista HLS)" else if (!mediaLike(u)) " (video probable)" else "")
                     }
                     AlertDialog.Builder(this)
                         .setTitle("¿Cuál video?")
@@ -1517,10 +1538,15 @@ class BrowserActivity : CastvActivity() {
 
     /** Pregunta la TV (TvElegir) y manda el video por /relay (mp4) o /live (HLS), igual que los enlaces de la pantalla principal. */
     private fun sendToTv(url: String, title: String, priv: Boolean) {
+        // [NAV-TV-2] lo del navegador que el relay repetirá al bajar el video (se lee aquí: el WebView solo se toca en el hilo principal)
+        val tab = tabs.getOrNull(cur)
+        val pageUrl = tab?.url
+        val ua = try { tab?.web?.settings?.userAgentString } catch (e: Exception) { null }
         TvElegir.antesDeEnviar(this) {
             toast("Enviando al TV…")
             Thread {
                 try {
+                    NavHeaders.register(url, pageUrl, ua)   // [NAV-TV-2] antes de probar la lista y de mandarla
                     val tvIp = TvController.tvIp
                     val phoneIp = CastvNet.localIpAddress(tvIp)
                     if (tvIp == null || phoneIp == null) {

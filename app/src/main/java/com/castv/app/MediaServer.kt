@@ -395,6 +395,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 c.requestMethod = "GET"
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) CASTV")
                 c.setRequestProperty("Accept", "*/*")
+                NavHeaders.apply(c, current)   // [NAV-TV-2] Referer, cookies y User-Agent del navegador (solo del mismo sitio)
                 if (range != null) c.setRequestProperty("Range", range)
                 val code = c.responseCode
                 if (code in 301..303 || code == 307 || code == 308) {
@@ -548,6 +549,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 c.setRequestProperty("Accept", "*/*")
                 // [GZIP-1] sin compresión: evita el error "ISIZE ... 0xffffffff" del GZIP automático de Android
                 c.setRequestProperty("Accept-Encoding", "identity")
+                NavHeaders.apply(c, current)   // [NAV-TV-2]
                 val code = c.responseCode
                 if (code in 301..303 || code == 307 || code == 308) {
                     val loc = c.getHeaderField("Location")
