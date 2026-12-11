@@ -383,7 +383,7 @@ class BrowserActivity : CastvActivity() {
      *  abre «Mis sitios» encima para elegir uno (cerrar la hoja deja el buscador). Las pestañas con enlace no pasan por aquí. */
     private fun nuevaVacia(priv: Boolean) {
         newTab(null, priv)
-        if (NavStore.favs(this).isNotEmpty()) window.decorView.post { if (!isFinishing && !isDestroyed) showSitios() }
+        if (NavStore.sitesOnNewTab(this) && NavStore.favs(this).isNotEmpty()) window.decorView.post { if (!isFinishing && !isDestroyed) showSitios() }
     }
 
     /** [NAV-2] Abre de nuevo las pestañas normales guardadas. Solo se carga la que se ve; las demás cargan al tocarlas. */
@@ -1109,6 +1109,16 @@ class BrowserActivity : CastvActivity() {
                 hint.setPadding(dp(8), dp(10), dp(8), dp(6))
                 box.addView(hint)
             }
+            val auto = TextView(this)   // [WEB-ANCLAS-4]
+            val on = NavStore.sitesOnNewTab(this)
+            auto.text = "Mostrar al abrir pestaña nueva: " + (if (on) "Sí" else "No")
+            auto.textSize = 14f
+            auto.setTextColor(accent)
+            auto.gravity = Gravity.CENTER_VERTICAL
+            auto.minimumHeight = dp(48)
+            auto.setPadding(dp(8), 0, dp(8), 0)
+            auto.setOnClickListener { NavStore.setSitesOnNewTab(this, !on); fill() }
+            box.addView(auto)
         }
 
         fill()

@@ -129,6 +129,12 @@ object NavStore {
         write(ctx, "favs", favs(ctx).map { if (it.url == url) Entry(t, it.url, it.time) else it })
     }
 
+    // ------------------------------------------------------------------ [WEB-ANCLAS-4] «Mis sitios» al abrir pestaña nueva
+
+    fun sitesOnNewTab(ctx: Context): Boolean = sp(ctx).getBoolean("sites_new_tab", true)
+
+    fun setSitesOnNewTab(ctx: Context, on: Boolean) { sp(ctx).edit().putBoolean("sites_new_tab", on).apply() }
+
     // ------------------------------------------------------------------ Historial (el más nuevo primero)
 
     fun history(ctx: Context): List<Entry> = read(ctx, "hist")
