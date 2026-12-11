@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v948
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v952
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -527,3 +527,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - CAMARAS-1 a 5 · 5 dic · Cámaras RTSP: lista, alta y edición, errores con causas, protección contra cierres, ajustes de calidad
 - LOG-RUIDO-1 · 5 dic · «TV MEMORIA: contestaron sin barrido» se anota solo cuando cambia quién contesta · `TvMemoria.kt`
 - RESPALDO-VER-1 · 5 dic · una copia diaria pequeña se descarta una vez y, si al día siguiente pesa parecido, se guarda · `AutoBackup.kt`
+
+## Confirmados el 11 dic (Ariel: «Ya funciona, sigamos»)
+- LIVE-AUDIO-1 · 11 dic · canales con audio aparte cifrado AES-128 (Pluto TV) ahora llevan audio: el audio se descifra en el teléfono y se mezcla con el video; el audio sin cifrar (Cartoon Network) no cambió · `MediaServer.kt`
