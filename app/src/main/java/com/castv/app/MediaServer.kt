@@ -620,6 +620,14 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private val audioKeyBySeq = HashMap<Long, Pair<String, String?>>()   // [LIVE-AUDIO-1] secuencia -> (URL de la clave AES-128, IV en hexadecimal o null)
         private val segSeq = HashMap<String, Long>()             // URL del fragmento de video -> número de secuencia
         private val tsMux = TsMux()
+        // [NAV-TV-3b] HLS en fMP4 (#EXT-X-MAP): cada fragmento se convierte a MPEG-TS en el teléfono (Fmp4ToTs)
+        private val segMap = HashMap<String, String>()        // URL del fragmento de video -> URL de su archivo de inicio
+        private val audioMapBySeq = HashMap<Long, String>()   // secuencia de audio -> URL de su archivo de inicio
+        private val initCache = HashMap<String, Fmp4ToTs.Init>()
+        private val vConv = Fmp4ToTs()
+        private val aConv = Fmp4ToTs()
+        private var firstMap: String? = null
+        private var mapLogged = false
         private val audioLock = java.util.concurrent.locks.ReentrantLock()   // [LIVE-3] un solo hilo toca la lista de audio a la vez
         private var muxLogged = 0
         private var audioKeyLogged = false   // [LIVE-AUDIO-1] avisar una sola vez en el /log
@@ -628,7 +636,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private var skipFails = 0        // [RECUP-1] fragmentos seguidos que no se pudieron abrir
 
         /** Primera lectura de la lista (antes de contestarle al TV): lanza LiveUnsupported si no se puede. */
-        fun prepare() { refresh() }
+        fun prepare() {
+            refresh()
+            // [NAV-TV-3b] con fMP4 se baja y revisa ya el archivo de inicio, para avisar antes de enviar si no es H.264 con AAC
+            val fm = firstMap
+            if (fm != null) initFor(fm)
+        }
 
         /** [AVISO-HLS] true si, tras la primera lectura, hay al menos un fragmento por entregar. */
         fun hasSegments(): Boolean = pending.isNotEmpty()
@@ -736,6 +749,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             var mediaSeq = 0L
             var curKey: String? = null
             var curIv: String? = null
+            var curMap: String? = null   // [NAV-TV-3b]
             for (raw in text.lines()) {
                 val l = raw.trim()
                 if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
@@ -751,7 +765,14 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         if (!keyLogged) { keyLogged = true; DebugLog.add("  LIVE cifrado AES-128 (se descifra en el teléfono)") }
                     } else throw LiveUnsupported("cifrado $method (solo se soporta AES-128)")
                 } else if (l.startsWith("#EXT-X-MAP")) {
-                    throw LiveUnsupported("fragmentos fMP4 (#EXT-X-MAP)")
+                    // [NAV-TV-3b] fMP4: archivo de inicio; los fragmentos se convierten a TS (Fmp4ToTs)
+                    if (l.contains("BYTERANGE")) throw LiveUnsupported("fMP4 con rangos de bytes")
+                    val muri = Regex("URI=\"([^\"]*)\"").find(l)?.groupValues?.get(1)
+                        ?: throw LiveUnsupported("EXT-X-MAP sin URI")
+                    curMap = URL(URL(base), muri).toString()
+                    if (firstMap == null) firstMap = curMap
+                } else if (l.startsWith("#EXT-X-BYTERANGE") && curMap != null) {
+                    throw LiveUnsupported("fMP4 con rangos de bytes")
                 } else if (l.startsWith("#EXT-X-TARGETDURATION:")) {
                     targetMs = (l.substringAfter(':').trim().toLongOrNull() ?: 6L) * 1000L
                 } else if (l.startsWith("#EXT-X-ENDLIST")) {
@@ -759,9 +780,13 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 } else if (l.isNotBlank() && !l.startsWith("#")) {
                     val abs = URL(URL(base), l).toString()
                     val ext = abs.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase()
-                    if (ext == "m4s" || ext == "mp4" || ext == "cmfv" || ext == "cmfa") throw LiveUnsupported("fragmentos .$ext")
+                    if (curMap == null && (ext == "m4s" || ext == "mp4" || ext == "cmfv" || ext == "cmfa")) throw LiveUnsupported("fragmentos .$ext")
                     if (curKey != null) segKey[abs] = Triple(curKey, curIv, mediaSeq + segs.size)
-                    if (abs !in sent) segSeq[abs] = mediaSeq + segs.size   // [MUS-1]
+                    if (abs !in sent) {
+                        segSeq[abs] = mediaSeq + segs.size   // [MUS-1]
+                        val cm = curMap
+                        if (cm != null) segMap[abs] = cm   // [NAV-TV-3b]
+                    }
                     segs.add(abs)
                 }
             }
@@ -774,7 +799,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 // [MUS-1] los viejos que no se entregan se marcan como ya vistos (antes salían como "nuevos" en la
                 // lectura siguiente y se entregaban fuera de orden)
                 val keep = fresh.toHashSet()
-                for (s in segs) if (s !in keep) { sent.add(s); segSeq.remove(s) }
+                for (s in segs) if (s !in keep) { sent.add(s); segSeq.remove(s); segMap.remove(s) }
                 DebugLog.add("  LIVE lista: ${segs.size} fragmentos, empieza con ${fresh.size}, fin=${sawEnd}, duracion objetivo=${targetMs / 1000}s")
             }
             for (u in fresh) { pending.addLast(u); sent.add(u) }
@@ -904,7 +929,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 // (404): se salta a lo más nuevo y se vuelve al directo, en vez de arrastrar el atraso para siempre
                 if (!endList && count > 0 && pending.size > 2) {
                     val drop = pending.size - 2
-                    repeat(drop) { val old = pending.removeFirst(); segSeq.remove(old); segKey.remove(old) }
+                    repeat(drop) { val old = pending.removeFirst(); segSeq.remove(old); segKey.remove(old); segMap.remove(old) }
                     DebugLog.add("  LIVE atrasado: se saltan $drop fragmentos para volver al directo")
                 }
                 val vu = pending.removeFirst()
@@ -917,10 +942,48 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     continue
                 }
                 skipFails = 0
-                if (audioListUrl != null) joinAudio(vu)   // [MUS-1]
+                val mapU = segMap.remove(vu)   // [NAV-TV-3b]
+                if (audioListUrl != null) joinAudio(vu, mapU)   // [MUS-1]
+                else if (mapU != null) convertCur(mapU)   // [NAV-TV-3b]
                 return true
             }
             return false
+        }
+
+        /** [NAV-TV-3b] Archivo de inicio (EXT-X-MAP) de un HLS en fMP4, revisado una sola vez y guardado. Con candado: lo piden el hilo del video y el del audio. */
+        private fun initFor(mapU: String): Fmp4ToTs.Init = synchronized(initCache) {
+            if (initCache.size > 8) initCache.clear()
+            initCache.getOrPut(mapU) {
+                val opened = LiveHttp.open(mapU, 15000)
+                val data = try { readAll(opened.first.inputStream) } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
+                if (!mapLogged) { mapLogged = true; DebugLog.add("  LIVE fMP4: se convierte a TS en el teléfono") }
+                try { Fmp4ToTs.parseInit(data) } catch (e: Fmp4ToTs.Unsupported) { throw LiveUnsupported(e.message ?: "fMP4") }
+            }
+        }
+
+        /** [NAV-TV-3b] Convierte un fragmento fMP4 (ya descifrado) a TS. Un formato que no se puede convertir lanza LiveUnsupported. */
+        private fun toTs(conv: Fmp4ToTs, mapU: String, data: ByteArray): ByteArray {
+            val init = initFor(mapU)
+            try {
+                return conv.convert(init, data)
+            } catch (e: Fmp4ToTs.Unsupported) {
+                throw LiveUnsupported(e.message ?: "fMP4")
+            }
+        }
+
+        /** [NAV-TV-3b] El fragmento de video fMP4 abierto en [cur] (sin audio aparte) se baja entero y pasa a ser TS. Si falla, se salta. */
+        private fun convertCur(mapU: String) {
+            val src = cur ?: return
+            val raw: ByteArray = try { readAll(src) } catch (e: Exception) {
+                DebugLog.add("  LIVE error leyendo fragmento $count: ${e.javaClass.simpleName}: ${e.message}")
+                closeCur()
+                return
+            }
+            closeCur()
+            cur = try { ByteArrayInputStream(toTs(vConv, mapU, raw)) } catch (e: LiveUnsupported) { throw e } catch (e: Exception) {
+                DebugLog.add("  LIVE fMP4 falló en el fragmento $count (${e.javaClass.simpleName}: ${e.message}): se salta")
+                null
+            }
         }
 
         private fun readAll(s: InputStream): ByteArray {
@@ -947,6 +1010,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 var idx = 0
                 var aKey: String? = null   // [LIVE-AUDIO-1]
                 var aIv: String? = null
+                var aMap: String? = null   // [NAV-TV-3b]
                 for (raw in text.lines()) {
                     val l = raw.trim()
                     if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
@@ -963,13 +1027,21 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             if (!audioKeyLogged) { audioKeyLogged = true; DebugLog.add("  LIVE audio cifrado AES-128 (se descifra en el teléfono)") }
                         } else throw LiveUnsupported("audio cifrado $method")
                     } else if (l.startsWith("#EXT-X-MAP")) {
-                        throw LiveUnsupported("audio fMP4")
+                        // [NAV-TV-3b] audio en fMP4: se convierte a TS al bajar cada fragmento
+                        if (l.contains("BYTERANGE")) throw LiveUnsupported("audio fMP4 con rangos de bytes")
+                        val muri = Regex("URI=\"([^\"]*)\"").find(l)?.groupValues?.get(1)
+                            ?: throw LiveUnsupported("audio EXT-X-MAP sin URI")
+                        aMap = URL(URL(base), muri).toString()
+                    } else if (l.startsWith("#EXT-X-BYTERANGE") && aMap != null) {
+                        throw LiveUnsupported("audio fMP4 con rangos de bytes")
                     } else if (l.isNotBlank() && !l.startsWith("#")) {
                         val abs = URL(URL(base), l).toString()
                         val ext = abs.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase()
-                        if (ext != "ts") throw LiveUnsupported("audio .$ext")
+                        if (aMap == null && ext != "ts") throw LiveUnsupported("audio .$ext")
                         audioBySeq[seq + idx] = abs
                         if (aKey != null) audioKeyBySeq[seq + idx] = Pair(aKey, aIv) else audioKeyBySeq.remove(seq + idx)   // [LIVE-AUDIO-1]
+                        val am = aMap
+                        if (am != null) audioMapBySeq[seq + idx] = am else audioMapBySeq.remove(seq + idx)   // [NAV-TV-3b]
                         idx++
                     }
                 }
@@ -978,6 +1050,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     val old = iter.next()
                     iter.remove()
                     audioKeyBySeq.remove(old)   // [LIVE-AUDIO-1]
+                    audioMapBySeq.remove(old)   // [NAV-TV-3b]
                 }
             } catch (e: LiveUnsupported) {
                 DebugLog.add("  LIVE audio aparte no soportado (${e.message}): solo video")
@@ -1011,8 +1084,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         try {
                             val raw = readAll(opened.first.inputStream)
                             val ak = audioKeyBySeq[seq]   // [LIVE-AUDIO-1]
-                            return if (ak == null) raw else decryptAudio(raw, ak.first, ak.second, seq)
+                            val plain = if (ak == null) raw else decryptAudio(raw, ak.first, ak.second, seq)
+                            val am = audioMapBySeq[seq]   // [NAV-TV-3b]
+                            return if (am == null) plain else toTs(aConv, am, plain)
                         } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
+                    } catch (e: LiveUnsupported) {
+                        // [NAV-TV-3b] audio fMP4 que no se puede convertir: no se reintenta, queda solo video
+                        DebugLog.add("  LIVE audio aparte no soportado (${e.message}): solo video")
+                        audioListUrl = null
+                        throw IllegalStateException("audio no soportado")
                     } catch (e: Exception) {
                         DebugLog.add("  LIVE audio falló ($tries/3): ${e.javaClass.simpleName}: ${e.message}")
                         val gone = e is HttpFail && (e.code == 404 || e.code == 410)
@@ -1026,7 +1106,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
         /** [MUS-1] El fragmento de video [videoUrl] ya está abierto en [cur]: se baja entero (y a la vez, en otro hilo,
          *  el de audio de la misma secuencia: [LIVE-3]) y [cur] pasa a ser un solo TS con los dos. Si algo falla, queda solo el video. */
-        private fun joinAudio(videoUrl: String) {
+        private fun joinAudio(videoUrl: String, mapU: String? = null) {
             val seq = segSeq.remove(videoUrl)
             val src = cur ?: return
             val audioBox = arrayOfNulls<ByteArray>(1)
@@ -1037,12 +1117,20 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             at.isDaemon = true
             at.name = "castv-live-audio"
             at.start()
-            val vb: ByteArray = try { readAll(src) } catch (e: Exception) {
+            val raw: ByteArray = try { readAll(src) } catch (e: Exception) {
                 DebugLog.add("  LIVE error leyendo fragmento $count: ${e.javaClass.simpleName}: ${e.message}")
                 closeCur()
                 return
             }
             closeCur()
+            var vb = raw
+            if (mapU != null) {
+                // [NAV-TV-3b] video en fMP4: primero se convierte a TS; si el fragmento está roto se salta (cur queda en null)
+                vb = try { toTs(vConv, mapU, raw) } catch (e: LiveUnsupported) { throw e } catch (e: Exception) {
+                    DebugLog.add("  LIVE fMP4 falló en el fragmento $count (${e.javaClass.simpleName}: ${e.message}): se salta")
+                    return
+                }
+            }
             var out = vb
             try {
                 try { at.join(4000) } catch (_: InterruptedException) {}
