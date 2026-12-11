@@ -11,7 +11,9 @@ import android.provider.OpenableColumns
 
 /**
  * [REC-PC-1] Al terminar una grabación, la sube sola a una carpeta de un equipo de «Mis equipos» (FTP o carpetas de Windows),
- * con la misma conexión de SHARE-1 ([EquipoShare.Origen]). Nunca reemplaza un archivo que ya exista en el equipo (añade « (2)»).
+ * con la misma conexión de SHARE-1 ([EquipoShare.Origen]). Nunca reemplaza un archivo que ya exista en el equipo (añade « (2)»),
+ * salvo el resto de una subida suya que se cortó [REC-PC-3]: se recuerda la ruta elegida y la marca de [FolderSync.marca] (SYNC-3);
+ * si al reintentar lo que hay en el equipo es más chico que la grabación, se sube encima en vez de crear « (2)».
  * Solo borra la grabación del teléfono si Ariel lo eligió Y el equipo confirma el mismo peso (o no lo dice y la subida no dio error).
  * Si el equipo no responde (otra Wi-Fi, apagado), la grabación queda en la lista de espera y se reintenta con [reintentar].
  * El destino se elige en Más › Mis equipos › entrar a una carpeta › «📼 Guardar mis grabaciones aquí».
@@ -45,7 +47,26 @@ object RecUpload {
     }
 
     fun quitar(ctx: Context) {
-        prefs(ctx).edit().remove("dest").remove("espera").apply()
+        val e = prefs(ctx).edit()
+        for (k in prefs(ctx).all.keys) if (k.startsWith("ruta|")) e.remove(k)   // [REC-PC-3]
+        e.remove("dest").remove("espera").apply()
+    }
+
+    /** [REC-PC-3] Ruta del equipo elegida para esa grabación (se guarda antes de subir y se olvida al terminar). */
+    private fun rutaGuardada(ctx: Context, u: String): String? = prefs(ctx).getString("ruta|$u", null)
+
+    private fun guardarRuta(ctx: Context, u: String, ruta: String) { prefs(ctx).edit().putString("ruta|$u", ruta).apply() }
+
+    private fun olvidarRuta(ctx: Context, u: String) { prefs(ctx).edit().remove("ruta|$u").apply() }
+
+    /** [REC-PC-3] Peso de la grabación en el teléfono, o -1 si Android no lo dice. */
+    private fun pesoDe(ctx: Context, uri: Uri): Long {
+        try {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { q ->
+                if (q.moveToFirst() && !q.isNull(0)) return q.getLong(0)
+            }
+        } catch (x: Exception) { DebugLog.err("RECUP peso", x) }
+        return -1L
     }
 
     fun enEspera(ctx: Context): List<String> {
@@ -103,15 +124,47 @@ object RecUpload {
                             if (src == null) {
                                 // todavía abriéndose o ya borrada: si no existe se olvida, si no se deja para luego
                                 val existe = try { app.contentResolver.query(uri, null, null, null, null)?.use { it.moveToFirst() } ?: false } catch (x: Exception) { false }
-                                if (!existe) hechas.add(u)
+                                if (!existe) { hechas.add(u); olvidarRuta(app, u) }
                                 continue
                             }
                             val nombre = nombreDe(app, uri)
-                            val destinoRuta = libre(r, d.carpeta, nombre)
+                            val tam = pesoDe(app, uri)
+                            // [REC-PC-3] ¿quedó a medias una subida nuestra de esta grabación?
+                            var reusar: String? = null
+                            val previa = rutaGuardada(app, u)
+                            if (previa != null) {
+                                val m0 = FolderSync.marca(d.tipo, d.host, d.port, previa)
+                                if (FolderSync.marcada(app, m0)) {
+                                    val remoto0 = try { r.size(previa) } catch (x: Exception) { -1L }
+                                    if (tam > 0L && remoto0 == tam) {
+                                        // ya había terminado (la app se cerró justo antes de anotarlo): no se sube otra vez
+                                        src.close()
+                                        FolderSync.desmarcar(app, m0)
+                                        olvidarRuta(app, u)
+                                        if (d.borrar) {
+                                            try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
+                                        }
+                                        hechas.add(u)
+                                        aviso = "Grabación enviada a " + d.nombre + ": " + nombre
+                                        continue
+                                    }
+                                    if (tam > 0L && remoto0 in 0L until tam) reusar = previa   // resto cortado: se sube encima
+                                    else FolderSync.desmarcar(app, m0)   // no se sabe o es otra cosa: no se toca
+                                }
+                                if (reusar == null) olvidarRuta(app, u)
+                            }
+                            if (reusar != null) DebugLog.add("RECUP: se completa una subida cortada")
+                            val destinoRuta = reusar ?: libre(r, d.carpeta, nombre)
+                            val m = FolderSync.marca(d.tipo, d.host, d.port, destinoRuta)
+                            guardarRuta(app, u, destinoRuta)
+                            FolderSync.marcar(app, m)   // [REC-PC-3] si esto se corta, el próximo intento lo completa
                             var local = 0L
                             src.use { s2 -> r.upload(destinoRuta, s2) { x -> local = x } }
+                            FolderSync.desmarcar(app, m)
+                            olvidarRuta(app, u)
                             val remoto = try { r.size(destinoRuta) } catch (x: Exception) { -1L }
-                            if (d.borrar && local > 0L && (remoto == local || remoto < 0L)) {
+                            val completa = tam <= 0L || local == tam   // [REC-PC-3] se leyó la grabación entera
+                            if (d.borrar && local > 0L && completa && (remoto == local || remoto < 0L)) {
                                 try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                             }
                             hechas.add(u)
