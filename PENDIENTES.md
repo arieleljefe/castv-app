@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v955
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v956
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **NAV-TV-2b 🧪 (11 dic, `NAV-TV-2b.patch`, va después de NAV-TV-2; solo `NavHeaders.kt`):** arregla el error de compilación `MediaServer.kt:398` (`String?` vs `String`): `NavHeaders.apply` acepta `url: String?`. **Probar:** que el build de `main` salga en verde; luego, NAV-TV-2. Sin compilar aquí (R4).
 - **NAV-TV-2 🧪 (12 dic, `NAV-TV-2.patch`):** «Enviar al TV» del Navegador con detección más amplia y cabeceras del navegador. **Probar:** monoschinos.st (no Mega), poner el video a reproducir, ⋮ › «Enviar al TV». **Límites:** Mega, YouTube, Netflix y DRM no se pueden enviar; cookies de terceros bloqueadas en el WebView; sin compilar aquí (R4). **Siguiente si no basta:** script en los reproductores (androidx.webkit).
 - **▶ AL RETOMAR (12 dic):** NAV-TV-2 entregado (ver §1). Lo de LLENAR-1 y LLENAR-2 sigue igual: 1) `git log --oneline -6` para ver si subieron ESPEJO-LLENAR-1 y ESPEJO-LLENAR-2 (en ese orden); 2) si el build falla, pedir el log (`e: file:`, sobre todo `MirrorGl.kt`); 3) con build en verde, Ariel prueba el espejo (Más › «Llenar la TV al duplicar»: Centro 16:9 y Automático, con el video del navegador a pantalla completa en horizontal) y dice «ya funciona» (R3); 4) después **NAV-TV-2** (§1b): pedir `BrowserActivity.kt`, `MediaServer.kt`, `TvSend.kt` y `TvController.kt` con la línea A (R20), plan en 🧪 y «Dale»; 5) etiqueta `v3.89` (R12) y lo demás de §1. Detalle en el changelog («ESTADO ACTUAL», 11 dic, v954).
 - **ESPEJO-LLENAR-1 🧪 + ESPEJO-LLENAR-2 🧪 (11 dic, `ESPEJO-LLENAR-1.patch` y `ESPEJO-LLENAR-2.patch`, en ese orden; `MirrorGl.kt` NUEVO, `MirrorService.kt`, `ScreenMirror.kt`, `MainActivity.kt`, `Backup.kt`):** Más › «Llenar la TV al duplicar» con 3 modos (No, Centro 16:9, Automático): en horizontal el Automático detecta el video por sus franjas negras y lo ajusta a la TV sin cortarlo. **Probar:** ver el changelog. **Límites:** escenas muy oscuras o controles sobre la franja pueden mover el recuadro un momento; sin compilar aquí (R4).
