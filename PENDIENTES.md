@@ -1,4 +1,4 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v958
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v959
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -6,6 +6,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1. Por probar (🧪)
 - **NAV-TV-3a 🧪 (11 dic, `NAV-TV-3.patch`, va después de NAV-TV-2b; solo `BrowserActivity.kt`):** «Enviar al TV» ignora piezas sueltas (`init-*.mp4`, `.m4s`) y publicidad, y pone primero la lista HLS maestra. **Probar:** monoschinos.st (no Mega), video en marcha, ⋮ › «Enviar al TV». Sin compilar aquí (R4).
+- **NAV-TV-3c 🧪 (11 dic, `NAV-TV-3c.patch`, va después de NAV-TV-3b; `Mp4Diag.kt` NUEVO y `MediaServer.kt`):** el relay anota en el `/log` el códec real del MP4 que se envía a la TV (inicio y final del archivo). **Probar:** enviar el video de a3.mp4upload.com y pasar el `/log` (líneas «MP4 (inicio del archivo)…» y «MP4 (final del archivo…)»). **Después:** decidir con el dato (avisar antes de enviar, convertir o revisar `DLNA.ORG_PN`). Sin compilar aquí (R4).
 - **NAV-TV-3b 🧪 (11 dic, `NAV-TV-3b.patch`, va después de NAV-TV-3 y NAV-TV-2b; `Fmp4ToTs.kt` NUEVO y `MediaServer.kt`):** el HLS en fMP4 (`#EXT-X-MAP`, como Voe en monoschinos.st) se convierte a MPEG-TS en el teléfono (H.264 y AAC; el audio aparte se une con `TsMux.join`) y el aviso «No se pudo preparar» solo sale si de verdad no se puede (HEVC, AC-3, DRM). **Probar:** monoschinos.st › Voe, ⋮ › «Enviar al TV»; `/log`: «LIVE fMP4: se convierte a TS…»; que un canal HLS normal y Mp4upload sigan igual. **Límites:** solo H.264 con AAC; sin `BYTERANGE`; no probado con la Hisense; sin compilar aquí (R4).
 - **NAV-TV-2b 🧪 (11 dic, `NAV-TV-2b.patch`, va después de NAV-TV-2; solo `NavHeaders.kt`):** arregla el error de compilación `MediaServer.kt:398` (`String?` vs `String`): `NavHeaders.apply` acepta `url: String?`. **Probar:** que el build de `main` salga en verde; luego, NAV-TV-2. Sin compilar aquí (R4).
 - **NAV-TV-2 🧪 (12 dic, `NAV-TV-2.patch`):** «Enviar al TV» del Navegador con detección más amplia y cabeceras del navegador. **Probar:** monoschinos.st (no Mega), poner el video a reproducir, ⋮ › «Enviar al TV». **Límites:** Mega, YouTube, Netflix y DRM no se pueden enviar; cookies de terceros bloqueadas en el WebView; sin compilar aquí (R4). **Siguiente si no basta:** script en los reproductores (androidx.webkit).
@@ -107,6 +108,8 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **CAMARAS (ver §1):** en prueba. Cuadrícula 2×2 y enviar a la TV por DLNA: no antes de que el directo funcione.
 - **ESPEJO-1:** 1a a 1e entregados (§1); nada en cola.
 - **Ideas ofrecidas, no elegidas (⬜ sin «Dale»):** RESUMEN-1 (ya entregado el 27 nov según notas; comprobar en el código antes de ofrecerlo), ETIQUETAS-1 ya entregado entero (ETIQUETAS-2 🧪, §1).
+
+- **Plan de mejoras del 11 dic (PDF de Ariel), sin «Dale», sin verificar del todo en el código (hace falta el zip, plantilla D):** (a) servidor de contenido DLNA (ContentDirectory) para navegar el teléfono desde la TV: choca con RED-1 y SERVIDOR-CLAVE-1, solo con «Dale» expreso y diseño aparte; (b) registro de cierres inesperados (solo existe `CamCrash.kt` para cámaras) mostrado en DIAG-1 con enlaces tapados (R9); (c) más pruebas automáticas de `MediaServer.kt`, `NavHeaders` y `Fmp4ToTs` en TESTS-1; (d) dividir `MainActivity.kt` poco a poco, solo si Ariel lo pide. Antes de proponer cualquiera: R13.
 
 ## 5. En pausa o descartado (no tocar)
 - ⛔ **DESPERTADOR-1** (Ariel, 4 dic: «No quiero el despertador… puede ser que algún día lo pida»): no proponer; solo si él lo pide.
