@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v939
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 10 dic 2026 · v940
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **SYNC-3 🧪 (10 dic, `SYNC-3.patch`):** las subidas cortadas a un equipo se completan en vez de darse por hechas. **Probar:** ver el changelog.
 - **WEB-ANCLAS-4 🧪 (10 dic, `WEB-ANCLAS-4.patch`):** interruptor «Mostrar al abrir pestaña nueva» al final de «Mis sitios».
 - **WEB-ANCLAS-3 🧪 (10 dic, `WEB-ANCLAS-3.patch`; `BrowserActivity.kt`, `NavStore.kt`):** logos en «Mis sitios». **Probar:** ver el changelog. Ariel probará todo al final.
 - **MAS-VOLVER-4 🧪 (10 dic, `MAS-VOLVER-4.patch`):** visor de fotos, «¿No aparece?» y «Nueva lista» vuelven atrás. **Probar:** Atrás y ✕ o Cerrar en cada uno; 📺 del visor no reabre Más. Tema volver a Más entregado entero (MAS-VOLVER-2, 3 y 4).
