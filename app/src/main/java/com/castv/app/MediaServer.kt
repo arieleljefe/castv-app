@@ -615,10 +615,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         // [MUS-1] audio en una lista aparte (#EXT-X-MEDIA:TYPE=AUDIO): se baja y se une al video fragmento a fragmento
         @Volatile private var audioListUrl: String? = null   // [LIVE-3] @Volatile: lo toca también el hilo del audio
         private val audioBySeq = LinkedHashMap<Long, String>()   // número de secuencia -> URL del fragmento de audio
+        private val audioKeyBySeq = HashMap<Long, Pair<String, String?>>()   // [LIVE-AUDIO-1] secuencia -> (URL de la clave AES-128, IV en hexadecimal o null)
         private val segSeq = HashMap<String, Long>()             // URL del fragmento de video -> número de secuencia
         private val tsMux = TsMux()
         private val audioLock = java.util.concurrent.locks.ReentrantLock()   // [LIVE-3] un solo hilo toca la lista de audio a la vez
         private var muxLogged = 0
+        private var audioKeyLogged = false   // [LIVE-AUDIO-1] avisar una sola vez en el /log
         private var muxFails = 0
         private var refreshFails = 0     // [RECUP-1] lecturas seguidas de la lista que fallaron
         private var skipFails = 0        // [RECUP-1] fragmentos seguidos que no se pudieron abrir
@@ -798,6 +800,25 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
         }
 
+        /** [LIVE-AUDIO-1] Clave AES-128 en caché. Con candado: la piden el hilo del video y el del audio. */
+        private fun keyFor(uri: String): ByteArray = synchronized(keyCache) { keyCache.getOrPut(uri) { fetchKey(uri) } }
+
+        /** [LIVE-AUDIO-1] Descifra un fragmento de audio AES-128 (CBC). Sin IV en la lista, el IV es el número de secuencia. */
+        private fun decryptAudio(data: ByteArray, keyUrl: String, ivHex: String?, seq: Long): ByteArray {
+            val iv = ByteArray(16)
+            if (ivHex != null) {
+                val hex = ivHex.padStart(32, '0').takeLast(32)
+                for (b in 0 until 16) iv[b] = hex.substring(b * 2, b * 2 + 2).toInt(16).toByte()
+            } else {
+                var n = seq
+                for (b in 15 downTo 8) { iv[b] = (n and 0xff).toByte(); n = n shr 8 }
+            }
+            val cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(keyFor(keyUrl), "AES"),
+                javax.crypto.spec.IvParameterSpec(iv))
+            return cipher.doFinal(data)
+        }
+
         private fun openSegment(u: String): Boolean {
             for (t in 1..3) {
                 if (closed) return false
@@ -806,7 +827,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     curConn = opened.first
                     val ki = segKey.remove(u)
                     cur = if (ki == null) opened.first.inputStream else {
-                        val key = keyCache.getOrPut(ki.first) { fetchKey(ki.first) }
+                        val key = keyFor(ki.first)   // [LIVE-AUDIO-1]
                         val iv = ByteArray(16)
                         val ivHex = ki.second
                         if (ivHex != null) {
@@ -922,12 +943,23 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 if (!text.trimStart('\uFEFF', ' ', '\r', '\n').startsWith("#EXTM3U")) throw LiveUnsupported("la lista de audio no es válida")
                 var seq = 0L
                 var idx = 0
+                var aKey: String? = null   // [LIVE-AUDIO-1]
+                var aIv: String? = null
                 for (raw in text.lines()) {
                     val l = raw.trim()
                     if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
                         seq = l.substringAfter(':').trim().toLongOrNull() ?: 0L
                     } else if (l.startsWith("#EXT-X-KEY")) {
-                        if (!l.contains("METHOD=NONE")) throw LiveUnsupported("audio cifrado")
+                        // [LIVE-AUDIO-1] audio con AES-128: se descifra en el teléfono, igual que el video
+                        val method = Regex("METHOD=([A-Z0-9-]+)").find(l)?.groupValues?.get(1) ?: "?"
+                        if (method == "NONE") { aKey = null; aIv = null }
+                        else if (method == "AES-128") {
+                            val kuri = Regex("URI=\"([^\"]*)\"").find(l)?.groupValues?.get(1)
+                                ?: throw LiveUnsupported("audio AES-128 sin URI de clave")
+                            aKey = URL(URL(base), kuri).toString()
+                            aIv = Regex("IV=0[xX]([0-9a-fA-F]+)").find(l)?.groupValues?.get(1)
+                            if (!audioKeyLogged) { audioKeyLogged = true; DebugLog.add("  LIVE audio cifrado AES-128 (se descifra en el teléfono)") }
+                        } else throw LiveUnsupported("audio cifrado $method")
                     } else if (l.startsWith("#EXT-X-MAP")) {
                         throw LiveUnsupported("audio fMP4")
                     } else if (l.isNotBlank() && !l.startsWith("#")) {
@@ -935,13 +967,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         val ext = abs.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase()
                         if (ext != "ts") throw LiveUnsupported("audio .$ext")
                         audioBySeq[seq + idx] = abs
+                        if (aKey != null) audioKeyBySeq[seq + idx] = Pair(aKey, aIv) else audioKeyBySeq.remove(seq + idx)   // [LIVE-AUDIO-1]
                         idx++
                     }
                 }
                 while (audioBySeq.size > 40) {
                     val iter = audioBySeq.keys.iterator()
-                    iter.next()
+                    val old = iter.next()
                     iter.remove()
+                    audioKeyBySeq.remove(old)   // [LIVE-AUDIO-1]
                 }
             } catch (e: LiveUnsupported) {
                 DebugLog.add("  LIVE audio aparte no soportado (${e.message}): solo video")
@@ -972,7 +1006,11 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     tries++
                     try {
                         val opened = LiveHttp.open(au, 15000)
-                        try { return readAll(opened.first.inputStream) } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
+                        try {
+                            val raw = readAll(opened.first.inputStream)
+                            val ak = audioKeyBySeq[seq]   // [LIVE-AUDIO-1]
+                            return if (ak == null) raw else decryptAudio(raw, ak.first, ak.second, seq)
+                        } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
                     } catch (e: Exception) {
                         DebugLog.add("  LIVE audio falló ($tries/3): ${e.javaClass.simpleName}: ${e.message}")
                         val gone = e is HttpFail && (e.code == 404 || e.code == 410)
