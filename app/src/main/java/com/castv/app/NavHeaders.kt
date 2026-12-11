@@ -38,7 +38,8 @@ object NavHeaders {
     }
 
     /** Agrega a [c] (un pedido a [url]) lo que mandó el navegador, solo si [url] es del mismo sitio. Siempre después de las cabeceras de siempre. */
-    fun apply(c: HttpURLConnection, url: String) {
+    fun apply(c: HttpURLConnection, url: String?) {   // [NAV-TV-2b] url puede ser null (el relay lo recibe como String?)
+        if (url == null) return
         val a = active ?: return
         try {
             val s = site(url) ?: return
