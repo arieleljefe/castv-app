@@ -39,6 +39,8 @@ import java.net.Socket
  * [FTP-6] Un video o audio se puede ver en la TV sin copiarlo ([EquipoShare]).
  * [FTP-AUTO-1] Al abrir la pantalla (y con «🔎 Buscar equipos en mi Wi-Fi») se buscan solos los servidores FTP y las carpetas de Windows de la red ([EquipoScan]).
  * [SHARE-1] «Compartir › Enviar a mis equipos» desde cualquier app: se elige equipo y carpeta y se sube con el mismo avance.
+ * [SHARE-2] Lo compartido se copia primero a la caché de la app (Android quita el permiso de leerlo al cerrar esta pantalla) y se
+ * sube desde la copia, así se puede salir mientras sube; lo elegido con «Subir archivos aquí» guarda el permiso hasta terminar.
  * [FTP-5] Las bajadas y subidas siguen con la pantalla apagada o fuera de la app ([TransferService]: aviso con avance y «Cancelar»).
  * [SYNC-1] Dentro de una carpeta del equipo, «🔄 Sincronizar una carpeta del teléfono aquí»; mantener pulsada la tarjeta › «Sincronización de carpetas» ([FolderSync]).
  */
@@ -70,6 +72,11 @@ class DevicesActivity : CastvActivity() {
     private var syncPara: Equipo? = null      // [SYNC-1] equipo y carpeta destino mientras se elige la carpeta del teléfono
     private var syncRuta = "/"
     private val elegirCarpeta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) sincronizarElegida(uri) }
+
+    private companion object {
+        const val ENVIO = "envio"   // [SHARE-2] carpeta de la caché con las copias de lo compartido
+        const val MARGEN = 200L * 1024 * 1024
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
@@ -118,6 +125,7 @@ class DevicesActivity : CastvActivity() {
                 else abrir(e, ruta.substringBeforeLast('/').ifEmpty { "/" })
             }
         })
+        if (!TransferService.activo) try { File(cacheDir, ENVIO).deleteRecursively() } catch (x: Exception) { }   // [SHARE-2] copias que quedaron
         recibirCompartido(intent)   // [SHARE-1] antes de pintar, para que las tarjetas ya avisen
         tarjetas()
         buscar()   // [FTP-AUTO-1] al abrir la pantalla busca solo
@@ -597,7 +605,7 @@ class DevicesActivity : CastvActivity() {
                 boton(barra, "📤 Enviar " + textoCompartidos() + " aquí") {
                     val u = compartidos
                     compartidos = emptyList()
-                    subir(u)
+                    subir(u, true)   // [SHARE-2]
                 }
             }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
@@ -968,12 +976,60 @@ class DevicesActivity : CastvActivity() {
             .show()
     }
 
-    private fun subir(uris: List<Uri>) {
+    /** [SHARE-2] Copia lo compartido a la caché antes de subir. null = no hay sitio o falló la copia: se sube directo (como antes). */
+    private fun copiar(uris: List<Uri>, datos: List<Pair<String, Long>>, avance: (Long) -> Unit): List<File>? {
+        val dir = File(cacheDir, ENVIO)
+        try {
+            dir.deleteRecursively()
+            dir.mkdirs()
+            if (dir.usableSpace < datos.sumOf { it.second } + MARGEN) {
+                DebugLog.add("SHARE-2: no hay sitio para copiar; se sube directo")
+                return null
+            }
+            val out = ArrayList<File>()
+            var hechos = 0L
+            for ((i, u) in uris.withIndex()) {
+                detalle = "Preparando " + (if (uris.size > 1) (i + 1).toString() + " de " + uris.size + " · " else "· ")
+                val f = File(dir, i.toString() + "_" + datos[i].first)
+                val base = hechos
+                val src = contentResolver.openInputStream(u) ?: throw java.io.IOException("sin acceso")
+                src.use { s ->
+                    f.outputStream().use { o ->
+                        val buf = ByteArray(65536)
+                        var t = 0L
+                        while (true) {
+                            val n = s.read(buf)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                            t += n
+                            avance(base + t)
+                        }
+                    }
+                }
+                hechos += f.length()
+                out.add(f)
+            }
+            return out
+        } catch (x: Exception) {
+            dir.deleteRecursively()
+            if (x.message == "cancelado") throw x
+            DebugLog.err("SHARE-2 copiar", x)
+            return null
+        }
+    }
+
+    private fun subir(uris: List<Uri>, compartido: Boolean = false) {
         val e = actual ?: return
         val path = ruta
+        if (!compartido) for (u in uris) {   // [SHARE-2] lo elegido aquí se puede guardar el permiso hasta terminar
+            try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (x: Exception) { }
+        }
+        val app = applicationContext
         transferir(if (uris.size == 1) "Subiendo un archivo" else "Subiendo " + uris.size + " archivos", 0L, { c, avance ->
             val datos = uris.map { nombreYPeso(it) }
             totalVivo = datos.sumOf { it.second }
+            val copias = if (compartido) copiar(uris, datos, avance) else null
+            try {
             var hechos = 0L
             var subidos = 0
             val yaEstaban = ArrayList<String>()
@@ -990,7 +1046,8 @@ class DevicesActivity : CastvActivity() {
                     continue
                 }
                 val base = hechos
-                val source = contentResolver.openInputStream(uri) ?: throw java.io.IOException("sin acceso")
+                val source = (if (copias != null) copias[i].inputStream() else contentResolver.openInputStream(uri))
+                    ?: throw java.io.IOException("sin acceso")
                 FolderSync.marcar(this, m)
                 source.use { c.upload(destino, it) { x -> avance(base + x) } }
                 FolderSync.desmarcar(this, m)
@@ -1000,6 +1057,12 @@ class DevicesActivity : CastvActivity() {
             if (uris.size == 1 && subidos == 1) "Subido: " + datos[0].first
             else if (subidos == 0) "Ya hay archivos con esos nombres; no se reemplazó nada"
             else "Subidos: " + subidos + (if (yaEstaban.isNotEmpty()) " · ya estaban " + yaEstaban.size + " (no se reemplazaron)" else "")
+            } finally {
+                if (copias != null) try { File(app.cacheDir, ENVIO).deleteRecursively() } catch (x: Exception) { }   // [SHARE-2]
+                if (!compartido) for (u in uris) {
+                    try { app.contentResolver.releasePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (x: Exception) { }
+                }
+            }
         }, e) { if (actual === e && ruta == path) abrir(e, path) }
     }
 }
