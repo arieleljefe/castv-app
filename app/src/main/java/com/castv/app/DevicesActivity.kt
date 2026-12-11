@@ -982,14 +982,18 @@ class DevicesActivity : CastvActivity() {
                 val size = datos[i].second
                 detalle = if (uris.size > 1) (i + 1).toString() + " de " + uris.size + " · " else ""
                 val destino = unir(path, nombre)
-                if (c.exists(destino)) {
+                val m = FolderSync.marca(e.tipo, e.host, e.port, destino)   // [SYNC-3]
+                if (c.exists(destino) && !FolderSync.cortada(this, m, c, destino, size)) {
+                    FolderSync.desmarcar(this, m)
                     yaEstaban.add(nombre)
                     hechos += size
                     continue
                 }
                 val base = hechos
                 val source = contentResolver.openInputStream(uri) ?: throw java.io.IOException("sin acceso")
+                FolderSync.marcar(this, m)
                 source.use { c.upload(destino, it) { x -> avance(base + x) } }
+                FolderSync.desmarcar(this, m)
                 hechos += size
                 subidos++
             }

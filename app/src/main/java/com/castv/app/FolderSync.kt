@@ -136,6 +136,25 @@ object FolderSync {
             n.endsWith(".pending") || n.endsWith(".download")
     }
 
+    // ------------------------------------------------------------------ [SYNC-3] Subidas cortadas
+
+    /** Marca de «esta subida la empecé yo»: se pone antes de subir y se quita al terminar. */
+    fun marca(tipo: String, host: String, port: Int, ruta: String): String = "parcial_" + tipo + "|" + host + "|" + port + "|" + ruta
+
+    fun marcar(ctx: Context, m: String) { sp(ctx).edit().putBoolean(m, true).apply() }
+
+    fun desmarcar(ctx: Context, m: String) { sp(ctx).edit().remove(m).apply() }
+
+    fun marcada(ctx: Context, m: String): Boolean = sp(ctx).getBoolean(m, false)
+
+    /** true = el archivo del equipo es un resto de una subida nuestra que se cortó (marcado y más chico que el original):
+     *  solo en ese caso se vuelve a subir encima. Si no se sabe algún peso, no se toca. */
+    fun cortada(ctx: Context, m: String, c: RemoteFs, ruta: String, peso: Long): Boolean {
+        if (peso <= 0L || !marcada(ctx, m)) return false
+        val remoto = try { c.size(ruta) } catch (e: Exception) { -1L }
+        return remoto >= 0L && remoto < peso
+    }
+
     // ------------------------------------------------------------------ Altas y bajas
 
     /**
@@ -315,9 +334,13 @@ object FolderSync {
         }
         val hechos = leerHechos(ctx, p.id)
         val ahora = System.currentTimeMillis()
+        val base = p.carpeta.trimEnd('/')
+        // [SYNC-3] lo que se cortó antes va al final: un archivo que no termina no debe frenar a los demás
+        fun destinoDe(l: Local): String =
+            base + l.dir.split('/').filter { it.isNotEmpty() }.joinToString("") { "/" + RutasRemotas.limpio(it) } + "/" + RutasRemotas.limpio(l.name)
         val nuevos = locales
             .filter { !temporal(it.name) && ahora - it.mod > RECIEN && clave(it) !in hechos }
-            .sortedBy { it.mod }
+            .sortedWith(compareBy<Local>({ marcada(ctx, marca(p.tipo, p.host, p.port, destinoDe(it))) }, { it.mod }))
             .take(POR_VEZ)
         if (nuevos.isEmpty()) { nota(ctx, p.id, "Al día · " + hora()); return 0 }
 
@@ -326,7 +349,6 @@ object FolderSync {
         var otroPeso = 0
         var sinCarpeta = 0
         var motivo: String? = null
-        val base = p.carpeta.trimEnd('/')
         val creadas = HashSet<String>()   // [SYNC-2] carpetas del equipo ya comprobadas en esta vuelta
         val malas = HashSet<String>()     // [SYNC-2] carpetas que no se pudieron crear: sus archivos esperan a la próxima vuelta
         try {
@@ -355,7 +377,9 @@ object FolderSync {
                         }
                     }
                     val destino = carpetaDestino + "/" + RutasRemotas.limpio(l.name)
-                    if (c.exists(destino)) {
+                    val m = marca(p.tipo, p.host, p.port, destino)
+                    if (c.exists(destino) && !cortada(ctx, m, c, destino, l.size)) {
+                        desmarcar(ctx, m)
                         hechos.add(clave(l))
                         guardarHechos(ctx, p.id, hechos)
                         yaEstaban++
@@ -363,7 +387,9 @@ object FolderSync {
                     }
                     val src = ctx.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(arbol, l.docId))
                         ?: throw java.io.IOException("sin acceso")
+                    marcar(ctx, m)   // [SYNC-3] si esto se corta, la próxima vuelta lo completa
                     src.use { s -> c.upload(destino, s) { _ -> if (parar()) throw java.io.IOException("detenida") } }
+                    desmarcar(ctx, m)
                     val peso = try { c.size(destino) } catch (e: Exception) { -1L }
                     if (l.size >= 0 && peso >= 0 && peso != l.size) otroPeso++
                     hechos.add(clave(l))
