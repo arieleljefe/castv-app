@@ -30,6 +30,19 @@ object ScreenMirror {
         return q
     }
 
+    /** [ESPEJO-LLENAR-1] «Llenar la TV»: al duplicar en horizontal recorta el centro 16:9 de la pantalla (apagado por defecto). */
+    fun fill(ctx: Context): Boolean =
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).getBoolean("fill", false)
+
+    fun fillLabel(ctx: Context): String = if (fill(ctx)) "Sí" else "No"
+
+    /** Enciende o apaga «Llenar la TV» y lo recuerda; devuelve el valor nuevo. */
+    fun toggleFill(ctx: Context): Boolean {
+        val v = !fill(ctx)
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putBoolean("fill", v).apply()
+        return v
+    }
+
     fun start(ctx: Context, resultCode: Int, data: Intent) {
         val i = Intent(ctx, MirrorService::class.java)
             .setAction(MirrorService.ACTION_START)

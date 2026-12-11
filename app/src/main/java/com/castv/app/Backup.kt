@@ -41,7 +41,7 @@ object Backup {
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
         "castv_devices", "castv_cams" -> k == "list"   // [RESPALDO-EQUIPOS-1]
         "castv_subs" -> k == "ia_model" || k.startsWith("style_")   // [RESPALDO-TODO-2] modelo de subtítulos con IA elegido y estilo (tamaño, color, fondo)
-        "castv_mirror" -> k == "q"   // [RESPALDO-TODO-1] solo la calidad al duplicar; `audio_asked` (aviso del micrófono) es de cada teléfono
+        "castv_mirror" -> k == "q" || k == "fill"   // [RESPALDO-TODO-1] [ESPEJO-LLENAR-1] la calidad y «Llenar la TV»; `audio_asked` (aviso del micrófono) es de cada teléfono
         else -> true
     }
 

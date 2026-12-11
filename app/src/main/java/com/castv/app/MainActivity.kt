@@ -1931,6 +1931,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 10, 9, "Elegir TV")
         menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active) "Activada" else "Apagada"))   // [ESPEJO-1]
         menu.add(0, 41, 9, "Calidad al duplicar: " + ScreenMirror.qualityLabel(this))   // [ESPEJO-1]
+        menu.add(0, 48, 9, "Llenar la TV al duplicar: " + ScreenMirror.fillLabel(this))   // [ESPEJO-LLENAR-1]
         menu.add(0, 42, 9, "Fotos a la TV")   // [FOTOS-TV-1a]
         menu.add(0, 47, 9, "Ver fotos")   // [FOTOS-APP-1]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
@@ -2010,6 +2011,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             41 -> {   // [ESPEJO-1]
                 ScreenMirror.cycleQuality(this)
                 toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
+            }
+            48 -> {   // [ESPEJO-LLENAR-1]
+                val on = ScreenMirror.toggleFill(this)
+                toast(if (on) "Llenar la TV: sí (al girar a horizontal se recorta el centro 16:9)" + (if (ScreenMirror.active) " · se aplica al duplicar de nuevo" else "")
+                      else "Llenar la TV: no" + (if (ScreenMirror.active) " · se aplica al duplicar de nuevo" else ""))
             }
             42 -> pickFotosTv()   // [FOTOS-TV-1a]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
@@ -2115,7 +2121,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36, 43, 44, 45, 46))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3] [PODCASTS-1a] 43 y 44 (pareja, R16)
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 42, 47, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
         // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
         groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
         val known = groups.flatMap { it.second }.toSet()
@@ -2220,6 +2226,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     10 -> R.drawable.ic_tv
                     40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
                     41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
+                    48 -> R.drawable.ic_tv   // [ESPEJO-LLENAR-1]
                     42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
                     47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
                     15 -> R.drawable.ic_mas_link
@@ -8787,6 +8794,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         row(R.drawable.ic_tv, "Elegir TV", if (TvController.tvIp == null) "Ninguna elegida" else tvName, 10)
         row(R.drawable.ic_mas_mirror, "Duplicar pantalla", if (ScreenMirror.active) "Activada · tocar para parar" else "Apagada", 40)
         row(R.drawable.ic_mas_eq, "Calidad al duplicar", ScreenMirror.qualityLabel(this), 41)
+        row(R.drawable.ic_tv, "Llenar la TV al duplicar", if (ScreenMirror.fill(this)) "Sí · recorta el centro 16:9 en horizontal" else "No", 48)   // [ESPEJO-LLENAR-1]
         row(R.drawable.ic_mas_album, "Fotos a la TV", "Elegir fotos y mostrarlas en la TV", 42)
         row(R.drawable.ic_mas_link, "Reproducir enlace…", "Un enlace de internet, al teléfono o a la TV", 15)
         val scroll = android.widget.ScrollView(this)

@@ -47,6 +47,7 @@ class MirrorService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var codec: MediaCodec? = null
+    private var gl: MirrorGl? = null           // [ESPEJO-LLENAR-1] dibuja el recorte 16:9 (solo con «Llenar la TV» y en horizontal)
     private var worker: Thread? = null
     private var audioWorker: Thread? = null   // [ESPEJO-1b]
     private var mux0: MirrorTs? = null         // [ESPEJO-1c] el empaquetador en uso (se conserva al girar)
@@ -114,13 +115,15 @@ class MirrorService : Service() {
         val dm = realMetrics()
         val q = ScreenMirror.quality(this)
         val bitrate = intArrayOf(2_500_000, 4_000_000, 8_000_000)[q]
-        val (w, h) = captureSize(dm)
+        val plan = makePlan(dm)   // [ESPEJO-LLENAR-1]
+        val w = plan.capW; val h = plan.capH
         curW = w; curH = h; curBitrate = bitrate; curDpi = dm.densityDpi
 
-        val c = buildCodec(w, h, bitrate, true) ?: buildCodec(w, h, bitrate, false) ?: throw IllegalStateException("sin codificador H.264")
+        val pipe = buildPipe(plan, bitrate) ?: throw IllegalStateException("sin codificador H.264")
+        val c = pipe.codec
         codec = c
-        val surface = c.createInputSurface()
-        c.start()
+        gl = pipe.gl
+        val surface = pipe.surface
         val audioOn = canCaptureAudio()   // [ESPEJO-1b]
         val mux = MirrorTs(audioOn) { chunk, key -> MirrorFile.append(chunk, key); MirrorHub.publish(chunk, key) }   // [ESPEJO-4]
         running = true
@@ -132,7 +135,8 @@ class MirrorService : Service() {
             val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             wake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "castv:mirror").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
         } catch (e: Exception) { DebugLog.err("ESPEJO candado", e) }
-        DebugLog.add("ESPEJO: capturando ${w}x$h a ${bitrate / 1000} kbps (${ScreenMirror.qualityLabel(this)})")
+        DebugLog.add("ESPEJO: capturando ${w}x$h a ${bitrate / 1000} kbps (${ScreenMirror.qualityLabel(this)})" +
+            (if (pipe.gl != null) " · llenar la TV: ${pipe.encW}x${pipe.encH}" else ""))
 
         mux0 = mux
         val g = gen
@@ -164,6 +168,42 @@ class MirrorService : Service() {
         return Pair(w, h)
     }
 
+    /** [ESPEJO-LLENAR-1] Tamaño de la pantalla virtual (cap) y del codificador (enc). Con «Llenar la TV» y la pantalla en horizontal,
+     *  el codificador es 16:9 y [MirrorGl] le dibuja solo el centro; si no, enc = cap y todo va directo como siempre. */
+    private class Plan(val capW: Int, val capH: Int, val encW: Int, val encH: Int)
+
+    private class Pipe(val codec: MediaCodec, val surface: android.view.Surface, val gl: MirrorGl?, val encW: Int, val encH: Int)
+
+    private fun makePlan(dm: DisplayMetrics): Plan {
+        val (w, h) = captureSize(dm)
+        if (ScreenMirror.fill(this) && w > h) {
+            val ew: Int
+            val eh: Int
+            if (w * 9 >= h * 16) { eh = h; ew = (h * 16 / 9) and 0x0f.inv() }   // más ancha que 16:9: se recorta a los lados
+            else { ew = w; eh = (w * 9 / 16) and 0x0f.inv() }                    // más cuadrada que 16:9: se recorta arriba y abajo
+            if (ew >= 16 && eh >= 16 && (ew != w || eh != h)) return Plan(w, h, ew, eh)
+        }
+        return Plan(w, h, w, h)
+    }
+
+    /** [ESPEJO-LLENAR-1] Crea el codificador del plan y la superficie a la que dibuja la pantalla virtual. Sin recorte es la entrada
+     *  del codificador (camino de siempre); con recorte pasa por [MirrorGl] y, si OpenGL falla, vuelve al camino sin recorte. */
+    private fun buildPipe(plan: Plan, bitrate: Int): Pipe? {
+        val ew = plan.encW; val eh = plan.encH
+        val c = buildCodec(ew, eh, bitrate, true) ?: buildCodec(ew, eh, bitrate, false) ?: return null
+        val surface = c.createInputSurface()
+        c.start()
+        if (ew == plan.capW && eh == plan.capH) return Pipe(c, surface, null, ew, eh)
+        val g = MirrorGl(plan.capW, plan.capH, ew, eh, surface)
+        val gin = if (g.start()) g.input else null
+        if (gin != null) return Pipe(c, gin, g, ew, eh)
+        DebugLog.add("ESPEJO: «Llenar la TV» no pudo usar OpenGL; se duplica sin recorte")
+        try { g.release() } catch (e: Exception) { }
+        try { c.stop() } catch (e: Exception) { }
+        try { c.release() } catch (e: Exception) { }
+        return buildPipe(Plan(plan.capW, plan.capH, plan.capW, plan.capH), bitrate)
+    }
+
     /** [ESPEJO-1c] Al girar el teléfono la pantalla virtual y el codificador se rehacen con el tamaño nuevo y el flujo sigue
      *  (el siguiente fotograma clave lleva el SPS y PPS nuevos). Si la TV no acepta el cambio de tamaño en vivo, vuelve a empezar al reconectar. */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -176,23 +216,26 @@ class MirrorService : Service() {
     private fun rebuildForRotation() {
         if (!running || stopping) return
         val dm = realMetrics()
-        val (w, h) = captureSize(dm)
+        val plan = makePlan(dm)   // [ESPEJO-LLENAR-1]
+        val w = plan.capW; val h = plan.capH
         if (w == curW && h == curH) return
         val mux = mux0 ?: return
         val old = codec ?: return
         DebugLog.add("ESPEJO: giro, ${curW}x$curH › ${w}x$h")
         gen++                       // el hilo del codificador viejo sale solo
         try { worker?.join(600) } catch (e: InterruptedException) { }
-        val nc = buildCodec(w, h, curBitrate, true) ?: buildCodec(w, h, curBitrate, false)
-        if (nc == null) { DebugLog.add("ESPEJO: no se pudo rehacer el codificador al girar"); return }
-        val surface = nc.createInputSurface()
-        nc.start()
+        val pipe = buildPipe(plan, curBitrate)
+        if (pipe == null) { DebugLog.add("ESPEJO: no se pudo rehacer el codificador al girar"); return }
+        val nc = pipe.codec
         codec = nc
+        val oldGl = gl
+        gl = pipe.gl
         try {
             display?.resize(w, h, dm.densityDpi)
-            display?.setSurface(surface)
+            display?.setSurface(pipe.surface)
         } catch (e: Exception) { DebugLog.err("ESPEJO girar pantalla virtual", e) }
         curW = w; curH = h
+        try { oldGl?.release() } catch (e: Exception) { }   // [ESPEJO-LLENAR-1] antes de parar el codificador viejo
         try { old.stop() } catch (e: Exception) { }
         try { old.release() } catch (e: Exception) { }
         val g = gen
@@ -390,6 +433,8 @@ class MirrorService : Service() {
         MirrorFile.reset()   // [ESPEJO-4]
         try { display?.release() } catch (e: Exception) { }
         display = null
+        try { gl?.release() } catch (e: Exception) { }   // [ESPEJO-LLENAR-1] antes del codificador
+        gl = null
         try { codec?.stop() } catch (e: Exception) { }
         try { codec?.release() } catch (e: Exception) { }
         codec = null
