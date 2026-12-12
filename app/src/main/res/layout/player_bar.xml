@@ -108,6 +108,7 @@
         android:orientation="vertical"
         android:visibility="gone">
 
+    <!-- [VOLUMEN-PEQ-1] volumen más compacto: icono de 40 dp y barra de 32 dp, con el acento del tema -->
     <!-- [UI-3a] carátula grande (solo se ve al expandir y si hay imagen) -->
     <!-- [PLAYER-ART-1] el ancho se ajusta a la imagen y va centrada (antes ocupaba todo el ancho y dejaba barras a los lados) -->
     <ImageView
@@ -189,18 +190,19 @@
 
         <ImageButton
             android:id="@+id/btnMute"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Silencio"
-            android:padding="10dp"
+            android:padding="9dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_vol_on" />
 
         <SeekBar
             android:id="@+id/volSeek"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:max="100"
             android:progressBackgroundTint="#555555"
