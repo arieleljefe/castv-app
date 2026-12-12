@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1014
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1015
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1014, 12 dic):** SEMAFORO-1 en verde, 🧪. **SEMAFORO-2 🧪 (punto 22b):** el aviso también para videos del teléfono. **Siguiente:** 22c (convertir lo que la TV no acepte; empezar por el plan y esperar «Dale», R2); después 25.
+- **▶ AL RETOMAR (v1015, 12 dic):** SEMAFORO-2 subido. **SEMAFORO-3 🧪 (punto 22c, «Convertir y enviar»).** Punto 22 entregado entero. **Siguiente:** 25 DLNA (solo diseño), 26, 27, 28. **Idea por comprobar:** los videos largos grabados con el teléfono también llevan el índice al final; si alguno falla en la TV, usar el índice al inicio en `/video`.
+- **AL RETOMAR (v1014, 12 dic):** SEMAFORO-1 en verde, 🧪. **SEMAFORO-2 🧪 (punto 22b):** el aviso también para videos del teléfono. **Siguiente:** 22c (convertir lo que la TV no acepte; empezar por el plan y esperar «Dale», R2); después 25.
 - **AL RETOMAR (v1013, 12 dic):** NAV-SALIR-1 en verde, 🧪. **SEMAFORO-1 🧪 (punto 22a):** aviso antes de enviar un MP4 por enlace que la TV quizá no pueda. **Siguiente:** 22b (mismo aviso para videos del teléfono) y 22c (convertir); después 25.
 - **AL RETOMAR (v1012, 12 dic):** 3h en verde, 🧪. **NAV-SALIR-1 🧪 (`NAV-SALIR-1.patch`):** casa en la barra del Navegador y mantener «Atrás» para salir sin cerrar pestañas. **Siguiente:** punto 22 (semáforo de compatibilidad).
 - **AL RETOMAR (v1011, 12 dic):** **NAV-TV-3h 🧪 (`NAV-TV-3h.patch`):** el MP4 con índice grande al final se entrega con el índice al principio. **Probar:** a3.mp4upload.com (en el `/log`: «MP4 FASTSTART» e «índice al inicio») y que subduepaler.cyou siga igual. Si falla: punto 22. **Orden:** cerrar NAV-TV › NAV-SALIR-1 › punto 22 y la cola.
