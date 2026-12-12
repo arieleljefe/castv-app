@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1013
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1014
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1013, 12 dic):** NAV-SALIR-1 en verde, 🧪. **SEMAFORO-1 🧪 (punto 22a):** aviso antes de enviar un MP4 por enlace que la TV quizá no pueda. **Siguiente:** 22b (mismo aviso para videos del teléfono) y 22c (convertir); después 25.
+- **▶ AL RETOMAR (v1014, 12 dic):** SEMAFORO-1 en verde, 🧪. **SEMAFORO-2 🧪 (punto 22b):** el aviso también para videos del teléfono. **Siguiente:** 22c (convertir lo que la TV no acepte; empezar por el plan y esperar «Dale», R2); después 25.
+- **AL RETOMAR (v1013, 12 dic):** NAV-SALIR-1 en verde, 🧪. **SEMAFORO-1 🧪 (punto 22a):** aviso antes de enviar un MP4 por enlace que la TV quizá no pueda. **Siguiente:** 22b (mismo aviso para videos del teléfono) y 22c (convertir); después 25.
 - **AL RETOMAR (v1012, 12 dic):** 3h en verde, 🧪. **NAV-SALIR-1 🧪 (`NAV-SALIR-1.patch`):** casa en la barra del Navegador y mantener «Atrás» para salir sin cerrar pestañas. **Siguiente:** punto 22 (semáforo de compatibilidad).
 - **AL RETOMAR (v1011, 12 dic):** **NAV-TV-3h 🧪 (`NAV-TV-3h.patch`):** el MP4 con índice grande al final se entrega con el índice al principio. **Probar:** a3.mp4upload.com (en el `/log`: «MP4 FASTSTART» e «índice al inicio») y que subduepaler.cyou siga igual. Si falla: punto 22. **Orden:** cerrar NAV-TV › NAV-SALIR-1 › punto 22 y la cola.
 - **AL RETOMAR (v1010, 12 dic):** 3f dio el dato: el video de mp4upload es H.264 High 4.1 1080p con AAC (la TV lo acepta) y el `moov` de 1,4 MB va al final; un video con `moov` al final pero de 17 KB sí reproduce. La TV corta la lectura del índice grande. **NAV-TV-3g 🧪 (`NAV-TV-3g.patch`; solo `MediaServer.kt`; va después de 3f):** el `/log` dice cuántos bytes lee la TV antes de cortar. **Probar:** enviar a3.mp4upload.com y pasar el `/log` (líneas «RELAY: el TV cerró tras N de M bytes»); el de subduepaler.cyou sigue reproduciendo. **Plan 3h ⬜ (solo si el dato lo confirma):** servir el MP4 con el índice al inicio al vuelo (`stco`/`co64` desplazados). Sin compilar aquí (R4). **Orden:** cerrar NAV-TV › NAV-SALIR-1 › punto 22 y la cola.
