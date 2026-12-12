@@ -174,7 +174,7 @@ class DevicesActivity : CastvActivity() {
             box.setOnLongClickListener { alMantener(); true }
             val mas = TextView(this)
             mas.text = "⋮"
-            mas.textSize = 24f
+            mas.textSize = Tipo.GRANDE
             mas.gravity = android.view.Gravity.CENTER
             mas.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
             mas.contentDescription = "Opciones: encender, editar o quitar"

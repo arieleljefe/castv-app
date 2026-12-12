@@ -261,7 +261,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         subText = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = Tipo.PANTALLA
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(4), dp(10), dp(4))
             background = GradientDrawable().apply {
@@ -289,7 +289,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         titleView = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = Tipo.FILA
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -316,7 +316,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-2a] botón 🔓 (solo aparece al tocar la pantalla mientras está bloqueado)
         lockBtn = TextView(this).apply {
             text = "🔓"
-            textSize = 26f
+            textSize = Tipo.GRANDE
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply {
@@ -535,7 +535,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
         hud = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 20f
+            textSize = Tipo.PANTALLA
             gravity = Gravity.CENTER
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = GradientDrawable().apply {
@@ -818,7 +818,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun skipBtn(onClick: () -> Unit): TextView = TextView(this).apply {
         setTextColor(Color.WHITE)
-        textSize = 15f
+        textSize = Tipo.FILA
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -846,8 +846,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         // Fila 1: tiempo actual · barra · duración
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        tvPos = TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; text = "0:00" }
-        tvDur = TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; text = "0:00" }
+        tvPos = TextView(this).apply { setTextColor(Color.WHITE); textSize = Tipo.SECUNDARIO; text = "0:00" }
+        tvDur = TextView(this).apply { setTextColor(Color.WHITE); textSize = Tipo.SECUNDARIO; text = "0:00" }
         seek = SeekBar(this).apply {
             max = 1000
             progressTintList = ColorStateList.valueOf(acc)
@@ -899,7 +899,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         btnRow.addView(iconBtn(R.drawable.ic_next) { stepOrZap(+1) }, LinearLayout.LayoutParams(dp((48 * sf).toInt()), dp((48 * sf).toInt())))
         backBtn = TextView(this).apply {   // [ANTERIOR-2] vuelve al canal de antes; pulsarlo otra vez regresa al de ahora
             text = "↩"
-            textSize = 22f
+            textSize = Tipo.GRANDE
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             visibility = View.GONE
@@ -923,7 +923,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val tLb = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, 0)
             setShadowLayer(6f, 0f, 0f, 0xFF000000.toInt())
@@ -1200,7 +1200,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun chip(text: String, onClick: () -> Unit): TextView = TextView(this).apply {
         this.text = text
         setTextColor(Color.WHITE)
-        textSize = 15f
+        textSize = Tipo.FILA
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(11), dp(8), dp(11))   // [SALTO-1] compactos de ancho; [BOTONES-2] más altos (~44 dp) para dedo
         minWidth = dp(48)   // [BOTONES-2] [VISUAL-3] 48 dp

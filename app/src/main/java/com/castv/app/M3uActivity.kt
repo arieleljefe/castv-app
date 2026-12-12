@@ -190,7 +190,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextColor(txtColor)
-        textSize = 15f
+        textSize = Tipo.FILA
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(8), dp(14), dp(8))
         minHeight = dp(48)   // [VISUAL-2] chips de Canales con 48 dp de alto para el dedo
@@ -229,7 +229,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         header.setPadding(0, 0, 0, 0)   // [CANALES-1]
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txtColor)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -251,13 +251,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         header.addView(listBtn)   // [CANALES-1]
         // [CANALES-2] ★ Favs va en la cabecera (se usa a cada rato); 👁, ＋ Lista y 🗑 Quitar pasan a la cabecera de la lista y se van al bajar
         favBtn = chip("☆ Favs") { toggleFavOnly() }
-        favBtn.textSize = 13f
+        favBtn.textSize = Tipo.SECUNDARIO
         favBtn.maxLines = 1
         favBtn.setPadding(dp(10), dp(8), dp(10), dp(8))
         header.addView(favBtn)
         // [INTERFAZ-a] «Lista M3U» y «Quitar lista» salen de la fila de la lista y pasan a este menú ⋮ (se usan poco)
         val moreBtn = chip("⋮") {}
-        moreBtn.textSize = 20f
+        moreBtn.textSize = Tipo.PANTALLA
         moreBtn.contentDescription = "Más opciones de la lista"
         moreBtn.setOnClickListener { v ->
             val pm = android.widget.PopupMenu(this, v)
@@ -281,7 +281,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         hiddenBtn = chip("👁") { showHiddenDialog() }   // [OCULTAR-1]
         hiddenBtn.contentDescription = "Canales ocultos"
         for (b in listOf(hiddenBtn)) {   // [CANALES-2] favBtn ya está en la cabecera · [INTERFAZ-a] «Lista M3U» y «Quitar lista» ahora están en el menú ⋮ de la cabecera
-            b.textSize = 13f
+            b.textSize = Tipo.SECUNDARIO
             b.maxLines = 1
             b.setPadding(dp(6), dp(8), dp(6), dp(8))
             (b.layoutParams as LinearLayout.LayoutParams).apply {
@@ -303,7 +303,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [M3U-EXPORT-1] solo se ve con ★ Favs activo: exporta los favoritos como .m3u
         exportBtn = chip("📤") { exportFavsDialog() }
         exportBtn.contentDescription = "Exportar favoritos como .m3u"
-        exportBtn.textSize = 13f
+        exportBtn.textSize = Tipo.SECUNDARIO
         exportBtn.maxLines = 1
         exportBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
         (exportBtn.layoutParams as LinearLayout.LayoutParams).apply {   // [PULIDO-PRO-1] también solo icono: ancho justo
@@ -352,38 +352,38 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         statusView = TextView(this)
         statusView.setTextColor(mutedColor)
-        statusView.textSize = 13f
+        statusView.textSize = Tipo.SECUNDARIO
         statusView.setPadding(dp(4), dp(8), dp(4), dp(4))
         // [CHECK-1] el estado y, a la derecha, el botón 🔎 Revisar
         val statusRow = LinearLayout(this)
         statusRow.gravity = Gravity.CENTER_VERTICAL
         statusRow.gravity = Gravity.CENTER_VERTICAL or Gravity.END   // [INTERFAZ-a] el texto de estado va arriba (ver más abajo); aquí solo los botones, a la derecha
         checkBtn = chip("🔎 Revisar") { onCheckClick() }
-        checkBtn.textSize = 13f
+        checkBtn.textSize = Tipo.SECUNDARIO
         checkBtn.maxLines = 1   // [INTERFAZ-a] «Revisar» se partía letra por letra cuando faltaba ancho
         checkBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         iconLabel(checkBtn, R.drawable.ic_search, "Revisar")   // [ICONOS-2]
         failBtn = chip("⚠") { showFailedDialog() }   // [FUENTES-1]
         failBtn.contentDescription = "Canales que fallan"
-        failBtn.textSize = 13f
+        failBtn.textSize = Tipo.SECUNDARIO
         failBtn.maxLines = 1   // [INTERFAZ-a]
         failBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         failBtn.visibility = View.GONE
         pickBtn = chip("☑") { if (selecting) endSelect() else startSelect() }   // [MULTI-FAV-1]
         pickBtn.contentDescription = "Elegir varios canales"
-        pickBtn.textSize = 13f
+        pickBtn.textSize = Tipo.SECUNDARIO
         pickBtn.maxLines = 1
         pickBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         playBtn = chip("▶ Reproducir") { playShown() }   // [PLAY-GRUPO-1]
         playBtn.contentDescription = "Reproducir lo que se ve (mantener pulsado: al azar)"
         playBtn.setOnLongClickListener { playShuffled(); true }   // [ALEATORIO-1]
-        playBtn.textSize = 13f
+        playBtn.textSize = Tipo.SECUNDARIO
         playBtn.maxLines = 1
         playBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         playBtn.visibility = View.GONE
         guideBtn = chip("📅 Guía") { guideDialog() }   // [CANALES-1] con texto   // [EPG-1]
         guideBtn.contentDescription = "Guía de programación"
-        guideBtn.textSize = 13f
+        guideBtn.textSize = Tipo.SECUNDARIO
         guideBtn.maxLines = 1   // [INTERFAZ-a]
         guideBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         iconLabel(guideBtn, R.drawable.ic_event, "Guía")   // [ICONOS-2]
@@ -434,7 +434,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         selBar.visibility = View.GONE
         selCount = TextView(this)
         selCount.setTextColor(txtColor)
-        selCount.textSize = 13f
+        selCount.textSize = Tipo.SECUNDARIO
         selCount.setTypeface(null, android.graphics.Typeface.BOLD)
         selCount.maxLines = 1
         selCount.ellipsize = TextUtils.TruncateAt.END
@@ -443,7 +443,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         selGrp = chip("📁 Grupo") { pickedGroup() }
         selHide = chip("Ocultar") { pickedHide() }
         for (b in listOf(selFav, selGrp, selHide)) {
-            b.textSize = 13f
+            b.textSize = Tipo.SECUNDARIO
             b.maxLines = 1
             b.setPadding(dp(8), dp(6), dp(8), dp(6))
             selBar.addView(b)
@@ -457,7 +457,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nowBar.visibility = View.GONE
         nowTitle = TextView(this)
         nowTitle.setTextColor(txtColor)
-        nowTitle.textSize = 14f
+        nowTitle.textSize = Tipo.SECUNDARIO
         nowTitle.setTypeface(null, android.graphics.Typeface.BOLD)
         nowTitle.maxLines = 1
         nowTitle.ellipsize = TextUtils.TruncateAt.END
@@ -474,7 +474,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nowBack = chip("↩") { backToPrevChannel() }   // [ANTERIOR-1]
         nowBack.visibility = View.GONE
         for (b in listOf(nowBack, nowFav, chip("✕") { nowDismissed = Zap.nowTitle; updateNowBar() })) {
-            b.textSize = 16f
+            b.textSize = Tipo.FILA
             b.setPadding(dp(10), dp(6), dp(10), dp(6))
             nowBar.addView(b)
         }
@@ -489,7 +489,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         recBar.addView(recDot, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         recText = TextView(this)
         recText.setTextColor(txtColor)
-        recText.textSize = 13f
+        recText.textSize = Tipo.SECUNDARIO
         recText.maxLines = 1
         recText.ellipsize = TextUtils.TruncateAt.END
         recBar.addView(recText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -865,7 +865,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val src = if (Epg.lastSource.isEmpty()) "" else "Fuente: ${Epg.lastSource}.\n"
         val res = if (Epg.lastResult.isEmpty()) "" else "Último intento: ${Epg.lastResult}.\n"
         info.text = src + res + Epg.info()
-        info.textSize = 13f
+        info.textSize = Tipo.SECUNDARIO
         info.setTextColor(mutedColor)
         box.addView(info)
         val urlIn = EditText(this)
@@ -939,7 +939,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val src = if (Epg.lastSource.isEmpty()) "" else "Fuente: ${Epg.lastSource}.\n"
         val res = if (Epg.lastResult.isEmpty()) "" else "Último intento: ${Epg.lastResult}.\n"
         info.text = src + res + Epg.info() + "\n\nPara pegar una URL de guía propia, abre una sola lista."
-        info.textSize = 13f
+        info.textSize = Tipo.SECUNDARIO
         info.setTextColor(mutedColor)
         box.addView(info)
         AlertDialog.Builder(this)
@@ -1225,7 +1225,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         var addDlg: AlertDialog? = null
         val qrLink = TextView(this)   // [QR-1] pasar la lista desde otro dispositivo
         qrLink.text = "📲 Desde otro dispositivo (QR)"
-        qrLink.textSize = 15f
+        qrLink.textSize = Tipo.FILA
         qrLink.setTextColor(accent())
         qrLink.setPadding(0, dp(8), 0, dp(8))
         qrLink.minHeight = dp(56)   // [VISUAL-5] 48 dp de toque y el mismo aire de antes arriba
@@ -1236,7 +1236,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (curList != null) {   // [QR-2a] enviar la lista abierta a otro móvil
             val sendLink = TextView(this)
             sendLink.text = "📤 Enviar esta lista a otro teléfono"
-            sendLink.textSize = 15f
+            sendLink.textSize = Tipo.FILA
             sendLink.setTextColor(accent())
             sendLink.setPadding(0, dp(8), 0, dp(8))
             sendLink.minHeight = dp(48)   // [VISUAL-5]
@@ -1305,7 +1305,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val t = TextView(this)
         t.text = "Con otro teléfono u ordenador del mismo Wi-Fi, escanea el QR o abre:\n$addr\n\nSe cierra solo al recibir la lista o en 5 minutos."
-        t.textSize = 13f
+        t.textSize = Tipo.SECUNDARIO
         t.setTextColor(mutedColor)
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
@@ -1358,7 +1358,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val t = TextView(this)
         t.text = "Con el otro teléfono del mismo Wi-Fi, escanea el QR o abre:\n$addr\n\nSe cierra sola al entregar la lista o en 5 minutos."
-        t.textSize = 13f
+        t.textSize = Tipo.SECUNDARIO
         t.setTextColor(mutedColor)
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
@@ -1588,7 +1588,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (moodCounts[i] == 0 && i != moodFilter) continue
             any = true
             val t = chip(MOODS[i].label) { toggleMood(i) }
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             t.setPadding(dp(12), dp(6), dp(12), dp(6))
             if (i == moodFilter) {
                 t.setTextColor(accent())
@@ -1629,7 +1629,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (names.isEmpty() && newCount == 0 && !showTop && !showAz) { moodScroll.visibility = View.GONE; return }
         if (newCount > 0) {
             val t = chip("🆕 Nuevos · $newCount") { favNew = !favNew; if (favNew) { favGroup = null; favTop = false; favAz = false }; applyFilter() }
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             t.setPadding(dp(12), dp(6), dp(12), dp(6))
             if (favNew) styleActiveChip(t)
             t.setOnLongClickListener { favNewDaysMenu(); true }   // [NUEVOS-DIAS-1]
@@ -1637,21 +1637,21 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         if (showTop) {   // [FAV-TOP-1]
             val t = chip("🔥 Más vistos") { favTop = !favTop; if (favTop) { favNew = false; favAz = false }; applyFilter() }
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             t.setPadding(dp(12), dp(6), dp(12), dp(6))
             if (favTop) styleActiveChip(t)
             moodRow.addView(t)
         }
         if (showAz) {   // [FAV-AZ-1]
             val t = chip("🔤 A–Z") { favAz = !favAz; if (favAz) { favNew = false; favTop = false }; applyFilter() }
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             t.setPadding(dp(12), dp(6), dp(12), dp(6))
             if (favAz) styleActiveChip(t)
             moodRow.addView(t)
         }
         fun add(label: String, value: String, long: (() -> Unit)?) {
             val t = chip(label) { favGroup = if (favGroup == value) null else value; if (favGroup != null) favNew = false; applyFilter() }
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             t.setPadding(dp(12), dp(6), dp(12), dp(6))
             if (favGroup == value) styleActiveChip(t)
             if (long != null) t.setOnLongClickListener { long(); true }
@@ -1877,7 +1877,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sp.setSpan(android.text.style.ForegroundColorSpan(accent()), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         t.text = sp
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.setTypeface(null, android.graphics.Typeface.BOLD)
         t.setTextColor(txtColor)
         t.setPadding(dp(4), dp(6), dp(4), dp(2))   // [VISTA-2]
@@ -1921,7 +1921,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val name = TextView(this)
         name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (newUrls.contains(c.url)) "🆕 " else "") + splitName(c.name).first
         name.setTextColor(txtColor)
-        name.textSize = 14f
+        name.textSize = Tipo.SECUNDARIO
         name.setTypeface(null, android.graphics.Typeface.BOLD)
         name.maxLines = 2
         name.ellipsize = TextUtils.TruncateAt.END
@@ -1931,7 +1931,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val g = TextView(this)
             g.text = "▶ $nowT"
             g.setTextColor(accent())
-            g.textSize = 11f
+            g.textSize = Tipo.METADATO
             g.maxLines = 2
             g.ellipsize = TextUtils.TruncateAt.END
             box.addView(g, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
@@ -1961,7 +1961,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val name = TextView(this)
         name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + splitName(c.name).first   // [FUENTES-1]
         name.setTextColor(txtColor)
-        name.textSize = 11f   // [VISTA-2] tarjeta más ancha y letra algo menor: caben más nombres completos
+        name.textSize = Tipo.METADATO   // [VISTA-2] tarjeta más ancha y letra algo menor: caben más nombres completos
         name.gravity = Gravity.CENTER_HORIZONTAL
         name.maxLines = 2
         name.ellipsize = TextUtils.TruncateAt.END
@@ -1971,7 +1971,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val g = TextView(this)
             g.text = "▶ $nowT"
             g.setTextColor(mutedColor)
-            g.textSize = 11f
+            g.textSize = Tipo.METADATO
             g.gravity = Gravity.CENTER_HORIZONTAL
             g.maxLines = 2
             g.ellipsize = TextUtils.TruncateAt.END
@@ -1981,7 +1981,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val p = TextView(this)
             p.text = if (plays == 1) "1 vez" else "$plays veces"
             p.setTextColor(accent())
-            p.textSize = 11f
+            p.textSize = Tipo.METADATO
             p.gravity = Gravity.CENTER_HORIZONTAL
             p.maxLines = 1
             box.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -3299,7 +3299,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(TextView(this@M3uActivity).apply {
-                    textSize = 22f
+                    textSize = Tipo.GRANDE
                     gravity = Gravity.CENTER
                     isFocusable = false
                     setPadding(dp(8), dp(8), dp(12), dp(8))
@@ -3313,20 +3313,20 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     setPadding(0, dp(10), dp(8), dp(10))
                     addView(TextView(this@M3uActivity).apply {
                         setTextColor(txtColor)
-                        textSize = 16f
+                        textSize = Tipo.FILA
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                     })
                     addView(TextView(this@M3uActivity).apply {
                         setTextColor(mutedColor)
-                        textSize = 12f
+                        textSize = Tipo.METADATO
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                     })
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(TextView(this@M3uActivity).apply {   // [FAV-ARRASTRAR-1] asa para arrastrar (solo se ve con ★ Favs en orden propio)
                     text = "≡"
-                    textSize = 24f
+                    textSize = Tipo.GRANDE
                     gravity = Gravity.CENTER
                     isFocusable = false
                     visibility = View.GONE
@@ -3342,15 +3342,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val compact = CastvCompact.on(this@M3uActivity)
             val padV = dp(if (compact) 3 else 8)
             star.setPadding(dp(8), padV, dp(12), padV)
-            star.textSize = if (compact) 20f else 22f
+            star.textSize = if (compact) Tipo.PANTALLA else Tipo.GRANDE
             handle.setPadding(dp(14), padV, dp(14), padV)
             val logoLp = logo.layoutParams
             val lw = dp(if (compact) 36 else 44)
             val lh = dp(if (compact) 26 else 32)
             if (logoLp.width != lw || logoLp.height != lh) { logoLp.width = lw; logoLp.height = lh; logo.layoutParams = logoLp }
             box.setPadding(0, dp(if (compact) 4 else 10), dp(8), dp(if (compact) 4 else 10))
-            (box.getChildAt(0) as TextView).textSize = if (compact) 15f else 16f
-            (box.getChildAt(1) as TextView).textSize = if (compact) 11f else 12f
+            (box.getChildAt(0) as TextView).textSize = if (compact) Tipo.SECUNDARIO else Tipo.FILA
+            (box.getChildAt(1) as TextView).textSize = Tipo.METADATO
             if (dragEnabled()) {
                 handle.visibility = View.VISIBLE
                 handle.setTextColor(mutedColor)

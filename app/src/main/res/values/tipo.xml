@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [TIPO-1] Jerarquía tipográfica única; mismos valores que Tipo.kt -->
+<resources>
+    <dimen name="tipo_pantalla">20sp</dimen>
+    <dimen name="tipo_fila">16sp</dimen>
+    <dimen name="tipo_secundario">14sp</dimen>
+    <dimen name="tipo_metadato">12sp</dimen>
+    <dimen name="tipo_grande">24sp</dimen>
+</resources>

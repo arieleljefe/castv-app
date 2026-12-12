@@ -193,7 +193,7 @@ object CutAudio {
         val info = TextView(act)
         info.text = "Duración total: " + fmt(durationMs) + "\nToca o arrastra la onda, mueve las barras, escribe los tiempos como m:ss o toca «Aquí» para usar donde va ahora." +
             (if (video) "\nSin recodificar: el inicio puede adelantarse hasta el fotograma clave anterior." else "")
-        info.textSize = 14f
+        info.textSize = Tipo.SECUNDARIO
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
 
         // [ONDA-1] onda del audio (se mide en segundo plano; hasta 60 min). Resalta el tramo elegido.
@@ -219,7 +219,7 @@ object CutAudio {
             r.gravity = Gravity.CENTER_VERTICAL
             val lb = TextView(act)
             lb.text = label
-            lb.textSize = 16f
+            lb.textSize = Tipo.FILA
             val et = EditText(act)
             et.setText(initial)
             et.inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
@@ -271,7 +271,7 @@ object CutAudio {
             dr.gravity = Gravity.CENTER_VERTICAL
             val dl = TextView(act)
             dl.text = "Guardar en"
-            dl.textSize = 16f
+            dl.textSize = Tipo.FILA
             val sp = Spinner(act)
             sp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, destLabels)
             sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -291,7 +291,7 @@ object CutAudio {
                 fr.orientation = LinearLayout.VERTICAL   // [DIALOGOS-12] la lista a todo el ancho: ya no sale «Sin fundi..»
                 val fl = TextView(act)
                 fl.text = label
-                fl.textSize = 16f
+                fl.textSize = Tipo.FILA
                 val fsp = Spinner(act)
                 fsp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, VideoExtras.FADE)
                 fsp.setSelection(initial.coerceIn(0, VideoExtras.FADE.size - 1))   // [ONDA-4]
@@ -311,17 +311,17 @@ object CutAudio {
         if (!video) {
             val nb = CheckBox(act)
             nb.text = "Subir el volumen al máximo (sin distorsionar)"
-            nb.textSize = 16f
+            nb.textSize = Tipo.FILA
             nb.isChecked = normalize
             nb.setOnCheckedChangeListener { _, on -> normalize = on }
             box.addView(nb, LinearLayout.LayoutParams(match, wrap))
             val nh = TextView(act)
             nh.text = "Mide lo más fuerte del tramo y lo sube hasta el límite, nunca lo baja. «Oír el tramo» suena sin este cambio."
-            nh.textSize = 12f
+            nh.textSize = Tipo.METADATO
             box.addView(nh, LinearLayout.LayoutParams(match, wrap))
         }
         val res = TextView(act)
-        res.textSize = 14f
+        res.textSize = Tipo.SECUNDARIO
         box.addView(res, LinearLayout.LayoutParams(match, wrap))
 
         fun range(): Pair<Long, Long>? {

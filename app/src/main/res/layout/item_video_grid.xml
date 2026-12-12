@@ -61,7 +61,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/vlc_text"
-            android:textSize="14sp" />
+            android:textSize="@dimen/tipo_secundario" />
 
         <TextView
             android:id="@+id/vSubA"
@@ -71,7 +71,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp" />
+            android:textSize="@dimen/tipo_metadato" />
     </LinearLayout>
 
     <LinearLayout
@@ -128,7 +128,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/vlc_text"
-            android:textSize="14sp" />
+            android:textSize="@dimen/tipo_secundario" />
 
         <TextView
             android:id="@+id/vSubB"
@@ -138,6 +138,6 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp" />
+            android:textSize="@dimen/tipo_metadato" />
     </LinearLayout>
 </LinearLayout>

@@ -446,14 +446,14 @@ object VideoSplit {
         box.addView(modes, LinearLayout.LayoutParams(match, wrap))
 
         val info = TextView(act)
-        info.textSize = 14f
+        info.textSize = Tipo.SECUNDARIO
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
 
         val row = LinearLayout(act)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         val lb = TextView(act)
-        lb.textSize = 16f
+        lb.textSize = Tipo.FILA
         val et = EditText(act)
         et.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         et.setSingleLine(true)
@@ -467,7 +467,7 @@ object VideoSplit {
         box.addView(chips, LinearLayout.LayoutParams(match, wrap))
 
         val res = TextView(act)
-        res.textSize = 14f
+        res.textSize = Tipo.SECUNDARIO
         box.addView(res, LinearLayout.LayoutParams(match, wrap))
 
         fun limit(): Long? {
@@ -611,10 +611,10 @@ object VideoSplit {
             row.minimumHeight = (44 * d).toInt()
             val left = TextView(act)
             left.text = "Parte " + (i + 1)
-            left.textSize = 15f
+            left.textSize = Tipo.FILA
             val right = TextView(act)
             right.text = listOfNotNull(if (bytes > 0L) fmtMb(bytes) else null, if (ms > 0L) fmtTime(ms) else null).joinToString("  ·  ")
-            right.textSize = 15f
+            right.textSize = Tipo.FILA
             right.alpha = 0.85f
             right.gravity = Gravity.END
             row.addView(left, LinearLayout.LayoutParams(0, wrap, 1f))

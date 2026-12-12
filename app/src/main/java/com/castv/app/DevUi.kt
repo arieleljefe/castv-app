@@ -35,7 +35,7 @@ object DevUi {
         row.setPadding((8 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
         val back = TextView(act)
         back.text = "←"
-        back.textSize = 24f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txt)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -49,13 +49,13 @@ object DevUi {
         col.orientation = LinearLayout.VERTICAL
         val t = TextView(act)
         t.text = title
-        t.textSize = 20f
+        t.textSize = Tipo.PANTALLA
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(txt)
         col.addView(t)
         val s = TextView(act)
         s.text = sub
-        s.textSize = 12f
+        s.textSize = Tipo.METADATO
         s.setTextColor(muted)
         col.addView(s)
         row.addView(col, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

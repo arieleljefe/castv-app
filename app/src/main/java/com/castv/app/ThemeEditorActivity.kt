@@ -138,7 +138,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         header.setPadding(dp(8), dp(8), dp(16), dp(8))
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txt)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -147,7 +147,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         header.addView(back)
         val title = TextView(this)
         title.text = "Tema"
-        title.textSize = 22f
+        title.textSize = Tipo.GRANDE
         title.setTypeface(null, android.graphics.Typeface.BOLD)
         title.setTextColor(txt)
         header.addView(title)
@@ -342,7 +342,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                     }
                     val more = TextView(this)   // [TEMAS-8a] «＋»: paleta ampliada, código hex y color de la imagen
                     more.text = "＋"
-                    more.textSize = 20f
+                    more.textSize = Tipo.PANTALLA
                     more.gravity = Gravity.CENTER
                     more.setTextColor(txt)
                     more.background = GradientDrawable().apply {
@@ -456,7 +456,7 @@ class ThemeEditorActivity : AppCompatActivity() {
             val sel = tab == i
             val tv = TextView(this)
             tv.text = tabNames[i]
-            tv.textSize = 13f
+            tv.textSize = Tipo.SECUNDARIO
             tv.isSingleLine = true
             tv.gravity = Gravity.CENTER
             tv.setTextColor(if (sel) uiAccent else muted)
@@ -736,7 +736,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun chip(text: String, tf: android.graphics.Typeface?, selected: Boolean, onClick: () -> Unit): TextView {
         val tv = TextView(this)
         tv.text = if (selected) "$text  ✓" else text
-        tv.textSize = 14f
+        tv.textSize = Tipo.SECUNDARIO
         if (tf != null) tv.typeface = tf
         tv.setTextColor(txt)
         tv.setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -755,7 +755,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun button(text: String, primary: Boolean, onClick: () -> Unit): TextView {
         val tv = TextView(this)
         tv.text = text
-        tv.textSize = 15f
+        tv.textSize = Tipo.FILA
         tv.setTypeface(null, android.graphics.Typeface.BOLD)
         tv.gravity = Gravity.CENTER
         tv.setTextColor(if (primary) onColor(uiAccent) else txt)
@@ -772,7 +772,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun placeholder(sign: String): View {
         val tv = TextView(this)
         tv.text = sign
-        tv.textSize = 22f
+        tv.textSize = Tipo.GRANDE
         tv.gravity = Gravity.CENTER
         tv.setTextColor(muted)
         tv.background = GradientDrawable().apply {
@@ -796,7 +796,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         box.addView(view, LinearLayout.LayoutParams(dp(pw), dp((pw * 1.78f).toInt())))
         val tv = TextView(this)
         tv.text = name
-        tv.textSize = 11f
+        tv.textSize = Tipo.METADATO
         tv.maxLines = 2
         tv.gravity = Gravity.CENTER
         tv.setTextColor(if (selected) txt else muted)

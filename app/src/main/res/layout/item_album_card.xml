@@ -41,7 +41,7 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:textColor="@color/vlc_text"
-        android:textSize="15sp"
+        android:textSize="@dimen/tipo_fila"
         android:textStyle="bold" />
 
     <TextView
@@ -53,5 +53,5 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/vlc_muted"
-        android:textSize="12sp" />
+        android:textSize="@dimen/tipo_metadato" />
 </LinearLayout>

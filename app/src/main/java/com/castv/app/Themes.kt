@@ -651,7 +651,7 @@ object Themes {
                 val fg = if (p.kind == 2) ContextCompat.getColor(a, R.color.vlc_text) else p.pAccent
                 val prev = TextView(a).apply {
                     text = if (p.kind == 2) "＋" else "Aa"
-                    textSize = 18f
+                    textSize = Tipo.PANTALLA
                     typeface = if (p.kind == 2) Typeface.DEFAULT else tf
                     gravity = Gravity.CENTER
                     setTextColor(fg)
@@ -664,13 +664,13 @@ object Themes {
                 }
                 val name = TextView(a).apply {
                     text = if (position == cur) p.name + "  ✓" else p.name
-                    textSize = 16f
+                    textSize = Tipo.FILA
                     typeface = if (p.kind == 2) Typeface.DEFAULT_BOLD else tf
                     setTextColor(ContextCompat.getColor(a, R.color.vlc_text))
                 }
                 val desc = TextView(a).apply {
                     text = p.desc
-                    textSize = 13f
+                    textSize = Tipo.SECUNDARIO
                     setTextColor(ContextCompat.getColor(a, R.color.vlc_muted))
                 }
                 val box = LinearLayout(a).apply {
@@ -732,7 +732,7 @@ object Themes {
                     setSize((28 * dp).toInt(), (28 * dp).toInt())
                 }
                 tv.text = if (position == cur) bgNames[position] + "  ✓" else bgNames[position]
-                tv.textSize = 16f
+                tv.textSize = Tipo.FILA
                 tv.setTextColor(ContextCompat.getColor(a, R.color.vlc_text))
                 tv.gravity = Gravity.CENTER_VERTICAL
                 tv.compoundDrawablePadding = (16 * dp).toInt()
@@ -808,7 +808,7 @@ object Themes {
         fun label(t: String): TextView {
             val v = TextView(a)
             v.text = t
-            v.textSize = 13f
+            v.textSize = Tipo.SECUNDARIO
             v.setTextColor(muted)
             v.setPadding(0, px(12), 0, px(4))
             return v
@@ -840,7 +840,7 @@ object Themes {
         val pickedHolder = LinearLayout(a)
         val matchHolder = LinearLayout(a)
         val prevText = TextView(a)
-        prevText.textSize = 14f
+        prevText.textSize = Tipo.SECUNDARIO
         prevText.setTextColor(txt)
         prevText.setPadding(px(10), 0, 0, 0)
         prevRow.addView(pickedHolder)
@@ -869,7 +869,7 @@ object Themes {
         lateinit var valBar: SeekBar
 
         val warn = TextView(a)   // [TEMAS-8e] aviso de contraste (se declara antes de refresh, que lo usa)
-        warn.textSize = 12f
+        warn.textSize = Tipo.METADATO
         warn.setTextColor(0xFFF59E0B.toInt())
 
         fun refresh(fromHex: Boolean) {
@@ -934,7 +934,7 @@ object Themes {
             exactBtn.setOnClickListener { lastExact = colorNow() or 0xFF000000.toInt(); finish(matchIdx) }
             root.addView(exactBtn)
             val note = TextView(a)
-            note.textSize = 11f
+            note.textSize = Tipo.METADATO
             note.setTextColor(muted)
             note.text = "Exacto: se ve igual en Canales, Ajustes, reproductor de video, pestañas y menús. Algunos detalles de la pantalla principal (raya del mini reproductor, botón ▶, subrayado de pestañas) usan el color de la paleta más parecido."
             root.addView(note)

@@ -76,7 +76,7 @@ class CameraGridActivity : CastvActivity() {
         top.setPadding(dp(8), dp(4), dp(8), dp(4))
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(Color.WHITE)
         back.gravity = Gravity.CENTER
         back.minWidth = dp(48)
@@ -86,7 +86,7 @@ class CameraGridActivity : CastvActivity() {
         top.addView(back)
         val title = TextView(this)
         title.text = "Todas las cámaras (" + cams.size + ")"
-        title.textSize = 17f
+        title.textSize = Tipo.PANTALLA
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(Color.WHITE)
         top.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -119,14 +119,14 @@ class CameraGridActivity : CastvActivity() {
             cell.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             val st = TextView(this)
             st.text = "Conectando…"
-            st.textSize = 12f
+            st.textSize = Tipo.METADATO
             st.setTextColor(Color.WHITE)
             st.gravity = Gravity.CENTER
             st.setPadding(dp(8), dp(8), dp(8), dp(8))
             cell.addView(st, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
             val name = TextView(this)
             name.text = c.name
-            name.textSize = 12f
+            name.textSize = Tipo.METADATO
             name.setTypeface(null, Typeface.BOLD)
             name.setTextColor(Color.WHITE)
             name.maxLines = 1

@@ -114,7 +114,7 @@ object AudioConvert {
 
         val head = TextView(act)
         head.text = (if (items.size == 1) "1 archivo" else items.size.toString() + " archivos") + ". Elige el formato de salida; el original no se toca."
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
 
         val group = RadioGroup(act)
@@ -128,7 +128,7 @@ object AudioConvert {
             val rb = RadioButton(act)
             rb.id = 100 + i
             rb.text = l
-            rb.textSize = 16f
+            rb.textSize = Tipo.FILA
             group.addView(rb)
         }
         group.check(100)
@@ -139,7 +139,7 @@ object AudioConvert {
         kbpsRow.gravity = android.view.Gravity.CENTER_VERTICAL
         val kl = TextView(act)
         kl.text = "Calidad"   // [PULIDO-TALLER-4]
-        kl.textSize = 16f
+        kl.textSize = Tipo.FILA
         val sp = Spinner(act)
         sp.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item,
             arrayOf("128 kbps", "192 kbps · ideal", "256 kbps", "320 kbps"))   // [PULIDO-TALLER-4] sin texto cortado
@@ -157,7 +157,7 @@ object AudioConvert {
             row.gravity = android.view.Gravity.CENTER_VERTICAL
             val tv = TextView(act)
             tv.text = label
-            tv.textSize = 16f
+            tv.textSize = Tipo.FILA
             val spn = Spinner(act)
             spn.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, options)
             spn.setSelection(sel)
@@ -176,18 +176,18 @@ object AudioConvert {
         audioBox.orientation = LinearLayout.VERTICAL
         val cbMono = CheckBox(act)   // [PULIDO-TALLER-4] título corto y la explicación en letra pequeña debajo
         cbMono.text = "Mono"
-        cbMono.textSize = 16f
+        cbMono.textSize = Tipo.FILA
         val hintMono = TextView(act)
         hintMono.text = "Mezcla izquierdo y derecho en un solo canal"
-        hintMono.textSize = 12f
+        hintMono.textSize = Tipo.METADATO
         hintMono.setTextColor(muted)
         hintMono.setPadding(dp(32), 0, 0, dp(4))
         val cbLevel = CheckBox(act)
         cbLevel.text = "Volumen parejo"
-        cbLevel.textSize = 16f
+        cbLevel.textSize = Tipo.FILA
         val hintLevel = TextView(act)
         hintLevel.text = "Sube o baja hasta el máximo sin distorsionar · tarda el doble"
-        hintLevel.textSize = 12f
+        hintLevel.textSize = Tipo.METADATO
         hintLevel.setTextColor(muted)
         hintLevel.setPadding(dp(32), 0, 0, dp(4))
         audioBox.addView(cbMono, LinearLayout.LayoutParams(match, wrap))
@@ -197,7 +197,7 @@ object AudioConvert {
         box.addView(audioBox, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
 
         val note = TextView(act)
-        note.textSize = 13f
+        note.textSize = Tipo.SECUNDARIO
         note.setTextColor(muted)   // [PULIDO-TALLER-4]
         note.setPadding(0, dp(12), 0, 0)
         box.addView(note, LinearLayout.LayoutParams(match, wrap))

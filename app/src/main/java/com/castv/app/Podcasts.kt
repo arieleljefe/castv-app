@@ -621,7 +621,7 @@ object Podcasts {
 
     internal fun title(a: Activity, t: String) = TextView(a).apply {
         text = t
-        textSize = 18f
+        textSize = Tipo.PANTALLA
         setTypeface(null, android.graphics.Typeface.BOLD)
         setTextColor(colr(a, R.color.vlc_text))
         setPadding(dp(a, 20), dp(a, 4), dp(a, 20), dp(a, 8))
@@ -629,7 +629,7 @@ object Podcasts {
 
     internal fun note(a: Activity, t: String) = TextView(a).apply {
         text = t
-        textSize = 13f
+        textSize = Tipo.SECUNDARIO
         setTextColor(colr(a, R.color.vlc_muted))
         setPadding(dp(a, 20), dp(a, 8), dp(a, 20), dp(a, 4))
     }
@@ -649,14 +649,14 @@ object Podcasts {
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         col.addView(TextView(a).apply {
             text = label
-            textSize = 15f
+            textSize = Tipo.FILA
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(colr(a, R.color.vlc_text))
         })
         col.addView(TextView(a).apply {
             text = detail
-            textSize = 12f
+            textSize = Tipo.METADATO
             setTextColor(colr(a, R.color.vlc_muted))
             if (detail.isEmpty()) visibility = android.view.View.GONE
         })
@@ -664,7 +664,7 @@ object Podcasts {
         if (extra != null) {   // [PODCASTS-1c] botón ⬇ a la derecha (48 dp)
             line.addView(TextView(a).apply {
                 text = extraText   // [RADIO-1] ⬇ en episodios, ☆ y ★ en radios
-                textSize = 20f
+                textSize = Tipo.PANTALLA
                 gravity = android.view.Gravity.CENTER
                 setTextColor(colr(a, R.color.vlc_text))
                 contentDescription = if (extraText == "⬇") "Descargar episodio" else "Favorita"

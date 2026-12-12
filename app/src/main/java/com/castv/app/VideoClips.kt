@@ -130,7 +130,7 @@ object VideoClips {
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
         val head = TextView(act)
         head.text = "Dura " + CutAudio.fmt(total) + ". Escribe dónde empieza el GIF como m:ss. Se guarda en Descargas; el video no se toca."
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
 
         fun spinnerRow(label: String, options: Array<String>, sel: Int): Pair<LinearLayout, Spinner> {
@@ -139,7 +139,7 @@ object VideoClips {
             row.gravity = Gravity.CENTER_VERTICAL
             val tv = TextView(act)
             tv.text = label
-            tv.textSize = 16f
+            tv.textSize = Tipo.FILA
             val spn = Spinner(act)
             spn.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, options)
             spn.setSelection(sel)
@@ -152,7 +152,7 @@ object VideoClips {
         startRow.gravity = Gravity.CENTER_VERTICAL
         val startLb = TextView(act)
         startLb.text = "Inicio"
-        startLb.textSize = 16f
+        startLb.textSize = Tipo.FILA
         val etStart = EditText(act)
         etStart.setText(CutAudio.fmt(startMs.coerceIn(0L, maxOf(0L, total - 1000L))))
         etStart.inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
@@ -169,7 +169,7 @@ object VideoClips {
         box.addView(fpsRow.first, LinearLayout.LayoutParams(match, wrap))
         val note = TextView(act)
         note.text = "Tarda: busca cada cuadro del video, así que un GIF de 5 s puede llevar medio minuto. Se ve mejor con ancho de 320 px o menos."
-        note.textSize = 13f
+        note.textSize = Tipo.SECUNDARIO
         note.setPadding(0, dp(12), 0, 0)
         box.addView(note, LinearLayout.LayoutParams(match, wrap))
 

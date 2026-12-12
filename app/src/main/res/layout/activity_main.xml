@@ -20,7 +20,7 @@
             android:layout_height="wrap_content"
             android:text="▲"
             android:textColor="?attr/castvAccent"
-            android:textSize="22sp" />
+            android:textSize="@dimen/tipo_grande" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -28,7 +28,7 @@
             android:layout_marginStart="10dp"
             android:text="CASTV"
             android:textColor="@color/vlc_text"
-            android:textSize="20sp"
+            android:textSize="@dimen/tipo_pantalla"
             android:textStyle="bold" />
 
         <TextView
@@ -38,7 +38,7 @@
             android:layout_marginStart="8dp"
             android:text=""
             android:textColor="?attr/castvAccent"
-            android:textSize="14sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -50,7 +50,7 @@
             android:layout_marginStart="8dp"
             android:contentDescription="Modo incógnito activado"
             android:text="🕵️‍♂️"
-            android:textSize="18sp"
+            android:textSize="@dimen/tipo_pantalla"
             android:visibility="gone" />
 
         <View
@@ -78,7 +78,7 @@
             android:gravity="center"
             android:text="TV"
             android:textColor="@color/vlc_text"
-            android:textSize="11sp"
+            android:textSize="@dimen/tipo_metadato"
             android:textStyle="bold" />
 
         <ImageButton
@@ -130,7 +130,7 @@
             android:singleLine="true"
             android:textColor="@color/vlc_text"
             android:textColorHint="@color/vlc_muted"
-            android:textSize="14sp" />
+            android:textSize="@dimen/tipo_secundario" />
 
         <!-- [VOZ-BIBLIOTECA-1] dictado por voz para el buscador de Pistas y Videos -->
         <TextView
@@ -140,7 +140,7 @@
             android:contentDescription="Buscar por voz"
             android:gravity="center"
             android:text="🎤"
-            android:textSize="18sp" />
+            android:textSize="@dimen/tipo_pantalla" />
 
         <TextView
             android:id="@+id/btnClearSearch"
@@ -149,7 +149,7 @@
             android:gravity="center"
             android:text="✕"
             android:textColor="@color/vlc_muted"
-            android:textSize="16sp"
+            android:textSize="@dimen/tipo_fila"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -164,7 +164,7 @@
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:textColor="?attr/castvAccent"
-        android:textSize="13sp"
+        android:textSize="@dimen/tipo_secundario"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -187,7 +187,7 @@
             android:letterSpacing="0.04"
             android:text="PISTAS"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp"
+            android:textSize="@dimen/tipo_metadato"
             android:textStyle="bold" />
 
         <TextView
@@ -202,7 +202,7 @@
             android:letterSpacing="0.04"
             android:text="FAVORITOS"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp"
+            android:textSize="@dimen/tipo_metadato"
             android:textStyle="bold" />
 
         <TextView
@@ -217,7 +217,7 @@
             android:letterSpacing="0.04"
             android:text="CONTINUAR"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp"
+            android:textSize="@dimen/tipo_metadato"
             android:textStyle="bold" />
         <!-- [TALLER-1] edición: cortar, dividir, unir, reducir, quitar audio, MP3, tonos -->
         <TextView
@@ -232,7 +232,7 @@
             android:maxLines="1"
             android:text="TALLER"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp"
+            android:textSize="@dimen/tipo_metadato"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -250,7 +250,7 @@
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:textColor="?attr/castvAccent"
-        android:textSize="13sp"
+        android:textSize="@dimen/tipo_secundario"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -285,7 +285,7 @@
         android:paddingBottom="4dp"
         android:text="Buscando TV en la red..."
         android:textColor="@color/vlc_muted"
-        android:textSize="12sp"
+        android:textSize="@dimen/tipo_metadato"
         android:visibility="gone" />
 
     <FrameLayout
@@ -322,7 +322,7 @@
                 android:lineSpacingExtra="4dp"
                 android:padding="32dp"
                 android:textColor="@color/vlc_muted"
-                android:textSize="15sp"
+                android:textSize="@dimen/tipo_fila"
                 android:visibility="gone" />
 
             <TextView
@@ -335,7 +335,7 @@
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"
                 android:textColor="?attr/castvAccent"
-                android:textSize="14sp"
+                android:textSize="@dimen/tipo_secundario"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
@@ -386,7 +386,7 @@
             android:paddingBottom="6dp"
             android:text="Video"
             android:textColor="@color/vlc_muted"
-            android:textSize="11sp" />
+            android:textSize="@dimen/tipo_metadato" />
 
         <TextView
             android:id="@+id/navAudio"
@@ -405,7 +405,7 @@
             android:paddingBottom="6dp"
             android:text="Audio"
             android:textColor="@color/vlc_muted"
-            android:textSize="11sp" />
+            android:textSize="@dimen/tipo_metadato" />
 
         <TextView
             android:id="@+id/navFolders"
@@ -424,7 +424,7 @@
             android:paddingBottom="6dp"
             android:text="Canales"
             android:textColor="@color/vlc_muted"
-            android:textSize="11sp" />
+            android:textSize="@dimen/tipo_metadato" />
 
         <TextView
             android:id="@+id/navQueue"
@@ -443,7 +443,7 @@
             android:paddingBottom="6dp"
             android:text="Cola"
             android:textColor="@color/vlc_muted"
-            android:textSize="11sp" />
+            android:textSize="@dimen/tipo_metadato" />
 
         <TextView
             android:id="@+id/navMore"
@@ -462,6 +462,6 @@
             android:paddingBottom="6dp"
             android:text="Más"
             android:textColor="@color/vlc_muted"
-            android:textSize="11sp" />
+            android:textSize="@dimen/tipo_metadato" />
     </LinearLayout>
 </LinearLayout>

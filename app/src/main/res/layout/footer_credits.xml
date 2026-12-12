@@ -10,7 +10,7 @@
     <TextView
         android:text="Creado por Ariel De Jesus Bueno"
         android:textColor="#8B98A5"
-        android:textSize="13sp"
+        android:textSize="@dimen/tipo_secundario"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
 
@@ -20,7 +20,7 @@
         android:padding="6dp"
         android:text="💬 WhatsApp: +1 (809) 448-0441"
         android:textColor="#25d366"
-        android:textSize="14sp"
+        android:textSize="@dimen/tipo_secundario"
         android:textStyle="bold"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
@@ -29,7 +29,7 @@
         android:layout_marginTop="14dp"
         android:text="Sígueme en mis redes"
         android:textColor="#FFFFFF"
-        android:textSize="14sp"
+        android:textSize="@dimen/tipo_secundario"
         android:textStyle="bold"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
@@ -54,7 +54,7 @@
             android:paddingEnd="10dp"
             android:text="Facebook"
             android:textColor="#1877F2"
-            android:textSize="13sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/fIg"
@@ -68,7 +68,7 @@
             android:paddingEnd="10dp"
             android:text="Instagram"
             android:textColor="#E1306C"
-            android:textSize="13sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/fTt"
@@ -82,7 +82,7 @@
             android:paddingEnd="10dp"
             android:text="TikTok"
             android:textColor="#25F4EE"
-            android:textSize="13sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

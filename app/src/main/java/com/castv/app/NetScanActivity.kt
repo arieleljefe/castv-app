@@ -84,7 +84,7 @@ class NetScanActivity : CastvActivity() {
         root.addView(DevUi.header(this, "Desarrollo · red y TVs", "Equipos de tu Wi-Fi y TVs guardadas"))   // [DEV-PRO-2]
 
         infoView = TextView(this)
-        infoView.textSize = 12f
+        infoView.textSize = Tipo.METADATO
         infoView.setTextColor(mutedColor)
         infoView.setPadding(dp(16), 0, dp(16), dp(8))
         infoView.text = "Busca los equipos de tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local. Todo lo que ve se guarda: una TV que se va y vuelve reaparece sola."
@@ -102,7 +102,7 @@ class NetScanActivity : CastvActivity() {
         root.addView(pill("Medidor de red", false) { openMeter() }, medLp)   // [MEDIDOR-RED-1]
 
         progressView = TextView(this)
-        progressView.textSize = 12f
+        progressView.textSize = Tipo.METADATO
         progressView.setTextColor(mutedColor)
         progressView.setPadding(dp(16), dp(2), dp(16), dp(4))
         root.addView(progressView)
@@ -294,20 +294,20 @@ class NetScanActivity : CastvActivity() {
         title.setSpan(android.text.style.ForegroundColorSpan(if (present) DevUi.GREEN else mutedColor), 0, 1, 0)
         t1.text = title
         t1.contentDescription = e.name.ifEmpty { e.host } + (if (present) ", en la red" else ", guardado")
-        t1.textSize = 16f
+        t1.textSize = Tipo.FILA
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
         box.addView(t1)
 
         val t2 = TextView(this)
         t2.text = if (e.tipo == "smb") "Carpetas de Windows (SMB) · Mis equipos" else "Servidor FTP · Mis equipos"
-        t2.textSize = 13f
+        t2.textSize = Tipo.SECUNDARIO
         t2.setTextColor(txtColor)
         box.addView(t2)
 
         val t3 = TextView(this)
         t3.text = e.host + ":" + e.port
-        t3.textSize = 12f
+        t3.textSize = Tipo.METADATO
         t3.typeface = Typeface.MONOSPACE
         t3.setTextColor(mutedColor)
         box.addView(t3)
@@ -316,7 +316,7 @@ class NetScanActivity : CastvActivity() {
         row.orientation = LinearLayout.HORIZONTAL
         row.setPadding(0, dp(6), 0, 0)
         val edit = pill("Editar o quitar", true) { startActivity(Intent(this, DevicesActivity::class.java)) }
-        edit.textSize = 13f
+        edit.textSize = Tipo.SECUNDARIO
         row.addView(edit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val copy = pill("Copiar IP", false) {
             try {
@@ -325,7 +325,7 @@ class NetScanActivity : CastvActivity() {
                 toast("📋 ${e.host} copiada")
             } catch (x: Exception) { toast("No se pudo copiar") }
         }
-        copy.textSize = 13f
+        copy.textSize = Tipo.SECUNDARIO
         val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         clp.marginStart = dp(8)
         row.addView(copy, clp)
@@ -366,7 +366,7 @@ class NetScanActivity : CastvActivity() {
             // las tarjetas son LinearLayout; los títulos de sección no se cuentan
             val n = views.count { it is LinearLayout && (key == "todos" || it.tag == key) }
             val chip = pill("$name $n", filter == key) { filter = key; applyFilter() }
-            chip.textSize = 12f
+            chip.textSize = Tipo.METADATO
             chip.setPadding(dp(2), 0, dp(2), 0)
             val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             lp.marginStart = dp(3)
@@ -384,7 +384,7 @@ class NetScanActivity : CastvActivity() {
         val box = v as LinearLayout
         val seen = TextView(this)
         seen.text = "Vista " + TvMemoria.ago(k.last) + " (" + TvMemoria.fecha(k.last) + ") · " + k.seen + " veces · " + k.via
-        seen.textSize = 12f
+        seen.textSize = Tipo.METADATO
         seen.setTextColor(mutedColor)
         box.addView(seen, 2)
         val forget = pill("Olvidar esta TV", false) {
@@ -393,7 +393,7 @@ class NetScanActivity : CastvActivity() {
             (v.parent as? ViewGroup)?.removeView(v)
             if (filterBar.visibility == View.VISIBLE) applyFilter()   // [DEV-PRO-3]
         }
-        forget.textSize = 13f
+        forget.textSize = Tipo.SECUNDARIO
         val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         flp.topMargin = dp(6)
         box.addView(forget, flp)
@@ -425,21 +425,21 @@ class NetScanActivity : CastvActivity() {
         title.setSpan(android.text.style.ForegroundColorSpan(if (present) DevUi.GREEN else mutedColor), 0, 1, 0)
         t1.text = title
         t1.contentDescription = DevUi.nombre(d.name, d.ip) + (if (present) ", en la red" else ", guardada") + (if (isNew) ", nuevo" else "")
-        t1.textSize = 16f
+        t1.textSize = Tipo.FILA
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
         box.addView(t1)
 
         val t2 = TextView(this)
         t2.text = d.type + (if (d.detail.isNotEmpty()) " · " + d.detail else "")
-        t2.textSize = 13f
+        t2.textSize = Tipo.SECUNDARIO
         t2.setTextColor(txtColor)
         box.addView(t2)
 
         if (!d.isPhone) {
             val t3 = TextView(this)
             t3.text = d.ip + if (d.ports.isEmpty()) " · sin puertos conocidos" else " · " + d.ports.joinToString(" · ") { portName(it) }
-            t3.textSize = 12f
+            t3.textSize = Tipo.METADATO
             t3.typeface = Typeface.MONOSPACE
             t3.setTextColor(mutedColor)
             box.addView(t3)
@@ -449,7 +449,7 @@ class NetScanActivity : CastvActivity() {
             row.setPadding(0, dp(6), 0, 0)
             if (d.dlna) {
                 val use = pill("Usar como TV", true) { useAsTv(d) }
-                use.textSize = 13f
+                use.textSize = Tipo.SECUNDARIO
                 row.addView(use, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             // [CAMARAS-1] equipos con el puerto 554 (RTSP): cámaras o grabadores
@@ -459,7 +459,7 @@ class NetScanActivity : CastvActivity() {
                     startActivity(Intent(this, CamerasActivity::class.java)
                         .putExtra("add_ip", d.ip).putExtra("add_name", DevUi.nombre(d.name, d.ip)))
                 }
-                camBtn.textSize = 13f
+                camBtn.textSize = Tipo.SECUNDARIO
                 val cblp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 if (d.dlna) cblp.marginStart = dp(8)
                 row.addView(camBtn, cblp)
@@ -471,7 +471,7 @@ class NetScanActivity : CastvActivity() {
                     toast("📋 ${d.ip} copiada")
                 } catch (e: Exception) { toast("No se pudo copiar") }
             }
-            copy.textSize = 13f
+            copy.textSize = Tipo.SECUNDARIO
             val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             if (d.dlna || hasCam) clp.marginStart = dp(8)   // [CAMARAS-1]
             row.addView(copy, clp)
@@ -480,7 +480,7 @@ class NetScanActivity : CastvActivity() {
             // [TV-DIAG-1] ficha y prueba de las TVs DLNA
             if (d.dlna) {
                 val out = TextView(this)
-                out.textSize = 12f
+                out.textSize = Tipo.METADATO
                 out.typeface = Typeface.MONOSPACE
                 out.setTextColor(txtColor)
                 out.setTextIsSelectable(true)
@@ -493,10 +493,10 @@ class NetScanActivity : CastvActivity() {
                 row2.orientation = LinearLayout.HORIZONTAL
                 row2.setPadding(0, dp(6), 0, 0)
                 val fichaBtn = pill("Ficha de la TV", false) { readFicha(d, out) }
-                fichaBtn.textSize = 13f
+                fichaBtn.textSize = Tipo.SECUNDARIO
                 row2.addView(fichaBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 val probar = pill("Probar esta TV", true) { runTest(d, out) }
-                probar.textSize = 13f
+                probar.textSize = Tipo.SECUNDARIO
                 val plp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 plp.marginStart = dp(8)
                 row2.addView(probar, plp)
@@ -504,7 +504,7 @@ class NetScanActivity : CastvActivity() {
                 if (saved.isNotEmpty()) {
                     val ver = TextView(this)
                     ver.text = "▾ Ver u ocultar detalles"
-                    ver.textSize = 13f
+                    ver.textSize = Tipo.SECUNDARIO
                     ver.setTextColor(mutedColor)
                     ver.gravity = Gravity.CENTER
                     ver.minHeight = dp(48)
@@ -524,7 +524,7 @@ class NetScanActivity : CastvActivity() {
     private fun sectionTitle(text: String): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 13f
+        t.textSize = Tipo.SECUNDARIO
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(txtColor)
         t.setPadding(dp(4), dp(12), dp(4), dp(4))
@@ -534,7 +534,7 @@ class NetScanActivity : CastvActivity() {
     private fun plain(text: String, color: Int): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 12f
+        t.textSize = Tipo.METADATO
         t.setTextColor(color)
         t.setPadding(dp(4), dp(2), dp(4), dp(2))
         return t
@@ -616,7 +616,7 @@ class NetScanActivity : CastvActivity() {
     /** Mide Wi-Fi, router y TV elegida (ver NetMeter) y lo muestra en un diálogo con «Copiar», «Medir otra vez» y «Cerrar». */
     private fun openMeter() {
         val out = TextView(this)
-        out.textSize = 12f
+        out.textSize = Tipo.METADATO
         out.typeface = Typeface.MONOSPACE
         out.setTextColor(txtColor)
         out.setTextIsSelectable(true)
@@ -675,7 +675,7 @@ class NetScanActivity : CastvActivity() {
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         lp.marginStart = dp(3)
         lp.marginEnd = dp(3)
-        b.textSize = 13f
+        b.textSize = Tipo.SECUNDARIO
         b.setPadding(dp(4), 0, dp(4), 0)
         bar.addView(b, lp)
     }
@@ -683,7 +683,7 @@ class NetScanActivity : CastvActivity() {
     private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)   // objetivo táctil de 48 dp
         t.setPadding(dp(16), 0, dp(16), 0)

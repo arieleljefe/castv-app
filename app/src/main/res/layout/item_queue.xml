@@ -16,7 +16,7 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:textColor="?android:attr/textColorPrimary"
-        android:textSize="14sp" />
+        android:textSize="@dimen/tipo_secundario" />
 
     <TextView
         android:id="@+id/qUp"
@@ -26,7 +26,7 @@
         android:gravity="center"
         android:text="▲"
         android:textColor="?android:attr/textColorPrimary"
-        android:textSize="16sp" />
+        android:textSize="@dimen/tipo_fila" />
 
     <TextView
         android:id="@+id/qDown"
@@ -36,7 +36,7 @@
         android:gravity="center"
         android:text="▼"
         android:textColor="?android:attr/textColorPrimary"
-        android:textSize="16sp" />
+        android:textSize="@dimen/tipo_fila" />
 
     <TextView
         android:id="@+id/qRemove"
@@ -46,5 +46,5 @@
         android:gravity="center"
         android:text="✕"
         android:textColor="#E57373"
-        android:textSize="16sp" />
+        android:textSize="@dimen/tipo_fila" />
 </LinearLayout>

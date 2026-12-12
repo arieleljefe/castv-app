@@ -70,7 +70,7 @@ object RecConvert {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (4 * dens).toInt())
         val info = TextView(act)
-        info.textSize = 14f
+        info.textSize = Tipo.SECUNDARIO
         info.text = "Peso de la grabación: " + fmtMb(size) + "\nSe guarda como MP4 en Descargas, para abrirla en cualquier app o editarla en el Taller. " +
             "Si el canal usa H.264 y AAC (lo normal) es rápido y sin perder calidad; si no, se recodifica y tarda más."
         box.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

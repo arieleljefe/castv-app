@@ -176,7 +176,7 @@ class BrowserActivity : CastvActivity() {
         urlBox.background = null
         urlBox.isSingleLine = true
         urlBox.maxLines = 1
-        urlBox.textSize = 15f
+        urlBox.textSize = Tipo.FILA
         urlBox.setTextColor(txt)
         urlBox.setHintTextColor(muted)
         urlBox.hint = "Buscar o escribir dirección"
@@ -225,7 +225,7 @@ class BrowserActivity : CastvActivity() {
         findBox.background = null
         findBox.isSingleLine = true
         findBox.maxLines = 1
-        findBox.textSize = 15f
+        findBox.textSize = Tipo.FILA
         findBox.setTextColor(txt)
         findBox.setHintTextColor(muted)
         findBox.hint = "Buscar en la página"
@@ -233,7 +233,7 @@ class BrowserActivity : CastvActivity() {
         findBox.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         findBar.addView(findBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         findCount = TextView(this)
-        findCount.textSize = 13f
+        findCount.textSize = Tipo.SECUNDARIO
         findCount.setTextColor(muted)
         findCount.setPadding(dp(6), 0, dp(6), 0)
         findBar.addView(findCount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -260,7 +260,7 @@ class BrowserActivity : CastvActivity() {
 
         // [NAV-5] Aviso de ventana emergente bloqueada (encima de la página, abajo)
         popupNote = TextView(this)
-        popupNote.textSize = 13f
+        popupNote.textSize = Tipo.SECUNDARIO
         popupNote.setTextColor(txt)
         popupNote.setPadding(dp(16), dp(10), dp(16), dp(10))
         val noteBg = DevUi.card(this)
@@ -286,7 +286,7 @@ class BrowserActivity : CastvActivity() {
         }
         val tabBtn = FrameLayout(this)
         tabCount = TextView(this)
-        tabCount.textSize = 12f
+        tabCount.textSize = Tipo.METADATO
         tabCount.setTypeface(null, Typeface.BOLD)
         tabCount.setTextColor(txt)
         tabCount.gravity = Gravity.CENTER
@@ -463,7 +463,7 @@ class BrowserActivity : CastvActivity() {
             col.orientation = LinearLayout.VERTICAL
             val name = TextView(this)
             name.text = (if (t.priv) "Privada · " else "") + nameOf(t)
-            name.textSize = 15f
+            name.textSize = Tipo.FILA
             name.setTypeface(null, Typeface.BOLD)
             name.setTextColor(txt)
             name.isSingleLine = true
@@ -471,7 +471,7 @@ class BrowserActivity : CastvActivity() {
             col.addView(name)
             val u = TextView(this)
             u.text = t.url.removePrefix("https://").removePrefix("http://")
-            u.textSize = 12f
+            u.textSize = Tipo.METADATO
             u.setTextColor(muted)
             u.isSingleLine = true
             u.ellipsize = TextUtils.TruncateAt.END
@@ -813,7 +813,7 @@ class BrowserActivity : CastvActivity() {
         for ((name, ops) in groups) {
             root.addView(TextView(this).apply {
                 text = name
-                textSize = 13f
+                textSize = Tipo.SECUNDARIO
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(accent)
                 setPadding(dp(20), dp(14), dp(20), dp(4))
@@ -846,7 +846,7 @@ class BrowserActivity : CastvActivity() {
                     }
                     texts.addView(TextView(this).apply {
                         text = op.label
-                        textSize = 14f
+                        textSize = Tipo.SECUNDARIO
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
                         setTextColor(txt)
@@ -854,7 +854,7 @@ class BrowserActivity : CastvActivity() {
                     if (op.state.isNotEmpty()) {
                         texts.addView(TextView(this).apply {
                             text = op.state
-                            textSize = 12f
+                            textSize = Tipo.METADATO
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                             setTextColor(muted)
@@ -906,7 +906,7 @@ class BrowserActivity : CastvActivity() {
         outer.setPadding(dp(16), dp(8), dp(16), dp(4))
         val search = EditText(this)
         search.isSingleLine = true
-        search.textSize = 15f
+        search.textSize = Tipo.FILA
         search.setTextColor(txt)
         search.setHintTextColor(muted)
         search.hint = "Buscar"
@@ -930,7 +930,7 @@ class BrowserActivity : CastvActivity() {
             if (list.isEmpty()) {
                 val empty = TextView(this)
                 empty.text = if (all.isEmpty()) "Todavía no hay nada aquí." else "Sin resultados."
-                empty.textSize = 14f
+                empty.textSize = Tipo.SECUNDARIO
                 empty.setTextColor(muted)
                 empty.setPadding(dp(4), dp(8), dp(4), dp(8))
                 box.addView(empty)
@@ -945,7 +945,7 @@ class BrowserActivity : CastvActivity() {
                 col.orientation = LinearLayout.VERTICAL
                 val name = TextView(this)
                 name.text = e.title.ifEmpty { hostOf(e.url) }
-                name.textSize = 15f
+                name.textSize = Tipo.FILA
                 name.setTypeface(null, Typeface.BOLD)
                 name.setTextColor(txt)
                 name.isSingleLine = true
@@ -953,7 +953,7 @@ class BrowserActivity : CastvActivity() {
                 col.addView(name)
                 val u = TextView(this)
                 u.text = e.url.removePrefix("https://").removePrefix("http://") + if (showTime && e.time > 0L) " · " + fmt.format(java.util.Date(e.time)) else ""
-                u.textSize = 12f
+                u.textSize = Tipo.METADATO
                 u.setTextColor(muted)
                 u.isSingleLine = true
                 u.ellipsize = TextUtils.TruncateAt.END
@@ -1041,7 +1041,7 @@ class BrowserActivity : CastvActivity() {
                     cell.background = DevUi.card(this)
                     val badge = TextView(this)
                     badge.gravity = Gravity.CENTER
-                    badge.textSize = 20f
+                    badge.textSize = Tipo.PANTALLA
                     badge.setTypeface(null, Typeface.BOLD)
                     val circle = GradientDrawable()
                     circle.shape = GradientDrawable.OVAL
@@ -1068,7 +1068,7 @@ class BrowserActivity : CastvActivity() {
                     }
                     val name = TextView(this)
                     name.text = if (e == null) "Añadir sitio" else siteTitle(e)
-                    name.textSize = 13f
+                    name.textSize = Tipo.SECUNDARIO
                     name.setTypeface(null, Typeface.BOLD)
                     name.setTextColor(txt)
                     name.gravity = Gravity.CENTER
@@ -1079,7 +1079,7 @@ class BrowserActivity : CastvActivity() {
                     cell.addView(name, nlp)
                     val sub = TextView(this)
                     sub.text = if (e == null) "Pega un enlace" else hostOf(e.url).removePrefix("www.")
-                    sub.textSize = 11f
+                    sub.textSize = Tipo.METADATO
                     sub.setTextColor(muted)
                     sub.gravity = Gravity.CENTER
                     sub.isSingleLine = true
@@ -1104,7 +1104,7 @@ class BrowserActivity : CastvActivity() {
             if (favs.isEmpty()) {
                 val hint = TextView(this)
                 hint.text = "Todavía no hay sitios. Toca «Añadir sitio» y pega un enlace."
-                hint.textSize = 13f
+                hint.textSize = Tipo.SECUNDARIO
                 hint.setTextColor(muted)
                 hint.setPadding(dp(8), dp(10), dp(8), dp(6))
                 box.addView(hint)
@@ -1112,7 +1112,7 @@ class BrowserActivity : CastvActivity() {
             val auto = TextView(this)   // [WEB-ANCLAS-4]
             val on = NavStore.sitesOnNewTab(this)
             auto.text = "Mostrar al abrir pestaña nueva: " + (if (on) "Sí" else "No")
-            auto.textSize = 14f
+            auto.textSize = Tipo.SECUNDARIO
             auto.setTextColor(accent)
             auto.gravity = Gravity.CENTER_VERTICAL
             auto.minimumHeight = dp(48)
@@ -1137,7 +1137,7 @@ class BrowserActivity : CastvActivity() {
         col.setPadding(dp(20), dp(8), dp(20), 0)
         val link = EditText(this)
         link.isSingleLine = true
-        link.textSize = 15f
+        link.textSize = Tipo.FILA
         link.setTextColor(txt)
         link.setHintTextColor(muted)
         link.hint = "Enlace (por ejemplo ejemplo.com)"
@@ -1146,7 +1146,7 @@ class BrowserActivity : CastvActivity() {
         col.addView(link, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val name = EditText(this)
         name.isSingleLine = true
-        name.textSize = 15f
+        name.textSize = Tipo.FILA
         name.setTextColor(txt)
         name.setHintTextColor(muted)
         name.hint = "Nombre (opcional; vacío = título de la página)"
@@ -1203,7 +1203,7 @@ class BrowserActivity : CastvActivity() {
         col.setPadding(dp(20), dp(8), dp(20), 0)
         val box = EditText(this)
         box.isSingleLine = true
-        box.textSize = 15f
+        box.textSize = Tipo.FILA
         box.setTextColor(txt)
         box.setHintTextColor(muted)
         box.hint = "Vacío = título de la página"   // [WEB-ANCLAS-2]
@@ -1305,7 +1305,7 @@ class BrowserActivity : CastvActivity() {
     private fun textBtn(label: String, onClick: () -> Unit): TextView {
         val v = TextView(this)
         v.text = label
-        v.textSize = 14f
+        v.textSize = Tipo.SECUNDARIO
         v.setTypeface(null, Typeface.BOLD)
         v.setTextColor(accent)
         v.setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -1367,7 +1367,7 @@ class BrowserActivity : CastvActivity() {
             if (list.isEmpty()) {
                 val empty = TextView(this)
                 empty.text = "No hay descargas en esta sesión."
-                empty.textSize = 14f
+                empty.textSize = Tipo.SECUNDARIO
                 empty.setTextColor(muted)
                 empty.setPadding(dp(4), dp(8), dp(4), dp(8))
                 box.addView(empty)
@@ -1380,14 +1380,14 @@ class BrowserActivity : CastvActivity() {
                 card.background = DevUi.card(this)
                 val name = TextView(this)
                 name.text = d.name
-                name.textSize = 15f
+                name.textSize = Tipo.FILA
                 name.setTypeface(null, Typeface.BOLD)
                 name.setTextColor(txt)
                 name.isSingleLine = true
                 name.ellipsize = TextUtils.TruncateAt.MIDDLE
                 card.addView(name)
                 val info = TextView(this)
-                info.textSize = 12f
+                info.textSize = Tipo.METADATO
                 info.setTextColor(muted)
                 card.addView(info)
                 infos[d.id] = info
@@ -1706,7 +1706,7 @@ class BrowserActivity : CastvActivity() {
             if (list.isEmpty()) {
                 val empty = TextView(this)
                 empty.text = "Ningún sitio tiene permisos guardados. Cada vez que una página pida cámara, micrófono o ubicación, se te preguntará."
-                empty.textSize = 14f
+                empty.textSize = Tipo.SECUNDARIO
                 empty.setTextColor(muted)
                 empty.setPadding(dp(4), dp(8), dp(4), dp(8))
                 box.addView(empty)
@@ -1721,7 +1721,7 @@ class BrowserActivity : CastvActivity() {
                 col.orientation = LinearLayout.VERTICAL
                 val name = TextView(this)
                 name.text = hostOf(site).ifEmpty { site }
-                name.textSize = 15f
+                name.textSize = Tipo.FILA
                 name.setTypeface(null, Typeface.BOLD)
                 name.setTextColor(txt)
                 name.isSingleLine = true
@@ -1729,7 +1729,7 @@ class BrowserActivity : CastvActivity() {
                 col.addView(name)
                 val sub = TextView(this)
                 sub.text = kinds.joinToString(", ") { kindName(it).removePrefix("la ").removePrefix("el ") }
-                sub.textSize = 12f
+                sub.textSize = Tipo.METADATO
                 sub.setTextColor(muted)
                 col.addView(sub)
                 row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

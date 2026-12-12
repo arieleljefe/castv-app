@@ -172,7 +172,7 @@ object VideoEdit {
         fun tool(label: String, desc: String): TextView {   // icono arriba, nombre debajo
             val t = TextView(act)
             t.text = label
-            t.textSize = 13f   // [PULIDO-PRO-1b] etiquetas más grandes
+            t.textSize = Tipo.SECUNDARIO   // [PULIDO-PRO-1b] etiquetas más grandes
             t.gravity = Gravity.CENTER
             t.setPadding(dp(2), dp(10), dp(2), dp(10))
             t.compoundDrawablePadding = dp(4)
@@ -213,7 +213,7 @@ object VideoEdit {
         // [VED-2 paso 3] «Revertir» arriba: deshace tramo, giro, volteo y velocidad (solo se ve si hay algo que deshacer)
         val bReset = TextView(act)
         bReset.text = "Revertir"
-        bReset.textSize = 13f
+        bReset.textSize = Tipo.SECUNDARIO
         bReset.setTextColor(accent)
         bReset.gravity = Gravity.CENTER
         bReset.setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -241,7 +241,7 @@ object VideoEdit {
         playRow.orientation = LinearLayout.HORIZONTAL
         playRow.gravity = Gravity.CENTER_VERTICAL
         val bPlay = Button(act)
-        bPlay.textSize = 13f
+        bPlay.textSize = Tipo.SECUNDARIO
         DevUi.pill(bPlay)
         bPlay.compoundDrawablePadding = dp(6)
         fun playUi(on: Boolean) {   // [VED-2 paso 3] icono vectorial en vez de ▶ ⏸
@@ -250,27 +250,27 @@ object VideoEdit {
         }
         playUi(false)
         val timeLb = TextView(act)
-        timeLb.textSize = 14f
+        timeLb.textSize = Tipo.SECUNDARIO
         timeLb.setPadding(dp(12), 0, 0, 0)
         playRow.addView(bPlay, LinearLayout.LayoutParams(wrap, wrap))
         playRow.addView(timeLb, LinearLayout.LayoutParams(wrap, wrap))
         fixedTop.addView(playRow, LinearLayout.LayoutParams(match, wrap))
 
         val startLb = TextView(act)
-        startLb.textSize = 14f
+        startLb.textSize = Tipo.SECUNDARIO
         val startBar = SeekBar(act)
         startBar.max = n
         startBar.progress = 0
         val endLb = TextView(act)
-        endLb.textSize = 14f
+        endLb.textSize = Tipo.SECUNDARIO
         val endBar = SeekBar(act)
         endBar.max = n
         endBar.progress = n
         // [VED-2] las dos barras ya no se ven: solo guardan inicio y fin; el dedo los mueve en la tira de miniaturas
         val strip = TrimStrip(act, n, (MIN_SPAN_MS / 100L).toInt())
         strip.contentDescription = "Tramo del video: arrastra las asas para elegir el inicio y el fin"
-        startLb.textSize = 13f
-        endLb.textSize = 13f
+        startLb.textSize = Tipo.SECUNDARIO
+        endLb.textSize = Tipo.SECUNDARIO
         endLb.gravity = Gravity.END
         val spanRow = LinearLayout(act)
         spanRow.orientation = LinearLayout.HORIZONTAL
@@ -283,7 +283,7 @@ object VideoEdit {
         fun section(title: String) {
             val t = TextView(act)
             t.text = title.uppercase(java.util.Locale.ROOT)
-            t.textSize = 11f
+            t.textSize = Tipo.METADATO
             t.letterSpacing = 0.08f
             t.setTextColor(accent)
             box.addView(t, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(14) })
@@ -335,7 +335,7 @@ object VideoEdit {
         for (v in SPEEDS) {
             val b = TextView(act)
             b.text = speedLabel(v)
-            b.textSize = 13f
+            b.textSize = Tipo.SECUNDARIO
             b.gravity = Gravity.CENTER
             b.setPadding(0, dp(9), 0, dp(9))
             b.contentDescription = "Velocidad " + speedLabel(v)
@@ -346,7 +346,7 @@ object VideoEdit {
         box.addView(pill, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
 
         val res = TextView(act)
-        res.textSize = 14f
+        res.textSize = Tipo.SECUNDARIO
         box.addView(res, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
 
         fun startMs(): Long = startBar.progress * 100L
@@ -731,15 +731,15 @@ object VideoEdit {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(12), dp(20), dp(4))
         val info = TextView(act)
-        info.textSize = 14f
+        info.textSize = Tipo.SECUNDARIO
         val aLb = TextView(act)
-        aLb.textSize = 13f
+        aLb.textSize = Tipo.SECUNDARIO
         val aBar = SeekBar(act)
         aBar.max = tot
         aBar.progressTintList = tint
         aBar.thumbTintList = tint
         val bLb = TextView(act)
-        bLb.textSize = 13f
+        bLb.textSize = Tipo.SECUNDARIO
         val bBar = SeekBar(act)
         bBar.max = tot
         bBar.progressTintList = tint
@@ -847,7 +847,7 @@ object VideoEdit {
         val ph = minOf((act.resources.displayMetrics.heightPixels * 0.34f).toInt(), dp(300))
         box.addView(pv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ph))
         val info = TextView(act)
-        info.textSize = 13f
+        info.textSize = Tipo.SECUNDARIO
         box.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         val names = arrayOf("Quitar a la izquierda", "Quitar arriba", "Quitar a la derecha", "Quitar abajo")
         val bars = ArrayList<SeekBar>()
@@ -881,7 +881,7 @@ object VideoEdit {
         fun chip(label: String, onTap: () -> Unit) {
             val t = TextView(act)
             t.text = label
-            t.textSize = 13f
+            t.textSize = Tipo.SECUNDARIO
             t.gravity = Gravity.CENTER
             t.setTextColor(accent)
             t.setPadding(0, dp(10), 0, dp(10))
@@ -897,7 +897,7 @@ object VideoEdit {
         box.addView(presets, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         for (i in 0..3) {
             val lb = TextView(act)
-            lb.textSize = 12f
+            lb.textSize = Tipo.METADATO
             labels.add(lb)
             box.addView(lb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
             val sb = SeekBar(act)

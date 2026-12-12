@@ -40,7 +40,7 @@ object TvDoctor {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), dp(8))
         val log = TextView(act)
-        log.textSize = 14f
+        log.textSize = Tipo.SECUNDARIO
         log.setTextColor(ContextCompat.getColor(act, R.color.vlc_text))
         log.setTextIsSelectable(true)
         box.addView(log)

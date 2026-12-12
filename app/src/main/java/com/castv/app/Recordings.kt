@@ -128,12 +128,12 @@ object Recordings {
                     val col = LinearLayout(ctx)
                     col.orientation = LinearLayout.VERTICAL
                     val t = TextView(ctx)
-                    t.textSize = 16f
+                    t.textSize = Tipo.FILA
                     t.setTextColor(primary)
                     t.maxLines = 1
                     t.ellipsize = TextUtils.TruncateAt.END
                     val s = TextView(ctx)
-                    s.textSize = 12f
+                    s.textSize = Tipo.METADATO
                     s.setTextColor(secondary)
                     if (r == null) {
                         if (recording) {

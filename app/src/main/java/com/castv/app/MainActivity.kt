@@ -2192,14 +2192,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 head.addView(TextView(this).apply {
                     text = if (!filtering && !isOpen) name + " · " + shown.size else name
-                    textSize = 13f
+                    textSize = Tipo.SECUNDARIO
                     setTextColor(col(R.color.vlc_muted))   // [MAS-CLAUDE-1] título gris, como en Claude
                     layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 if (!filtering) {
                     head.addView(TextView(this).apply {
                         text = if (isOpen) "▾" else "▸"
-                        textSize = 14f
+                        textSize = Tipo.SECUNDARIO
                         setTextColor(col(R.color.vlc_muted))
                     })
                 }
@@ -2295,7 +2295,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         }
                         texts.addView(TextView(this).apply {
                             text = label
-                            textSize = 15f   // [MENUS-2] [MAS-CLAUDE-1]
+                            textSize = Tipo.FILA   // [MENUS-2] [MAS-CLAUDE-1]
                             maxLines = 2
                             ellipsize = android.text.TextUtils.TruncateAt.END
                             setTextColor(col(R.color.vlc_text))
@@ -2303,7 +2303,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         if (state.isNotEmpty()) {
                             texts.addView(TextView(this).apply {
                                 text = state
-                                textSize = 12f   // [MENUS-2][MAS-12SP]
+                                textSize = Tipo.METADATO   // [MENUS-2][MAS-12SP]
                                 maxLines = 1
                                 ellipsize = android.text.TextUtils.TruncateAt.END
                                 setTextColor(col(R.color.vlc_muted))
@@ -2313,7 +2313,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         if (showNew && id in newIds) {   // [UI-MAS-2] relleno de acento y letra oscura, 11 sp
                             row.addView(TextView(this).apply {
                                 text = "NUEVO"
-                                textSize = 11f
+                                textSize = Tipo.METADATO
                                 setTypeface(null, android.graphics.Typeface.BOLD)
                                 setTextColor(0xFF111111.toInt())
                                 setPadding(dp(6), dp(2), dp(6), dp(2))
@@ -2364,12 +2364,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 setTexts.addView(TextView(this).apply {
                     text = "Ajustes"
-                    textSize = 15f
+                    textSize = Tipo.FILA
                     setTextColor(col(R.color.vlc_text))
                 })
                 setTexts.addView(TextView(this).apply {
                     text = "Interfaz, video, TV, respaldo y más"
-                    textSize = 12f
+                    textSize = Tipo.METADATO
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(col(R.color.vlc_muted))
@@ -2383,7 +2383,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (!any) {
                 content.addView(TextView(this).apply {
                     text = "No hay opciones con «" + query.trim() + "»"
-                    textSize = 14f
+                    textSize = Tipo.SECUNDARIO
                     setTextColor(col(R.color.vlc_muted))
                     setPadding(dp(20), dp(16), dp(20), dp(8))
                 })
@@ -2393,7 +2393,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Buscador: relleno translúcido (R14), icono y sin teclado al abrir.
         val search = android.widget.EditText(this).apply {
             hint = "Buscar opción…"
-            textSize = 14f
+            textSize = Tipo.SECUNDARIO
             isSingleLine = true
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(col(R.color.vlc_text))
@@ -4716,7 +4716,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         fun txtBtn(t: String, onClick: () -> Unit) = TextView(this).apply {
             text = t
             gravity = android.view.Gravity.CENTER
-            textSize = 16f
+            textSize = Tipo.FILA
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(col(R.color.vlc_text))
             setBackgroundResource(ripple.resourceId)
@@ -4772,7 +4772,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val title = TextView(this).apply {
             gravity = android.view.Gravity.CENTER
-            textSize = 20f
+            textSize = Tipo.PANTALLA
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -4792,8 +4792,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         root.addView(seek, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(16) })
         val times = android.widget.RelativeLayout(this)
-        val el = TextView(this).apply { text = "0:00"; textSize = 12f; setTextColor(col(R.color.vlc_muted)) }
-        val du = TextView(this).apply { text = "--:--"; textSize = 12f; setTextColor(col(R.color.vlc_muted)) }
+        val el = TextView(this).apply { text = "0:00"; textSize = Tipo.METADATO; setTextColor(col(R.color.vlc_muted)) }
+        val du = TextView(this).apply { text = "--:--"; textSize = Tipo.METADATO; setTextColor(col(R.color.vlc_muted)) }
         times.addView(el, android.widget.RelativeLayout.LayoutParams(wrap, wrap).apply { addRule(android.widget.RelativeLayout.ALIGN_PARENT_START) })
         times.addView(du, android.widget.RelativeLayout.LayoutParams(wrap, wrap).apply { addRule(android.widget.RelativeLayout.ALIGN_PARENT_END) })
         root.addView(times, android.widget.LinearLayout.LayoutParams(lin, wrap))
@@ -4837,7 +4837,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             findViewById<View>(R.id.btnStop).performClick()
             dlg.dismiss()
         })
-        val fav = txtBtn("☆") { }.apply { textSize = 24f }
+        val fav = txtBtn("☆") { }.apply { textSize = Tipo.GRANDE }
         row2.addView(fav)
         fav.setOnClickListener {   // [ANIM-1] igual que antes (vibración + ★ del mini reproductor), y la ★ grande también «late»
             haptic(it)
@@ -4847,17 +4847,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val auto = imgBtn(R.drawable.ic_repeat, "Auto-avance", 48) { btnAuto.performClick() }
         row2.addView(auto)
         val lyrBtn = txtBtn("🎤") { }.apply {   // [LRC-1] los toques se ponen más abajo, cuando ya existen las funciones de la letra
-            textSize = 20f
+            textSize = Tipo.PANTALLA
             visibility = View.GONE
         }
         row2.addView(lyrBtn)
         val cutBtn = txtBtn("✂️") { }.apply {   // [CORTAR-1a] los toques se ponen más abajo; solo se ve con algo sonando
-            textSize = 20f
+            textSize = Tipo.PANTALLA
             visibility = View.GONE
         }
         row2.addView(cutBtn)
         val abBtn = txtBtn("A-B") { }.apply {   // [AB-MUSICA-1] los toques se ponen más abajo; solo se ve con música en el teléfono
-            textSize = 14f
+            textSize = Tipo.SECUNDARIO
             visibility = View.GONE
         }
         row2.addView(abBtn)
@@ -4940,7 +4940,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val tv = TextView(this).apply {
                     text = if (ln.text.isEmpty()) "♪" else ln.text
                     gravity = android.view.Gravity.CENTER
-                    textSize = 19f
+                    textSize = Tipo.PANTALLA
                     setPadding(dp(6), dp(7), dp(6), dp(7))
                     setTextColor(col(R.color.vlc_muted))
                 }
@@ -5210,7 +5210,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t.contentDescription = label
             t.text = if (style == 1) "" else label
             t.setCompoundDrawablesWithIntrinsicBounds(0, if (style == 2) 0 else icon, 0, 0)
-            t.textSize = if (style == 2) 13f else 11f
+            t.textSize = if (style == 2) Tipo.SECUNDARIO else Tipo.METADATO
         }
         one(navVideo, "Video", R.drawable.ic_nav_video)
         one(navAudio, "Audio", R.drawable.ic_nav_audio)
@@ -5270,7 +5270,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val tv = TextView(this)
         tv.text = msg
         tv.setTextColor(0xFFF2F5F9.toInt())
-        tv.textSize = 14f
+        tv.textSize = Tipo.SECUNDARIO
         tv.maxLines = 3
         tv.ellipsize = android.text.TextUtils.TruncateAt.END
         tv.gravity = android.view.Gravity.CENTER
@@ -5705,7 +5705,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             // la posición 0 es «Ordenar»; los filtros van de la 1 en adelante
             for (i in -1 until workFilterNames.size) {
                 val chip = TextView(this).apply {
-                    textSize = 12f
+                    textSize = Tipo.METADATO
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                     gravity = android.view.Gravity.CENTER
                     minHeight = (36 * d).toInt()
@@ -5912,7 +5912,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     })
                     addView(TextView(ctx).apply {
                         setTextColor(textCol)
-                        textSize = 15f
+                        textSize = Tipo.FILA
                         maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = (14 * dens).toInt() }
@@ -6141,7 +6141,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
         val side = (16 * resources.displayMetrics.density).toInt()
-        val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = 13f }
+        val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
         val rows = WorkCleanAdapter(old, chosen)
         val list = ListView(ctx).apply { adapter = rows }
         val box = android.widget.LinearLayout(ctx).apply {
@@ -6204,7 +6204,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 }
                 addView(pic, android.widget.LinearLayout.LayoutParams(dp(80), dp(56)))
-                addView(TextView(ctx).apply { textSize = 13f; setPadding(dp(10), 0, dp(8), 0) },
+                addView(TextView(ctx).apply { textSize = Tipo.SECUNDARIO; setPadding(dp(10), 0, dp(8), 0) },
                     android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 addView(android.widget.CheckBox(ctx).apply {
                     isClickable = false
@@ -6261,14 +6261,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             addView(badge, android.widget.LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(TextView(ctx).apply {
                 text = label
-                textSize = 14f
+                textSize = Tipo.SECUNDARIO
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(textCol)
                 setPadding(0, dp(8), 0, 0)
             })
             addView(TextView(ctx).apply {
                 text = hint
-                textSize = 12f
+                textSize = Tipo.METADATO
                 setTextColor(subCol)
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -6295,7 +6295,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         root.addView(TextView(ctx).apply {
             text = "EMPIEZA CON UNA HERRAMIENTA"
-            textSize = 12f
+            textSize = Tipo.METADATO
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             letterSpacing = 0.1f
             setTextColor(accentColor())
@@ -6312,7 +6312,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         root.addView(TextView(ctx).apply {
             text = "Lo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí.\nTodas las herramientas están en «＋ Nuevo proyecto»."
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             gravity = android.view.Gravity.CENTER
             setLineSpacing(0f, 1.15f)
             setTextColor(col(R.color.vlc_muted))
@@ -6376,7 +6376,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (cards.isEmpty()) continue
                 root.addView(TextView(ctx).apply {
                     text = sec.title
-                    textSize = 12f
+                    textSize = Tipo.METADATO
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                     letterSpacing = 0.1f
                     setTextColor(acc)
@@ -6400,7 +6400,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (first) {
                 root.addView(TextView(ctx).apply {
                     text = "No hay herramientas con «" + query.trim() + "»"
-                    textSize = 14f
+                    textSize = Tipo.SECUNDARIO
                     setTextColor(subCol)
                     setPadding(dp(6), dp(16), dp(6), dp(8))
                 })
@@ -6409,7 +6409,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-TALLER-1] Buscador con relleno translúcido (R14), igual que las tarjetas.
         val search = android.widget.EditText(ctx).apply {
             hint = "Buscar herramienta…"
-            textSize = 14f
+            textSize = Tipo.SECUNDARIO
             isSingleLine = true
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(textCol)
@@ -6576,7 +6576,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ctx = builder.context
         val search = EditText(ctx).apply {
             hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
-            textSize = 15f
+            textSize = Tipo.FILA
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
@@ -6588,7 +6588,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val rows = JoinPickAdapter(chosen)   // [UNIR-MINI-1]
         val photos = ArrayList<MediaItem>()   // [UNIR-6] fotos añadidas con «＋ Añadir fotos» (van aparte: se unen solas, sin videos)
         val photosNote = TextView(ctx).apply {
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             visibility = View.GONE
         }
         val list = ListView(ctx).apply { adapter = rows }
@@ -6746,7 +6746,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ctx = builder.context
         val search = EditText(ctx).apply {
             hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
-            textSize = 15f
+            textSize = Tipo.FILA
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
@@ -6837,7 +6837,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 bindThumb(item, thumb)
                 val name = TextView(ctx).apply {
-                    textSize = 13f
+                    textSize = Tipo.SECUNDARIO
                     maxLines = 3
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(dp(8), 0, dp(4), 0)
@@ -6846,7 +6846,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 fun arrow(label: String, to: Int, desc: String) = TextView(ctx).apply {
                     text = label
-                    textSize = 22f
+                    textSize = Tipo.GRANDE
                     gravity = android.view.Gravity.CENTER
                     contentDescription = desc
                     setTextColor(accentColor())
@@ -6873,7 +6873,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             text = if (order.all { it.id < 0L }) "Se unirán de arriba abajo, cada foto el mismo tiempo, sin sonido."   // [UNIR-6]
                    else if (order.any { it.id < 0L }) "Se unirán de arriba abajo, siempre recodificando (tarda más); las fotos duran todas lo mismo y no llevan sonido."   // [UNIR-6b]
                    else "Se unirán de arriba abajo. Sin recodificar: solo funciona si todos son iguales (mismo códec, tamaño y giro)."
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
         }
         val list = ListView(ctx).apply { adapter = rows }
         val box = android.widget.LinearLayout(ctx).apply {
@@ -7001,7 +7001,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val icon = ImageView(ctx)
             val thumb = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             val time = TextView(ctx).apply {
-                textSize = 11f
+                textSize = Tipo.METADATO
                 setTextColor(android.graphics.Color.WHITE)
                 setBackgroundColor(0xB0000000.toInt())
                 setPadding(dp(4), 0, dp(4), 0)
@@ -7014,12 +7014,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 addView(time, FrameLayout.LayoutParams(wrap, wrap, android.view.Gravity.BOTTOM or android.view.Gravity.END))
             }
             val name = TextView(ctx).apply {
-                textSize = 14f
+                textSize = Tipo.SECUNDARIO
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }
             val info = TextView(ctx).apply {
-                textSize = 12f
+                textSize = Tipo.METADATO
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(col(R.color.vlc_muted))
@@ -7031,7 +7031,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 addView(info)
             }
             val mark = TextView(ctx).apply {
-                textSize = 13f
+                textSize = Tipo.SECUNDARIO
                 gravity = android.view.Gravity.CENTER
                 setTextColor(android.graphics.Color.BLACK)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -7093,7 +7093,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
         val side = (16 * resources.displayMetrics.density).toInt()
-        val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = 13f }
+        val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
         val rows = WorkCleanAdapter(all, chosen)
         val list = ListView(ctx).apply { adapter = rows }
         val box = android.widget.LinearLayout(ctx).apply {
@@ -7478,11 +7478,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [VID-4b] fundido al empezar y al terminar toda la unión (obliga a recodificar)
         val fadeSp = android.widget.Spinner(ctx)
         fadeSp.adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, VideoExtras.FADE)
-        val fadeLb = android.widget.TextView(ctx).apply { text = "Fundido al empezar y al terminar (se recodifica: tarda más)"; textSize = 14f }
+        val fadeLb = android.widget.TextView(ctx).apply { text = "Fundido al empezar y al terminar (se recodifica: tarda más)"; textSize = Tipo.SECUNDARIO }
         // [UNIR-7] fundido a negro entre clip y clip (también obliga a recodificar)
         val dipSp = android.widget.Spinner(ctx)
         dipSp.adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, arrayOf("Sin fundido", "Corto (0,5 s)", "Medio (1 s)", "Largo (1,5 s)"))
-        val dipLb = android.widget.TextView(ctx).apply { text = "Fundido a negro entre clips (se recodifica: tarda más)"; textSize = 14f }
+        val dipLb = android.widget.TextView(ctx).apply { text = "Fundido a negro entre clips (se recodifica: tarda más)"; textSize = Tipo.SECUNDARIO }
         val box = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(side, side / 2, side, 0)
@@ -8973,14 +8973,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                       else tvName + (if (tvOnline) " · conectada" else " · sin respuesta")
         root.addView(TextView(this).apply {
             text = "TV"
-            textSize = 18f
+            textSize = Tipo.PANTALLA
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(col(R.color.vlc_text))
             setPadding(dp(20), dp(4), dp(20), 0)
         })
         root.addView(TextView(this).apply {
             text = tvState
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             setTextColor(col(R.color.vlc_muted))
             setPadding(dp(20), 0, dp(20), dp(8))
         })
@@ -9003,12 +9003,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val col1 = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
             col1.addView(TextView(this).apply {
                 text = label
-                textSize = 15f
+                textSize = Tipo.FILA
                 setTextColor(col(R.color.vlc_text))
             })
             if (state.isNotEmpty()) col1.addView(TextView(this).apply {
                 text = state
-                textSize = 12f
+                textSize = Tipo.METADATO
                 setTextColor(col(R.color.vlc_muted))
             })
             line.addView(col1, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
@@ -9383,9 +9383,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.layoutParams = lp
         }
         v.findViewById<TextView>(R.id.itemSection).setPadding(dp(16), dp(if (compact) 8 else 14), 0, dp(if (compact) 2 else 4))
-        v.findViewById<TextView>(R.id.itemName).textSize = if (compact) 15f else 16f
+        v.findViewById<TextView>(R.id.itemName).textSize = if (compact) Tipo.SECUNDARIO else Tipo.FILA
         val act = v.findViewById<TextView>(R.id.itemAction)
-        act.textSize = if (compact) 12f else 13f
+        act.textSize = if (compact) Tipo.METADATO else Tipo.SECUNDARIO
         val alp = act.layoutParams as? ViewGroup.MarginLayoutParams
         val top = dp(if (compact) 0 else 2)
         if (alp != null && alp.topMargin != top) {

@@ -109,7 +109,7 @@ class DevLogActivity : CastvActivity() {
 
         // Datos de la conexión
         infoView = TextView(this)
-        infoView.textSize = 12f
+        infoView.textSize = Tipo.METADATO
         infoView.typeface = Typeface.MONOSPACE
         infoView.setTextColor(mutedColor)
         infoView.setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -143,7 +143,7 @@ class DevLogActivity : CastvActivity() {
         val search = EditText(this)
         search.hint = "Buscar en el registro"
         search.isSingleLine = true
-        search.textSize = 15f
+        search.textSize = Tipo.FILA
         search.setTextColor(txtColor)
         search.setHintTextColor(mutedColor)
         search.setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -170,7 +170,7 @@ class DevLogActivity : CastvActivity() {
         countRow.gravity = Gravity.CENTER_VERTICAL
         countRow.setPadding(dp(16), 0, dp(8), 0)
         countView = TextView(this)
-        countView.textSize = 11f
+        countView.textSize = Tipo.METADATO
         countView.setTextColor(mutedColor)
         countRow.addView(countView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         countRow.addView(tool("A−", "Letra más pequeña") { setLogSp(logSp - 1) })
@@ -197,7 +197,7 @@ class DevLogActivity : CastvActivity() {
             scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
         }
         newPill.visibility = View.GONE
-        newPill.textSize = 13f
+        newPill.textSize = Tipo.SECUNDARIO
         scroll.viewTreeObserver.addOnScrollChangedListener {
             if (newCount > 0 && atBottom()) {
                 newCount = 0
@@ -250,7 +250,7 @@ class DevLogActivity : CastvActivity() {
     private fun tool(text: String, desc: String, onClick: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.gravity = Gravity.CENTER
         t.minWidth = dp(48)
         t.minHeight = dp(48)
@@ -283,7 +283,7 @@ class DevLogActivity : CastvActivity() {
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         lp.marginStart = dp(3)
         lp.marginEnd = dp(3)
-        b.textSize = 13f
+        b.textSize = Tipo.SECUNDARIO
         b.setPadding(dp(4), 0, dp(4), 0)
         bar.addView(b, lp)
     }
@@ -291,7 +291,7 @@ class DevLogActivity : CastvActivity() {
     private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)   // objetivo táctil de 48 dp
         t.setPadding(dp(16), 0, dp(16), 0)

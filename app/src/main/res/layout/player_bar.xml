@@ -53,7 +53,7 @@
             android:maxLines="2"
             android:text="Ningún archivo seleccionado"
             android:textColor="@color/vlc_text"
-            android:textSize="14sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
 
         <androidx.appcompat.widget.AppCompatButton
@@ -65,7 +65,7 @@
             android:padding="0dp"
             android:text="☆"
             android:textColor="@color/vlc_muted"
-            android:textSize="22sp" />
+            android:textSize="@dimen/tipo_grande" />
 
         <ImageButton
             android:id="@+id/btnQuick"
@@ -134,7 +134,7 @@
         android:gravity="center"
         android:maxLines="1"
         android:textColor="@color/vlc_muted"
-        android:textSize="14sp"
+        android:textSize="@dimen/tipo_secundario"
         android:visibility="gone" />
 
     <!-- [BARRAS-1] barras que se mueven mientras suena algo (simuladas, sin permisos) -->
@@ -156,7 +156,7 @@
             android:layout_alignParentStart="true"
             android:text="0:00"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp" />
+            android:textSize="@dimen/tipo_metadato" />
 
         <TextView
             android:id="@+id/tvDuration"
@@ -165,7 +165,7 @@
             android:layout_alignParentEnd="true"
             android:text="--:--"
             android:textColor="@color/vlc_muted"
-            android:textSize="12sp" />
+            android:textSize="@dimen/tipo_metadato" />
     </RelativeLayout>
 
     <LinearLayout
@@ -184,7 +184,7 @@
             android:text="−10"
             android:textAllCaps="false"
             android:textColor="@color/vlc_text"
-            android:textSize="13sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
 
         <ImageButton
@@ -217,7 +217,7 @@
             android:text="+10"
             android:textAllCaps="false"
             android:textColor="@color/vlc_text"
-            android:textSize="13sp"
+            android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
     </LinearLayout>
 

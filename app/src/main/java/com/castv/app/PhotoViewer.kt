@@ -51,7 +51,7 @@ object PhotoViewer {
         fun dp(v: Int): Int = (v * dm.density).toInt()
         fun chip(t: String): TextView = TextView(a).apply {
             text = t
-            textSize = 18f
+            textSize = Tipo.PANTALLA
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(8), dp(14), dp(8))

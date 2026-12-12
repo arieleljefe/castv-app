@@ -1009,7 +1009,7 @@ object ImageEdit {
 
         fun label(t: String) = TextView(act).apply {
             text = t
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             setTextColor(Color.WHITE)
             setPadding(0, dp(act, 6), 0, 0)
         }
@@ -1017,7 +1017,7 @@ object ImageEdit {
         fun chip(t: String, onClick: () -> Unit) = Button(act).apply {
             text = t
             isAllCaps = false
-            textSize = 13f
+            textSize = Tipo.SECUNDARIO
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(0xFF2A2A2A.toInt())
@@ -1071,7 +1071,7 @@ object ImageEdit {
             addView(glyph, LinearLayout.LayoutParams(dp(act, 26), dp(act, 26)))
             val cap = TextView(act)
             cap.text = t
-            cap.textSize = 11f
+            cap.textSize = Tipo.METADATO
             cap.setTextColor(Color.WHITE)
             cap.gravity = Gravity.CENTER
             cap.setSingleLine(true)
@@ -1346,7 +1346,7 @@ object ImageEdit {
             img.setColorFilter(ColorMatrixColorFilter(filterMatrix(i, 100)))
             val cap = TextView(act)
             cap.text = FILTERS[i]
-            cap.textSize = 11f
+            cap.textSize = Tipo.METADATO
             cap.setTextColor(Color.WHITE)
             cap.gravity = Gravity.CENTER
             cap.setSingleLine(true)
@@ -1555,7 +1555,7 @@ object ImageEdit {
             for (em in listOf("😀", "😍", "😂", "👍", "❤\uFE0F", "🔥", "⭐", "✅", "❌", "❓", "❗", "👀", "🎉", "💯")) {
                 val tv = TextView(act)
                 tv.text = em
-                tv.textSize = 24f
+                tv.textSize = Tipo.GRANDE
                 tv.gravity = Gravity.CENTER
                 tv.setOnClickListener { view.shapeKind = 4; view.shapeLabel = em; markShape() }
                 emojiViews.add(tv)
@@ -1662,7 +1662,7 @@ object ImageEdit {
             img.setImageResource(tabIcons[i])
             val t = TextView(act)
             t.text = n
-            t.textSize = 11f
+            t.textSize = Tipo.METADATO
             t.gravity = Gravity.CENTER
             val col = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1694,7 +1694,7 @@ object ImageEdit {
         val bRedo = circle(R.drawable.ic_tl_redo, "Rehacer") { doRedo() }
         val bRevert = TextView(act).apply {
             text = "Revertir"
-            textSize = 15f
+            textSize = Tipo.FILA
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
@@ -1702,7 +1702,7 @@ object ImageEdit {
         }
         val save = TextView(act).apply {
             text = "Guardar"
-            textSize = 15f
+            textSize = Tipo.FILA
             setTextColor(onAccent)
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER

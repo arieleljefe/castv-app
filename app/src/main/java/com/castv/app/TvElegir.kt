@@ -69,25 +69,25 @@ object TvElegir {
         card.background = bg
         val icono = TextView(ctx)
         icono.text = "📺"
-        icono.textSize = 24f
+        icono.textSize = Tipo.GRANDE
         icono.setPadding(0, 0, dp(14), 0)
         card.addView(icono)
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
         val n = TextView(ctx)
         n.text = DevUi.nombre(f.tv.name, f.tv.ip)
-        n.textSize = 17f
+        n.textSize = Tipo.PANTALLA
         n.setTypeface(null, Typeface.BOLD)
         n.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_text))
         col.addView(n)
         val e = TextView(ctx)
         e.text = f.estado + (if (ultima) " · última usada" else "")
-        e.textSize = 13f
+        e.textSize = Tipo.SECUNDARIO
         e.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
         col.addView(e)
         val ip = TextView(ctx)
         ip.text = f.tv.ip
-        ip.textSize = 11f
+        ip.textSize = Tipo.METADATO
         ip.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
         col.addView(ip)
         card.addView(col)

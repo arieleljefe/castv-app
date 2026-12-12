@@ -168,7 +168,7 @@ object ImageTools {
         row.gravity = Gravity.CENTER_VERTICAL
         val tv = TextView(act)
         tv.text = label
-        tv.textSize = 16f
+        tv.textSize = Tipo.FILA
         val spn = Spinner(act)
         spn.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, options)
         spn.setSelection(sel)
@@ -196,7 +196,7 @@ object ImageTools {
         box.setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (4 * dens).toInt())
         val head = TextView(act)
         head.text = (if (pics.size == 1) "1 foto" else pics.size.toString() + " fotos") + ". Se guarda una copia más pequeña; la original no se toca."
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
         val sizeRow = spinnerRow(act, "Lado mayor", arrayOf("Original", "3000 px", "2048 px", "1600 px · ideal", "1280 px", "1024 px", "800 px"), 3)
         val qualRow = spinnerRow(act, "Calidad", arrayOf("Alta", "Media · ideal", "Baja · pesa menos"), 1)
@@ -204,7 +204,7 @@ object ImageTools {
         box.addView(qualRow.first, LinearLayout.LayoutParams(match, wrap))
         val note = TextView(act)
         note.text = "Se guarda como .jpg. Una foto pequeña no se agranda."
-        note.textSize = 13f
+        note.textSize = Tipo.SECUNDARIO
         note.setPadding(0, (12 * dens).toInt(), 0, 0)
         box.addView(note, LinearLayout.LayoutParams(match, wrap))
 
@@ -317,7 +317,7 @@ object ImageTools {
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
         val head = TextView(act)
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         head.text = (if (list.size == 1) "1 foto" else list.size.toString() + " fotos") + ". Cada foto es una página; cambia el orden con las flechas."
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
         val pageRow = spinnerRow(act, "Página", arrayOf("A4 con márgenes", "Sin márgenes"), 0)
@@ -334,12 +334,12 @@ object ImageTools {
                 row.gravity = Gravity.CENTER_VERTICAL
                 val tv = TextView(act)
                 tv.text = (i + 1).toString() + ". " + list[i].name
-                tv.textSize = 15f
+                tv.textSize = Tipo.FILA
                 tv.maxLines = 1
                 tv.ellipsize = TextUtils.TruncateAt.END
                 val up = TextView(act)
                 up.text = "▲"
-                up.textSize = 16f
+                up.textSize = Tipo.FILA
                 up.setPadding(dp(14), dp(8), dp(14), dp(8))
                 up.contentDescription = "Subir"
                 up.isClickable = true
@@ -349,7 +349,7 @@ object ImageTools {
                 }
                 val down = TextView(act)
                 down.text = "▼"
-                down.textSize = 16f
+                down.textSize = Tipo.FILA
                 down.setPadding(dp(14), dp(8), dp(14), dp(8))
                 down.contentDescription = "Bajar"
                 down.isClickable = true
@@ -500,7 +500,7 @@ object ImageTools {
         box.setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (4 * dens).toInt())
         val head = TextView(act)
         head.text = pics.size.toString() + " fotos en una sola imagen, en el orden en que las elegiste. Cada foto se recorta al centro."
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
         val layRow = spinnerRow(act, "Disposición", arrayOf("Cuadrícula", "En fila", "En columna"), 0)
         val gapRow = spinnerRow(act, "Bordes", arrayOf("Sin borde", "Fino", "Medio"), 1)
@@ -709,18 +709,18 @@ object ImageTools {
         box.setPadding(dp(20), dp(8), dp(20), dp(4))
         val head = TextView(act)
         head.text = (if (pics.size == 1) "1 foto" else pics.size.toString() + " fotos") + ". Se guarda una copia con la marca; la original no se toca."
-        head.textSize = 14f
+        head.textSize = Tipo.SECUNDARIO
         box.addView(head, LinearLayout.LayoutParams(match, wrap))
 
         val group = RadioGroup(act)
         val rbText = RadioButton(act)
         rbText.id = 201
         rbText.text = "Texto"
-        rbText.textSize = 16f
+        rbText.textSize = Tipo.FILA
         val rbLogo = RadioButton(act)
         rbLogo.id = 202
         rbLogo.text = "Logo propio"
-        rbLogo.textSize = 16f
+        rbLogo.textSize = Tipo.FILA
         group.addView(rbText)
         group.addView(rbLogo)
         group.check(201)
@@ -735,7 +735,7 @@ object ImageTools {
         logoBox.orientation = LinearLayout.VERTICAL
         val logoLb = TextView(act)
         logoLb.text = "Sin logo elegido. Funciona mejor con un PNG con fondo transparente."
-        logoLb.textSize = 13f
+        logoLb.textSize = Tipo.SECUNDARIO
         val bLogo = Button(act)
         bLogo.text = "Elegir logo…"
         bLogo.isAllCaps = false

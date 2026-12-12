@@ -129,7 +129,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         header.setPadding(dp(8), dp(8), dp(16), dp(8))
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txtColor)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -139,7 +139,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val title = TextView(this)
         headerTitle = title
         title.text = "Ajustes"
-        title.textSize = 22f
+        title.textSize = Tipo.GRANDE
         title.setTypeface(null, android.graphics.Typeface.BOLD)
         title.setTextColor(txtColor)
         header.addView(title)
@@ -149,7 +149,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         search = EditText(this)
         search.hint = "Buscar ajustes"   // [PULIDO-AJUSTES-1] la lupa es un icono vectorial, no un emoji
         search.isSingleLine = true
-        search.textSize = 15f
+        search.textSize = Tipo.FILA
         search.setTextColor(txtColor)
         search.setHintTextColor(mutedColor)
         search.setPadding(dp(16), dp(10), dp(44), dp(10))   // [BUSCAR-X-1] deja sitio para la ✕
@@ -163,7 +163,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [BUSCAR-X-1] ✕ para borrar lo escrito en un toque (solo se ve si hay texto)
         val clearBtn = TextView(this)
         clearBtn.text = "✕"
-        clearBtn.textSize = 16f
+        clearBtn.textSize = Tipo.FILA
         clearBtn.setTextColor(mutedColor)
         clearBtn.gravity = Gravity.CENTER
         clearBtn.contentDescription = "Borrar búsqueda"
@@ -522,7 +522,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (list.isEmpty()) {
             val tv = TextView(this)
             tv.text = "Sin resultados"
-            tv.textSize = 15f
+            tv.textSize = Tipo.FILA
             tv.setTextColor(mutedColor)
             tv.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             tv.setPadding(dp(20), dp(24), dp(20), dp(8))
@@ -557,7 +557,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun groupHeader(name: String, first: Boolean) {
         val tv = TextView(this)
         tv.text = name.uppercase()
-        tv.textSize = 12f
+        tv.textSize = Tipo.METADATO
         tv.setTypeface(null, android.graphics.Typeface.BOLD)
         tv.letterSpacing = 0.08f
         tv.setTextColor(accent())
@@ -618,14 +618,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         col.orientation = LinearLayout.VERTICAL
         val t = TextView(this)
         t.text = name
-        t.textSize = 16f
+        t.textSize = Tipo.FILA
         t.setTypeface(null, android.graphics.Typeface.BOLD)
         t.setTextColor(txtColor)
         col.addView(t)
         if (summary != null) {
             val s = TextView(this)
             s.text = summary
-            s.textSize = 13f
+            s.textSize = Tipo.SECUNDARIO
             s.setTextColor(mutedColor)
             s.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             s.setPadding(0, dp(2), 0, 0)
@@ -638,7 +638,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val arrow = TextView(this)
         arrow.text = "›"
-        arrow.textSize = 24f
+        arrow.textSize = Tipo.GRANDE
         arrow.setTextColor(acc)
         card.addView(arrow)
 
@@ -657,7 +657,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val tv = TextView(this)
         tv.text = name
-        tv.textSize = 13f
+        tv.textSize = Tipo.SECUNDARIO
         tv.setTypeface(null, android.graphics.Typeface.BOLD)
         tv.setTextColor(accent())
         tv.setPadding(dp(20), dp(16), dp(20), dp(4))
@@ -725,13 +725,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         col.orientation = LinearLayout.VERTICAL
         val t = TextView(this)
         t.text = title
-        t.textSize = 16f
+        t.textSize = Tipo.FILA
         t.setTextColor(txtColor)
         col.addView(t)
         if (subtitle != null) {
             val s = TextView(this)
             s.text = subtitle
-            s.textSize = 13f
+            s.textSize = Tipo.SECUNDARIO
             s.setTextColor(mutedColor)
             s.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             s.setPadding(0, dp(2), 0, 0)
@@ -772,7 +772,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         val sw = androidx.appcompat.widget.SwitchCompat(this)
         sw.text = "Cambiar el tema según la hora"
-        sw.textSize = 16f
+        sw.textSize = Tipo.FILA
         sw.setTextColor(txtColor)
         sw.isChecked = Themes.autoOn(this)
         sw.setPadding(0, dp(12), 0, dp(12))
@@ -797,12 +797,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             r.setOnClickListener { dlg?.dismiss(); go() }
             val t1 = TextView(this)
             t1.text = title
-            t1.textSize = 13f
+            t1.textSize = Tipo.SECUNDARIO
             t1.setTextColor(mutedColor)
             t1.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
             val t2 = TextView(this)
             t2.text = value
-            t2.textSize = 16f
+            t2.textSize = Tipo.FILA
             t2.setTextColor(txtColor)
             r.addView(t1)
             r.addView(t2)
@@ -822,7 +822,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val note = TextView(this)
         note.text = "El cambio se hace al abrir la app o volver a ella."
-        note.textSize = 12f
+        note.textSize = Tipo.METADATO
         note.setTextColor(mutedColor)
         note.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [INTERFAZ-d2]
         note.setPadding(0, dp(12), 0, 0)
@@ -1383,7 +1383,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val sv = ScrollView(this)
         val tv = TextView(this)
         tv.text = sb.toString()
-        tv.textSize = 14f
+        tv.textSize = Tipo.SECUNDARIO
         tv.setTextColor(txtColor)
         tv.setPadding(dp(24), dp(12), dp(24), dp(8))
         sv.addView(tv)
@@ -1525,7 +1525,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             (if (code != null) "Clave: $code  (caduca en ${(MandoWeb.codeLeftSec() + 59) / 60} min; sirve una sola vez)"
              else "La clave ya se usó o caducó. Toca «Clave nueva».") +
             "\n\nHasta ${MandoWeb.MAX_SESSIONS} dispositivos a la vez. Si el teléfono cambia de IP, escanea de nuevo."
-        t.textSize = 13f
+        t.textSize = Tipo.SECUNDARIO
         t.setTextColor(mutedColor)
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
@@ -1559,7 +1559,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val full = try { DebugLog.dump() } catch (e: Exception) { "" }
         val tv = TextView(this)
         tv.text = if (full.isBlank()) "(El registro está vacío)" else full
-        tv.textSize = 11f
+        tv.textSize = Tipo.METADATO
         tv.typeface = android.graphics.Typeface.MONOSPACE
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
@@ -1591,7 +1591,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val txt = try { DevReport.resumen(this) } catch (e: Exception) { "No se pudo leer el estado de la red" }
         val tv = TextView(this)
         tv.text = txt
-        tv.textSize = 13f
+        tv.textSize = Tipo.SECUNDARIO
         tv.typeface = android.graphics.Typeface.MONOSPACE
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
@@ -1745,7 +1745,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         try { DebugLog.add("IA-2a: Whisper cargó. ${info.trim()}") } catch (e: Exception) { }
         val tv = TextView(this)
         tv.text = if (ok) info.trim() else ""
-        tv.textSize = 12f
+        tv.textSize = Tipo.METADATO
         tv.typeface = android.graphics.Typeface.MONOSPACE
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
@@ -2537,7 +2537,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.text = "Con el otro teléfono del mismo Wi-Fi, escanea el QR o abre:\n$addr\n\n" +
             "Allí pulsa «Descargar respaldo» y, en CASTV de ese teléfono, usa Ajustes › Respaldo para importarlo.\n\n" +
             "Se cierra solo al entregar el respaldo o en 5 minutos."
-        t.textSize = 13f
+        t.textSize = Tipo.SECUNDARIO
         t.setTextColor(mutedColor)
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)

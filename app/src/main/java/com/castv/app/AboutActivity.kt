@@ -68,7 +68,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         header.setPadding(dp(8), dp(8), dp(16), dp(8))
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txtColor)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -77,7 +77,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         header.addView(back)
         val title = TextView(this)
         title.text = "Acerca de"
-        title.textSize = 22f
+        title.textSize = Tipo.GRANDE
         title.setTypeface(null, android.graphics.Typeface.BOLD)
         title.setTextColor(txtColor)
         header.addView(title)
@@ -100,7 +100,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         top.addView(icon, LinearLayout.LayoutParams(dp(96), dp(96)))
         val name = TextView(this)
         name.text = "CASTV"
-        name.textSize = 26f
+        name.textSize = Tipo.GRANDE
         name.setTypeface(null, android.graphics.Typeface.BOLD)
         name.setTextColor(txtColor)
         name.gravity = Gravity.CENTER   // [ACERCA-2] centrado bajo el icono
@@ -109,7 +109,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val desc = TextView(this)
         desc.text = "Reproduce los videos y la música de tu teléfono y los manda a tu TV por la red Wi-Fi. " +
             "También abre canales en vivo de listas M3U y enlaces de video."
-        desc.textSize = 14f
+        desc.textSize = Tipo.SECUNDARIO
         desc.gravity = Gravity.CENTER
         desc.setTextColor(mutedColor)
         top.addView(desc)

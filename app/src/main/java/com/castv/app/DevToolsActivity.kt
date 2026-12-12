@@ -105,7 +105,7 @@ class DevToolsActivity : CastvActivity() {
         fun button(icon: Int, label: String, onClick: () -> Unit) {
             val t = TextView(this)
             t.text = twoLines(label)
-            t.textSize = 15f
+            t.textSize = Tipo.FILA
             t.setTextColor(txt)
             t.gravity = Gravity.CENTER_VERTICAL
             t.minHeight = dp(56)
@@ -127,7 +127,7 @@ class DevToolsActivity : CastvActivity() {
             c.background = DevUi.card(this)
             val t = TextView(this)
             t.text = title
-            t.textSize = 12f
+            t.textSize = Tipo.METADATO
             t.setTypeface(null, Typeface.BOLD)
             t.setTextColor(Themes.accentNow(this))
             t.setPadding(0, 0, 0, dp(6))
@@ -145,10 +145,10 @@ class DevToolsActivity : CastvActivity() {
             r.setPadding(0, dp(4), 0, dp(4))
             val l = TextView(this)
             l.text = label
-            l.textSize = 13f
+            l.textSize = Tipo.SECUNDARIO
             l.setTextColor(muted)
             val v = TextView(this)
-            v.textSize = 14f
+            v.textSize = Tipo.SECUNDARIO
             v.setTextColor(txt)
             v.gravity = Gravity.END
             v.setTextIsSelectable(true)
@@ -165,10 +165,10 @@ class DevToolsActivity : CastvActivity() {
             h.setPadding(dp(18), dp(16), dp(18), dp(16))
             h.background = DevUi.card(this)
             val ht = TextView(this)
-            ht.textSize = 22f
+            ht.textSize = Tipo.GRANDE
             ht.setTypeface(null, Typeface.BOLD)
             val hs = TextView(this)
-            hs.textSize = 13f
+            hs.textSize = Tipo.SECUNDARIO
             hs.setTextColor(muted)
             hs.setLineSpacing(0f, 1.2f)
             hs.setPadding(0, dp(4), 0, 0)
@@ -182,7 +182,7 @@ class DevToolsActivity : CastvActivity() {
 
             button(R.drawable.ic_dev_pulse, "Diagnóstico rápido\nWi-Fi, servidor y TV en unos segundos") { quickDiag() }
             val d = TextView(this)
-            d.textSize = 12f
+            d.textSize = Tipo.METADATO
             d.typeface = Typeface.MONOSPACE
             d.setTextColor(txt)
             d.setTextIsSelectable(true)
@@ -419,7 +419,7 @@ class DevToolsActivity : CastvActivity() {
         val txt = CrashLog.report(this)
         val tv = TextView(this)
         tv.text = txt
-        tv.textSize = 11f
+        tv.textSize = Tipo.METADATO
         tv.typeface = Typeface.MONOSPACE
         tv.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
         tv.setTextIsSelectable(true)

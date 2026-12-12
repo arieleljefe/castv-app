@@ -26,7 +26,7 @@ object DevTabs {
         for (i in names.indices) {
             val t = TextView(act)
             t.text = names[i]
-            t.textSize = 12f
+            t.textSize = Tipo.METADATO
             t.gravity = Gravity.CENTER
             t.minHeight = dp(56)
             t.compoundDrawablePadding = dp(2)

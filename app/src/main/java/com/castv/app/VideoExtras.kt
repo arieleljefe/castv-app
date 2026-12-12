@@ -134,7 +134,7 @@ data class VideoExtras(
             val dp = act.resources.displayMetrics.density
             val t = TextView(act)
             t.text = label
-            t.textSize = 14f
+            t.textSize = Tipo.SECUNDARIO
             box.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (10 * dp).toInt() })
             box.addView(sp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -242,7 +242,7 @@ data class VideoExtras(
                 if (work.isEmpty()) {
                     val e = TextView(act)
                     e.text = "Aún no hay textos. Puedes poner hasta $MAX_TEXTS, cada uno con su lugar y su momento."
-                    e.textSize = 14f
+                    e.textSize = Tipo.SECUNDARIO
                     listBox.addView(e, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
                 for (i in work.indices) {
@@ -250,7 +250,7 @@ data class VideoExtras(
                     val row = TextView(act)
                     row.text = "«" + t.text + "»\n" + POS[t.pos.coerceIn(0, 2)] + " · " + SIZE[t.size.coerceIn(0, 2)] + " · " +
                         COLOR[t.color.coerceIn(0, 3)] + " · " + WHEN[t.whenIdx.coerceIn(0, 3)]
-                    row.textSize = 14f
+                    row.textSize = Tipo.SECUNDARIO
                     row.setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
                     val bg = android.graphics.drawable.GradientDrawable()
                     bg.setColor(Color.argb(40, 128, 128, 128))   // translúcido a propósito (R14)
@@ -575,7 +575,7 @@ data class VideoExtras(
             labelled(act, "Volumen del sonido del video", sOrig, box)
             val note = TextView(act)
             note.text = "La música se corta al terminar el video; si es más corta, el resto queda sin ella. No se oye en la vista previa."
-            note.textSize = 12f
+            note.textSize = Tipo.METADATO
             box.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = (10 * dp).toInt() })
             val sc = android.widget.ScrollView(act)
@@ -615,12 +615,12 @@ data class VideoExtras(
             box.setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
             val note = TextView(act)
             note.text = "La vista previa no muestra el color: se ve en el video guardado."
-            note.textSize = 12f
+            note.textSize = Tipo.METADATO
             box.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val bars = ArrayList<SeekBar>()
             fun slider(label: String, v: Int) {
                 val t = TextView(act)
-                t.textSize = 14f
+                t.textSize = Tipo.SECUNDARIO
                 fun paint(p: Int) { t.text = label + ": " + (p - 100) }
                 paint(v.coerceIn(-100, 100) + 100)
                 box.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

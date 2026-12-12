@@ -75,7 +75,7 @@ class CameraViewActivity : CastvActivity() {
 
         status = TextView(this)
         status.setTextColor(Color.WHITE)
-        status.textSize = 16f
+        status.textSize = Tipo.FILA
         status.gravity = Gravity.CENTER
         status.setPadding(dp(32), dp(16), dp(32), dp(16))
         val slp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
@@ -93,7 +93,7 @@ class CameraViewActivity : CastvActivity() {
         top.setBackgroundColor(0x99000000.toInt())
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(Color.WHITE)
         back.gravity = Gravity.CENTER
         back.minWidth = dp(48)
@@ -103,7 +103,7 @@ class CameraViewActivity : CastvActivity() {
         top.addView(back)
         val title = TextView(this)
         title.text = c.name
-        title.textSize = 17f
+        title.textSize = Tipo.PANTALLA
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(Color.WHITE)
         title.maxLines = 1
@@ -111,7 +111,7 @@ class CameraViewActivity : CastvActivity() {
         top.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         liveTag = TextView(this)   // [CAMARAS-PULIDO-1] «En vivo» cuando ya hay imagen
         liveTag.text = "● En vivo"
-        liveTag.textSize = 13f
+        liveTag.textSize = Tipo.SECUNDARIO
         liveTag.setTypeface(null, Typeface.BOLD)
         liveTag.setTextColor(0xFF3DDC84.toInt())
         liveTag.setPadding(dp(8), 0, dp(12), 0)
@@ -235,7 +235,7 @@ class CameraViewActivity : CastvActivity() {
     private fun padBtn(txt: String, pan: Float, tilt: Float, zoom: Float): TextView {
         val b = TextView(this)
         b.text = txt
-        b.textSize = 22f
+        b.textSize = Tipo.GRANDE
         b.gravity = Gravity.CENTER
         b.setTextColor(Color.WHITE)
         val g = GradientDrawable()
@@ -304,7 +304,7 @@ class CameraViewActivity : CastvActivity() {
     }
 
     private fun styleBtn(t: TextView) {
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.setTextColor(Color.WHITE)
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)

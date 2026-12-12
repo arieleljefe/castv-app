@@ -134,7 +134,7 @@ object VideoReduce {
         val info = TextView(act)
         info.text = "Peso del video: " + fmtMb(m.sizeBytes) + " · " + m.w + "×" + m.h + "\nSe vuelve a comprimir (H.264): el peso baja pero se pierde algo de calidad, y tarda " +
             "(puede ser varias veces la duración del video). El original no se toca."
-        info.textSize = 14f
+        info.textSize = Tipo.SECUNDARIO
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
 
         val row = LinearLayout(act)
@@ -142,7 +142,7 @@ object VideoReduce {
         row.gravity = Gravity.CENTER_VERTICAL
         val lb = TextView(act)
         lb.text = "Peso objetivo en MB"
-        lb.textSize = 16f
+        lb.textSize = Tipo.FILA
         val et = EditText(act)
         et.setText("28")
         et.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -163,7 +163,7 @@ object VideoReduce {
         box.addView(chips, LinearLayout.LayoutParams(match, wrap))
 
         val res = TextView(act)
-        res.textSize = 14f
+        res.textSize = Tipo.SECUNDARIO
         box.addView(res, LinearLayout.LayoutParams(match, wrap))
 
         fun target(): Long? {

@@ -75,7 +75,7 @@ class CamerasActivity : CastvActivity() {
         header.setPadding(dp(8), dp(8), dp(16), dp(4))
         val back = TextView(this)
         back.text = "←"
-        back.textSize = 26f
+        back.textSize = Tipo.GRANDE
         back.setTextColor(txtColor)
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
@@ -86,14 +86,14 @@ class CamerasActivity : CastvActivity() {
         header.addView(back)
         val title = TextView(this)
         title.text = "Cámaras"
-        title.textSize = 20f
+        title.textSize = Tipo.PANTALLA
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(txtColor)
         header.addView(title)
         root.addView(header)
 
         val info = TextView(this)
-        info.textSize = 12f
+        info.textSize = Tipo.METADATO
         info.setTextColor(mutedColor)
         info.setPadding(dp(16), 0, dp(16), dp(8))
         // [CAMARAS-PULIDO-2] sombra suave del texto para leerlo sobre el fondo con imagen (la transparencia no se toca, R14)
@@ -165,13 +165,13 @@ class CamerasActivity : CastvActivity() {
         box.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
         val t = TextView(this)
         t.text = "Aún no hay cámaras"
-        t.textSize = 18f
+        t.textSize = Tipo.PANTALLA
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(txtColor)
         t.setPadding(0, dp(12), 0, dp(8))
         box.addView(t)
         val s = TextView(this)
-        s.textSize = 14f
+        s.textSize = Tipo.SECUNDARIO
         s.setTextColor(mutedColor)
         s.text = "1. Toca «＋ Añadir cámara» y escribe su IP (puerto 554).\n2. ¿No la sabes? Búscala en Ajustes › Avanzado › Desarrollo › Red y TVs y toca «Usar como cámara»."
         box.addView(s)
@@ -191,13 +191,13 @@ class CamerasActivity : CastvActivity() {
         box.background = g
         val t1 = TextView(this)
         t1.text = "⚠ La app se cerró sola la última vez"
-        t1.textSize = 14f
+        t1.textSize = Tipo.SECUNDARIO
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
         box.addView(t1)
         val t2 = TextView(this)
         t2.text = txt.take(1500)
-        t2.textSize = 11f
+        t2.textSize = Tipo.METADATO
         t2.typeface = Typeface.MONOSPACE
         t2.setTextColor(mutedColor)
         t2.setTextIsSelectable(true)
@@ -212,10 +212,10 @@ class CamerasActivity : CastvActivity() {
                 toast("📋 Copiado")
             } catch (e: Exception) { toast("No se pudo copiar") }
         }
-        copy.textSize = 13f
+        copy.textSize = Tipo.SECUNDARIO
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val drop = pill("Descartar", false) { CamCrash.clear(this); render() }
-        drop.textSize = 13f
+        drop.textSize = Tipo.SECUNDARIO
         val dl = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         dl.marginStart = dp(8)
         row.addView(drop, dl)
@@ -267,7 +267,7 @@ class CamerasActivity : CastvActivity() {
         col.orientation = LinearLayout.VERTICAL
         val t1 = TextView(this)
         t1.text = c.name
-        t1.textSize = 16f
+        t1.textSize = Tipo.FILA
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
         t1.maxLines = 1
@@ -275,20 +275,20 @@ class CamerasActivity : CastvActivity() {
         col.addView(t1)
         val t2 = TextView(this)
         t2.text = c.brand + (if (Cameras.hasSub(c)) (if (c.sub) " · calidad ligera" else " · calidad alta") else "")
-        t2.textSize = 13f
+        t2.textSize = Tipo.SECUNDARIO
         t2.setTextColor(mutedColor)
         t2.maxLines = 1
         t2.ellipsize = android.text.TextUtils.TruncateAt.END
         col.addView(t2)
         val t3 = TextView(this)
         t3.text = c.ip + ":" + c.port
-        t3.textSize = 12f
+        t3.textSize = Tipo.METADATO
         t3.typeface = Typeface.MONOSPACE
         t3.setTextColor(mutedColor)
         col.addView(t3)
         val st = TextView(this)
         st.text = "● Comprobando…"
-        st.textSize = 12f
+        st.textSize = Tipo.METADATO
         st.setTextColor(mutedColor)
         st.setPadding(0, dp(2), 0, 0)
         col.addView(st)
@@ -298,7 +298,7 @@ class CamerasActivity : CastvActivity() {
         // [CAMARAS-PULIDO-2] Editar y Quitar pasan a un menú ⋮ (antes tres botones iguales por tarjeta)
         val more = TextView(this)
         more.text = "⋮"
-        more.textSize = 22f
+        more.textSize = Tipo.GRANDE
         more.setTextColor(txtColor)
         more.gravity = Gravity.CENTER
         more.contentDescription = "Más opciones de " + c.name
@@ -397,7 +397,7 @@ class CamerasActivity : CastvActivity() {
         fun label(t: String) {
             val v = TextView(this)
             v.text = t
-            v.textSize = 12f
+            v.textSize = Tipo.METADATO
             v.setTextColor(mutedColor)
             v.setPadding(0, dp(10), 0, 0)
             form.addView(v)
@@ -408,7 +408,7 @@ class CamerasActivity : CastvActivity() {
             e.setText(value)
             e.inputType = type
             e.setSingleLine(true)
-            e.textSize = 15f
+            e.textSize = Tipo.FILA
             e.minHeight = dp(48)
             e.setTextColor(txtColor)
             e.setHintTextColor(mutedColor)
@@ -435,7 +435,7 @@ class CamerasActivity : CastvActivity() {
         var brand = old?.brand ?: Cameras.presets[0].name
         label("Marca (decide la ruta del video)")
         val brandBtn = TextView(this)
-        brandBtn.textSize = 15f
+        brandBtn.textSize = Tipo.FILA
         brandBtn.setTextColor(accent)
         brandBtn.minHeight = dp(48)
         brandBtn.gravity = Gravity.CENTER_VERTICAL
@@ -443,7 +443,7 @@ class CamerasActivity : CastvActivity() {
         val etPath = field("/ruta/del/video", old?.custom ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val cbSub = CheckBox(this)
         cbSub.text = "Usar la calidad ligera (más fluida, H.264)"
-        cbSub.textSize = 14f
+        cbSub.textSize = Tipo.SECUNDARIO
         cbSub.setTextColor(txtColor)
         cbSub.isChecked = old?.sub ?: false
         form.addView(cbSub)
@@ -531,7 +531,7 @@ class CamerasActivity : CastvActivity() {
     private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.textSize = 14f
+        t.textSize = Tipo.SECUNDARIO
         t.gravity = Gravity.CENTER
         t.minHeight = dp(48)
         t.setPadding(dp(16), 0, dp(16), 0)
