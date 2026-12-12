@@ -2607,7 +2607,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             playlist = ArrayList(shown)
             playIndex = idx
             playingFromQueue = false
-            if (outPhone) startPlayback(shown[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(shown[idx], 0) }
+            if (outPhone) startPlayback(shown[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(shown[idx], 0, true) }
         }
         AlertDialog.Builder(this)
             .setTitle(title + " · " + (if (found.size == 1) "1" else "${found.size}"))
@@ -2748,7 +2748,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 playlist = ArrayList(list)
                 playIndex = idx
                 playingFromQueue = false
-                if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0) }
+                if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0, true) }
             }
             .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
             .setOnCancelListener { back?.invoke() }
@@ -3677,7 +3677,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 updateOutputButton()
                 val pi = playlist.indexOfFirst { it.id == found.id && it.isMusic == found.isMusic }
                 if (pi >= 0) playIndex = pi else { playlist = listOf(found); playIndex = 0 }
-                TvElegir.antesDeEnviar(this) { startPlayback(found) }
+                TvElegir.antesDeEnviar(this) { startPlayback(found, 0, true) }
             }
         }
     }
@@ -3979,9 +3979,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun startPlayback(item: MediaItem, resumeAt: Int = 0) {
+    private fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false) {
         if (!item.isMusic && outPhone) {
             playVideoOnPhone(item, resumeAt)
+            return
+        }
+        // [SEMAFORO-2] video elegido a mano para el TV: se revisa antes de tocar lo que suena. El avance solo no pregunta
+        val extTv = MediaScanner.extFor(item.name, item.isMusic)
+        if (avisar && !item.isMusic && TvController.tvIp != null && (extTv == "mp4" || extTv == "m4v")) {
+            thread {
+                val aviso = SemaforoAviso.revisarLocal(this, Uri.parse(item.uriString))
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    if (aviso == null) startPlayback(item, resumeAt)
+                    else SemaforoAviso.mostrar(this, aviso) { startPlayback(item, resumeAt) }
+                }
+            }
             return
         }
         playingItem = item
@@ -5440,7 +5453,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             playlist = ArrayList(currentList)
             playIndex = idx
             playingFromQueue = false
-            if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt) }
+            if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt, true) }
         }
         if (saved >= 10) {
             val bldRs = AlertDialog.Builder(this)   // [ICONOS-10]
@@ -6635,7 +6648,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         playlist = ArrayList(p.parts)
                         playIndex = 0
                         playingFromQueue = false
-                        if (outPhone) startPlayback(p.parts[0]) else TvElegir.antesDeEnviar(this) { startPlayback(p.parts[0]) }
+                        if (outPhone) startPlayback(p.parts[0]) else TvElegir.antesDeEnviar(this) { startPlayback(p.parts[0], 0, true) }
                     }
                     1 -> workShare(p)
                     2 -> workFolder(p)
@@ -7777,7 +7790,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         playlist = ArrayList(currentList)
         playIndex = currentList.indexOfFirst { it.id == first.id }
         playingFromQueue = false
-        if (outPhone) startPlayback(first) else TvElegir.antesDeEnviar(this) { startPlayback(first) }
+        if (outPhone) startPlayback(first) else TvElegir.antesDeEnviar(this) { startPlayback(first, 0, true) }
         toast("▶ " + countText(sel.size, "elemento", "elementos") + " en reproducción" +
             (if (rest.isNotEmpty()) " (el resto, en la cola)" else ""))
     }
@@ -8073,7 +8086,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     updateOutputButton()
                     playIndex = playlist.indexOfFirst { it.id == id && !it.isMusic }
                     val tvPos = data.getIntExtra("tvPos", 0)
-                    TvElegir.antesDeEnviar(this) { startPlayback(item, tvPos) }
+                    TvElegir.antesDeEnviar(this) { startPlayback(item, tvPos, true) }
                 }
             }
             reqDeleteOne -> {
@@ -8235,7 +8248,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     queue.remove(chosen)
                     updateQueueBadge()
                     playingFromQueue = true
-                    startPlayback(chosen)
+                    startPlayback(chosen, 0, !outPhone)
                 }
                 if (outPhone) go() else TvElegir.antesDeEnviar(this) { go() }
             }

@@ -52,6 +52,49 @@ internal object Semaforo {
         return if (claves.isEmpty()) null else Aviso(claves.joinToString("+"), textos.joinToString("\n\n"))
     }
 
+    /** [SEMAFORO-2] Pista de un archivo del teléfono, a partir de lo que da Android (tipo MIME, tamaño y el primer
+     *  bloque de configuración del video). Null si no es video ni audio. */
+    fun pistaDe(mime: String, w: Int, h: Int, csd: ByteArray?): Mp4Diag.Track? {
+        val m = mime.lowercase()
+        if (m.startsWith("video/")) {
+            val codec = when (m) {
+                "video/avc" -> "avc1"
+                "video/hevc" -> "hvc1"
+                "video/dolby-vision" -> "dvh1"
+                "video/av01" -> "av01"
+                "video/x-vnd.on2.vp9" -> "vp09"
+                else -> m.substringAfter('/')
+            }
+            var perfil = -1
+            var nivel = 0
+            if (codec == "avc1" && csd != null) {
+                // H.264: tras la marca de inicio (00 00 01) va la cabecera 0x67, el perfil, un byte y el nivel
+                for (i in 0..csd.size - 7) {
+                    if (csd[i].toInt() == 0 && csd[i + 1].toInt() == 0 && csd[i + 2].toInt() == 1 && (csd[i + 3].toInt() and 0x1f) == 7) {
+                        perfil = csd[i + 4].toInt() and 0xff
+                        nivel = csd[i + 6].toInt() and 0xff
+                        break
+                    }
+                }
+            }
+            return Mp4Diag.Track(true, codec, w, h, perfil, nivel, 0L, 0, 0L)
+        }
+        if (m.startsWith("audio/")) {
+            val codec = when {
+                m == "audio/mp4a-latm" -> "mp4a"
+                m == "audio/mpeg" -> ".mp3"
+                m == "audio/ac3" -> "ac-3"
+                m.startsWith("audio/eac3") -> "ec-3"
+                m == "audio/opus" -> "Opus"
+                m == "audio/flac" -> "fLaC"
+                m.startsWith("audio/vnd.dts") -> "dtsc"
+                else -> m.substringAfter('/')
+            }
+            return Mp4Diag.Track(false, codec, 0, 0, -1, 0, 0L, 0, 0L)
+        }
+        return null
+    }
+
     /** Lee solo el índice del MP4 de [url] y lo juzga. Llamar fuera del hilo principal. [preparar] añade cabeceras. */
     fun revisar(url: String, preparar: (HttpURLConnection, String) -> Unit = { _, _ -> }): Aviso? {
         return try {
