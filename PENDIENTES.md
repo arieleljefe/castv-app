@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v999
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1000
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v999, 12 dic):** BUSCAR-UNICO-1 en verde; VIDEOS-12a entregado. **Siguiente:** 12b «Continuar viendo» arriba de Videos (INTERFAZ-PRO punto 12).
+- **▶ AL RETOMAR (v1000, 12 dic):** VIDEOS-12a en verde; VIDEOS-12b entregado (va después de 12a). **Siguiente:** punto 13 de INTERFAZ-PRO (Canales); 12c (miniatura 16:9 por defecto) espera `RowStyle.kt` y el «Dale» de Ariel.
+- **VIDEOS-12b 🧪 (12 dic, `VIDEOS-12b.patch`, va después de VIDEOS-12a; `MainActivity.kt` y `activity_main.xml`; v1000):** INTERFAZ-PRO punto 12b: franja «Continuar viendo» arriba de Videos (hasta 8 videos a medias, último visto primero; se esconde al buscar o filtrar). **Probar:** ver el changelog (v1000, 6 pasos). **Límites:** no se actualiza en vivo; 12c ⬜ (necesita `RowStyle.kt`). Sin compilar aquí (R4).
 - **VIDEOS-12a 🧪 (12 dic, `VIDEOS-12a.patch`; solo `MainActivity.kt`; v999):** INTERFAZ-PRO punto 12a: en Videos la línea de datos es duración · fecha · carpeta (y la cuadrícula suma la fecha). **Probar:** ver el changelog (v999, 5 pasos). **Límites:** solo fecha de agregado. Sin compilar aquí (R4).
 - **BUSCAR-UNICO-1 🧪 (12 dic, `BUSCAR-UNICO-1.patch`; `MainActivity.kt` y `Podcasts.kt`; v998):** INTERFAZ-PRO punto 11: «Buscar «x» en todo ›» suma «Mis radios» (tocar = suena) y «Mis podcasts» (tocar = abre sus episodios), solo si hay coincidencias. **Probar:** ver el changelog (v998, 5 pasos). **Límites:** solo radios en favoritos y podcasts suscritos; sin red nueva. Sin compilar aquí (R4).
 - **MAS-10 🧪 (12 dic, v996):** punto 10. Punto 9 ✔ cubierto sin parche. **Siguiente:** punto 11 (buscador único).
