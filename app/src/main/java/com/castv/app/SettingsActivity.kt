@@ -1470,7 +1470,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun onMandoTap() {
         if (MandoWeb.isOn()) { showMando(); return }
         AlertDialog.Builder(this)
-            .setTitle("🎮 Mando web")
+            .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
             .setMessage("Abre una página en tu Wi-Fi para mandar órdenes a la TV (pausa, volumen, ±10 s, siguiente, reenviar y pegar un enlace) " +
                 "desde otro celular o la PC.\n\n" +
                 "• Hace falta una clave de 6 dígitos, de un solo uso, que caduca a los 10 minutos.\n" +
@@ -1526,7 +1526,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setTextIsSelectable(true)
         box.addView(t)
         AlertDialog.Builder(this)
-            .setTitle("🎮 Mando web")
+            .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
             .setView(box)
             .setPositiveButton("Clave nueva") { _, _ -> MandoWeb.newCode(); showMando() }
             .setNeutralButton("Apagar") { _, _ ->
@@ -2538,7 +2538,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setTextIsSelectable(true)
         box.addView(t)
         dlg = AlertDialog.Builder(this)
-            .setTitle("📤 Enviar respaldo")
+            .setTitle(CastvIcons.emoji(this, "📤 Enviar respaldo"))   // [ICONOS-13]
             .setView(box)
             .setNegativeButton("Cerrar", null)
             .setOnDismissListener { QrSend.close("recuadro cerrado") }
