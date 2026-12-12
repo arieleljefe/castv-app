@@ -326,7 +326,10 @@ class BrowserActivity : CastvActivity() {
         applyRipple(tabBtn)
         tabBtn.setOnClickListener { showTabs() }
         val btnMore = iconBtn(R.drawable.ic_web_more, "Menú") { showMenu(it) }
-        for (v in listOf<View>(btnBack, btnFwd, btnReload, tabBtn, btnMore)) {
+        // [NAV-SALIR-1] salir a CASTV de un toque (o manteniendo pulsado «Atrás»), sin cerrar las pestañas
+        val btnHome = iconBtn(R.drawable.ic_web_home, "Salir a CASTV") { salir() }
+        btnBack.setOnLongClickListener { salir(); true }
+        for (v in listOf<View>(btnBack, btnFwd, btnReload, btnHome, tabBtn, btnMore)) {
             bar.addView(v, LinearLayout.LayoutParams(0, dp(52), 1f))
         }
         root.addView(bar)
@@ -545,6 +548,13 @@ class BrowserActivity : CastvActivity() {
         t.web.loadUrl(NavUrl.resolve(this, text))
         urlBox.clearFocus()
         t.web.requestFocus()
+    }
+
+    /** [NAV-SALIR-1] Cierra el navegador de una vez. Las pestañas normales se guardan en onPause y vuelven al abrirlo; las
+     *  privadas no se guardan, y se avisa. */
+    private fun salir() {
+        if (tabs.any { it.priv }) toast("Las pestañas privadas se cerraron")
+        finish()
     }
 
     private fun atras() {
@@ -814,7 +824,7 @@ class BrowserActivity : CastvActivity() {
                     catch (e: Exception) { toast("No hay una app para abrirlo") }
                 } else toast("No hay un enlace que abrir")
                 7 -> elegirBuscador()
-                8 -> finish()
+                8 -> salir()
                 9 -> showFavs()
                 10 -> if (!web) toast("Abre una página para guardarla")
                     else if (NavStore.isFav(this, link)) { NavStore.removeFav(this, link); toast("Quitado de favoritos") }
