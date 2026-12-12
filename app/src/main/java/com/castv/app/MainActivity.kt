@@ -218,6 +218,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private var viewMode = ViewMode.ALL
     private var groupReturn: ViewMode? = null   // [TABS-1] pestaña (Álbumes/Carpetas/Listas) a la que vuelve ✕ o Atrás
+    private var showSingleAlbums = false   // [ALBUMES-14] mostrar los álbumes de 1 pista en la pestaña Álbumes (no se guarda)
     private var groupsShown = false             // [TABS-1] la lista muestra grupos y no archivos
     private val groupAdapter by lazy { GroupAdapter() }   // [TABS-1]
     private var onlyUnseen = false   // [NOVISTOS-1] filtro "solo no vistos" (solo videos; no se guarda)
@@ -1424,7 +1425,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         } else if (showingMusic) {
             val byAlbum = base.filter { it.album.isNotBlank() }.groupBy { it.album }
-            for (name in byAlbum.keys.sortedWith { a, b -> naturalCompare(norm(a), norm(b)) }) {
+            val sortedNames = byAlbum.keys.sortedWith { a, b -> naturalCompare(norm(a), norm(b)) }
+            // [ALBUMES-14] los álbumes de 1 pista (sencillos) van detrás de una fila que los muestra u oculta; solo con 5 o más y sin buscar
+            val singleSet = sortedNames.filter { (byAlbum[it]?.size ?: 0) < 2 }.toHashSet()
+            val split = singleSet.size >= 5 && singleSet.size < sortedNames.size && norm(query).trim().isEmpty()
+            val ordered = if (split) sortedNames.filter { it !in singleSet } + (if (showSingleAlbums) sortedNames.filter { it in singleSet } else emptyList()) else sortedNames
+            for (name in ordered) {
                 val items = byAlbum[name] ?: continue
                 val artists = items.map { it.artist }.filter { it.isNotBlank() }.distinct()
                 val total = items.sumOf { it.durationSec }
@@ -1434,6 +1440,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (total > 0) parts.add(fmt(total))
                 rows.add(GroupRow(0, name, parts.joinToString("  ·  "), items.first(), name))
             }
+            if (split) rows.add(sortedNames.size - singleSet.size, GroupRow(11,   // [ALBUMES-14]
+                if (showSingleAlbums) "Ocultar sencillos" else "Sencillos: ${singleSet.size} álbumes de 1 pista",
+                if (showSingleAlbums) "Solo álbumes completos" else "Toca para verlos", null, ""))
         } else {
             val byFolder = base.groupBy { it.folder }
             for (f in byFolder.keys.sortedWith { a, b -> naturalCompare(norm(a), norm(b)) }) {
@@ -1481,6 +1490,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Toca una fila de grupo: abre sus archivos (Atrás o ✕ vuelve a la pestaña). */
     private fun openGroup(g: GroupRow) {
+        if (g.kind == 11) { showSingleAlbums = !showSingleAlbums; applyFilters(); return }   // [ALBUMES-14]
         if (g.kind == 4) { workNew(); return }   // [TALLER-1]
         if (g.kind == 9) { workImagesPick(); return }   // [TALLER-IMG-1]
         if (g.kind == 5) { workProjectMenu(g.key); return }
