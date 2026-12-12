@@ -25,6 +25,9 @@ object TvSend {
     /** [FOTOS-TV-1a] Una foto ya reducida, servida desde la memoria del teléfono por /foto. El número cambia con cada foto. */
     fun fotoUrl(phoneIp: String, n: Int): String = "http://$phoneIp:${ServerPort.port}/foto/$n.jpg"
 
+    /** [SEMAFORO-3] La copia convertida para la TV (ver `TvConvert`), servida por /conv. */
+    fun convUrl(phoneIp: String, n: Int): String = "http://$phoneIp:${ServerPort.port}/conv/$n.mp4"
+
     /** Archivo local (música o video) servido por /audio o /video del teléfono. */
     fun mediaUrl(phoneIp: String, kind: String, id: Long, ext: String): String =
         "http://$phoneIp:${ServerPort.port}/$kind/$id.$ext"

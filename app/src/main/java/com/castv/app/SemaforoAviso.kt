@@ -5,6 +5,8 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.widget.CheckBox
+import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 
 /** [SEMAFORO-1] El aviso en pantalla. «No avisar en esta TV» recuerda ese motivo solo para la TV elegida (por su IP). */
@@ -44,17 +46,28 @@ internal object SemaforoAviso {
         return if (prefs(ctx).getBoolean("${TvController.tvIp}|${a.clave}", false)) null else a
     }
 
-    /** Llamar en el hilo principal. [enviar] corre si la persona decide mandarlo igual. */
-    fun mostrar(act: Activity, a: Semaforo.Aviso, enviar: () -> Unit) {
-        AlertDialog.Builder(act)
+    /** Llamar en el hilo principal. [enviar] corre si la persona decide mandarlo igual. [convertir] (solo videos del
+     *  teléfono) añade «Convertir y enviar»; como un diálogo admite tres botones, «no avisar» pasa a ser una casilla. */
+    fun mostrar(act: Activity, a: Semaforo.Aviso, convertir: (() -> Unit)? = null, enviar: () -> Unit) {
+        fun callar() = prefs(act).edit().putBoolean("${TvController.tvIp}|${a.clave}", true).apply()
+        val d = AlertDialog.Builder(act)
             .setTitle("🟡 Puede que tu TV no lo reproduzca")
             .setMessage(a.texto)
-            .setPositiveButton("Enviar igual") { _, _ -> enviar() }
             .setNegativeButton("Cancelar", null)
-            .setNeutralButton("No avisar en esta TV") { _, _ ->
-                prefs(act).edit().putBoolean("${TvController.tvIp}|${a.clave}", true).apply()
-                enviar()
-            }
-            .show()
+        if (convertir == null) {
+            d.setPositiveButton("Enviar igual") { _, _ -> enviar() }
+                .setNeutralButton("No avisar en esta TV") { _, _ -> callar(); enviar() }
+        } else {
+            val noAvisar = CheckBox(act)
+            noAvisar.text = "Si lo envío igual, no volver a avisar en esta TV"
+            val margen = (20 * act.resources.displayMetrics.density).toInt()
+            val box = FrameLayout(act)
+            box.setPadding(margen, 0, margen, 0)
+            box.addView(noAvisar)
+            d.setView(box)
+                .setPositiveButton("Convertir y enviar") { _, _ -> convertir() }
+                .setNeutralButton("Enviar igual") { _, _ -> if (noAvisar.isChecked) callar(); enviar() }
+        }
+        d.show()
     }
 }

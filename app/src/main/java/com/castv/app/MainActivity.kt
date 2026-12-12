@@ -378,6 +378,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             isAppearanceLightNavigationBars = !night
         }
         Store.init(this)
+        TvConvert.limpiar(applicationContext)   // [SEMAFORO-3] copias viejas para la TV
         MandoWeb.bridge = mandoBridge   // [MANDO-WEB-1]
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         val nf = IntentFilter().apply { addAction(ACT_PREV); addAction(ACT_TOGGLE); addAction(ACT_NEXT); addAction(ACT_STOP_LOCAL); addAction(ACT_CHANNEL_ON_TV); addAction(ACT_FAV) }   // [NOW-1b] [FAV-REPRO-3]
@@ -3979,7 +3980,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false) {
+    private fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0) {
         if (!item.isMusic && outPhone) {
             playVideoOnPhone(item, resumeAt)
             return
@@ -3992,7 +3993,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 runOnUiThread {
                     if (isFinishing) return@runOnUiThread
                     if (aviso == null) startPlayback(item, resumeAt)
-                    else SemaforoAviso.mostrar(this, aviso) { startPlayback(item, resumeAt) }
+                    else {
+                        val convertir = {
+                            TvConvert.show(this, Uri.parse(item.uriString), prettyTitle(item)) { n ->
+                                // si mientras convertía se cambió la salida al teléfono, no se manda nada
+                                if (!outPhone) startPlayback(item, resumeAt, false, n)
+                                else toast("La copia para la TV está lista: cambia la salida a TV y elige el video")
+                            }
+                        }
+                        SemaforoAviso.mostrar(this, aviso, convertir) { startPlayback(item, resumeAt) }
+                    }
                 }
             }
             return
@@ -4050,8 +4060,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             val kind = if (item.isMusic) "audio" else "video"
             val ext = MediaScanner.extFor(item.name, item.isMusic)
-            val mime = MediaScanner.mimeFor(item.name, item.isMusic)
-            val mediaUrl = TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
+            val mime = if (copia > 0) "video/mp4" else MediaScanner.mimeFor(item.name, item.isMusic)
+            val mediaUrl = if (copia > 0) TvSend.convUrl(phoneIp, copia)   // [SEMAFORO-3]
+                else TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
             val ok = TvController.setUriAndPlay(mediaUrl, prettyTitle(item), mime, item.isMusic)
             if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
             playStartedAt = SystemClock.elapsedRealtime()

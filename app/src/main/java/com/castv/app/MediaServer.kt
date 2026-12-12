@@ -331,6 +331,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (parts.size == 2 && parts[0] == "camara") return serveCamara(session)
             // [FOTOS-TV-1a] /foto/<n>.jpg: la foto que se mostró último en «Fotos a la TV»
             if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
+            // [SEMAFORO-3] /conv/<n>.mp4: la copia convertida para la TV
+            if (parts.size == 2 && parts[0] == "conv") return serveConv(session, parts[1].substringBeforeLast('.').toIntOrNull())
             if (parts.size == 2) {
                 val kind = parts[0]
                 val id = parts[1].substringBeforeLast('.').toLongOrNull()
@@ -609,9 +611,47 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         throw java.io.IOException("demasiadas redirecciones")
     }
 
-    private fun serveFastStart(session: IHTTPSession, fs: FastStart): Response {
-        val plan = fs.plan!!
-        val total = plan.fileLen
+    private fun serveFastStart(session: IHTTPSession, fs: FastStart): Response =
+        serveRanged(session, fs.plan!!.fileLen, fs.plan, "RELAY") { a, b -> RelayStream(openRange(fs.url, a, b)) }
+
+    /** [SEMAFORO-3] La copia de la caché; su índice va al final, así que se adelanta igual que en los enlaces (3h). */
+    private var convPlan: Pair<String, Mp4FastStart.Plan?>? = null
+
+    private fun serveConv(session: IHTTPSession, n: Int?): Response {
+        val f = if (n == null) null else TvConvert.file(context, n)
+        if (f == null || !f.isFile || f.length() <= 0L) return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        val plan = synchronized(this) {
+            val key = f.name + ":" + f.length()
+            val c = convPlan
+            if (c != null && c.first == key) c.second else localPlan(f).also { convPlan = key to it }
+        }
+        return serveRanged(session, f.length(), plan, "CONVERTIDO") { a, _ -> FileInputStream(f).also { it.channel.position(a) } }
+    }
+
+    private fun localPlan(f: java.io.File): Mp4FastStart.Plan? = try {
+        java.io.RandomAccessFile(f, "r").use { r ->
+            val total = r.length()
+            val head = ByteArray(minOf(total, 65536L).toInt())
+            r.readFully(head)
+            val mdatAt = Mp4FastStart.mdatStart(head, head.size)
+            val moovAt = Mp4Diag.moovOffset(head, head.size)
+            val tailLen = total - moovAt
+            if (mdatAt <= 0L || moovAt <= 0L || tailLen < Mp4FastStart.MIN_MOOV || tailLen > 16_000_000L) null
+            else {
+                val tail = ByteArray(tailLen.toInt())
+                r.seek(moovAt)
+                r.readFully(tail)
+                Mp4FastStart.plan(total, mdatAt, moovAt, tail)
+            }
+        }
+    } catch (e: Exception) {
+        DebugLog.err("CONVERTIDO índice", e)
+        null
+    }
+
+    /** Sirve un video de [total] bytes con rangos; con [plan] se entrega con el índice al inicio. [open] abre el original desde un byte. */
+    private fun serveRanged(session: IHTTPSession, total: Long, plan: Mp4FastStart.Plan?, label: String,
+                            open: (Long, Long) -> InputStream): Response {
         val range = session.headers["range"]
         var from = 0L
         var to = total - 1
@@ -634,16 +674,14 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         val len = to - from + 1
         val status = if (m != null) Response.Status.PARTIAL_CONTENT else Response.Status.OK
         val contentRange = if (m != null) "bytes $from-$to/$total" else null
-        DebugLog.add("  -> RELAY ${if (m != null) 206 else 200} video/mp4 longitud=$len ${contentRange ?: ""} (índice al inicio)")
+        DebugLog.add("  -> $label ${if (m != null) 206 else 200} video/mp4 longitud=$len ${contentRange ?: ""}" + (if (plan != null) " (índice al inicio)" else ""))
         val response: Response
         if (session.method == Method.HEAD) {
             response = newFixedLengthResponse(status, "video/mp4", "")
             response.addHeader("Content-Length", len.toString())
         } else {
-            val body = Mp4FastStart.Stream(plan.moov, plan.parts(from, to)) { a, b ->
-                val c = openRange(fs.url, a, b)
-                RelayStream(c)
-            }
+            val tramos = plan?.parts(from, to) ?: listOf(Mp4FastStart.Part(false, from, len))
+            val body = Mp4FastStart.Stream(plan?.moov ?: ByteArray(0), tramos, open)
             response = newFixedLengthResponse(status, "video/mp4", CutLog(body, len, contentRange ?: "sin rango"), len)
         }
         response.addHeader("Accept-Ranges", "bytes")
