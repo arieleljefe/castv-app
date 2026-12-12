@@ -9279,6 +9279,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else {
                 if (saved >= 10 && item.durationSec > 0) parts.add("⏩ ${fmt(saved)} / ${fmt(item.durationSec)}")
                 else if (item.durationSec > 0) parts.add(fmt(item.durationSec))
+                if (item.dateAdded > 0 && !prettyTitle(item).contains(shortDate(item.dateAdded))) parts.add(shortDate(item.dateAdded))   // [VIDEOS-12a]
                 if (Store.isSeen(item)) parts.add("✓ visto")
             }
             card.findViewById<TextView>(subId).apply {
@@ -9371,9 +9372,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             } else {
                 val saved = Store.resumeAt(item)
                 val parts = ArrayList<String>()
-                parts.add(if (item.artist.isNotBlank()) item.artist else item.folder.substringAfterLast('/'))
+                val where = if (item.artist.isNotBlank()) item.artist else item.folder.substringAfterLast('/')
+                if (item.isMusic) parts.add(where)   // [VIDEOS-12a] en Videos la carpeta pasa al final
                 if (saved >= 10 && item.durationSec > 0) parts.add("⏩ ${fmt(saved)} / ${fmt(item.durationSec)}")
                 else if (item.durationSec > 0) parts.add(fmt(item.durationSec))
+                if (!item.isMusic) {   // [VIDEOS-12a] duración y fecha primero; la fecha no se repite si el título ya la lleva
+                    if (item.dateAdded > 0 && !prettyTitle(item).contains(shortDate(item.dateAdded))) parts.add(shortDate(item.dateAdded))
+                    if (where.isNotBlank()) parts.add(where)
+                }
                 if (!item.isMusic && Store.isSeen(item)) parts.add("✓ visto")   // [VISTO-1]
                 if (item.id in dupIds) parts.add("duplicado")
                 if (sortMode == Sort.MOST_PLAYED) {
