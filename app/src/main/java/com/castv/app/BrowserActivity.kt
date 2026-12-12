@@ -110,6 +110,7 @@ class BrowserActivity : CastvActivity() {
     private lateinit var findBox: EditText
     private lateinit var findCount: TextView
     private lateinit var popupNote: TextView       // [NAV-5] aviso «Ventana emergente bloqueada»
+    private lateinit var tvPill: TextView          // [NAV-TV-4] botón «Enviar al TV» que aparece solo cuando la página carga un video
     private var permDlg: AlertDialog? = null       // [NAV-5] la pregunta de permiso que está en pantalla
     private var permCb: ((Map<String, Boolean>) -> Unit)? = null
 
@@ -273,6 +274,32 @@ class BrowserActivity : CastvActivity() {
         noteLp.bottomMargin = dp(16)
         content.addView(popupNote, noteLp)
 
+        // [NAV-TV-4] Botón visible «Enviar al TV»: sale abajo a la derecha cuando la página de ahora cargó un video; un toque = lo mismo que ⋮ › «Enviar al TV»
+        tvPill = TextView(this)
+        tvPill.text = "Enviar al TV"
+        tvPill.textSize = Tipo.SECUNDARIO
+        tvPill.setTextColor(txt)
+        tvPill.gravity = Gravity.CENTER_VERTICAL
+        tvPill.minHeight = dp(48)
+        tvPill.compoundDrawablePadding = dp(8)
+        tvPill.setPadding(dp(16), dp(8), dp(18), dp(8))
+        ContextCompat.getDrawable(this, R.drawable.ic_tv)?.mutate()?.let { ic ->
+            ic.setBounds(0, 0, dp(22), dp(22))
+            ic.setTint(accent)
+            tvPill.setCompoundDrawablesRelative(ic, null, null, null)
+        }
+        val pillBg = DevUi.card(this)
+        pillBg.cornerRadius = dp(24).toFloat()
+        pillBg.setStroke(dp(2), accent)
+        tvPill.background = pillBg
+        tvPill.contentDescription = "Enviar el video de esta página al TV"
+        tvPill.visibility = View.GONE
+        tvPill.setOnClickListener { enviarAlTv() }
+        val pillLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+        pillLp.bottomMargin = dp(72)   // por encima del aviso de ventanas emergentes
+        pillLp.marginEnd = dp(16)
+        content.addView(tvPill, pillLp)
+
         // Barra de abajo
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
@@ -362,6 +389,15 @@ class BrowserActivity : CastvActivity() {
         btnReload.contentDescription = if (t.loading) "Detener" else "Recargar"
         tabCount.text = tabs.size.toString()
         if (!t.loading) progress.visibility = View.INVISIBLE
+        updateTvPill()   // [NAV-TV-4]
+    }
+
+    /** [NAV-TV-4] El botón «Enviar al TV» se ve solo si la pestaña de ahora ya pidió algún video (sin piezas ni publicidad, como en noteMedia). */
+    private fun updateTvPill() {
+        if (!::tvPill.isInitialized) return
+        val t = tabs.getOrNull(cur)
+        val hay = t != null && synchronized(t.media) { t.media.isNotEmpty() }
+        tvPill.visibility = if (hay) View.VISIBLE else View.GONE
     }
 
     // ------------------------------------------------------------------ Pestañas
@@ -409,6 +445,7 @@ class BrowserActivity : CastvActivity() {
         hideFind()   // [NAV-4] la búsqueda es de una pestaña: al cambiar se cierra
         popupNote.visibility = View.GONE   // [NAV-5] y el aviso de emergentes también
         popupNote.bringToFront()           // [NAV-5] las páginas se añaden después: el aviso debe quedar encima
+        if (::tvPill.isInitialized) tvPill.bringToFront()   // [NAV-TV-4] y el botón de la TV también
         for ((k, t) in tabs.withIndex()) {
             if (k == i) { t.web.visibility = View.VISIBLE; t.web.onResume() }
             else { t.web.visibility = View.GONE; t.web.onPause() }
@@ -1512,6 +1549,7 @@ class BrowserActivity : CastvActivity() {
             t.media.add(url)
             while (t.media.size > 16) t.media.removeAt(0)
         }
+        runOnUiThread { if (!isFinishing && !isDestroyed && tabs.getOrNull(cur) === t) updateTvPill() }   // [NAV-TV-4]
     }
 
     /** Lee de la página los `<video>`, `<audio>` y `<source>` con dirección (los `blob:` no sirven y se descartan después). */

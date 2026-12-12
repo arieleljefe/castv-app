@@ -67,11 +67,15 @@ object TvElegir {
         val bg = DevUi.card(ctx)
         if (ultima) bg.setStroke(dp(2), accent)
         card.background = bg
-        val icono = TextView(ctx)
-        icono.text = "📺"
-        icono.textSize = Tipo.GRANDE
-        icono.setPadding(0, 0, dp(14), 0)
-        card.addView(icono)
+        // [TV-ELEGIR-3] icono vectorial de TV con el acento (antes el emoji 📺), como el resto de la app (INTERFAZ-PRO punto 5)
+        val icono = android.widget.ImageView(ctx)
+        icono.setImageResource(R.drawable.ic_vp_tv)
+        icono.setColorFilter(accent)
+        icono.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        icono.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val ilp = LinearLayout.LayoutParams(dp(28), dp(28))
+        ilp.marginEnd = dp(14)
+        card.addView(icono, ilp)
         val col = LinearLayout(ctx)
         col.orientation = LinearLayout.VERTICAL
         val n = TextView(ctx)
