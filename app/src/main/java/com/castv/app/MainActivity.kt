@@ -1937,6 +1937,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 48, 9, "Llenar la TV al duplicar: " + ScreenMirror.fillLabel(this))   // [ESPEJO-LLENAR-1]
         menu.add(0, 42, 9, "Fotos a la TV")   // [FOTOS-TV-1a]
         menu.add(0, 47, 9, "Ver fotos")   // [FOTOS-APP-1]
+        menu.add(0, 49, 9, "Últimos envíos a la TV")   // [ENVIOS-TV-1]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
         if (Build.VERSION.SDK_INT >= 30) {
@@ -2025,6 +2026,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             42 -> pickFotosTv()   // [FOTOS-TV-1a]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
+            49 -> showSendHistory()   // [ENVIOS-TV-1]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -2127,7 +2129,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36, 43, 44, 45, 46))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3] [PODCASTS-1a] 43 y 44 (pareja, R16)
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
         // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
         groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
         val known = groups.flatMap { it.second }.toSet()
@@ -2151,7 +2153,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
         // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
         val opens = sp.getInt("opens", 0)
         if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
         val showNew = opens < 3
@@ -2235,6 +2237,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     48 -> R.drawable.ic_tv   // [ESPEJO-LLENAR-1]
                     42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
                     47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
+                    49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
                     15 -> R.drawable.ic_mas_link
                     25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
                     18 -> R.drawable.ic_mas_folder
@@ -3389,6 +3392,61 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8")
 
+    /** [ENVIOS-TV-1] Más › «Últimos envíos a la TV»: tocar uno lo vuelve a mandar a la TV. */
+    private fun showSendHistory() {
+        val back = moreBack()   // [MAS-VOLVER-2]
+        val all = SendHistory.list(applicationContext)
+        if (all.isEmpty()) {
+            toast("Aún no has enviado nada al TV (se anota desde ahora)")
+            back?.invoke()
+            return
+        }
+        val labels = all.map { e ->
+            val icon = when (e.kind) { SendHistory.KIND_MUSIC -> "🎵 "; SendHistory.KIND_VIDEO -> "🎬 "; else -> "🌐 " }
+            val from = if (e.kind == SendHistory.KIND_LINK) (Uri.parse(e.url).host ?: "") else "del teléfono"
+            icon + e.title + "  ·  " + from + "  ·  " + SendHistory.ago(e.t)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Últimos envíos a la TV")
+            .setItems(labels.toTypedArray()) { _, which -> resendToTv(all[which]) }
+            .setNeutralButton("Borrar historial") { _, _ ->
+                SendHistory.clear(applicationContext)
+                toast("Historial de envíos borrado")
+                back?.invoke()
+            }
+            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
+            .setOnCancelListener { back?.invoke() }
+            .show()
+    }
+
+    /** [ENVIOS-TV-1] Vuelve a mandar un envío del historial: enlaces por `playLink` y archivos del teléfono por `startPlayback`, los mismos caminos de siempre (R15). */
+    private fun resendToTv(e: SendHistory.Sent) {
+        if (e.kind == SendHistory.KIND_LINK) {
+            TvElegir.antesDeEnviar(this) { playLink(e.url, true, e.title) }
+            return
+        }
+        val music = e.kind == SendHistory.KIND_MUSIC
+        thread {
+            val found = try {
+                (if (music) MediaScanner.scanMusic(this) else MediaScanner.scanVideos(this)).firstOrNull { it.id == e.id }
+            } catch (ex: Exception) { null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (found == null) {
+                    SendHistory.remove(applicationContext, e.key)
+                    toast("«" + e.title + "» ya no está en el teléfono")
+                    return@runOnUiThread
+                }
+                outPhone = false
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
+                updateOutputButton()
+                val pi = playlist.indexOfFirst { it.id == found.id && it.isMusic == found.isMusic }
+                if (pi >= 0) playIndex = pi else { playlist = listOf(found); playIndex = 0 }
+                TvElegir.antesDeEnviar(this) { startPlayback(found) }
+            }
+        }
+    }
+
     private fun linkTitle(url: String): String {
         val last = url.substringBefore('?').trimEnd('/').substringAfterLast('/')
         return if (last.isBlank()) "Enlace" else last
@@ -3486,6 +3544,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             DebugLog.add("ENLACE: $url -> $sendUrl")
             val ok = TvController.setUriAndPlay(sendUrl, title, mime, false)
             if (ok) linkOnTv = true   // [PAUSA-1] ⏸/▶ ahora controlan el enlace del TV
+            if (ok) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1]
             if (ok && !live) readLinkDuration(sendUrl, gen)   // [PROG-1d] (en vivo no hay duración: se evita abrir un segundo flujo)
             runOnUiThread {
                 if (ok) {
@@ -3591,7 +3650,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun applyNavHandoff() {
         if (!::adapter.isInitialized) return
         val h = NavHandoff.take() ?: return
-        if (!h.priv) Store.addLink(h.url, h.title)   // de una pestaña privada no se anota nada
+        if (!h.priv) {   // de una pestaña privada no se anota nada
+            Store.addLink(h.url, h.title)
+            SendHistory.add(applicationContext, SendHistory.link(h.url, h.title))   // [ENVIOS-TV-1]
+        }
         Zap.nowTitle = null
         if (localActive) stopLocal()
         if (playingItem != null) { manualStop = true; playingItem = null }
@@ -3724,6 +3786,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val mime = MediaScanner.mimeFor(item.name, item.isMusic)
             val mediaUrl = TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
             val ok = TvController.setUriAndPlay(mediaUrl, prettyTitle(item), mime, item.isMusic)
+            if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
             playStartedAt = SystemClock.elapsedRealtime()
             runOnUiThread {
                 setStatus(
