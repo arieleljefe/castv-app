@@ -1347,7 +1347,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     ".\nToca ⋮ en un archivo y elige 📃 Añadir a lista."
             else -> "Sin resultados."
         }
-        tvEmpty.text = msg
+        tvEmpty.text = Estados.conIcono(this, if (query.isNotEmpty()) R.drawable.ic_search
+            else if (showingMusic) R.drawable.ic_nav_audio else R.drawable.ic_nav_video, msg)   // [ESTADOS-6a]
         tvEmpty.visibility = View.VISIBLE
         // [VACIO-1] un botón con la salida más útil de cada caso
         if (hasMediaPermission() && allItems.isNotEmpty()) {
@@ -1446,6 +1447,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 viewMode == ViewMode.GROUPS && showingMusic -> "Tus archivos no traen el dato del álbum."
                 else -> "No se encontraron videos en el teléfono."
             }
+            tvEmpty.text = Estados.conIcono(this, if (q.isNotEmpty()) R.drawable.ic_search
+                else if (showingMusic) R.drawable.ic_mas_album else R.drawable.ic_nav_video, tvEmpty.text.toString())   // [ESTADOS-6a]
             tvEmpty.visibility = View.VISIBLE
             if (footerAttached) {
                 listFiles.removeFooterView(footerView)
@@ -5854,12 +5857,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (quick) {
                 tvEmpty.visibility = View.GONE   // [TALLER-MENU-3] el aviso va dentro del panel de tarjetas
             } else {
-                tvEmpty.text = if (workScanning || workLastScan == 0L) "Buscando tus proyectos…"
-                    else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí."
+                val buscando = workScanning || workLastScan == 0L
+                tvEmpty.text = Estados.conIcono(this, if (buscando) R.drawable.ic_mas_refresh else R.drawable.ic_mas_folder,
+                    if (buscando) "Buscando tus proyectos…"
+                    else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí.")
                 tvEmpty.visibility = View.VISIBLE
             }
         } else if (workFilter != 0 && workProjects.none { workCategory(it) == workFilter }) {   // [TALLER-FILTRO-1]
-            tvEmpty.text = "No hay proyectos en «" + workFilterNames[workFilter] + "»."
+            tvEmpty.text = Estados.conIcono(this, R.drawable.ic_mas_folder, "No hay proyectos en «" + workFilterNames[workFilter] + "».")
             tvEmpty.visibility = View.VISIBLE
         } else {
             tvEmpty.visibility = View.GONE

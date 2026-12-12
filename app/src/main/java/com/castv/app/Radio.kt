@@ -240,7 +240,7 @@ object Radio {
         cab.setPadding(cab.paddingLeft, Podcasts.dp(a, 16), cab.paddingRight, cab.paddingBottom)
         root.addView(cab)
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        holder.addView(Podcasts.note(a, "Cargando radios…"))
+        holder.addView(Estados.cargando(a, "Cargando radios…"))
         root.addView(holder)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
@@ -254,8 +254,7 @@ object Radio {
                 a.runOnUiThread {
                     if (!a.isFinishing && sheet.isShowing) {
                         holder.removeAllViews()
-                        holder.addView(Podcasts.note(a, "⚠️ " + (e.message ?: "Sin conexión")))
-                        holder.addView(Podcasts.action(a, "↻ Reintentar", "") { sheet.dismiss(); showTop(a, country, play) })   // [RADIO-2]
+                        holder.addView(Estados.error(a, e.message ?: "Sin conexión") { sheet.dismiss(); showTop(a, country, play) })   // [RADIO-2] [ESTADOS-6a]
                     }
                 }
             }
@@ -265,7 +264,7 @@ object Radio {
     private fun fill(a: Activity, sheet: com.google.android.material.bottomsheet.BottomSheetDialog, holder: LinearLayout,
                      list: List<RadioApi.Station>, play: (String, String) -> Unit) {
         holder.removeAllViews()
-        if (list.isEmpty()) { holder.addView(Podcasts.note(a, "No encontré radios con ese nombre.")); return }
+        if (list.isEmpty()) { holder.addView(Estados.bloque(a, R.drawable.ic_search, "Sin resultados", "No encontré radios con ese nombre.")); return }
         for (s in list) {
             val line = info(s)
             lateinit var row: LinearLayout
@@ -310,7 +309,7 @@ object Radio {
         root.addView(Podcasts.title(a, "Radios: $label"))
         root.addView(Podcasts.note(a, "Mantén pulsada una emisora para ver qué canción suena."))   // [RADIO-1c]
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        holder.addView(Podcasts.note(a, "Buscando…"))
+        holder.addView(Estados.cargando(a, "Buscando radios…"))
         root.addView(holder)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
@@ -322,7 +321,7 @@ object Radio {
                 a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) fill(a, sheet, holder, list, play) }
             } catch (e: Exception) {
                 DebugLog.err("RADIO buscar", e)
-                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(Podcasts.note(a, "⚠️ " + (e.message ?: "Sin conexión"))) } }
+                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(Estados.error(a, e.message ?: "Sin conexión") { sheet.dismiss(); showResults(a, q, play, byTag, label) }) } }
             }
         }
     }
@@ -334,7 +333,7 @@ object Radio {
         root.addView(Podcasts.title(a, "Mis radios"))
         val favs = RadioStore.favs(a)
         if (favs.isEmpty()) {
-            root.addView(Podcasts.note(a, "Aún no guardaste ninguna. En Más › Radio toca ☆ junto a una emisora."))
+            root.addView(Estados.bloque(a, R.drawable.ic_nav_audio, "Aún no guardaste ninguna", "En Más › Radio toca ☆ junto a una emisora."))
         } else {
             for (f in favs) {
                 val frow = Podcasts.action(a, f.name, f.info, extra = {

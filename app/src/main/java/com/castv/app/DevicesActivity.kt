@@ -245,20 +245,8 @@ class DevicesActivity : CastvActivity() {
 
     /** [UI-VACIOS-1] Pantalla vacía con icono, título y pasos (antes una sola línea de texto). */
     private fun vacio() {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        box.setPadding(dp(24), dp(32), dp(24), dp(16))
-        val ic = android.widget.ImageView(this)
-        ic.setImageResource(R.drawable.ic_phone)
-        ic.setColorFilter(ContextCompat.getColor(this, R.color.vlc_muted))
-        box.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
-        val t = texto("Aún no hay equipos", 18f, false)
-        t.setTypeface(null, android.graphics.Typeface.BOLD)
-        t.setPadding(0, dp(12), 0, dp(8))
-        box.addView(t)
-        box.addView(texto("Un equipo es otro celular o una PC de tu misma Wi-Fi con archivos compartidos.\n\n1. En el otro celular: Más › Compartir con PC › Encender.\n2. Aquí toca «🔎 Buscar equipos en mi Wi-Fi»: sale solo. Si no sale, «＋ Añadir equipo» y escribe su dirección.\n3. Toca el equipo para ver sus archivos.", 14f, true))
-        list.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        list.addView(Estados.bloque(this, R.drawable.ic_phone, "Aún no hay equipos",
+            "Un equipo es otro celular o una PC de tu misma Wi-Fi con archivos compartidos.\n\n1. En el otro celular: Más › Compartir con PC › Encender.\n2. Aquí toca «🔎 Buscar equipos en mi Wi-Fi»: sale solo. Si no sale, «＋ Añadir equipo» y escribe su dirección.\n3. Toca el equipo para ver sus archivos."))
     }
 
     private fun opciones(i: Int) {

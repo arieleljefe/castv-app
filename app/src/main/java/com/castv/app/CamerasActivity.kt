@@ -155,27 +155,8 @@ class CamerasActivity : CastvActivity() {
 
     /** [UI-VACIOS-1] Pantalla vacía con icono, título y pasos (antes una sola línea de texto). */
     private fun vacio(): View {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        box.setPadding(dp(24), dp(32), dp(24), dp(16))
-        val ic = android.widget.ImageView(this)
-        ic.setImageResource(R.drawable.ic_mas_camera)
-        ic.setColorFilter(mutedColor)
-        box.addView(ic, LinearLayout.LayoutParams(dp(56), dp(56)))
-        val t = TextView(this)
-        t.text = "Aún no hay cámaras"
-        t.textSize = Tipo.PANTALLA
-        t.setTypeface(null, Typeface.BOLD)
-        t.setTextColor(txtColor)
-        t.setPadding(0, dp(12), 0, dp(8))
-        box.addView(t)
-        val s = TextView(this)
-        s.textSize = Tipo.SECUNDARIO
-        s.setTextColor(mutedColor)
-        s.text = "1. Toca «＋ Añadir cámara» y escribe su IP (puerto 554).\n2. ¿No la sabes? Búscala en Ajustes › Avanzado › Desarrollo › Red y TVs y toca «Usar como cámara»."
-        box.addView(s)
-        return box
+        return Estados.bloque(this, R.drawable.ic_mas_camera, "Aún no hay cámaras",
+            "1. Toca «＋ Añadir cámara» y escribe su IP (puerto 554).\n2. ¿No la sabes? Búscala en Ajustes › Avanzado › Desarrollo › Red y TVs y toca «Usar como cámara».")
     }
 
     /** [CAMARAS-4] Si la app se cerró sola usando las cámaras, muestra el motivo para copiarlo. */

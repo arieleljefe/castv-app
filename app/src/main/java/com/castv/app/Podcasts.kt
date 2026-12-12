@@ -379,7 +379,7 @@ object Podcasts {
         root.addView(action(a, "＋ Añadir podcast", "Pegar el RSS o la página del podcast") { sheet.dismiss(); askAdd(a, play) })
         val badges = HashMap<String, TextView>()
         if (subs.isEmpty()) {
-            root.addView(note(a, "Aún no sigues ningún podcast. Toca 🔎 Buscar podcasts, o pega el enlace de su RSS (o de su página) en ＋ Añadir podcast."))
+            root.addView(Estados.bloque(a, R.drawable.ic_nav_audio, "Aún no sigues ningún podcast", "Toca «Buscar podcasts», o pega el enlace de su RSS (o de su página) en «Añadir podcast»."))
         } else {
             for (s in subs) {
                 val row = action(a, s.title.ifBlank { "Podcast" }, "Comprobando episodios…") {
@@ -471,7 +471,7 @@ object Podcasts {
         val root = sheetRoot(a)
         root.addView(title(a, ttl))
         val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        holder.addView(note(a, loading))
+        holder.addView(Estados.cargando(a, loading))
         root.addView(holder)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
@@ -482,7 +482,7 @@ object Podcasts {
                 a.runOnUiThread {
                     if (a.isFinishing || !sheet.isShowing) return@runOnUiThread
                     holder.removeAllViews()
-                    if (hits.isEmpty()) { holder.addView(note(a, empty)); return@runOnUiThread }
+                    if (hits.isEmpty()) { holder.addView(Estados.bloque(a, R.drawable.ic_search, "Sin resultados", empty)); return@runOnUiThread }
                     for (h in hits) {
                         val parts = ArrayList<String>()
                         if (h.artist.isNotEmpty()) parts.add(h.artist)
@@ -493,7 +493,7 @@ object Podcasts {
                 }
             } catch (e: Exception) {
                 DebugLog.err("PODCASTS lista", e)
-                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(note(a, "⚠️ " + RadioApi.friendly(e))) } }
+                a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(Estados.error(a, RadioApi.friendly(e)) { sheet.dismiss(); showHits(a, ttl, loading, empty, play, load) }) } }
             }
         }
     }
