@@ -586,7 +586,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (query.isNotEmpty()) recentPop?.dismiss()   // [BUSQ-RECIENTES-1]
                 btnClearSearch.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
                 tvSearchChannels.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE   // [BUSCA-1]
-                tvSearchChannels.text = "🔎 Buscar «$query» en todo ›"   // [BUSCA-UNIF-1]
+                tvSearchChannels.text = CastvIcons.emoji(this@MainActivity, "🔎 Buscar «$query» en todo ›", tvSearchChannels.currentTextColor)   // [BUSCA-UNIF-1] [ICONOS-11]
                 applyFilters()
             }
         })
@@ -831,7 +831,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         AlertDialog.Builder(this)
             .setTitle("Enlace de $host")
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
+            .setItems(CastvIcons.emojis(this@MainActivity, opts)) { _, which -> if (which in acts.indices) acts[which]() }   // [ICONOS-11]
             .setNegativeButton("Cancelar", null)
             .show()
     }
@@ -1216,7 +1216,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [VACIO-1] Muestra el botón bajo el mensaje de lista vacía. */
     private fun setEmptyAction(label: String, onClick: () -> Unit) {
-        tvEmptyAction.text = label
+        tvEmptyAction.text = CastvIcons.emoji(this@MainActivity, label, tvEmptyAction.currentTextColor)   // [ICONOS-11]
         tvEmptyAction.setOnClickListener { onClick() }
         tvEmptyAction.visibility = View.VISIBLE
     }
@@ -1292,10 +1292,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 labels.add("$otherName: " + countLabel(otherN, "resultado", "resultados") + (if (otherN > 0) " ›" else ""))
                 acts.add { if (otherN > 0) switchLibraryKeepingQuery() }
                 when {
-                    guard -> { labels.add("📡 Canales (pide el PIN) ›"); acts.add { openChannelsSearch() } }
-                    total == 0 -> { labels.add("📡 Canales: sin coincidencias en tus listas guardadas · abrir Canales ›"); acts.add { openChannelsSearch() } }
+                    guard -> { labels.add(CastvIcons.emoji(this@MainActivity, "📡 Canales (pide el PIN) ›")); acts.add { openChannelsSearch() } }
+                    total == 0 -> { labels.add(CastvIcons.emoji(this@MainActivity, "📡 Canales: sin coincidencias en tus listas guardadas · abrir Canales ›")); acts.add { openChannelsSearch() } }
                     else -> {
-                        labels.add("📡 Canales: " + countLabel(total, "coincidencia", "coincidencias") + " ›")
+                        labels.add(CastvIcons.emoji(this@MainActivity, "📡 Canales: " + countLabel(total, "coincidencia", "coincidencias") + " ›"))
                         acts.add { openChannelsSearch() }
                         for (c in found) { labels.add("      · " + c.name); acts.add { openChannelsSearch() } }
                     }
@@ -1314,7 +1314,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val other = if (showingMusic) "🎬 Videos" else "🎵 Música"
         AlertDialog.Builder(this)
             .setTitle("Buscar «$query»")
-            .setItems(arrayOf<CharSequence>("📡 En Canales", "En $other")) { _, which ->
+            .setItems(arrayOf<CharSequence>(CastvIcons.emoji(this@MainActivity, "📡 En Canales"), "En $other")) { _, which ->
                 if (which == 0) openChannelsSearch()
                 else switchLibraryKeepingQuery()   // [BUSCA-UNIF-1]
             }
@@ -1502,7 +1502,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (parts.isEmpty()) {
             tvFilter.visibility = View.GONE
         } else {
-            tvFilter.text = parts.joinToString("  ·  ") + "   ✕"
+            val chip = android.text.SpannableStringBuilder()   // [ICONOS-11] icono vectorial en vez del emoji de cada filtro
+            parts.forEachIndexed { i, p ->
+                if (i > 0) chip.append("  ·  ")
+                chip.append(CastvIcons.emoji(this@MainActivity, p, tvFilter.currentTextColor))
+            }
+            chip.append("   ✕")
+            tvFilter.text = chip
             tvFilter.visibility = View.VISIBLE
         }
     }
@@ -1534,7 +1540,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         names.forEach { labels.add("🎤 $it (${counts[it]})") }
         AlertDialog.Builder(this)
             .setTitle("Artista")
-            .setItems(labels.toTypedArray()) { _, which ->
+            .setItems(CastvIcons.emojis(this@MainActivity, labels)) { _, which ->
                 selectedArtist = if (which == 0) null else names[which - 1]
                 applyFilters()
             }
@@ -1603,6 +1609,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
                 val v = super.getView(position, convertView, parent)
                 (v as? android.widget.TextView)?.apply {
+                    text = CastvIcons.emoji(this@MainActivity, getItem(position) ?: "")   // [ICONOS-11]
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     if (compact) {   // [CARPETA-2]
@@ -1623,7 +1630,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.6).toInt()))
         }
         val dlg = AlertDialog.Builder(this)
-            .setTitle(title)
+            .setTitle(CastvIcons.emoji(this@MainActivity, title))   // [ICONOS-11]
             .setView(col)
             .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
             .create()
@@ -2602,7 +2609,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("Aún no hay datos para tu resumen (en incógnito no se cuentan)")
                 } else {
                     AlertDialog.Builder(this)
-                        .setTitle("📊 Tu resumen")
+                        .setTitle(CastvIcons.emoji(this@MainActivity, "📊 Tu resumen"))
                         .setMessage(sb.toString().trim())
                         .setPositiveButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
                         .setNeutralButton("Lo más visto") { _, _ -> showTop() }
@@ -2654,7 +2661,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         val b = AlertDialog.Builder(this)
-            .setTitle(if (music) "🎵 Lo más escuchado" else "🎬 Lo más visto")
+            .setTitle(CastvIcons.emoji(this@MainActivity, if (music) "🎵 Lo más escuchado" else "🎬 Lo más visto"))
             .setAdapter(ad) { _, idx ->
                 playlist = ArrayList(list)
                 playIndex = idx
@@ -2808,7 +2815,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = copies.map { "${it.day} · ${it.kb} KB" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("🔁 Copias automáticas")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🔁 Copias automáticas"))
             .setItems(labels) { _, i -> loadAutoCopy(copies[i]) }
             .setNegativeButton("Cerrar", null)
             .show()
@@ -3432,7 +3439,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         AlertDialog.Builder(this)
             .setTitle("Últimos envíos a la TV")
-            .setItems(labels.toTypedArray()) { _, which -> resendToTv(all[which]) }
+            .setItems(CastvIcons.emojis(this@MainActivity, labels)) { _, which -> resendToTv(all[which]) }   // [ICONOS-11]
             .setPositiveButton("➕ Armar cola") { _, _ -> pickLinkQueue(all, back) }   // [COLA-TV-1]
             .setNeutralButton("Borrar historial") { _, _ ->
                 SendHistory.clear(applicationContext)
@@ -6623,7 +6630,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.40f).toInt(), 1f))
         }
         val dlg = builder
-            .setTitle(if (showingMusic) "🔗 Unir audios" else "🔗 Unir videos")
+            .setTitle(CastvIcons.emoji(this@MainActivity, if (showingMusic) "🔗 Unir audios" else "🔗 Unir videos"))
             .setView(box)
             .setPositiveButton("Siguiente", null)
             .setNegativeButton("Cancelar", null)
@@ -6780,7 +6787,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.45f).toInt(), 1f))
         }
         val dlg = builder
-            .setTitle(if (showingMusic) "🔄 Convertir audios" else "🔄 Convertir videos")
+            .setTitle(CastvIcons.emoji(this@MainActivity, if (showingMusic) "🔄 Convertir audios" else "🔄 Convertir videos"))
             .setView(box)
             .setPositiveButton("Siguiente", null)
             .setNegativeButton("Cancelar", null)
@@ -6891,7 +6898,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
         }
         val d = builder
-            .setTitle("🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else if (order.any { it.id < 0L }) " archivos" else " videos"))   // [UNIR-6]
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else if (order.any { it.id < 0L }) " archivos" else " videos")))   // [UNIR-6]
             .setView(box)
             .setPositiveButton("Unir") { _, _ -> onJoin() }
             .setNegativeButton("Volver", null)
@@ -7111,7 +7118,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
         }
         val dlg = builder
-            .setTitle("📤 Compartir varios")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "📤 Compartir varios"))
             .setView(box)
             .setPositiveButton("Compartir", null)
             .setNegativeButton("Cancelar", null)
@@ -7443,7 +7450,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
         val order = sel.mapIndexed { i, m -> "${i + 1}. ${m.name}" }.joinToString("\n")
         AlertDialog.Builder(this)
-            .setTitle("🔗 Unir " + sel.size + (if (allVid) " videos" else " audios"))
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🔗 Unir " + sel.size + (if (allVid) " videos" else " audios")))
             .setMessage("Se unirán en este orden (el de la lista; cámbialo con «Ordenar»):\n\n" + order +
                 (if (allVid) "\n\nSi todos son iguales (mismo códec, tamaño y giro) se unen sin recodificar y sin perder calidad. Si no lo son, se recodifican a MP4 (H.264): tarda más, se ajustan al tamaño del primero y se pierde algo de calidad."   // [UNIR-3]
                  else "\n\nSi todos son .m4a (AAC) iguales se unen sin recodificar y sin perder calidad. Si no (MP3, WAV, FLAC, OGG…), se recodifican a M4A (AAC): tarda más y se pierde algo de calidad.")   // [UNIR-4]
@@ -7504,7 +7511,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val dlg = builder
-            .setTitle("🔗 Nombre del resultado")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🔗 Nombre del resultado"))
             .setMessage("Se guardará en Descargas como «nombre (unido)$ext». Déjalo vacío para usar el del primer archivo.")
             .setView(box)
             .setPositiveButton("Unir") { _, _ ->
@@ -8280,7 +8287,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val mins = intArrayOf(15, 30, 45, 60, 90)
         if (sleepAtMs > 0 || sleepAfterTrack) labels.add("✕ Cancelar temporizador")
         AlertDialog.Builder(this)
-            .setTitle("😴 Temporizador de apagado")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "😴 Temporizador de apagado"))
             .setItems(labels.toTypedArray()) { _, which ->
                 when {
                     which < mins.size -> {
@@ -8491,8 +8498,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add("🎛 Mis presets" + (if (upName != null) ": $upName" else "") + "…")
         labels.add(if (bassOn) "🔊 Graves reforzados: SÍ (toca para quitar)" else "🔊 Reforzar graves")
         AlertDialog.Builder(this)
-            .setTitle("🎚 Ecualizador")
-            .setSingleChoiceItems(labels.toTypedArray(), if (upName != null) eqNames.size + 1 else eqPreset + 1) { d, which ->
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🎚 Ecualizador"))
+            .setSingleChoiceItems(CastvIcons.emojis(this@MainActivity, labels), if (upName != null) eqNames.size + 1 else eqPreset + 1) { d, which ->
                 if (which == labels.size - 1) {
                     bassOn = !bassOn
                 } else if (which == labels.size - 2) {   // [EQ-PRE-1]
@@ -8563,7 +8570,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add(CastvIcons.item(icPs, R.drawable.ic_vp_add, "Nuevo preset…"))
         if (on != null) labels.add(CastvIcons.item(icPs, R.drawable.ic_mn_stop, "Dejar de usar mi preset"))
         bldPs
-            .setTitle("🎛 Mis presets")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "🎛 Mis presets"))
             .setItems(labels.toTypedArray()) { _, which ->
                 when {
                     which < list.size -> userPresetMenu(list[which].first)
@@ -8649,7 +8656,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val scroll = android.widget.ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
-            .setTitle(if (name == null) "🎛 Nuevo preset" else "🎛 Editar preset")
+            .setTitle(CastvIcons.emoji(this@MainActivity, if (name == null) "🎛 Nuevo preset" else "🎛 Editar preset"))
             .setView(scroll)
             .setPositiveButton("Guardar") { _, _ ->
                 val n = nameEt.text.toString().trim()
@@ -9185,7 +9192,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         setStatus("Elige el TV donde quieres reproducir")
         AlertDialog.Builder(this)
-            .setTitle("📺 TVs en tu Wi-Fi")
+            .setTitle(CastvIcons.emoji(this@MainActivity, "📺 TVs en tu Wi-Fi"))
             .setItems(labels.toTypedArray()) { _, which -> connectTv(tvs[which]) }
             .setNeutralButton("Reintentar") { _, _ -> offerTvPicker(back) }
             .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }

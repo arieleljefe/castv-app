@@ -123,20 +123,24 @@ object CastvNavStyle {
 }
 
 object CastvIcons {
-    /** [ctx] debe ser el contexto del diálogo (`builder.context`) para que el icono tome el color de sus textos. */
-    fun item(ctx: Context, res: Int, label: String): CharSequence {
+    /** [ctx] debe ser el contexto del diálogo (`builder.context`) para que el icono tome el color de sus textos. [tint] fuerza el color del icono (p. ej. el del texto de una etiqueta fuera de un diálogo). */
+    fun item(ctx: Context, res: Int, label: String, tint: Int? = null): CharSequence {
         val d = ContextCompat.getDrawable(ctx, res)?.mutate() ?: return label
-        val attrs = intArrayOf(android.R.attr.textColorAlertDialogListItem, android.R.attr.textColorPrimary)
         var color = Color.GRAY
-        for (a in attrs) {
-            val ta = ctx.obtainStyledAttributes(intArrayOf(a))
-            val c = ta.getColorStateList(0)
-            ta.recycle()
-            if (c != null) { color = c.defaultColor; break }
-        }
-        when (CastvIconStyle.color(ctx)) {   // [INTERFAZ-1]
-            1 -> color = Themes.accentNow(ctx)   // [TEMAS-8a-2]
-            2 -> color = (color and 0x00FFFFFF) or (0x99 shl 24)
+        if (tint != null) {
+            color = tint
+        } else {
+            val attrs = intArrayOf(android.R.attr.textColorAlertDialogListItem, android.R.attr.textColorPrimary)
+            for (a in attrs) {
+                val ta = ctx.obtainStyledAttributes(intArrayOf(a))
+                val c = ta.getColorStateList(0)
+                ta.recycle()
+                if (c != null) { color = c.defaultColor; break }
+            }
+            when (CastvIconStyle.color(ctx)) {   // [INTERFAZ-1]
+                1 -> color = Themes.accentNow(ctx)   // [TEMAS-8a-2]
+                2 -> color = (color and 0x00FFFFFF) or (0x99 shl 24)
+            }
         }
         d.setTint(color)
         val px = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f * CastvIconStyle.factor(ctx), ctx.resources.displayMetrics)).toInt()
@@ -145,6 +149,38 @@ object CastvIcons {
         sp.setSpan(ImageSpan(d, ImageSpan.ALIGN_BASELINE), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return sp
     }
+
+    /** [ICONOS-11] Emoji que ya tienen un icono vectorial propio (INTERFAZ-PRO punto 5). Solo se cambia el emoji del INICIO del texto; ✅ ❌ ⚠ y los avisos no se tocan. */
+    private val EMOJI: List<Pair<String, Int>> = listOf(
+        "📺" to R.drawable.ic_vp_tv, "📱" to R.drawable.ic_vp_phone, "🎵" to R.drawable.ic_nav_audio,
+        "🎬" to R.drawable.ic_nav_video, "📡" to R.drawable.ic_nav_channels, "🔎" to R.drawable.ic_search,
+        "🔍" to R.drawable.ic_search, "📁" to R.drawable.ic_mas_folder, "🎤" to R.drawable.ic_mas_person,
+        "💿" to R.drawable.ic_mas_album, "📃" to R.drawable.ic_mas_list, "👁" to R.drawable.ic_visibility,
+        "🗑" to R.drawable.ic_delete, "📤" to R.drawable.ic_mn_share, "🔗" to R.drawable.ic_mas_link,
+        "🔄" to R.drawable.ic_mas_refresh, "🔊" to R.drawable.ic_vol_on, "🎚" to R.drawable.ic_mas_eq,
+        "🎛" to R.drawable.ic_mas_eq, "🕘" to R.drawable.ic_mn_history, "📊" to R.drawable.ic_mas_chart,
+        "😴" to R.drawable.ic_vp_sleep, "⬇" to R.drawable.ic_mn_download, "⬆" to R.drawable.ic_mn_upload,
+        "🌐" to R.drawable.ic_mas_globe, "🔁" to R.drawable.ic_repeat, "➕" to R.drawable.ic_add,
+        "⭐" to R.drawable.ic_vp_star)
+
+    /**
+     * [ICONOS-11] Si [text] empieza con uno de esos emoji, devuelve el mismo texto con su icono vectorial delante (igual que [item]);
+     * si no, devuelve [text] sin cambios. Sin [tint], el icono toma el color de los textos de un diálogo (se usa el tema del diálogo
+     * de la app, así no hace falta el `builder.context`); con [tint] (p. ej. `textView.currentTextColor`) toma ese color.
+     */
+    fun emoji(ctx: Context, text: String, tint: Int? = null): CharSequence {
+        for ((e, res) in EMOJI) {
+            if (!text.startsWith(e)) continue
+            val rest = text.substring(e.length).removePrefix("\uFE0F").trimStart()
+            val c: Context = if (tint == null) android.view.ContextThemeWrapper(ctx, R.style.ThemeOverlay_Castv_Dialog) else ctx
+            return item(c, res, rest, tint)
+        }
+        return text
+    }
+
+    /** [ICONOS-11] [emoji] para cada etiqueta de una lista de diálogo. */
+    fun emojis(ctx: Context, labels: List<String>): Array<CharSequence> =
+        Array<CharSequence>(labels.size) { emoji(ctx, labels[it]) }
 }
 
 /** [COMPACTO-1] «Filas compactas» (Ajustes › Interfaz): filas más bajas en Pistas, Videos y Canales. Se guarda en `castv` › `compact` (apagado por defecto). */
