@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v995
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v996
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **MAS-10 🧪 (12 dic, v996):** punto 10. Punto 9 ✔ cubierto sin parche. **Siguiente:** punto 11 (buscador único).
 - **PESTANAS-8 🧪 (12 dic, v995):** punto 8. Punto 7 ✔ cubierto sin parche. **Siguiente:** punto 9.
 - **ESTADOS-6b 🧪 (12 dic, v993):** Canales; cierra INTERFAZ-PRO punto 6 (6a en verde). **Siguiente:** punto 7 (barra inferior).
 - **ESTADOS-6a 🧪 (11 dic, v991):** INTERFAZ-PRO punto 6 (vacío, cargando, error). Ver el changelog. **Queda ⬜ 6b:** Canales (`M3uActivity`).
