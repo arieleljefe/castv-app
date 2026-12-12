@@ -504,17 +504,8 @@ object Podcasts {
             hint = "https://…/feed.xml"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-            try {
-                val cm = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val c = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                if (c != null && (c.startsWith("http://") || c.startsWith("https://"))) setText(c)
-            } catch (e: Exception) { }
         }
-        val box = android.widget.FrameLayout(a).apply {
-            val pad = dp(a, 20)
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-        }
+        val box = PegarEnlace.caja(a, input)   // [AVISOS-21] antes el portapapeles se leía solo y Android avisaba sin explicación
         AlertDialog.Builder(a)
             .setTitle("Añadir podcast")
             .setView(box)

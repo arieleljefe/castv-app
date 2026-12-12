@@ -428,6 +428,13 @@ object CutAudio {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
+        // [VELO-20] INTERFAZ-PRO punto 20: velo suave detrás del contenido (oscuro si el texto del tema es claro, claro si es oscuro; 15 % arriba, 35 % abajo,
+        // como LEGIBLE-1). Va encima del fondo translúcido del diálogo y no cambia su opacidad (R14).
+        val lightText = androidx.core.graphics.ColorUtils.calculateLuminance(androidx.core.content.ContextCompat.getColor(act, R.color.vlc_text)) > 0.5
+        val veilRgb = if (lightText) 0x000000 else 0xFFFFFF
+        scroll.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf((0x26 shl 24) or veilRgb, (0x59 shl 24) or veilRgb))
         val dlg = AlertDialog.Builder(act)
             .setTitle(if (video) "✂️ Cortar video → MP4" else "✂️ Cortar audio → MP3")
             .setView(scroll)

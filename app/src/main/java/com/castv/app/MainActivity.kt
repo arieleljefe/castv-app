@@ -3310,18 +3310,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             hint = "http://…/video.mp4  o  …/lista.m3u8"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-            // Si el portapapeles trae un enlace, se pre-rellena
-            try {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val c = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                if (c != null && (c.startsWith("http://") || c.startsWith("https://"))) setText(c)
-            } catch (e: Exception) { }
         }
-        val box = android.widget.FrameLayout(this).apply {
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-        }
+        val box = PegarEnlace.caja(this, input)   // [AVISOS-21] el portapapeles se lee al tocar «Pegar», no solo al abrir
         AlertDialog.Builder(this)
             .setTitle("Reproducir enlace")
             .setView(box)
@@ -3357,17 +3347,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             hint = "https://…/video.mp4"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-            try {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val c = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                if (c != null && (c.startsWith("http://") || c.startsWith("https://"))) setText(c)
-            } catch (e: Exception) { }
         }
-        val box = FrameLayout(this).apply {
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-        }
+        val box = PegarEnlace.caja(this, input)   // [AVISOS-21]
         AlertDialog.Builder(this)
             .setTitle("Enlace → MP3 / descargar")
             .setMessage("Pega un enlace directo a un archivo (.mp4, .mkv, .mp3…). No sirve con YouTube ni redes, directos, listas .m3u8 ni enlaces con usuario y clave.")
