@@ -12,6 +12,10 @@
         android:paddingTop="14dp"
         android:paddingBottom="4dp"
         android:textColor="?attr/castvAccent"
+        android:shadowColor="#80000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="4"
         android:textSize="@dimen/tipo_fila"
         android:textStyle="bold"
         android:visibility="gone" />
@@ -68,6 +72,10 @@
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:textColor="@color/vlc_text"
+                android:shadowColor="#80000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="4"
                 android:textSize="@dimen/tipo_fila" />
 
             <TextView
@@ -78,6 +86,10 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/vlc_muted"
+                android:shadowColor="#80000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="4"
                 android:textSize="@dimen/tipo_secundario" />
         </LinearLayout>
 
@@ -91,6 +103,10 @@
             android:gravity="center"
             android:text="＋"
             android:textColor="?attr/castvAccent"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:textSize="@dimen/tipo_grande"
             android:visibility="gone" />
 

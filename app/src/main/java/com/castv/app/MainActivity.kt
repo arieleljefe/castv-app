@@ -298,6 +298,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun col(id: Int): Int = ContextCompat.getColor(this, id)
 
+    private var listBaseBg: android.graphics.drawable.Drawable? = null   // [LEGIBLE-1] fondo original de la lista, para no apilar velos
+
+    /**
+     * [LEGIBLE-1] INTERFAZ-PRO punto 2: velo degradado SOLO detrás de las filas de la lista, para que el texto se lea sobre
+     * un fondo claro o recargado. Va encima del fondo translúcido de siempre (no lo cambia ni sube su opacidad, R14) y debajo
+     * de las filas. Es oscuro si el texto del tema es claro y claro si el texto es oscuro; muy suave (15 % arriba, 35 % abajo).
+     */
+    private fun applyListVeil() {
+        val base = listBaseBg ?: listFiles.background.also { listBaseBg = it }
+        val lightText = androidx.core.graphics.ColorUtils.calculateLuminance(col(R.color.vlc_text)) > 0.5
+        val rgb = if (lightText) 0x000000 else 0xFFFFFF
+        val veil = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf((0x26 shl 24) or rgb, (0x59 shl 24) or rgb))
+        listFiles.background = if (base != null) android.graphics.drawable.LayerDrawable(arrayOf(base, veil)) else veil
+    }
+
     private fun accentColor(): Int {
         return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay
     }
@@ -388,6 +405,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         listFiles.clipToPadding = false
         listFiles.setPadding(listFiles.paddingLeft, listFiles.paddingTop, listFiles.paddingRight,
             maxOf(listFiles.paddingBottom, (88 * resources.displayMetrics.density).toInt()))
+        applyListVeil()   // [LEGIBLE-1] velo suave detrás de las filas
         val inflater = LayoutInflater.from(this)
         val footer = inflater.inflate(R.layout.footer_credits, listFiles, false)
         // [PIE-2] el pie de redes vive solo en Acerca de (ya no ensucia Listas, Taller ni Favoritos)

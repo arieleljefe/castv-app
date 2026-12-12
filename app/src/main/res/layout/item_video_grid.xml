@@ -61,6 +61,10 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/vlc_text"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:textSize="@dimen/tipo_secundario" />
 
         <TextView
@@ -71,6 +75,10 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/vlc_muted"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:textSize="@dimen/tipo_metadato" />
     </LinearLayout>
 
@@ -128,6 +136,10 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/vlc_text"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:textSize="@dimen/tipo_secundario" />
 
         <TextView
@@ -138,6 +150,10 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/vlc_muted"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:textSize="@dimen/tipo_metadato" />
     </LinearLayout>
 </LinearLayout>
