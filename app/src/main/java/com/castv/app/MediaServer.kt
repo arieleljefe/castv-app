@@ -1104,9 +1104,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 var aKey: String? = null   // [LIVE-AUDIO-1]
                 var aIv: String? = null
                 var aMap: String? = null   // [NAV-TV-3b]
+                var ended = false   // [NAV-TV-3d] lista completa (EXT-X-ENDLIST): un video, no un directo
                 for (raw in text.lines()) {
                     val l = raw.trim()
-                    if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
+                    if (l.startsWith("#EXT-X-ENDLIST")) {
+                        ended = true
+                    } else if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
                         seq = l.substringAfter(':').trim().toLongOrNull() ?: 0L
                     } else if (l.startsWith("#EXT-X-KEY")) {
                         // [LIVE-AUDIO-1] audio con AES-128: se descifra en el teléfono, igual que el video
@@ -1138,7 +1141,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         idx++
                     }
                 }
-                while (audioBySeq.size > 40) {
+                // [NAV-TV-3d] En un directo la lista rueda y se guardan solo los últimos 40 fragmentos. Un video completo (EXT-X-ENDLIST,
+                // como Voe) se pide desde el fragmento 0: recortarlo a 40 borraba el audio de todo lo anterior y el video salía sin sonido.
+                while (audioBySeq.size > (if (ended) 6000 else 40)) {
                     val iter = audioBySeq.keys.iterator()
                     val old = iter.next()
                     iter.remove()
