@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v998
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v999
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v998, 12 dic):** BUSCAR-UNICO-1 entregado (punto 11); PESTANAS-8 y MAS-10 ya subieron. **Siguiente:** pantalla 12 de INTERFAZ-PRO (Videos).
+- **▶ AL RETOMAR (v999, 12 dic):** BUSCAR-UNICO-1 en verde; VIDEOS-12a entregado. **Siguiente:** 12b «Continuar viendo» arriba de Videos (INTERFAZ-PRO punto 12).
+- **VIDEOS-12a 🧪 (12 dic, `VIDEOS-12a.patch`; solo `MainActivity.kt`; v999):** INTERFAZ-PRO punto 12a: en Videos la línea de datos es duración · fecha · carpeta (y la cuadrícula suma la fecha). **Probar:** ver el changelog (v999, 5 pasos). **Límites:** solo fecha de agregado. Sin compilar aquí (R4).
 - **BUSCAR-UNICO-1 🧪 (12 dic, `BUSCAR-UNICO-1.patch`; `MainActivity.kt` y `Podcasts.kt`; v998):** INTERFAZ-PRO punto 11: «Buscar «x» en todo ›» suma «Mis radios» (tocar = suena) y «Mis podcasts» (tocar = abre sus episodios), solo si hay coincidencias. **Probar:** ver el changelog (v998, 5 pasos). **Límites:** solo radios en favoritos y podcasts suscritos; sin red nueva. Sin compilar aquí (R4).
 - **MAS-10 🧪 (12 dic, v996):** punto 10. Punto 9 ✔ cubierto sin parche. **Siguiente:** punto 11 (buscador único).
 - **PESTANAS-8 🧪 (12 dic, v995):** punto 8. Punto 7 ✔ cubierto sin parche. **Siguiente:** punto 9.
