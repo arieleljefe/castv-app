@@ -589,12 +589,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val card = LinearLayout(this)
         card.gravity = Gravity.CENTER_VERTICAL
         card.setPadding(dp(14), dp(12), dp(12), dp(12))
-        val cardBg = GradientDrawable()
-        cardBg.setColor(Themes.color(this, R.attr.castvPanelBg))   // [FONDO-PANEL-1]
-        cardBg.cornerRadius = dp(16).toFloat()
-        cardBg.setStroke(dp(1), lineColor)
-        card.background = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf((acc and 0x00FFFFFF) or 0x33000000), cardBg, null)
+        card.background = Tarjeta.pulsable(this)   // [TARJETA-2] la misma tarjeta que Más y Taller (antes castvPanelBg)
         card.isClickable = true
         card.isFocusable = true
         card.setOnClickListener {
