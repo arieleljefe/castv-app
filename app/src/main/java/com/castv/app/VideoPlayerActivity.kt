@@ -1361,7 +1361,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [DESCARGA-BG-2] con las notificaciones permitidas va en segundo plano (notificación con % y Cancelar) y se puede
         // cerrar el reproductor; si Android las tiene apagadas para CASTV, queda el recuadro de siempre (dlg != null)
         val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(this)
-            .setTitle(title)
+            .setTitle(CastvIcons.emoji(this, title))   // [ICONOS-14]
             .setMessage("Preparando… No cierres el reproductor.")
             .setCancelable(false)
             .setNegativeButton("Cancelar", null)
@@ -1409,7 +1409,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     res.cancelled -> Toast.makeText(app, "Conversión cancelada", Toast.LENGTH_SHORT).show()
                     res.ok -> SavedFile.offer(this, "🎵", res.savedAs, res.uri)   // [MP3-ABRIR-1] Abrir / Compartir
                     !isFinishing && !isDestroyed -> AlertDialog.Builder(this)
-                        .setTitle("🎵 Convertir a MP3")
+                        .setTitle(CastvIcons.emoji(this, "🎵 Convertir a MP3"))   // [ICONOS-14]
                         .setMessage("No se pudo convertir: " + res.message)
                         .setPositiveButton("OK", null)
                         .show()
