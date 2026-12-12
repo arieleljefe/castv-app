@@ -2161,13 +2161,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
         // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
-        groups.add("Internet y equipos" to listOf(38, 39, 34, 35, 37, 36, 43, 44, 45, 46))   // [NAV-1] [CAMARAS-1] [FTP-1] [FTP-3] [PODCASTS-1a] 43 y 44 (pareja, R16)
+        groups.add("Internet y equipos" to listOf(38, 39, 34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
         groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
         // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
         groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
+        // [MAS-10] sin nada que mostrar, la entrada no sale (el id sigue en su grupo y vuelve solo)
+        if (allItems.none { Store.isFav(it) }) titles.remove(22)
+        if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
+        if (dupIds.isEmpty()) titles.remove(2)
         val known = groups.flatMap { it.second }.toSet()
-        val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
+        val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28, 35, 44)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
         val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
         if (extra.isNotEmpty()) groups.add("Más" to extra)
 
