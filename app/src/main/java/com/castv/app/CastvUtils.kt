@@ -161,7 +161,7 @@ object CastvIcons {
         "🎛" to R.drawable.ic_mas_eq, "🕘" to R.drawable.ic_mn_history, "📊" to R.drawable.ic_mas_chart,
         "😴" to R.drawable.ic_vp_sleep, "⬇" to R.drawable.ic_mn_download, "⬆" to R.drawable.ic_mn_upload,
         "🌐" to R.drawable.ic_mas_globe, "🔁" to R.drawable.ic_repeat, "➕" to R.drawable.ic_add,
-        "⭐" to R.drawable.ic_vp_star)
+        "⭐" to R.drawable.ic_vp_star, "📋" to R.drawable.ic_mas_list, "📥" to R.drawable.ic_mn_download)   // [ICONOS-12]
 
     /**
      * [ICONOS-11] Si [text] empieza con uno de esos emoji, devuelve el mismo texto con su icono vectorial delante (igual que [item]);

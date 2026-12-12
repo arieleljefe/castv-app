@@ -667,12 +667,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val on = Store.favStart
         AlertDialog.Builder(this)
             .setTitle("★ Favs")
-            .setItems(arrayOf(
+            .setItems(CastvIcons.emojis(this, listOf(   // [ICONOS-12]
                 if (on) "✓ Canales abre en ★ Favs · tocar para quitarlo" else "Abrir Canales siempre en ★ Favs",
                 "🆕 Días para «nuevo»: ${Store.favNewDays}…",   // [NUEVOS-DIAS-1]
                 "🔗 Unir repetidos (${dupFavGroups().size})…",   // [FAV-UNIR-1]
                 "📥 Importar .m3u como grupo…"   // [IMPORTAR-GRUPO-1]
-            )) { _, i ->
+            ))) { _, i ->
                 when (i) {
                     1 -> favNewDaysMenu()
                     2 -> mergeDupFavs()
@@ -707,7 +707,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = Array(groups.size) { splitName(groups[it][0].name).first + " · " + groups[it].size + " fuentes" }
         val checked = BooleanArray(groups.size) { true }
         AlertDialog.Builder(this)
-            .setTitle("🔗 Unir: queda el de arriba y los demás pasan a respaldo")
+            .setTitle(CastvIcons.emoji(this, "🔗 Unir: queda el de arriba y los demás pasan a respaldo"))   // [ICONOS-12]
             .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("Unir") { _, _ ->
                 val snap = Store.snapshotChFavs()   // [DESHACER-UNIR-1]
@@ -988,7 +988,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add("🔎 Buscar en todas mis listas")   // [BUSCA-TODO-1]
         AlertDialog.Builder(this)
             .setTitle("Regiones y categorías")
-            .setItems(labels.toTypedArray()) { _, which ->
+            .setItems(Array<CharSequence>(labels.size) { if (it >= groups.size) CastvIcons.emoji(this, labels[it]) else labels[it] }) { _, which ->   // [ICONOS-12] solo las dos filas fijas, no los nombres de región
                 if (which == groups.size + 1) loadAllCached(saved)   // [BUSCA-TODO-1]
                 else if (which == groups.size) showListsOf(saved, "Todas mis listas", true)
                 else showListsOf(groups[which].second, groups[which].first, true, groups[which].first)   // [REGIONES-1b]
@@ -1005,7 +1005,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (regionName != null) names.add(0, "🌐 Toda la región (${lists.size} listas)")
         val b = AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(names.toTypedArray()) { _, which ->
+            .setItems(Array<CharSequence>(names.size) { if (regionName != null && it == 0) CastvIcons.emoji(this, names[0]) else names[it] }) { _, which ->   // [ICONOS-12] solo «Toda la región», no los nombres de las listas
                 if (regionName != null && which == 0) loadRegion(lists, regionName)
                 else loadList(lists[if (regionName != null) which - 1 else which])
             }
@@ -2207,11 +2207,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun altSourceMenu(c: M3uChannel, alt: M3uChannel) {
-        val opts = ArrayList<String>()
+        val b = AlertDialog.Builder(this)   // [ICONOS-12]
+        val ic = b.context
+        val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        opts.add("▶ Reproducir"); acts.add { openChannel(alt) }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_play, "Reproducir")); acts.add { openChannel(alt) }
         if (favs.contains(c.url)) {
-            opts.add("⭐ Reemplazar en favoritos"); acts.add {
+            opts.add(CastvIcons.item(ic, R.drawable.ic_vp_star, "Reemplazar en favoritos")); acts.add {
                 if (favs.contains(alt.url)) toast("Esa fuente ya está en tus favoritos")
                 else if (Store.replaceChFav(c.url, alt)) {
                     favs = Store.chFavs()
@@ -2223,13 +2225,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         if (favs.contains(c.url)) {   // [FUENTES-FAV-1]
-            opts.add("🛟 Guardar como respaldo"); acts.add {
+            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Guardar como respaldo")); acts.add {
                 if (Xtream.leakFilter(this)(alt.url) || Xtream.isXtream(alt.url)) toast("Los canales de Xtream no se guardan como respaldo (llevan usuario y clave)")
                 else if (Store.addChAlt(c.url, alt)) toast("✅ Respaldo guardado (${Store.chAlts(c.url).size} de 2)")
                 else toast("No se pudo guardar: ya está o ya hay 2 respaldos")
             }
         }
-        AlertDialog.Builder(this)
+        b
             .setTitle(alt.name)
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
@@ -2256,8 +2258,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun backupMenu(c: M3uChannel, alt: M3uChannel) {
-        val opts = arrayOf("▶ Reproducir", "⭐ Usar como principal", "🗑 Quitar respaldo")
-        AlertDialog.Builder(this)
+        val b = AlertDialog.Builder(this)   // [ICONOS-12]
+        val ic = b.context
+        val opts = arrayOf<CharSequence>(
+            CastvIcons.item(ic, R.drawable.ic_vp_play, "Reproducir"),
+            CastvIcons.item(ic, R.drawable.ic_vp_star, "Usar como principal"),
+            CastvIcons.item(ic, R.drawable.ic_delete, "Quitar respaldo"))
+        b
             .setTitle(alt.name)
             .setItems(opts) { _, which ->
                 when (which) {
@@ -2534,7 +2541,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val mins = (list.size * 1.5 / 8 / 60).toInt() + 1   // cálculo grueso: 8 a la vez, ~1,5 s por canal
         AlertDialog.Builder(this)
-            .setTitle("🔎 Revisar ${list.size} canales")
+            .setTitle(CastvIcons.emoji(this, "🔎 Revisar ${list.size} canales"))   // [ICONOS-12]
             .setMessage("El teléfono pide la lista de cada canal para ver si su servidor responde. No se reproduce nada y se gastan pocos datos.\n\n" +
                 "Puede tardar " + (if (mins <= 1) "un minuto" else "unos $mins minutos") + ". Nada se oculta sin que tú aceptes.\n\n" +
                 "Ojo: un canal que no responde no siempre está caído; puede estar bloqueado para tu país o tener un enlace que caduca.")
@@ -2614,7 +2621,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val resumen = byWhy.entries.sortedByDescending { it.value }.joinToString("\n") { "• ${it.key}: ${it.value}" }
         val favN = fails.count { favs.contains(it.ch.url) }
         AlertDialog.Builder(this)
-            .setTitle("🔎 ${fails.size} de $total no responden")
+            .setTitle(CastvIcons.emoji(this, "🔎 ${fails.size} de $total no responden"))   // [ICONOS-12]
             .setMessage(resumen +
                 (if (favN > 0) "\n\n$favN de ellos son favoritos ★ y también se quitarían de tus favoritos." else "") +
                 "\n\nPuedes ocultarlos todos (se devuelven con el botón 👁) o elegir cuáles.")
