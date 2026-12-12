@@ -438,6 +438,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",
             updateInstalledText() + " · se descarga de GitHub", { checkUpdate() }))
+        l.add(Entry("Actualizaciones", "Canal de actualizaciones",   // [ACTUALIZACIONES-1]
+            if (Updater.channel(this) == Updater.CHANNEL_LATEST) "Último parche: también ofrece los builds de prueba de main, sin etiqueta" else "Estable: solo las versiones con etiqueta",
+            { chooseUpdateChannel() }))
         l.add(Entry("Actualizaciones", "Avisar de versiones nuevas",   // [UPDATE-2]
             if (updateNotify()) "Sí: al abrir la app avisa si hay una versión nueva" else "No: solo buscas a mano",
             { toggleUpdateNotify() }))
@@ -1369,6 +1372,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val mb = String.format(java.util.Locale.US, "%.1f", rel.size / 1_000_000.0)
         val notes = if (rel.notes.length > 1200) rel.notes.substring(0, 1200) + "…" else rel.notes
         val sb = StringBuilder()
+        if (rel.test) sb.append("⚠️ Build de prueba ").append(if (rel.code > 0L) rel.code.toString() else rel.tag).append(", sin probar: puede traer fallos. Tus datos y ajustes se conservan.\n\n")   // [ACTUALIZACIONES-1]
         sb.append(updateInstalledText()).append("\nNueva: ").append(rel.tag)
         sb.append("\nTamaño: ").append(mb).append(" MB")
         if (warnMobile() && onMobileData()) {
@@ -1383,10 +1387,25 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.setPadding(dp(24), dp(12), dp(24), dp(8))
         sv.addView(tv)
         AlertDialog.Builder(this)
-            .setTitle("Nueva versión disponible")
+            .setTitle(if (rel.test) "Build de prueba disponible" else "Nueva versión disponible")   // [ACTUALIZACIONES-1]
             .setView(sv)
             .setPositiveButton("Descargar e instalar") { _, _ -> downloadUpdate(rel) }
             .setNegativeButton("Ahora no", null)
+            .show()
+    }
+
+    /** [ACTUALIZACIONES-1] Estable (solo etiquetas v*) o Último parche (también los builds de prueba de main). */
+    private fun chooseUpdateChannel() {
+        val names = arrayOf("Estable (solo versiones con etiqueta)", "Último parche (cada build de main, sin probar)")
+        AlertDialog.Builder(this)
+            .setTitle("Canal de actualizaciones")
+            .setSingleChoiceItems(names, Updater.channel(this)) { d, which ->
+                Updater.setChannel(this, which)
+                d.dismiss()
+                toast(if (which == Updater.CHANNEL_LATEST) "Se ofrecerán también los builds de prueba" else "Solo versiones estables")
+                render()
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 

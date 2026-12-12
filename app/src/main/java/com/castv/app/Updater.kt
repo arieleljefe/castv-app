@@ -29,6 +29,7 @@ import java.util.Locale
 object Updater {
 
     private const val API_URL = "https://api.github.com/repos/arieleljefe/castv-app/releases/latest"
+    private const val API_LIST_URL = "https://api.github.com/repos/arieleljefe/castv-app/releases?per_page=5"   // [ACTUALIZACIONES-1]
     private const val DOWNLOAD_PREFIX = "https://github.com/arieleljefe/castv-app/releases/download/"
     private const val MAX_APK_BYTES = 300L * 1024L * 1024L
     private const val MAX_JSON_BYTES = 1024 * 1024
@@ -41,7 +42,9 @@ object Updater {
         val apkName: String,
         val apkUrl: String,
         val size: Long,
-        val sha256: String?
+        val sha256: String?,
+        val test: Boolean = false,   // [ACTUALIZACIONES-1] build de prueba de main (pre-release `build-N`)
+        val code: Long = 0L          // [ACTUALIZACIONES-1] número del build (= versionCode) si la etiqueta es `build-N`; 0 si no
     )
 
     class CheckResult(
@@ -61,9 +64,90 @@ object Updater {
 
     private fun updatesDir(ctx: Context): File = File(ctx.filesDir, "updates")
 
+    // ------------------------------------------------------------ [ACTUALIZACIONES-1] Canal
+
+    const val CHANNEL_STABLE = 0   // solo el último Release con etiqueta v* (como siempre)
+    const val CHANNEL_LATEST = 1   // el más reciente de la lista: etiqueta v* o build de prueba de main
+
+    /** Se guarda en `castv` › `update_channel` (por defecto Estable). */
+    fun channel(ctx: Context): Int =
+        if (ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("update_channel", CHANNEL_STABLE) == CHANNEL_LATEST) CHANNEL_LATEST else CHANNEL_STABLE
+
+    fun setChannel(ctx: Context, c: Int) {
+        ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).edit()
+            .putInt("update_channel", if (c == CHANNEL_LATEST) CHANNEL_LATEST else CHANNEL_STABLE).apply()
+    }
+
     // ------------------------------------------------------------ Consultar
 
     fun check(ctx: Context): CheckResult {
+        if (channel(ctx) == CHANNEL_LATEST) {
+            val r = checkLatest(ctx)
+            if (r != null) return r
+            // [ACTUALIZACIONES-1] la lista falló o vino vacía: se cae a la última estable, sin romper la comprobación
+        }
+        return checkStable(ctx)
+    }
+
+    /** [ACTUALIZACIONES-1] Canal «Último parche»: el Release más reciente de la lista (etiqueta v* o `build-N`). null = no se pudo, se usa la estable. */
+    private fun checkLatest(ctx: Context): CheckResult? {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = URL(API_LIST_URL).openConnection() as HttpURLConnection
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            conn.setRequestProperty("User-Agent", "CASTV-updater")
+            if (conn.responseCode != 200) return null
+            val text = conn.inputStream.use { readLimited(it, MAX_JSON_BYTES) }
+            val arr = org.json.JSONArray(text)
+            var rel: Release? = null
+            for (i in 0 until arr.length()) {
+                val j = arr.optJSONObject(i) ?: continue
+                rel = parseRelease(j)
+                if (rel != null) break
+            }
+            if (rel == null) return null
+            val pi = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0) } catch (e: Exception) { return null }
+            val installed = pi.versionName ?: ""
+            val installedCode = codeOf(pi)
+            // build-N: el número N es el versionCode del APK, así que se compara por código; una etiqueta v* se compara por nombre, como siempre
+            val newer = if (rel.code > 0L) rel.code > installedCode else isNewer(rel.tag, installed)
+            val what = if (rel.test) "build de prueba " + rel.tag else rel.tag
+            return CheckResult(true, "Último parche: $what; instalada: $installed (código $installedCode); " + (if (newer) "hay nueva" else "al día"), rel, newer)
+        } catch (e: Exception) {
+            return null
+        } finally {
+            try { conn?.disconnect() } catch (e: Exception) { }
+        }
+    }
+
+    /** [ACTUALIZACIONES-1] Un Release de la lista → [Release] con su primer APK válido (misma validación de URL y tamaño); null si es borrador o no tiene APK. */
+    private fun parseRelease(j: JSONObject): Release? {
+        if (j.optBoolean("draft", false)) return null
+        val tag = j.optString("tag_name", "")
+        if (tag.isEmpty()) return null
+        val notes = if (j.isNull("body")) "" else j.optString("body", "")
+        val assets = j.optJSONArray("assets") ?: return null
+        val m = Regex("^build-(\\d+)$").find(tag)
+        val code = m?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val test = j.optBoolean("prerelease", false) || m != null
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name", "")
+            val url = a.optString("browser_download_url", "")
+            val size = a.optLong("size", -1L)
+            if (!name.endsWith(".apk", ignoreCase = true)) continue
+            if (!url.startsWith(DOWNLOAD_PREFIX)) continue
+            if (size <= 0L || size > MAX_APK_BYTES) continue
+            val digest = if (a.isNull("digest")) "" else a.optString("digest", "")
+            val sha = if (digest.startsWith("sha256:")) digest.substring(7).lowercase(Locale.ROOT) else null
+            return Release(tag, notes, name, url, size, sha, test, code)
+        }
+        return null
+    }
+
+    private fun checkStable(ctx: Context): CheckResult {
         var conn: HttpURLConnection? = null
         try {
             conn = URL(API_URL).openConnection() as HttpURLConnection
