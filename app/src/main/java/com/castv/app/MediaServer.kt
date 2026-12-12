@@ -273,6 +273,29 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
     }
 
+    /** [NAV-TV-3g] Cuenta cuántos bytes de un MP4 llegó a leer el TV y, si cierra antes del final, lo anota en el /log (cuánto
+     *  alcanzó a bajar de una lectura que dejó a medias). No cambia lo que lee el TV. */
+    private class CutLog(inner: InputStream, private val expected: Long, private val tag: String) : FilterInputStream(inner) {
+        private var sent = 0L
+
+        override fun read(): Int {
+            val v = super.read()
+            if (v >= 0) sent++
+            return v
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val r = super.read(b, off, len)
+            if (r > 0) sent += r
+            return r
+        }
+
+        override fun close() {
+            try { super.close() } catch (_: Exception) {}
+            if (expected > 0L && sent < expected) DebugLog.add("  RELAY: el TV cerró tras $sent de $expected bytes ($tag)")
+        }
+    }
+
     override fun serve(session: IHTTPSession): Response {
         // [QR-1] puerta temporal para recibir una lista desde otro dispositivo; va ANTES del registro de abajo para que la clave no quede en el /log
         if (session.uri == "/qr" || session.uri.startsWith("/qr/")) return serveQr(session)
@@ -478,7 +501,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 response = newFixedLengthResponse(status, mime, "")
                 if (len >= 0) response.addHeader("Content-Length", len.toString())
             } else {
-                val stream: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
+                val base: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
+                val stream: InputStream = if (mime == "video/mp4" && len > 0L) CutLog(base, len, contentRange ?: "sin rango") else base   // [NAV-TV-3g]
                 response = if (len >= 0) newFixedLengthResponse(status, mime, stream, len)
                            else newChunkedResponse(status, mime, stream)
             }
