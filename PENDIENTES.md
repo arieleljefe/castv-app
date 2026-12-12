@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1002
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1003
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1002, 12 dic):** VIDEOS-12b subió; ALBUMES-14 y VIDEOS-12c entregados sin subir aún (la línea de v1001 falló). Punto 12 entero, 13 y 16 ✔ cubiertos o entregados. **Siguiente:** punto 15 (mini reproductor) con `player_bar.xml`; luego 17, 18 y 19 (archivos ya subidos).
+- **▶ AL RETOMAR (v1003, 12 dic):** `git log` confirma que VIDEOS-12c y ALBUMES-14 subieron (commit `a559a8c`); siguen 🧪. VOLUMEN-PEQ-1 entregado (punto 15, volumen). **Siguiente:** puntos 17, 18 y 19 (pedir `BrowserActivity.kt`, `TvElegir.kt`, `SettingsActivity.kt` y `MainActivity.kt` con la plantilla A). Fondo desenfocado de la carátula: ⬜ opcional, solo con «Dale».
+- **VOLUMEN-PEQ-1 🧪 (12 dic, `VOLUMEN-PEQ-1.patch`; solo `player_bar.xml`; v1003):** INTERFAZ-PRO punto 15: silencio de 40 dp y barra de volumen de 32 dp. **Probar:** ver el changelog (v1003, 4 pasos). **Límites:** la fila mide lo mismo por −10/+10. Sin compilar aquí (R4).
 - **VIDEOS-12c 🧪 (12 dic, `VIDEOS-12c.patch`, va después de ALBUMES-14; solo `RowStyle.kt`; v1002):** INTERFAZ-PRO punto 12c: «Miniaturas anchas» encendido por defecto (quien ya eligió conserva su ajuste). **Probar:** Videos con miniatura 16:9 y ＋ sin tocar Ajustes; apagarlo en Ajustes › Interfaz. Sin compilar aquí (R4).
 - **ALBUMES-14 🧪 (12 dic, `ALBUMES-14.patch`, va después de VIDEOS-12b; solo `MainActivity.kt`; v1001):** INTERFAZ-PRO punto 14: en ÁLBUMES los de 1 pista quedan tras una tarjeta «Sencillos: N…» que los muestra u oculta (5 o más; al buscar salen todos). **Probar:** ver el changelog (v1001, 5 pasos). **Límites:** no se guarda al cerrar la app. Sin compilar aquí (R4).
 - **VIDEOS-12b 🧪 (12 dic, `VIDEOS-12b.patch`, va después de VIDEOS-12a; `MainActivity.kt` y `activity_main.xml`; v1000):** INTERFAZ-PRO punto 12b: franja «Continuar viendo» arriba de Videos (hasta 8 videos a medias, último visto primero; se esconde al buscar o filtrar). **Probar:** ver el changelog (v1000, 6 pasos). **Límites:** no se actualiza en vivo; 12c ⬜ (necesita `RowStyle.kt`). Sin compilar aquí (R4).
