@@ -435,6 +435,11 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         // [Etapa 13-A.3] a una lista .m3u8 no se le reenvía Range (se baja entera para reescribirla)
         val range = if (ext == "m3u8") null else session.headers["range"]
+        // [NAV-TV-3h] MP4 con un índice grande al final: se entrega con el índice al principio
+        if (ext == "mp4") {
+            val fs = fastStartFor(target)
+            if (fs != null) return serveFastStart(session, fs)
+        }
         var conn: HttpURLConnection? = null
         try {
             var current = target
@@ -517,6 +522,135 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             DebugLog.add("  RELAY ERROR: ${e.javaClass.simpleName}: ${e.message}")
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
         }
+    }
+
+    /** [NAV-TV-3h] Lo averiguado de cada enlace MP4. Se recuerda también el «no» para que todas las peticiones de la TV
+     *  sobre un mismo enlace vean el mismo archivo. */
+    private class FastStart(val url: String, val plan: Mp4FastStart.Plan?, val at: Long)
+    private val fastStarts = HashMap<String, FastStart>()
+
+    private fun fastStartFor(target: String): FastStart? {
+        synchronized(fastStarts) {
+            val now = System.currentTimeMillis()
+            var f = fastStarts[target]
+            if (f == null || now - f.at > 30 * 60_000L) {
+                if (fastStarts.size > 20) fastStarts.clear()
+                f = probeFastStart(target)
+                fastStarts[target] = f
+            }
+            return if (f.plan != null) f else null
+        }
+    }
+
+    /** Pide solo el inicio y, si el índice va detrás de los datos, el final del archivo. */
+    private fun probeFastStart(target: String): FastStart {
+        var url = target
+        try {
+            val head = ByteArray(65536)
+            var n = 0
+            var total = -1L
+            val first = openRange(target, 0L, head.size - 1L)
+            url = first.url.toString()
+            try {
+                total = first.getHeaderField("Content-Range")?.substringAfter('/')?.trim()?.toLongOrNull() ?: -1L
+                val ins = first.inputStream
+                while (n < head.size) {
+                    val r = ins.read(head, n, head.size - n)
+                    if (r < 0) break
+                    n += r
+                }
+            } finally {
+                first.disconnect()
+            }
+            val mdatAt = Mp4FastStart.mdatStart(head, n)
+            val moovAt = Mp4Diag.moovOffset(head, n)
+            val tailLen = total - moovAt
+            if (mdatAt <= 0L || moovAt <= 0L || tailLen < Mp4FastStart.MIN_MOOV || tailLen > 16_000_000L) {
+                return FastStart(url, null, System.currentTimeMillis())
+            }
+            val tail = ByteArray(tailLen.toInt())
+            val last = openRange(url, moovAt, total - 1)
+            try {
+                java.io.DataInputStream(last.inputStream).readFully(tail)
+            } finally {
+                last.disconnect()
+            }
+            val plan = Mp4FastStart.plan(total, mdatAt, moovAt, tail)
+            DebugLog.add(if (plan != null) "  MP4 FASTSTART: índice de ${plan.moov.size} bytes movido del final al principio"
+                         else "  MP4 FASTSTART: índice al final sin mover (se entrega como está)")
+            return FastStart(url, plan, System.currentTimeMillis())
+        } catch (e: Exception) {
+            DebugLog.add("  MP4 FASTSTART: no se pudo preparar (${e.javaClass.simpleName}); se entrega como está")
+            return FastStart(url, null, System.currentTimeMillis())
+        }
+    }
+
+    /** Pide al origen los bytes [from]..[to]; sigue redirecciones y exige respuesta parcial (206). */
+    private fun openRange(start: String, from: Long, to: Long): HttpURLConnection {
+        var current = start
+        for (hop in 0..8) {
+            val c = URL(current).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 10000
+            c.readTimeout = 30000
+            c.requestMethod = "GET"
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) CASTV")
+            c.setRequestProperty("Accept", "*/*")
+            c.setRequestProperty("Accept-Encoding", "identity")
+            NavHeaders.apply(c, current)
+            c.setRequestProperty("Range", "bytes=$from-$to")
+            val code = c.responseCode
+            if (code == 206) return c
+            val loc = c.getHeaderField("Location")
+            c.disconnect()
+            if (loc == null || (code !in 301..303 && code != 307 && code != 308)) throw java.io.IOException("origen $code")
+            current = URL(URL(current), loc).toString()
+        }
+        throw java.io.IOException("demasiadas redirecciones")
+    }
+
+    private fun serveFastStart(session: IHTTPSession, fs: FastStart): Response {
+        val plan = fs.plan!!
+        val total = plan.fileLen
+        val range = session.headers["range"]
+        var from = 0L
+        var to = total - 1
+        val m = if (range == null) null else Regex("bytes=(\\d*)-(\\d*)").matchEntire(range.trim())
+        if (m != null) {
+            val a = m.groupValues[1].toLongOrNull()
+            val b = m.groupValues[2].toLongOrNull()
+            if (a != null) {
+                from = a
+                if (b != null) to = minOf(b, to)
+            } else if (b != null) {
+                from = maxOf(0L, total - b)
+            }
+        }
+        if (from > to) {
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "Rango no válido")
+            r.addHeader("Content-Range", "bytes */$total")
+            return r
+        }
+        val len = to - from + 1
+        val status = if (m != null) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val contentRange = if (m != null) "bytes $from-$to/$total" else null
+        DebugLog.add("  -> RELAY ${if (m != null) 206 else 200} video/mp4 longitud=$len ${contentRange ?: ""} (índice al inicio)")
+        val response: Response
+        if (session.method == Method.HEAD) {
+            response = newFixedLengthResponse(status, "video/mp4", "")
+            response.addHeader("Content-Length", len.toString())
+        } else {
+            val body = Mp4FastStart.Stream(plan.moov, plan.parts(from, to)) { a, b ->
+                val c = openRange(fs.url, a, b)
+                RelayStream(c)
+            }
+            response = newFixedLengthResponse(status, "video/mp4", CutLog(body, len, contentRange ?: "sin rango"), len)
+        }
+        response.addHeader("Accept-Ranges", "bytes")
+        if (contentRange != null) response.addHeader("Content-Range", contentRange)
+        response.addHeader("transferMode.dlna.org", "Streaming")
+        response.addHeader("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
     }
 
     /** [NAV-TV-3c] Un MP4 por enlace se revisa una sola vez por parte (inicio y final): el /log dice qué códec trae. */
