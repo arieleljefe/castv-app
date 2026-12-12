@@ -121,7 +121,28 @@ internal object Mp4Diag {
         }
     }
 
+    /** [SEMAFORO-1] Lo que hay en una pista: video (códec, tamaño, perfil, nivel) o audio (códec, canales, frecuencia). */
+    class Track(val video: Boolean, val codec: String, val w: Int, val h: Int, val profile: Int, val level: Int,
+                val secs: Long, val channels: Int, val rate: Long)
+
+    /** [SEMAFORO-1] Pistas de una caja moov entera que empieza en el byte 0 de [b]; lista vacía si no se entiende. */
+    fun tracks(b: ByteArray, n: Int): List<Track> {
+        return try {
+            val moov = kids(b, 0, n).firstOrNull { it.type == "moov" && it.complete } ?: return emptyList()
+            kids(b, moov.cs, moov.ce).filter { it.type == "trak" }.mapNotNull { track(b, it) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     private fun describe(b: ByteArray, tr: Bx): String? {
+        val t = track(b, tr) ?: return null
+        if (!t.video) return "audio " + t.codec + " " + t.channels + " canales " + t.rate + " Hz"
+        val extra = if (t.profile >= 0) " perfil " + t.profile + " nivel " + level(t.level) else ""
+        return "video " + t.codec + " " + t.w + "x" + t.h + extra + " duración " + t.secs + " s"
+    }
+
+    private fun track(b: ByteArray, tr: Bx): Track? {
         val mdia = find(b, tr.cs, tr.ce, "mdia") ?: return null
         val hdlr = find(b, mdia.cs, mdia.ce, "hdlr") ?: return null
         val mdhd = find(b, mdia.cs, mdia.ce, "mdhd") ?: return null
@@ -136,16 +157,17 @@ internal object Mp4Diag {
         if (handler == "vide") {
             val w = u16(b, en.cs + 24)
             val h = u16(b, en.cs + 26)
-            var extra = ""
+            var profile = -1
+            var lvl = 0
             val avc = find(b, en.cs + 78, en.ce, "avcC")
-            if (avc != null) extra = " perfil " + u8(b, avc.cs + 1) + " nivel " + level(u8(b, avc.cs + 3))
+            if (avc != null) { profile = u8(b, avc.cs + 1); lvl = u8(b, avc.cs + 3) }
             val hvc = find(b, en.cs + 78, en.ce, "hvcC")
-            if (hvc != null) extra = " perfil " + (u8(b, hvc.cs + 1) and 0x1f) + " nivel " + level(u8(b, hvc.cs + 12) / 3)
+            if (hvc != null) { profile = u8(b, hvc.cs + 1) and 0x1f; lvl = u8(b, hvc.cs + 12) / 3 }
             val secs = if (ts > 0L) dur / ts else 0L
-            return "video " + en.type + " " + w + "x" + h + extra + " duración " + secs + " s"
+            return Track(true, en.type, w, h, profile, lvl, secs, 0, 0L)
         }
         if (handler == "soun") {
-            return "audio " + en.type + " " + u16(b, en.cs + 16) + " canales " + (u32(b, en.cs + 24) shr 16) + " Hz"
+            return Track(false, en.type, 0, 0, -1, 0, 0L, u16(b, en.cs + 16), u32(b, en.cs + 24) shr 16)
         }
         return null
     }

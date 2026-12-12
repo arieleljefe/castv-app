@@ -1639,6 +1639,19 @@ class BrowserActivity : CastvActivity() {
                         runOnUiThread { if (!isFinishing && !isDestroyed) askSendAnyway(url, title, priv, why, phoneIp) }
                         return@Thread
                     }
+                    // [SEMAFORO-1] MP4: si el índice dice que el TV quizá no pueda, se pregunta antes de enviar
+                    val aviso = if (isHls(url)) null else SemaforoAviso.revisar(this, url)
+                    if (aviso != null) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) SemaforoAviso.mostrar(this, aviso) {
+                                Thread {
+                                    try { sendNow(url, title, priv, phoneIp) }
+                                    catch (e: Exception) { DebugLog.err("NAV enviar-tv", e); runOnUiThread { toast("No se pudo enviar al TV") } }
+                                }.start()
+                            }
+                        }
+                        return@Thread
+                    }
                     sendNow(url, title, priv, phoneIp)
                 } catch (e: Exception) {
                     DebugLog.err("NAV enviar-tv", e)

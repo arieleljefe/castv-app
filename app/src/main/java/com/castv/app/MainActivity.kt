@@ -3745,6 +3745,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             return
         }
+        // [SEMAFORO-1] MP4 al TV: se mira el índice antes de tocar nada; la cola no se detiene a preguntar
+        if (toTv && !skipCheck && !isHls(url) && !fromLinkQueue) {
+            setStatus("🔎 Revisando el video…")
+            thread {
+                val aviso = if (TvController.tvIp != null) SemaforoAviso.revisar(this, url) else null
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    if (aviso == null) playLink(url, true, titleOverride, true)
+                    else {
+                        setStatus("🟡 $title: puede que el TV no lo reproduzca")
+                        SemaforoAviso.mostrar(this, aviso) { playLink(url, true, titleOverride, true) }
+                    }
+                }
+            }
+            return
+        }
         Store.addLink(url, title)   // historial de enlaces
         if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
         fromLinkQueue = false
