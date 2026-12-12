@@ -235,6 +235,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var playIndex = -1
     private var unsupportedSkips = 0
     @Volatile private var playingItem: MediaItem? = null
+    private val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
+    @Volatile private var linkStartedAt = 0L   // [COLA-TV-1] cuándo aceptó el TV el enlace actual
+    private var fromLinkQueue = false   // [COLA-TV-1] el próximo playLink viene de la cola (no la vacía)
     @Volatile private var linkOnTv = false   // [PAUSA-1] hay un enlace de video sonando en el TV (playingItem sigue en null)
     @Volatile private var linkDurSec = 0     // [PROG-1d] duración del enlace en el TV, leída por el teléfono (el TV siempre manda 0)
     @Volatile private var linkGen = 0        // [PROG-1d] número del enlace actual, para descartar lecturas viejas
@@ -3114,6 +3117,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Qué hacer cuando termina una pista (siempre en el hilo principal). */
     private fun advanceAfterEnd() {
         if (consumeSleepAfterTrack()) return
+        if (playingItem == null && linkOnTv && linkQueue.isNotEmpty()) {   // [COLA-TV-1]
+            val played = SystemClock.elapsedRealtime() - linkStartedAt
+            if (played >= 30_000L) playNextInLinkQueue()
+            else DebugLog.add("COLA-TV: la TV se detuvo a los ${played / 1000} s; no se pasa al siguiente")   // parece un fallo, no un final
+            return
+        }
         val cur = playingItem
         if (repeatMode == Repeat.ONE && cur != null) {
             startPlayback(cur)
@@ -3409,6 +3418,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("Últimos envíos a la TV")
             .setItems(labels.toTypedArray()) { _, which -> resendToTv(all[which]) }
+            .setPositiveButton("➕ Armar cola") { _, _ -> pickLinkQueue(all, back) }   // [COLA-TV-1]
             .setNeutralButton("Borrar historial") { _, _ ->
                 SendHistory.clear(applicationContext)
                 toast("Historial de envíos borrado")
@@ -3417,6 +3427,47 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
             .setOnCancelListener { back?.invoke() }
             .show()
+    }
+
+    /** [COLA-TV-1] Elegir varios enlaces del historial, en el orden en que se tocan: el primero suena ya y los demás siguen solos al terminar cada uno. */
+    private fun pickLinkQueue(all: List<SendHistory.Sent>, back: (() -> Unit)?) {
+        val links = all.filter { it.kind == SendHistory.KIND_LINK }
+        if (links.size < 2) {
+            toast("Hacen falta al menos 2 enlaces en el historial")
+            back?.invoke()
+            return
+        }
+        val labels = links.map { it.title + "  ·  " + (Uri.parse(it.url).host ?: "") }
+        val checked = BooleanArray(links.size)
+        val order = ArrayList<Int>()   // el orden en que se marcan = el orden de la cola
+        AlertDialog.Builder(this)
+            .setTitle("Cola para la TV: toca en orden")
+            .setMultiChoiceItems(labels.toTypedArray(), checked) { _, i, on -> if (on) order.add(i) else order.remove(i) }
+            .setPositiveButton("▶ Empezar") { _, _ ->
+                if (order.size < 2) { toast("Elige al menos 2 enlaces"); back?.invoke() }
+                else startLinkQueue(order.map { links[it] })
+            }
+            .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }
+            .setOnCancelListener { back?.invoke() }
+            .show()
+    }
+
+    private fun startLinkQueue(list: List<SendHistory.Sent>) {
+        linkQueue.clear()
+        linkQueue.addAll(list.drop(1))
+        val first = list.first()
+        toast("Cola para la TV: " + list.size + " enlaces")
+        TvElegir.antesDeEnviar(this) { fromLinkQueue = true; playLink(first.url, true, first.title) }
+    }
+
+    /** [COLA-TV-1] El enlace de la TV terminó: sigue el próximo de la cola, por el mismo `playLink` de siempre (R15). Sin enlaces en el /log (R9). */
+    private fun playNextInLinkQueue() {
+        if (linkQueue.isEmpty()) return
+        val next = linkQueue.removeAt(0)
+        DebugLog.add("COLA-TV: sigue «" + next.title + "», quedan " + linkQueue.size)
+        setStatus("⏭ Cola: «" + next.title + "» (quedan " + linkQueue.size + ")")
+        fromLinkQueue = true
+        playLink(next.url, true, next.title)
     }
 
     /** [ENVIOS-TV-1] Vuelve a mandar un envío del historial: enlaces por `playLink` y archivos del teléfono por `startPlayback`, los mismos caminos de siempre (R15). */
@@ -3511,6 +3562,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         Store.addLink(url, title)   // historial de enlaces
+        if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
+        fromLinkQueue = false
         Zap.nowTitle = null; linkOnTv = false   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace
         linkDurSec = 0; val gen = ++linkGen   // [PROG-1d] enlace nuevo: duración en cero
         if (playingItem != null) stopCurrentPlayback()   // detiene lo que suene antes de cambiar de destino
@@ -3545,6 +3598,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val ok = TvController.setUriAndPlay(sendUrl, title, mime, false)
             if (ok) linkOnTv = true   // [PAUSA-1] ⏸/▶ ahora controlan el enlace del TV
             if (ok) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1]
+            if (ok) linkStartedAt = SystemClock.elapsedRealtime()   // [COLA-TV-1]
             if (ok && !live) readLinkDuration(sendUrl, gen)   // [PROG-1d] (en vivo no hay duración: se evita abrir un segundo flujo)
             runOnUiThread {
                 if (ok) {
