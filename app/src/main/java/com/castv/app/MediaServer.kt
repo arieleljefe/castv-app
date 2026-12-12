@@ -511,7 +511,54 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (!fresh) return null
         val limit = if (head) 2_000_000 else minOf(len, 4_000_000L).toInt()
         val where = if (head) "inicio del archivo" else "final del archivo, desde el byte $start"
-        return DiagStream(c, limit) { b, n -> DebugLog.add("  " + Mp4Diag.report(b, n, where)) }
+        val url = c.url.toString()   // [NAV-TV-3f] ya sin redirecciones
+        return DiagStream(c, limit) { b, n ->
+            DebugLog.add("  " + Mp4Diag.report(b, n, where))
+            if (head) {
+                val off = Mp4Diag.moovOffset(b, n)
+                if (off > 0L) probeMoov(url, off)
+            }
+        }
+    }
+
+    /** [NAV-TV-3f] El TV a veces corta la lectura del índice (moov) antes de acabar y el diagnóstico queda incompleto. Cuando el
+     *  inicio del MP4 dice que el índice va al final, CASTV lo pide aparte (solo desde su byte, máx. 6 MB) y escribe en el /log
+     *  el códec, perfil y tamaño. No toca lo que se manda al TV; una sola vez por enlace; si el origen no contesta 206, lo anota. */
+    private fun probeMoov(url: String, off: Long) {
+        val t = Thread {
+            var c: HttpURLConnection? = null
+            try {
+                c = URL(url).openConnection() as HttpURLConnection
+                c.instanceFollowRedirects = false
+                c.connectTimeout = 10000
+                c.readTimeout = 20000
+                c.requestMethod = "GET"
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) CASTV")
+                c.setRequestProperty("Accept", "*/*")
+                NavHeaders.apply(c, url)
+                c.setRequestProperty("Range", "bytes=$off-")
+                val code = c.responseCode
+                if (code == 206) {
+                    val buf = ByteArray(6_000_000)
+                    var n = 0
+                    val ins = c.inputStream
+                    while (n < buf.size) {
+                        val r = ins.read(buf, n, buf.size - n)
+                        if (r < 0) break
+                        n += r
+                    }
+                    DebugLog.add("  " + Mp4Diag.report(buf, n, "índice al final, leído aparte desde el byte $off"))
+                } else {
+                    DebugLog.add("  MP4 (índice al final): lectura aparte desde el byte $off, el origen respondió $code")
+                }
+            } catch (e: Exception) {
+                DebugLog.add("  MP4 (índice al final): lectura aparte falló (${e.javaClass.simpleName})")
+            } finally {
+                try { c?.disconnect() } catch (_: Exception) {}
+            }
+        }
+        t.isDaemon = true
+        t.start()
     }
 
     /** [NAV-TV-3c] Como RelayStream, pero guarda una copia de los primeros [limit] bytes y avisa una sola vez (al llenarse,

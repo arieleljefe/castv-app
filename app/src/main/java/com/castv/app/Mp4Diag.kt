@@ -62,6 +62,28 @@ internal object Mp4Diag {
         return null
     }
 
+    /** [NAV-TV-3f] Si el inicio del archivo trae un mdat que no cabe entero (el índice moov va al final), devuelve el byte
+     *  donde empieza la caja que sigue al mdat (normalmente el moov); si no, -1. Sirve para leer el índice aparte. */
+    fun moovOffset(b: ByteArray, n: Int): Long {
+        var p = 0L
+        while (p + 8 <= n) {
+            val i = p.toInt()
+            var size = u32(b, i)
+            if (size == 1L) {
+                if (p + 16 > n) return -1L
+                size = u64(b, i + 8)
+            } else if (size == 0L) {
+                return -1L
+            }
+            if (size < 8L) return -1L
+            val type = String(b, i + 4, 4, Charsets.ISO_8859_1)
+            if (type == "moov") return -1L
+            if (p + size > n) return if (type == "mdat") p + size else -1L
+            p += size
+        }
+        return -1L
+    }
+
     private fun level(v: Int): String = (v / 10).toString() + "." + (v % 10)
 
     /** [b] trae [n] bytes útiles. [where] dice de qué parte del archivo son (para el /log). */
