@@ -294,6 +294,41 @@
             android:paddingBottom="4dp" />
     </HorizontalScrollView>
 
+    <!-- [VIDEOS-12b] Continuar viendo (solo Videos, sin buscar ni filtrar) -->
+    <LinearLayout
+        android:id="@+id/resumeStripBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:text="Continuar viendo"
+            android:textColor="@color/vlc_muted"
+            android:textSize="@dimen/tipo_metadato"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/resumeStrip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="6dp" />
+        </HorizontalScrollView>
+    </LinearLayout>
+
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"

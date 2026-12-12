@@ -1758,7 +1758,59 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         adapter.notifyDataSetChanged()
     }
 
+    /** [VIDEOS-12b] Franja «Continuar viendo» sobre la lista de Videos: hasta 8 videos a medias, el último visto primero.
+     *  Solo en Videos, vista Todos, sin buscar ni filtrar ni elegir; tocar uno lo reproduce como desde la lista. */
+    private fun updateResumeStrip() {
+        val box = findViewById<View>(R.id.resumeStripBox) ?: return
+        val strip = findViewById<android.widget.LinearLayout>(R.id.resumeStrip) ?: return
+        val clean = !showingMusic && viewMode == ViewMode.ALL && query.isEmpty() && selectedFolder == null && selectedArtist == null &&
+            selectedAlbum == null && selectedPlaylist == null && !onlyUnseen && !groupsShown && workTool == null && !selecting
+        val items = if (!clean) emptyList() else allItems
+            .filter { Store.resumeAt(it) >= 10 && it.durationSec > 0 && (!Store.hideDups || it.id !in dupIds) }
+            .sortedByDescending { Store.lastPlayed(it) }.take(8)
+        strip.removeAllViews()
+        if (items.isEmpty()) { box.visibility = View.GONE; return }
+        box.visibility = View.VISIBLE
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        for (item in items) {
+            val card = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                background = Tarjeta.fila(this@MainActivity, false)
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(148), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) }
+            }
+            val thumb = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(0x33888888)
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(136), dp(77))
+            }
+            bindThumb(item, thumb)
+            thumb.visibility = View.VISIBLE
+            val title = TextView(this).apply {
+                text = prettyTitle(item)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                textSize = Tipo.METADATO
+                setTextColor(col(R.color.vlc_text))
+                setPadding(0, dp(4), 0, 0)
+            }
+            val sub = TextView(this).apply {
+                text = "⏩ ${fmt(Store.resumeAt(item))} / ${fmt(item.durationSec)}"
+                textSize = Tipo.METADATO
+                setTextColor(accentColor())
+            }
+            card.addView(thumb); card.addView(title); card.addView(sub)
+            card.setOnClickListener {
+                val idx = currentList.indexOfFirst { it.id == item.id }
+                if (idx >= 0) playFromList(idx)
+            }
+            strip.addView(card)
+        }
+    }
+
     private fun updateTabs() {
+        updateResumeStrip()   // [VIDEOS-12b]
         val on = accentColor()
         val off = col(R.color.vlc_muted)
         fun nav(t: TextView, active: Boolean) {
