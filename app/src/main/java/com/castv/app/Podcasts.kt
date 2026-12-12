@@ -524,6 +524,12 @@ object Podcasts {
             .show()
     }
 
+    /** [BUSCAR-UNICO-1] Abre un podcast ya suscrito directo (desde el buscador de la pantalla principal). */
+    fun open(a: Activity, url: String, play0: (String, String) -> Unit) {
+        back = null
+        openFeed(a, url) { u, t -> back = null; play0(u, t) }
+    }
+
     private fun openFeed(a: Activity, url: String, play: (String, String) -> Unit) {
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
             toast(a, "⚠️ El enlace debe empezar con http:// o https://")

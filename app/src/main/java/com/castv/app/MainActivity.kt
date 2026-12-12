@@ -1281,6 +1281,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
+            // [BUSCAR-UNICO-1] mis radios y mis podcasts guardados (solo lo ya guardado: sin red)
+            val radioHits = try { RadioStore.favs(app).filter { f -> val h = norm(f.name + " " + f.info); toks.all { h.contains(it) } } } catch (e: Exception) { emptyList() }
+            val podHits = try { PodStore.subs(app).filter { s -> val h = norm(s.title); toks.all { h.contains(it) } } } catch (e: Exception) { emptyList() }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 val labels = ArrayList<CharSequence>()
@@ -1299,6 +1302,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         acts.add { openChannelsSearch() }
                         for (c in found) { labels.add("      · " + c.name); acts.add { openChannelsSearch() } }
                     }
+                }
+                if (radioHits.isNotEmpty()) {   // [BUSCAR-UNICO-1]
+                    labels.add(CastvIcons.emoji(this@MainActivity, "📻 Mis radios: " + countLabel(radioHits.size, "coincidencia", "coincidencias")))
+                    acts.add { }
+                    for (f in radioHits.take(5)) { labels.add("      · " + f.name + " ▶"); acts.add { radioPlay(f.url, f.name) } }
+                }
+                if (podHits.isNotEmpty()) {   // [BUSCAR-UNICO-1]
+                    labels.add(CastvIcons.emoji(this@MainActivity, "🎙 Mis podcasts: " + countLabel(podHits.size, "coincidencia", "coincidencias")))
+                    acts.add { }
+                    for (p in podHits.take(5)) { labels.add("      · " + p.title + " ›"); acts.add { Podcasts.open(this@MainActivity, p.url) { u, t -> podcastPlay(u, t) } } }
                 }
                 AlertDialog.Builder(this)
                     .setTitle("Resultados de «$q»")
