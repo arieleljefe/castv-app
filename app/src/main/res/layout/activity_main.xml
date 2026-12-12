@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/castvRootBg"
@@ -188,6 +189,11 @@
             android:text="PISTAS"
             android:textColor="@color/vlc_muted"
             android:textSize="@dimen/tipo_metadato"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="@dimen/tipo_metadato"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             android:textStyle="bold" />
 
         <TextView
@@ -203,6 +209,11 @@
             android:text="FAVORITOS"
             android:textColor="@color/vlc_muted"
             android:textSize="@dimen/tipo_metadato"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="@dimen/tipo_metadato"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             android:textStyle="bold" />
 
         <TextView
@@ -218,6 +229,11 @@
             android:text="CONTINUAR"
             android:textColor="@color/vlc_muted"
             android:textSize="@dimen/tipo_metadato"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="@dimen/tipo_metadato"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             android:textStyle="bold" />
         <!-- [TALLER-1] edición: cortar, dividir, unir, reducir, quitar audio, MP3, tonos -->
         <TextView
@@ -233,6 +249,11 @@
             android:text="TALLER"
             android:textColor="@color/vlc_muted"
             android:textSize="@dimen/tipo_metadato"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="8sp"
+            app:autoSizeMaxTextSize="@dimen/tipo_metadato"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
             android:textStyle="bold" />
     </LinearLayout>
 
