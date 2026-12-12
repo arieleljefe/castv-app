@@ -374,8 +374,8 @@ object Podcasts {
         val root = sheetRoot(a)
         root.addView(title(a, "Podcasts"))
         val subs = PodStore.subs(a)
-        root.addView(action(a, "🔎 Buscar podcasts", "Por nombre o tema, sin salir de la app") { sheet.dismiss(); askSearch(a, play) })   // [PODCASTS-2]
-        root.addView(action(a, "🔥 Más escuchados", "Los podcasts más populares de tu país") { sheet.dismiss(); showTop(a, play) })   // [PODCASTS-3]
+        root.addView(iconAction(a, R.drawable.ic_search, "Buscar podcasts", "Por nombre o tema, sin salir de la app") { sheet.dismiss(); askSearch(a, play) })   // [PODCASTS-2]
+        root.addView(iconAction(a, R.drawable.ic_mas_chart, "Más escuchados", "Los podcasts más populares de tu país") { sheet.dismiss(); showTop(a, play) })   // [PODCASTS-3]
         root.addView(action(a, "＋ Añadir podcast", "Pegar el RSS o la página del podcast") { sheet.dismiss(); askAdd(a, play) })
         val badges = HashMap<String, TextView>()
         if (subs.isEmpty()) {
@@ -673,6 +673,14 @@ object Podcasts {
             }, LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)))
         }
         return line
+    }
+
+    /** [ICONOS-15] Fila de [action] con un icono vectorial delante del título (el texto de la hoja y su detalle no cambian). */
+    internal fun iconAction(a: Activity, res: Int, label: String, detail: String, onTap: () -> Unit): LinearLayout {
+        val row = action(a, label, detail, onTap = onTap)
+        val t = (row.getChildAt(0) as? LinearLayout)?.getChildAt(0) as? TextView
+        if (t != null) t.text = CastvIcons.item(a, res, label, t.currentTextColor)
+        return row
     }
 
     internal fun toast(a: Activity, msg: String) {

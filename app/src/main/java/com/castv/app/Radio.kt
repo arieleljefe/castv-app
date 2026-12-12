@@ -227,12 +227,12 @@ object Radio {
         sheet.setOnCancelListener { Podcasts.volver() }   // [MAS-VOLVER-2]
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, "Radio"))
-        root.addView(Podcasts.action(a, "🔎 Buscar una radio", "Por nombre o por género (jazz, rock, noticias…)") { sheet.dismiss(); askSearch(a, country, play) })
-        root.addView(Podcasts.action(a, "🎼 Por género", "Pop, rock, jazz, salsa, noticias…") { pickList(a, "Género", GENRES) { g -> sheet.dismiss(); showResults(a, g.second, play, byTag = true, label = g.first) } })   // [RADIO-1c]
-        root.addView(Podcasts.action(a, "🌐 Por país", "Las más escuchadas de otro país") { pickList(a, "País", COUNTRIES) { c -> sheet.dismiss(); showTop(a, c.second, play) } })   // [RADIO-1c]
+        root.addView(Podcasts.iconAction(a, R.drawable.ic_search, "Buscar una radio", "Por nombre o por género (jazz, rock, noticias…)") { sheet.dismiss(); askSearch(a, country, play) })
+        root.addView(Podcasts.iconAction(a, R.drawable.ic_nav_audio, "Por género", "Pop, rock, jazz, salsa, noticias…") { pickList(a, "Género", GENRES) { g -> sheet.dismiss(); showResults(a, g.second, play, byTag = true, label = g.first) } })   // [RADIO-1c]
+        root.addView(Podcasts.iconAction(a, R.drawable.ic_mas_globe, "Por país", "Las más escuchadas de otro país") { pickList(a, "País", COUNTRIES) { c -> sheet.dismiss(); showTop(a, c.second, play) } })   // [RADIO-1c]
         val hasCountry = country.length == 2
         if (hasCountry) {
-            root.addView(Podcasts.action(a, "🌍 Más escuchadas del mundo", "En lugar de las de ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}") { sheet.dismiss(); showTop(a, "", play) })
+            root.addView(Podcasts.iconAction(a, R.drawable.ic_mas_chart, "Más escuchadas del mundo", "En lugar de las de ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}") { sheet.dismiss(); showTop(a, "", play) })
         }
         root.addView(Podcasts.action(a, "★ Mis radios", "Las que guardaste") { sheet.dismiss(); showFavs(a, play) })
         val cab = Podcasts.note(a, if (hasCountry) "★ Las más escuchadas en ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}" else "★ Las más escuchadas del mundo")
