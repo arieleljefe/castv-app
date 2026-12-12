@@ -72,6 +72,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var nowDismissed: String? = null
     private var nowRecv: BroadcastReceiver? = null
     private lateinit var sections: LinearLayout   // [ESTILO-2] cabecera del ListView: Continuar y Favoritos
+    private lateinit var estadoBox: LinearLayout   // [ESTADOS-6b]
+    private var estadoLista: (() -> View)? = null
 
     private var txtColor = Color.BLACK
     private var mutedColor = Color.GRAY
@@ -412,6 +414,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         sections.orientation = LinearLayout.VERTICAL
         channelList.addHeaderView(moodHolder, null, false)   // [CANALES-1]
         channelList.addHeaderView(sections, null, false)   // antes del adapter; la cabecera desplaza los índices
+        estadoBox = LinearLayout(this)   // [ESTADOS-6b] vacío, cargando y error
+        estadoBox.orientation = LinearLayout.VERTICAL
+        channelList.addHeaderView(estadoBox, null, false)
         channelList.adapter = chAdapter
         channelList.divider = null
         channelList.setOnItemClickListener { _, _, pos, _ ->
@@ -523,7 +528,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (start != null) {
             loadList(start)
         } else {
-            statusView.text = "Toca ＋ para añadir una lista M3U (enlace)."
+            estadoSinLista()
             addListDialog()
         }
         // [FAV-INICIO-1] con la opción activa, Canales abre directo en ★ Favs (si hay favoritos y no se viene de una búsqueda)
@@ -774,7 +779,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Epg.clear()   // [EPG-1] la guía de la lista anterior no se mezcla con esta
         Store.lastM3u = l.url
         listBtn.text = "📡 ${l.name} ▾"
-        statusView.text = "Descargando lista…"
+        statusView.text = ""
         channels = emptyList()
         normNames = emptyList()
         shown = emptyList()
@@ -783,9 +788,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         groupBtn.text = "Grupo: Todos ▾"
         chAdapter.notifyDataSetChanged()
         refreshMoods()   // [ESTILO-3] lista vacía: la fila se esconde
+        estadoLista = { Estados.cargando(this, "Descargando lista…") }
+        pintarEstado()
         val real = if (Xtream.isXtream(l.url)) Xtream.playlistUrl(this, l.url) else l.url   // [XTREAM-1] enlace con usuario y clave solo para descargar
         if (real == null) {
-            statusView.text = "🔑 Esta lista necesita tu usuario y clave otra vez (no viajan en los respaldos)."
+            estadoLista = { Estados.bloque(this, R.drawable.ic_mas_link, "Falta tu usuario y clave",
+                "No viajan en los respaldos.", "Escribir usuario y clave") { xtreamDialog(l.name, l.url) } }
+            pintarEstado()
             xtreamDialog(l.name, l.url)
             return
         }
@@ -826,10 +835,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 normNames = names
                 fromCache = offline
                 cacheNote = if (bad) " · lista nueva dañada (copia guardada)" else " · sin conexión (copia guardada)"   // [LISTA-VAL-1]
+                estadoLista = if (body == null) {
+                    { Estados.error(this, if (bad) "La lista llegó vacía o dañada. Revisa el enlace." else "Revisa el enlace y tu conexión.") { loadList(l) } }
+                } else if (list.isEmpty()) {
+                    { Estados.bloque(this, R.drawable.ic_nav_channels, "Lista sin canales", "La lista no tiene canales http/https.") }
+                } else null
                 applyFilter()
-                if (body == null) statusView.text = if (bad) "❌ La lista llegó vacía o dañada. Revisa el enlace."
-                    else "❌ No se pudo descargar la lista. Revisa el enlace y tu conexión."
-                else if (list.isEmpty()) statusView.text = "La lista no tiene canales http/https."
             }
             loadEpg(l, body, list, gen, false)   // [EPG-1] ya en el hilo aparte, después de mostrar la lista
         }
@@ -1032,8 +1043,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         shown = emptyList()
         fromCache = false
         refreshMoods()   // [ESTILO-3]
-        statusView.text = "Descargando 0 de ${lists.size} listas…"
+        statusView.text = ""
         chAdapter.notifyDataSetChanged()
+        estadoLista = { Estados.cargando(this, "Descargando ${lists.size} listas…") }
+        pintarEstado()
         val gen = ++loadGen
         val total = lists.size
         val results = arrayOfNulls<List<M3uChannel>>(total)
@@ -1104,6 +1117,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     applied[0] = n
                     channels = list
                     normNames = names
+                    if (n == total) estadoLista = if (list.isEmpty()) {
+                        { Estados.error(this, "No llegó ningún canal. Revisa tu conexión.") { loadRegion(lists, name) } }
+                    } else null
                     applyFilter()
                     if (!favOnly) {
                         val vn = visibleCount(list)   // [OCULTAR-1]
@@ -1146,8 +1162,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         shown = emptyList()
         fromCache = false
         refreshMoods()
-        statusView.text = "Leyendo las copias guardadas…"
+        statusView.text = ""
         chAdapter.notifyDataSetChanged()
+        estadoLista = { Estados.cargando(this, "Leyendo las copias guardadas…") }
+        pintarEstado()
         val gen = ++loadGen
         thread {
             val merged = LinkedHashMap<String, M3uChannel>()
@@ -1181,9 +1199,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 normNames = names
                 fromCache = list.isNotEmpty()
                 cacheNote = " · de $withCopy listas" + (if (missing > 0) " ($missing sin copia)" else "") + (if (capped) " · tope de $regionMax" else "")
+                estadoLista = if (list.isEmpty()) {
+                    { Estados.bloque(this, R.drawable.ic_nav_channels, "Sin copias guardadas",
+                        "Abre una lista (o «Toda la región») una vez para poder buscar en ella.") }
+                } else null
                 applyFilter()
                 if (list.isEmpty()) {
-                    statusView.text = "Ninguna lista tiene copia guardada todavía: abre una lista (o «Toda la región») una vez para poder buscar en ella."
+                    statusView.text = ""
                 } else {
                     searchBox.requestFocus()
                     try {
@@ -1443,8 +1465,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     normNames = emptyList()
                     shown = emptyList()
                     listBtn.text = "📡 Sin lista ▾"
-                    statusView.text = "Toca ＋ para añadir una lista M3U (enlace)."
                     chAdapter.notifyDataSetChanged()
+                    estadoSinLista()
                 }
             }
             .show()
@@ -1462,6 +1484,40 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         (statusView.parent as? ViewGroup)?.removeView(statusView)
         if (top) statusBox.addView(statusView, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         else statusRowV.addView(statusView, 0, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    /** [ESTADOS-6b] Con canales a la vista no hay bloque; si no, el de favoritos, el de filtros o el de la carga. */
+    private fun pintarEstado() {
+        if (!::estadoBox.isInitialized) return
+        estadoBox.removeAllViews()
+        if (shown.isNotEmpty()) return
+        val v: View? = if (favOnly && favChannels.isEmpty())
+            Estados.bloque(this, R.drawable.ic_vp_star, "Aún no tienes favoritos", "Marca ★ en un canal.")
+        else if (favOnly || channels.isNotEmpty()) {
+            val filtrado = searchBox.text.toString().isNotBlank() || (!favOnly && (groupFilter != null || moodFilter >= 0)) ||
+                (favOnly && (favGroup != null || favNew))
+            if (filtrado) Estados.bloque(this, R.drawable.ic_search, "Sin resultados",
+                "No hay canales con esa búsqueda o esos filtros.", "Quitar filtros") { quitarFiltros() }
+            else Estados.bloque(this, R.drawable.ic_nav_channels, "No hay canales para mostrar", "Puede que estén ocultos.")
+        } else estadoLista?.invoke()
+        if (v != null) estadoBox.addView(v)
+    }
+
+    private fun quitarFiltros() {
+        groupFilter = null
+        moodFilter = -1
+        favGroup = null
+        favNew = false
+        groupBtn.text = "Grupo: Todos ▾"
+        searchBox.setText("")
+        applyFilter()
+    }
+
+    private fun estadoSinLista() {
+        estadoLista = { Estados.bloque(this, R.drawable.ic_nav_channels, "Sin listas",
+            "Añade una lista M3U (enlace).", "Añadir lista") { addListDialog() } }
+        statusView.text = ""
+        pintarEstado()
     }
 
     private fun applyFilter() {
@@ -1521,7 +1577,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         chAdapter.notifyDataSetChanged()
         placeStatus(true)   // [FAV-HUECO-1] [INTERFAZ-a] siempre en su línea
         if (favOnly) {
-            statusView.text = if (favChannels.isEmpty()) "Aún no tienes favoritos: marca ★ en un canal"
+            statusView.text = if (favChannels.isEmpty()) ""
                 else "${shown.size} de ${favChannels.size} favoritos (de todas las listas)" +
                     (if (favGroup != null) " · " + (if (favGroup == "") "sin grupo" else "«$favGroup»") else "") +
                     (if (favNew) " · 🆕 nuevos (${Store.favNewDays} días)" else "") +   // [NUEVOS-FAV-1]
@@ -1536,6 +1592,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         refreshSections()   // [ESTILO-2]
         refreshMoods()   // [ESTILO-3]
         updateFailBtn()   // [FUENTES-1]
+        pintarEstado()   // [ESTADOS-6b]
     }
 
     // ------------------------------------------------------------ [ESTILO-3] Ánimos
