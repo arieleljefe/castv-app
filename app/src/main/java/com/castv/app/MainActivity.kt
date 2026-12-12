@@ -2227,10 +2227,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 // El relleno sigue siendo translúcido (R14): mismo tono que el buscador.
                 val card = android.widget.LinearLayout(this).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(16).toFloat()
-                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
-                    }
+                    background = Tarjeta.fondo(this@MainActivity)   // [TARJETA-1] receta única
                     clipToOutline = true
                 }
                 run {
@@ -2352,10 +2349,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 any = true
                 val setCard = android.widget.LinearLayout(this).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(16).toFloat()
-                        setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x1F000000)
-                    }
+                    background = Tarjeta.fondo(this@MainActivity)   // [TARJETA-1] receta única
                     clipToOutline = true
                 }
                 val setRow = android.widget.LinearLayout(this).apply {
@@ -6257,13 +6251,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minimumHeight = dp(96)
             // [R14] relleno translúcido, como los chips: no se pone fondo sólido
-            val bg = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0x22888888)
-                setStroke(dp(1), 0x33888888)
-                cornerRadius = dp(16).toFloat()
-            }
-            background = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x33888888), bg, null)
+            background = Tarjeta.pulsable(ctx)   // [TARJETA-1] receta única (antes relleno y borde fijos)
             isClickable = true
             isFocusable = true
             contentDescription = label + ". " + hint
