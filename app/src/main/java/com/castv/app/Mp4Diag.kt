@@ -43,6 +43,25 @@ internal object Mp4Diag {
         return null
     }
 
+    /** [NAV-TV-3e] Si la parte que llega empieza en medio del archivo (p. ej. la TV pide el final desde unos KB antes del
+     *  índice), las cajas no cuadran desde el byte 0: se busca la marca moov cuyo primer hijo sea mvhd y se lee desde ahí. */
+    private fun scanMoov(b: ByteArray, n: Int): Bx? {
+        var i = 4
+        while (i + 12 <= n) {
+            if (u8(b, i) == 0x6d && u8(b, i + 1) == 0x6f && u8(b, i + 2) == 0x6f && u8(b, i + 3) == 0x76 &&
+                u8(b, i + 8) == 0x6d && u8(b, i + 9) == 0x76 && u8(b, i + 10) == 0x68 && u8(b, i + 11) == 0x64) {
+                val p = i - 4
+                val size = u32(b, p)
+                if (size >= 16L) {
+                    val complete = p + size <= n
+                    return Bx("moov", p + 8, if (complete) (p + size).toInt() else n, size, complete)
+                }
+            }
+            i++
+        }
+        return null
+    }
+
     private fun level(v: Int): String = (v / 10).toString() + "." + (v % 10)
 
     /** [b] trae [n] bytes útiles. [where] dice de qué parte del archivo son (para el /log). */
@@ -62,7 +81,11 @@ internal object Mp4Diag {
             if (ftyp != null && ftyp.complete && ftyp.ce - ftyp.cs >= 4) {
                 sb.append(" marca=").append(String(b, ftyp.cs, 4, Charsets.ISO_8859_1))
             }
-            val moov = top.firstOrNull { it.type == "moov" }
+            var moov = top.firstOrNull { it.type == "moov" }
+            if (moov == null) {
+                moov = scanMoov(b, n)   // [NAV-TV-3e]
+                if (moov != null) sb.append(" · moov(").append(moov.size).append(") hallado por búsqueda")
+            }
             if (moov == null) return sb.append(" · sin moov en esta parte").toString()
             if (!moov.complete) return sb.append(" · moov incompleto en esta parte").toString()
             for (tr in kids(b, moov.cs, moov.ce)) {
