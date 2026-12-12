@@ -3219,12 +3219,24 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         else -> Color.TRANSPARENT
     }
 
+    /**
+     * [TARJETA-3c] Fondo de una fila de canal con la tarjeta única (`Tarjeta`): un margen de 8 dp a los lados y 3 dp arriba y abajo
+     * hecho con un `InsetDrawable` (no cambia el diseño de la fila). Marcada (acento translúcido) si está elegida ([sel]) o si
+     * [drag] trae color (arrastre de favoritos). Se vuelve a poner el relleno de la fila porque `setBackground` lo reinicia.
+     */
+    private fun paintRow(v: View, sel: Boolean, drag: Int) {
+        val a = if (Color.alpha(drag) > 0) Color.alpha(drag) else if (sel) 0x33 else 0
+        val card = if (a > 0) Tarjeta.activa(this, a) else Tarjeta.fondo(this)
+        v.background = android.graphics.drawable.InsetDrawable(card, dp(8), dp(3), dp(8), dp(3))
+        v.setPadding(dp(8), dp(3), dp(8), dp(3))
+    }
+
     private fun paintDrag() {
         val first = channelList.firstVisiblePosition
         val hc = channelList.headerViewsCount
         for (k in 0 until channelList.childCount) {
             val i = first + k - hc
-            if (i in shown.indices) channelList.getChildAt(k).setBackgroundColor(dragBg(i))
+            if (i in shown.indices) paintRow(channelList.getChildAt(k), false, dragBg(i))   // [TARJETA-3c]
         }
     }
 
@@ -3370,7 +3382,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 star.setTextColor(if (on) accent() else mutedColor)
                 star.setOnClickListener { toggleFav(c); if (favs.contains(c.url)) StarPop.pop(it) }   // [ANIM-1]
             }
-            v.setBackgroundColor(if (sel) ((accent() and 0x00FFFFFF) or 0x33000000) else dragBg(position))   // [FAV-ARRASTRAR-1]
+            paintRow(v, sel, dragBg(position))   // [FAV-ARRASTRAR-1] [TARJETA-3c] tarjeta; marcada si está elegida o se arrastra
             logo.visibility = View.VISIBLE
             Logos.load(logo, c.logo, c.name)   // [LOGO-FICHA-1]
             if (c.logo.isEmpty()) {   // [PULIDO-3d] sin logo: icono genérico de TV en gris

@@ -9232,7 +9232,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             card.visibility = View.VISIBLE
             val isPlaying = item.id == playingId && item.isMusic == playingMusic
             val sel = selecting && item.id in selectedIds
-            Themes.setBg(card, if (isPlaying || sel) R.drawable.item_bg_playing else R.drawable.item_bg)
+            card.background = Tarjeta.fila(this@MainActivity, isPlaying || sel)   // [TARJETA-3c] receta única (antes item_bg)
             val box = card.findViewById<View>(boxId)
             val m = resources.displayMetrics
             val cardW = m.widthPixels / 2f - 16 * m.density   // mitad de la pantalla menos márgenes y relleno
@@ -9360,8 +9360,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 action.setTextColor(if (saved >= 10) accentColor() else col(R.color.vlc_muted))
             }
             action.visibility = View.VISIBLE
-            Themes.setBg(v.findViewById<View>(R.id.itemRow),   // [TEMAS-8j]
-                if (isPlaying || sel) R.drawable.item_bg_playing else R.drawable.item_bg)
+            v.findViewById<View>(R.id.itemRow).background = Tarjeta.fila(this@MainActivity, isPlaying || sel)   // [TARJETA-3c] receta única (antes item_bg, [TEMAS-8j])
             val wide = RowStyle.wide(this@MainActivity) && !item.isMusic   // [TEMAS-4]
             applyCompactRow(v, CastvCompact.on(this@MainActivity), wide)   // [COMPACTO-1]
             v.findViewById<TextView>(R.id.itemAdd).apply {   // [TEMAS-4] ＋ = agregar a una lista
@@ -9427,6 +9426,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 return
             }
             card.visibility = View.VISIBLE
+            card.background = Tarjeta.pulsable(this@MainActivity)   // [TARJETA-3c] receta única (antes item_bg en el XML)
             card.setOnClickListener { openGroup(g) }
             val cover = card.findViewById<View>(R.id.albCover)
             val lp = cover.layoutParams
@@ -9478,7 +9478,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             if (rows[position].kind == 10) return convertView ?: buildWorkQuick(parent.context)   // [TALLER-MENU-3]
             val v = convertView ?: LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_group, parent, false)
+                .inflate(R.layout.item_group, parent, false).also {
+                    it.findViewById<View>(R.id.groupRow).background = Tarjeta.pulsable(this@MainActivity)   // [TARJETA-3c] receta única (antes item_bg en el XML)
+                }
             val g = rows[position]
             v.findViewById<TextView>(R.id.groupTitle).text = g.title
             v.findViewById<TextView>(R.id.groupSub).text = g.sub

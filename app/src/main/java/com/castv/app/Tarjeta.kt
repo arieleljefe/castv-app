@@ -32,4 +32,22 @@ object Tarjeta {
         val acc = Themes.accentNow(ctx)
         return RippleDrawable(ColorStateList.valueOf((acc and 0x00FFFFFF) or 0x33000000), fondo(ctx), null)
     }
+
+    /** [TARJETA-3c] Tarjeta marcada (reproduciendo, seleccionada o arrastrada): relleno de acento translúcido ([relleno] = alfa 0-255) y borde de acento de 2 dp. Nunca sólido (R14). */
+    fun activa(ctx: Context, relleno: Int = 0x33): GradientDrawable {
+        val d = ctx.resources.displayMetrics.density
+        val acc = Themes.accentNow(ctx) and 0x00FFFFFF
+        return GradientDrawable().apply {
+            cornerRadius = RADIO_DP * d
+            setColor((relleno.coerceIn(0, 255) shl 24) or acc)
+            setStroke((2 * d).toInt().coerceAtLeast(1), acc or 0xAA000000.toInt())
+        }
+    }
+
+    /** [TARJETA-3c] Tarjeta de una fila o cuadrícula: normal o marcada ([marcada]), con la ondulación de acento. */
+    fun fila(ctx: Context, marcada: Boolean): RippleDrawable {
+        val acc = Themes.accentNow(ctx)
+        val base = if (marcada) activa(ctx) else fondo(ctx)
+        return RippleDrawable(ColorStateList.valueOf((acc and 0x00FFFFFF) or 0x33000000), base, null)
+    }
 }

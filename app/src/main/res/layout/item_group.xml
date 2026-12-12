@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- [TABS-1] Fila de Álbumes / Carpetas / Listas -->
+<!-- [TARJETA-3c] la tarjeta (fondo `Tarjeta.pulsable`, se pone en código) es groupRow; la raíz solo da el margen -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/item_bg"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="3dp">
+
+<LinearLayout
+    android:id="@+id/groupRow"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:minHeight="84dp"
     android:orientation="horizontal"
@@ -83,4 +93,5 @@
         android:shadowDy="1"
         android:shadowRadius="4"
         android:textSize="@dimen/tipo_grande" />
+</LinearLayout>
 </LinearLayout>
