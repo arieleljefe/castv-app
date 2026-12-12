@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -96,6 +97,9 @@ class NetScanActivity : CastvActivity() {
         val docLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         docLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(pill("¿No aparece tu TV?", false) { TvDoctor.open(this) { } }, docLp)   // [DOCTOR-TV-1]
+        val medLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        medLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(pill("Medidor de red", false) { openMeter() }, medLp)   // [MEDIDOR-RED-1]
 
         progressView = TextView(this)
         progressView.textSize = 12f
@@ -605,6 +609,64 @@ class NetScanActivity : CastvActivity() {
                 if (!isFinishing && !isDestroyed) showOut(out, d.ip, all)
             }
         }.start()
+    }
+
+    // ------------------------------------------------------------------ [MEDIDOR-RED-1] medidor de red
+
+    /** Mide Wi-Fi, router y TV elegida (ver NetMeter) y lo muestra en un diálogo con «Copiar», «Medir otra vez» y «Cerrar». */
+    private fun openMeter() {
+        val out = TextView(this)
+        out.textSize = 12f
+        out.typeface = Typeface.MONOSPACE
+        out.setTextColor(txtColor)
+        out.setTextIsSelectable(true)
+        out.setPadding(dp(20), dp(12), dp(20), dp(8))
+        out.text = "Preparando…"
+        val sv = ScrollView(this)
+        sv.addView(out)
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+        var last = ""
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Medidor de red")
+            .setView(sv)
+            .setPositiveButton("Copiar", null)
+            .setNeutralButton("Medir otra vez", null)
+            .setNegativeButton("Cerrar", null)
+            .create()
+        fun go() {
+            if (!busy.compareAndSet(false, true)) return
+            last = ""
+            out.text = "Midiendo…"
+            Thread {
+                val res = try {
+                    NetMeter.run(this, { stop.get() }) { p -> runOnUiThread { if (busy.get() && !stop.get()) out.text = p } }
+                } catch (e: Exception) {
+                    DebugLog.err("MEDIDOR-RED", e)
+                    null
+                }
+                runOnUiThread {
+                    busy.set(false)
+                    if (stop.get() || isFinishing || isDestroyed) return@runOnUiThread
+                    last = res?.text() ?: ""
+                    out.text = if (res == null) "No se pudo medir." else last
+                    if (res != null) extras["Medidor de red"] = last   // va en Copiar y Compartir informe
+                }
+            }.start()
+        }
+        dlg.setOnShowListener {
+            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if (last.isEmpty()) toast("Aún no hay resultado") else try {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Medidor de red", last))
+                    toast("📋 Resultado copiado")
+                } catch (e: Exception) { toast("No se pudo copiar") }
+            }
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { go() }
+        }
+        dlg.setOnDismissListener { stop.set(true) }
+        dlg.show()
+        go()
     }
 
     // ------------------------------------------------------------------ botones
