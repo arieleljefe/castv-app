@@ -334,6 +334,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (netGuardOn()) "Sí: solo este teléfono y la TV elegida pueden pedir videos y canales (toca para cambiar)"
             else "No: cualquier equipo de tu Wi-Fi puede pedirlos, como antes (toca para cambiar)",
             { toggleNetGuard() }))
+        // [MANDO-WEB-1] mando web: apagado por defecto; clave de 6 dígitos de un solo uso y QR
+        l.add(Entry("Red", "Mando web", mandoSub(), { onMandoTap() }))
 
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
@@ -1462,6 +1464,84 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         NetGuard.setOn(this, now)
         toast(if (now) "🛡️ Servidor protegido: solo este teléfono y la TV elegida" else "🛡️ Servidor abierto, como antes")
         render()
+    }
+
+    // ------------------------------------------------- [MANDO-WEB-1] Mando web
+
+    private fun mandoSub(): String =
+        if (!MandoWeb.isOn()) "Apagado: controla la TV desde otro celular o la PC (toca para encender)"
+        else "Encendido · " + MandoWeb.sessionCount() + " conectado(s) (toca para ver la clave y el QR)"
+
+    private fun onMandoTap() {
+        if (MandoWeb.isOn()) { showMando(); return }
+        AlertDialog.Builder(this)
+            .setTitle("🎮 Mando web")
+            .setMessage("Abre una página en tu Wi-Fi para mandar órdenes a la TV (pausa, volumen, ±10 s, siguiente, reenviar y pegar un enlace) " +
+                "desde otro celular o la PC.\n\n" +
+                "• Hace falta una clave de 6 dígitos, de un solo uso, que caduca a los 10 minutos.\n" +
+                "• Solo se puede abrir /mando: videos, canales y el /log siguen protegidos.\n" +
+                "• Es HTTP sin cifrar dentro de tu Wi-Fi. No muestra la pantalla de la TV ni tus listas.\n" +
+                "• Se apaga al cerrar la app.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Encender") { _, _ -> startMando() }
+            .show()
+    }
+
+    /** Comprueba que haya Wi-Fi y que el servidor de CASTV responda; si sí, enciende el mando y muestra la clave y el QR. */
+    private fun startMando() {
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (ip == null) { toast("Conéctate a un Wi-Fi para usar esto"); return }
+        Thread {
+            val ok = try {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", ServerPort.port), 700) }
+                true
+            } catch (e: Exception) { false }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (ok) { MandoWeb.turnOn(); render(); showMando() }
+                else toast("El servidor de CASTV no está activo. Abre la pantalla principal y vuelve a intentarlo.")
+            }
+        }.start()
+    }
+
+    /** Recuadro con el QR, la dirección y la clave (nunca va al /log, R9). Botones: clave nueva, apagar, cerrar. */
+    private fun showMando() {
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (!MandoWeb.isOn() || ip == null) { render(); return }
+        val addr = "http://$ip:${ServerPort.port}/mando"
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        val bmp = QrImage.make(addr, dp(220))
+        if (bmp != null) {
+            val img = android.widget.ImageView(this)
+            img.setImageBitmap(bmp)
+            box.addView(img, LinearLayout.LayoutParams(dp(220), dp(220)))
+        }
+        val code = MandoWeb.currentCode()
+        val t = TextView(this)
+        t.text = "Con otro dispositivo del mismo Wi-Fi, escanea el QR o abre:\n$addr\n\n" +
+            (if (code != null) "Clave: $code  (caduca en ${(MandoWeb.codeLeftSec() + 59) / 60} min; sirve una sola vez)"
+             else "La clave ya se usó o caducó. Toca «Clave nueva».") +
+            "\n\nHasta ${MandoWeb.MAX_SESSIONS} dispositivos a la vez. Si el teléfono cambia de IP, escanea de nuevo."
+        t.textSize = 13f
+        t.setTextColor(mutedColor)
+        t.setPadding(0, dp(12), 0, 0)
+        t.setTextIsSelectable(true)
+        box.addView(t)
+        AlertDialog.Builder(this)
+            .setTitle("🎮 Mando web")
+            .setView(box)
+            .setPositiveButton("Clave nueva") { _, _ -> MandoWeb.newCode(); showMando() }
+            .setNeutralButton("Apagar") { _, _ ->
+                MandoWeb.turnOff()
+                toast("🎮 Mando web apagado")
+                render()
+            }
+            .setNegativeButton("Cerrar", null)
+            .setOnDismissListener { render() }
+            .show()
     }
 
     private fun updateNotify(): Boolean = prefs().getBoolean("upd_notify", true)

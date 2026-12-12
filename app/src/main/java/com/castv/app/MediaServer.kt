@@ -278,6 +278,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri == "/qr" || session.uri.startsWith("/qr/")) return serveQr(session)
         // [QR-2a] puerta temporal para ENVIAR una lista a otro dispositivo; también antes del registro (la clave no queda en el /log)
         if (session.uri == "/send" || session.uri.startsWith("/send/")) return serveSend(session)
+        // [MANDO-WEB-1] puerta del mando web: solo /mando y /mando/api/..., y solo con el mando encendido (si no, 404 sin pistas). Va antes del registro y de NetGuard; el resto de rutas sigue protegido
+        if (session.uri == "/mando" || session.uri.startsWith("/mando/")) return serveMando(session)
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
         if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
@@ -324,6 +326,33 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         DebugLog.add("404 ${session.uri}")
         return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+    }
+
+    /** [MANDO-WEB-1] /mando (página) y /mando/api/... (login, estado, órdenes). Sin registro de la clave ni de los enlaces en el /log (R9). */
+    private fun serveMando(session: IHTTPSession): Response {
+        val notFound = { newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado") }
+        var reply: MandoWeb.Reply? = null
+        try {
+            reply = MandoWeb.handle(
+                session.method.name, session.uri, session.headers["remote-addr"] ?: "",
+                { name -> session.headers[name] },
+                { name -> session.parameters[name]?.firstOrNull() })
+        } catch (e: Exception) { DebugLog.err("MANDO", e) }
+        val r = reply ?: return notFound()
+        val status = when (r.status) {
+            200 -> Response.Status.OK
+            401 -> Response.Status.UNAUTHORIZED
+            500 -> Response.Status.INTERNAL_ERROR
+            else -> Response.Status.BAD_REQUEST   // 409, 429 y 503: la página lee el aviso del cuerpo JSON
+        }
+        val out = newFixedLengthResponse(status, r.mime, r.body)
+        out.addHeader("Cache-Control", "no-store")
+        out.addHeader("Referrer-Policy", "no-referrer")
+        out.addHeader("X-Content-Type-Options", "nosniff")
+        if (r.mime.startsWith("text/html")) {
+            out.addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")
+        }
+        return out
     }
 
     /** [QR-2a] GET /send/<clave>: botón «Recibir lista» (o «Descargar respaldo», [QR-2b]); con ?go=1 entrega la lista o el archivo del respaldo (una sola vez). Cualquier otra cosa: 404 (sin pistas). */

@@ -360,6 +360,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             isAppearanceLightNavigationBars = !night
         }
         Store.init(this)
+        MandoWeb.bridge = mandoBridge   // [MANDO-WEB-1]
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         val nf = IntentFilter().apply { addAction(ACT_PREV); addAction(ACT_TOGGLE); addAction(ACT_NEXT); addAction(ACT_STOP_LOCAL); addAction(ACT_CHANNEL_ON_TV); addAction(ACT_FAV) }   // [NOW-1b] [FAV-REPRO-3]
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(notifReceiver, nf, Context.RECEIVER_NOT_EXPORTED)
@@ -842,6 +843,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onDestroy() {
+        if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
+        if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
         cancelSleepFade()   // [FUNDIDO-1] que el reproductor no se quede con el volumen a medias al pasar a modo sin pantalla
         fullDialog?.dismiss()   // [UI-3b]
         monitoring = false
@@ -3468,6 +3471,105 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         setStatus("⏭ Cola: «" + next.title + "» (quedan " + linkQueue.size + ")")
         fromLinkQueue = true
         playLink(next.url, true, next.title)
+    }
+
+    /**
+     * [MANDO-WEB-1] Órdenes del mando web. Cada una usa TvController y los mismos caminos de siempre (R15): pausa por `togglePlayPause`,
+     * silencio por el botón de silencio, siguiente por `step`/cola, reenvío por `resendToTv` y enlaces por `playLink`.
+     * Se llama desde un hilo del servidor; lo que toca la pantalla va por `runOnUiThread`. Nunca escribe enlaces en el /log (R9).
+     */
+    private val mandoBridge = object : MandoWeb.Bridge {
+        private fun alive() = !isFinishing && !isDestroyed
+        private fun tvReady() = alive() && TvController.tvIp != null && !localActive
+
+        override fun status(): org.json.JSONObject {
+            val o = org.json.JSONObject()
+            val cur = playingItem
+            val title = if (cur != null) prettyTitle(cur) else if (linkOnTv) (linkTitleNow ?: "") else ""
+            o.put("title", title)
+            o.put("playing", tvPlaying)
+            o.put("pos", lastPos)
+            o.put("dur", lastDur)
+            o.put("live", linkOnTv && linkIsLive)
+            o.put("hasTv", TvController.tvIp != null)
+            o.put("tv", TvController.tvName.ifEmpty { TvController.tvIp ?: "" })
+            o.put("vol", volSeek.progress)
+            return o
+        }
+
+        override fun playPause(): Boolean {
+            if (!tvReady() || (playingItem == null && !linkOnTv)) return false
+            runOnUiThread { if (alive()) togglePlayPause() }
+            return true
+        }
+
+        override fun stop(): Boolean {
+            if (!tvReady() || (playingItem == null && !linkOnTv)) return false
+            runOnUiThread { if (alive()) findViewById<View>(R.id.btnStop).performClick() }
+            return true
+        }
+
+        override fun volume(delta: Int): Boolean {
+            if (!tvReady()) return false
+            val v = (volSeek.progress + delta).coerceIn(0, 100)
+            runOnUiThread {
+                if (!alive()) return@runOnUiThread
+                volSeek.progress = v
+                leaveMuteIfRaised(v)
+            }
+            TvController.setVolume(v)
+            return true
+        }
+
+        override fun toggleMute(): Boolean {
+            if (!tvReady()) return false
+            runOnUiThread { if (alive()) btnMute.performClick() }
+            return true
+        }
+
+        override fun seek(deltaSec: Int): Boolean {
+            if (!tvReady() || (playingItem == null && !linkOnTv) || (linkOnTv && linkIsLive) || lastDur <= 0) return false
+            return TvController.seek((lastPos + deltaSec).coerceIn(0, lastDur))
+        }
+
+        override fun next(): Boolean {
+            if (!tvReady()) return false
+            if (linkOnTv && linkQueue.isNotEmpty()) {
+                runOnUiThread { if (alive()) playNextInLinkQueue() }
+                return true
+            }
+            if (playingItem != null || (linkOnTv && Zap.matches(linkTitleNow))) {
+                runOnUiThread { if (alive()) step(+1) }
+                return true
+            }
+            return false
+        }
+
+        /** El id es un resumen corto de la clave del envío: nunca el enlace (puede llevar usuario y clave, R9). */
+        private fun idOf(e: SendHistory.Sent): String = Integer.toHexString(e.key.hashCode())
+
+        override fun recent(): List<Pair<String, String>> {
+            if (!alive()) return emptyList()
+            return SendHistory.list(applicationContext).map { e ->
+                val icon = when (e.kind) { SendHistory.KIND_MUSIC -> "🎵 "; SendHistory.KIND_VIDEO -> "🎬 "; else -> "🌐 " }
+                Pair(idOf(e), icon + e.title)
+            }
+        }
+
+        override fun resend(id: String): Boolean {
+            if (!tvReady()) return false
+            val e = SendHistory.list(applicationContext).firstOrNull { idOf(it) == id } ?: return false
+            runOnUiThread { if (alive()) resendToTv(e) }
+            return true
+        }
+
+        override fun sendLink(url: String): Boolean {
+            if (!tvReady()) return false
+            val name = try { Uri.parse(url).host } catch (ex: Exception) { null }
+            val title = if (name.isNullOrBlank()) "Enlace del mando" else name
+            runOnUiThread { if (alive()) TvElegir.antesDeEnviar(this@MainActivity) { playLink(url, true, title) } }
+            return true
+        }
     }
 
     /** [ENVIOS-TV-1] Vuelve a mandar un envío del historial: enlaces por `playLink` y archivos del teléfono por `startPlayback`, los mismos caminos de siempre (R15). */
