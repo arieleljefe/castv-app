@@ -161,6 +161,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         const val SC_RESUME = "com.castv.app.SC_RESUME"       // [ATAJOS-1] atajos del icono
         const val SC_MUSIC = "com.castv.app.SC_MUSIC"
         const val SC_CHANNELS = "com.castv.app.SC_CHANNELS"
+        const val SC_CAMERAS = "com.castv.app.SC_CAMERAS"   // [ATAJOS-2]
         const val CHANNEL_ID = "castv_channel"
         const val FB_URL = "https://www.facebook.com/share/19x6GMsWUM/"
         const val IG_URL = "https://www.instagram.com/arieldejesusbuen"
@@ -726,7 +727,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [ATAJOS-1] Atajos al mantener pulsado el icono
 
-    /** Registra los 3 atajos (Android 7.1+). Se hace al abrir la app; no cambia nada si falla. */
+    /** Registra los 4 atajos (Android 7.1+). Se hace al abrir la app; no cambia nada si falla. */
     @android.annotation.TargetApi(Build.VERSION_CODES.N_MR1)
     private fun registerShortcuts() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
@@ -743,14 +744,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sm.dynamicShortcuts = listOf(
                 mk("sc_resume", R.string.sc_resume_short, R.string.sc_resume_long, R.drawable.ic_sc_video, SC_RESUME, 0),
                 mk("sc_music", R.string.sc_music_short, R.string.sc_music_long, R.drawable.ic_sc_music, SC_MUSIC, 1),
-                mk("sc_channels", R.string.sc_live_short, R.string.sc_live_long, R.drawable.ic_sc_tv, SC_CHANNELS, 2)
+                mk("sc_channels", R.string.sc_live_short, R.string.sc_live_long, R.drawable.ic_sc_tv, SC_CHANNELS, 2),
+                mk("sc_cameras", R.string.sc_cam_short, R.string.sc_cam_long, R.drawable.ic_sc_cam, SC_CAMERAS, 3)   // [ATAJOS-2]
             )
         } catch (e: Exception) {
             DebugLog.add("ATAJOS no se pudieron registrar: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
-    /** Aplica el atajo pendiente: Continuar (lista "Continuar" de videos), Música o Canales (con PIN si lo hay). */
+    /** Aplica el atajo pendiente: Continuar (lista "Continuar" de videos), Música, Canales (con PIN si lo hay) o Cámaras. */
     private fun applyPendingShortcut() {
         val a = pendingShortcut ?: return
         pendingShortcut = null
@@ -758,6 +760,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             SC_RESUME -> { viewMode = ViewMode.RESUME; showMovies() }
             SC_MUSIC -> { viewMode = ViewMode.ALL; showMusic() }
             SC_CHANNELS -> runMenuAction(16)
+            SC_CAMERAS -> runMenuAction(34)   // [ATAJOS-2]
         }
     }
 

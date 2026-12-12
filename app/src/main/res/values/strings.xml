@@ -7,4 +7,6 @@
     <string name="sc_music_long">Abrir música</string>
     <string name="sc_live_short">Canales en vivo</string>
     <string name="sc_live_long">Abrir canales en vivo</string>
+    <string name="sc_cam_short">Cámaras</string>
+    <string name="sc_cam_long">Abrir cámaras</string>
 </resources>
