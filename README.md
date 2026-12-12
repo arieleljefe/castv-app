@@ -4,7 +4,7 @@ Reproductor para Android que **envía tus videos, tu música y tus canales en vi
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: versión **3.73**. Probada con un Samsung Galaxy S21 Ultra, un TV JVC (Vidaa) y equipos DLNA de Windows (Reproductor de Windows Media). Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: última versión publicada **3.90**. Lo marcado **«en prueba»** en esta página ya está en el código, pero aún no se confirmó en el teléfono ni llegó a un Release. Probada con un Samsung Galaxy S21 Ultra, un TV JVC (Vidaa) y equipos DLNA de Windows (Reproductor de Windows Media). Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
@@ -19,7 +19,7 @@ Creado por **Ariel De Jesus Bueno**.
 - **Temporizador de apagado** con fundido de volumen, **ecualizador**, **volumen extra** y volumen parejo entre pistas.
 - Letras `.lrc` sincronizadas, carátula grande y pantalla completa «Reproduciendo» con los colores de la carátula.
 - **Editar título, artista y álbum** de una pista, **eliminar** música y videos desde la app (en Android 11 o superior, a la papelera de Android o para siempre) y detectar **duplicados**.
-- Controles en la **notificación**, en la **pantalla de bloqueo**, en un **widget** de inicio y en atajos al mantener pulsado el icono de la app.
+- Controles en la **notificación**, en la **pantalla de bloqueo**, en un **widget** de inicio y en **cuatro atajos** al mantener pulsado el icono de la app: *Continuar video*, *Música*, *Canales en vivo* (con PIN, si lo tienes puesto) y *Cámaras* (este último, en prueba).
 
 ### Elegir el TV
 - Al enviar algo la app pregunta **«¿A qué TV?»**: muestra las TVs guardadas, cuál contesta y cuál usaste la última vez, y permite **buscar una nueva** o olvidar una (manteniéndola pulsada). Se puede apagar en Ajustes › Emisión al TV.
@@ -37,6 +37,14 @@ Creado por **Ariel De Jesus Bueno**.
 - ⏮ ⏭ cambian de canal, en el TV y en el teléfono.
 - **Grabar** un canal, en el momento o a una hora.
 
+### Navegador y envíos a la TV
+- **Navegador propio** (Más › Navegador, y *Navegación privada* aparte, que no deja nada en los historiales).
+- **Enviar al TV desde el navegador** (⋮ › «Enviar al TV»): detecta el video de la página (archivos `.mp4`, listas HLS y pedidos de video sin extensión) y lo manda a la TV con el teléfono libre. Ignora las piezas sueltas y la publicidad, y repite al servidor del video las cabeceras del navegador (`Referer`, `User-Agent` y cookies del mismo sitio). *En prueba: la detección más amplia y las cabeceras (NAV-TV-2 y NAV-TV-3a).* **Límite:** no se puede enviar lo que va cifrado o con DRM (Mega, YouTube, Netflix…).
+- **HLS en trozos fMP4** (por ejemplo Voe en monoschinos.st): el teléfono los convierte al vuelo a MPEG-TS, que es lo que acepta la TV. Solo video **H.264 con audio AAC**; sin DRM. *En prueba (NAV-TV-3b).*
+- **Diagnóstico del MP4:** al enviar un MP4 por enlace, el registro (`/log`) anota el códec real del video y del audio, para saber por qué una TV lo rechaza. *En prueba (NAV-TV-3c).*
+- **Últimos envíos a la TV** (Más › «Últimos envíos a la TV»): lo último que la TV aceptó (10 enlaces y 5 archivos del teléfono); tocar uno lo **vuelve a enviar**. No entra en el respaldo y el modo incógnito no lo anota. *En prueba (ENVIOS-TV-1).*
+- **Cola para la TV** («➕ Armar cola» dentro de «Últimos envíos a la TV»): varios enlaces seguidos; al terminar uno pasa solo al siguiente. **Límite:** un video de menos de 30 s no avanza solo (se toma como un fallo). Para archivos del teléfono ya existe la **cola de reproducción**. *En prueba (COLA-TV-1).*
+
 ### Taller
 Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, dividir, unir, reducir el peso, quitar el audio, convertir a MP3** y descargar un enlace como MP3. Muestra el peso de cada proyecto, permite renombrar, compartir varios a la vez y eliminar.
 
@@ -49,7 +57,7 @@ Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, divi
 En **Ajustes › Avanzado › Desarrollo**, con cuatro pestañas:
 - **Registro** en vivo, con filtros y buscador.
 - **Red y TVs:** barrido de la red local, ficha y prueba de cada TV.
-- **Servidor:** TV elegida, IP, puerto y protección.
+- **Servidor:** TV elegida, IP, puerto y protección, y **Cierres inesperados** (por qué se cerró sola la app, con las claves tapadas; en Android 11 o superior suma los cierres que anota el sistema). *En prueba (CRASH-1).*
 - **Herramientas:** copiar o compartir el informe completo, limpiar el registro y pruebas de IA.
 
 ### Datos y seguridad
@@ -135,6 +143,10 @@ chmod +x gradlew
 
 El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Para correr las pruebas: `./gradlew testDebugUnitTest`.
 
+### Pruebas automáticas
+
+Antes de compilar, GitHub Actions corre las pruebas de `app/src/test/java/com/castv/app/`: lectura de listas M3U y Xtream, respaldo, códigos QR, guía de programación, registro que oculta claves, protección del servidor, Wake-on-LAN, FTP y SMB, y el control de la TV. Se añadieron pruebas de la **conversión fMP4→TS**, de las **cabeceras del navegador** y del **registro de cierres inesperados** (en prueba). Si una falla, el build se detiene antes de crear el APK. En local: `./gradlew testDebugUnitTest`.
+
 ### Versiones del proyecto
 
 - Android Gradle Plugin 8.2.0, Kotlin 1.9.22, Gradle 8.5
@@ -161,18 +173,18 @@ Al subir a `main`, GitHub pasa las pruebas y compila el APK nuevo automáticamen
 Al subir una **etiqueta** que empiece con `v`, GitHub compila el APK firmado y lo publica solo en **Releases**:
 
 ```
-git tag v3.74
-git push origin v3.74
+git tag v3.91
+git push origin v3.91
 ```
 
-(Usa un número nuevo en cada versión. La app solo ve como actualización las etiquetas que empiezan con `v`.)
+(Usa un número nuevo en cada versión: las publicadas llegan hasta `v3.90`, y `git ls-remote --tags origin` muestra la última. La app solo ve como actualización las etiquetas que empiezan con `v`.)
 
 ---
 
 ## Cómo funciona por dentro
 
 1. **Descubrimiento:** la app manda un mensaje SSDP `M-SEARCH` y lee la descripción UPnP del TV para obtener la ruta de control de `AVTransport`.
-2. **Servidor:** levanta un servidor HTTP propio en un **puerto libre entre 8000 y 8010** que sirve los archivos con soporte de `Range` (206) y `HEAD`, y los canales en vivo como un flujo continuo.
+2. **Servidor:** levanta un servidor HTTP propio en un **puerto libre entre 8000 y 8010** que sirve los archivos con soporte de `Range` (206) y `HEAD`, y los canales en vivo como un flujo continuo. Un HLS en trozos fMP4 se convierte a MPEG-TS en el teléfono antes de entregarlo (en prueba).
 3. **Envío:** manda al TV las órdenes SOAP `Stop`, `SetAVTransportURI` y `Play` con la URL del servidor del teléfono.
 4. **Control:** consulta posición y estado del TV (`GetPositionInfo`, `GetTransportInfo`) y envía `Pause`, `Play`, `Seek` y volumen (`RenderingControl`).
 
