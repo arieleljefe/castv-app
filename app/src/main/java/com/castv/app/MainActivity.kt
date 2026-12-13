@@ -128,7 +128,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // Salida de la música: false = TV, true = el propio teléfono (los videos siempre van al TV)
-    private var outPhone = false
+    internal var outPhone = false
     // [SERVICIO-1a] El reproductor y su estado viven ahora en PlayerCore (fuera de la pantalla); aquí solo se leen y escriben.
     private var localPlayer: MediaPlayer?
         get() = PlayerCore.player
@@ -217,23 +217,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     internal var viewMode = ViewMode.ALL
-    private var groupReturn: ViewMode? = null   // [TABS-1] pestaña (Álbumes/Carpetas/Listas) a la que vuelve ✕ o Atrás
+    internal var groupReturn: ViewMode? = null   // [TABS-1] pestaña (Álbumes/Carpetas/Listas) a la que vuelve ✕ o Atrás
     private var showSingleAlbums = false   // [ALBUMES-14] mostrar los álbumes de 1 pista en la pestaña Álbumes (no se guarda)
     internal var groupsShown = false             // [TABS-1] la lista muestra grupos y no archivos
     internal val groupAdapter by lazy { GroupAdapter() }   // [TABS-1]
     private var onlyUnseen = false   // [NOVISTOS-1] filtro "solo no vistos" (solo videos; no se guarda)
     private var dupIds: Set<Long> = emptySet()               // copias repetidas (se conserva la más antigua)
     private val queue = ArrayList<MediaItem>()               // cola: suena antes de seguir con la lista
-    private var playingFromQueue = false
+    internal var playingFromQueue = false
     @Volatile private var pendingResume = 0                  // segundo al que saltar cuando el TV ya reproduce
     @Volatile private var resumeTries = 0
-    private var allItems: List<MediaItem> = emptyList()    // todo lo escaneado de la pestaña
+    internal var allItems: List<MediaItem> = emptyList()    // todo lo escaneado de la pestaña
     private var sortMode = Sort.NAME_ASC
     private var selectedFolder: String? = null             // null = todas las carpetas
     internal var query = ""
     private var currentList: List<MediaItem> = emptyList() // lo que se ve en pantalla
-    private var playlist: List<MediaItem> = emptyList()    // lista con la que se avanza
-    private var playIndex = -1
+    internal var playlist: List<MediaItem> = emptyList()    // lista con la que se avanza
+    internal var playIndex = -1
     private var unsupportedSkips = 0
     @Volatile private var playingItem: MediaItem? = null
     private val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
@@ -1135,9 +1135,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun hiddenFolderSet(): Set<String> =
         getSharedPreferences("castv", MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
 
-    private fun showMovies() = loadMedia(false)
+    internal fun showMovies() = loadMedia(false)
 
-    private fun showMusic() = loadMedia(true)
+    internal fun showMusic() = loadMedia(true)
 
     // ------------------------------------------- Buscar, ordenar, carpetas
 
@@ -1177,7 +1177,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Compara "Cap 2" antes que "Cap 10" (números por valor, no letra a letra). */
     private fun naturalCompare(a: String, b: String): Int = CastvText.naturalCompare(a, b)
 
-    private fun applyFilters() {
+    internal fun applyFilters() {
         if (viewMode == ViewMode.WORKSHOP) {   // [TALLER-1]
             // [FILTRO-TALLER-1] un filtro de la biblioteca (artista, álbum, carpeta, lista, no vistos) no se aplica al Taller: sale al listado con el filtro puesto
             if (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null || onlyUnseen) {
@@ -1416,7 +1416,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null ||
             viewMode == ViewMode.FAVS || viewMode == ViewMode.RESUME || viewMode == ViewMode.WORKSHOP || workTool != null   // [TABS-1] [TALLER-1]
 
-    private fun resetFilters() {
+    internal fun resetFilters() {
         selectedFolder = null
         selectedArtist = null
         selectedAlbum = null
@@ -3376,7 +3376,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var linkDialog: AlertDialog? = null
 
     /** Pide un enlace directo a un archivo y deja elegir: 🎵 convertirlo a MP3 o ⬇ descargarlo (los dos van a Descargas). */
-    private fun askLinkToMp3() {
+    internal fun askLinkToMp3() {
         val back = moreBack()   // [MAS-VOLVER-2]
         val input = EditText(this).apply {
             hint = "https://…/video.mp4"
@@ -4163,7 +4163,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0) {
+    internal fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0) {
         if (!item.isMusic && outPhone) {
             playVideoOnPhone(item, resumeAt)
             return
@@ -4528,7 +4528,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Nombre sin extensión ni etiquetas tipo "(MP3_160K)". */
-    private fun prettyTitle(name: String): String {
+    internal fun prettyTitle(name: String): String {
         var t = name.substringBeforeLast('.', name)
         t = t.replace(Regex("\\(?MP3_\\d+K\\)?", RegexOption.IGNORE_CASE), "")
         return t.trim().trimEnd('_', '-', ' ').ifEmpty { name }
@@ -5739,11 +5739,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqSettings = 4718    // [UI-1b] pantalla Ajustes
     private val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
     private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
-    private val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
-    private val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
+    internal val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
+    internal val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
     internal val reqImgTool = 4723     // [IMG-4] [IMG-5] elegir fotos para reducirlas o pasarlas a PDF
     internal var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
-    private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
+    internal val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     private val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
     private val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
@@ -5752,10 +5752,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqId3 = 4730         // [ETIQUETAS-2] permiso del sistema para modificar un MP3
     private var id3Pending: Id3Writer.Req? = null   // [ETIQUETAS-2] escritura que espera el permiso
     private var coverItem: MediaItem? = null   // [ETIQUETAS-1] pista que espera su carátula
-    private var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
+    internal var logoSink: ((Uri) -> Unit)? = null   // [IMG-7] quien espera el logo elegido
     private val joinPhotos = HashMap<Long, Uri>()   // [UNIR-6] id negativo de la foto en la lista de Unir a su uri
     private var photoSeq = 0L                        // [UNIR-6] contador para los ids negativos
-    private var photoSink: ((List<MediaItem>) -> Unit)? = null   // [UNIR-6] quien espera las fotos elegidas
+    internal var photoSink: ((List<MediaItem>) -> Unit)? = null   // [UNIR-6] quien espera las fotos elegidas
     private val photoThumbs = HashMap<Long, android.graphics.Bitmap>()   // [UNIR-6] miniaturas de las fotos
 
     /** [VOZ-BIBLIOTECA-1] Abre el dictado de Android (igual que VOZ-1 en Canales, sin permisos propios) y pone lo dicho en el buscador. */
@@ -6019,7 +6019,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [TALLER-1] Taller: todo lo que crea o altera archivos, en un solo lugar
 
-    private var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono, 8 editar video)
+    internal var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono, 8 editar video)
     internal var workProjects: List<Workshop.Project> = emptyList()
     internal var workScanning = false
     @Volatile internal var workImages: List<Workshop.ImageDoc> = emptyList()   // [TALLER-IMG-1]
@@ -6124,567 +6124,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Segundos o milisegundos → milisegundos. */
     internal fun workMs(t: Long): Long = if (t < 100_000_000_000L) t * 1000L else t
 
-    /** «＋ Nuevo proyecto»: elegir la herramienta. */
-    private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado · [UI-TALLER-1] apartados parejos y buscador
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        var dlg: AlertDialog? = null
-        class Card(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
-        class Sec(val title: String, val cards: List<Card>)
-        // [UI-TALLER-1] 20 herramientas en 4 apartados de 4 a 6 (antes «Editar» tenía 10); ninguna cambia de función.
-        val secs = listOf(
-            Sec("CORTAR Y UNIR", listOf(
-                Card(R.drawable.ic_tl_cut, "Cortar", "Un tramo de audio o video") { workStart(1) },
-                Card(R.drawable.ic_tl_split, "Dividir video", "Partirlo en varias partes") { workStart(2) },   // [VENT-1]
-                Card(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) },
-                Card(R.drawable.ic_tl_silence, "Quitar silencios", "Del audio") { workStart(11) })),   // [AUD-3]
-            Sec("VIDEO Y GRABACIONES", listOf(
-                Card(R.drawable.ic_tl_video, "Editor de video", "Recortar, texto, color y más") { workStart(8) },   // [VED-1]
-                Card(R.drawable.ic_tl_reduce, "Reducir video", "Que pese menos") { workStart(4) },
-                Card(R.drawable.ic_vol_off, "Quitar el audio", "Video sin sonido") { workStart(5) },
-                Card(R.drawable.ic_tl_gif, "Video a GIF", "Una animación corta") { workStart(9) },   // [VID-2]
-                Card(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
-                Card(R.drawable.ic_ch_rec, "Mis grabaciones", "Canales que grabaste") { Recordings.show(this) })),   // [REC-3] [REC-2]
-            Sec("AUDIO Y CONVERTIR", listOf(
-                Card(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },   // [CONV-1][CONV-2]
-                Card(R.drawable.ic_vp_speed, "Velocidad", "Del audio, sin cambiar el tono") { workStart(10) },   // [AUD-2]
-                Card(R.drawable.ic_tl_bell, "Tono o alarma", "Para el teléfono") { workStart(7) },   // [VENT-1]
-                Card(R.drawable.ic_mn_download, "Enlace a MP3", "Pega un enlace y descarga") { askLinkToMp3() })),
-            Sec("FOTOS", listOf(
-                Card(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() },   // [IMG-1]
-                Card(R.drawable.ic_tl_frames, "Video a fotos", "Cuadros del video") { workStart(12) },   // [VID-8]
-                Card(R.drawable.ic_tl_reduce, "Reducir fotos", "Que pesen menos") { workImagesPick(4) },   // [IMG-4]
-                Card(R.drawable.ic_tl_pdf, "Fotos a PDF", "Un solo documento") { workImagesPick(5) },   // [IMG-5]
-                Card(R.drawable.ic_tl_collage, "Collage", "Varias fotos en una") { workImagesPick(6) },   // [IMG-6]
-                Card(R.drawable.ic_tl_mark, "Marca de agua", "Tu texto en las fotos") { workImagesPick(7) })))   // [IMG-7]
-        val dens = resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * dens).toInt()
-        val acc = accentColor()
-        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
-        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
-        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
-        ta.recycle()
-        val root = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(12), dp(4), dp(12), dp(8))
-        }
-        fun norm(t: String): String =
-            java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
-        fun render(query: String) {
-            root.removeAllViews()
-            val q = norm(query.trim())
-            var first = true
-            for (sec in secs) {
-                val cards = sec.cards.filter { q.isEmpty() || norm(it.label + " " + it.hint).contains(q) }
-                if (cards.isEmpty()) continue
-                root.addView(TextView(ctx).apply {
-                    text = sec.title
-                    textSize = Tipo.METADATO
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    letterSpacing = 0.1f
-                    setTextColor(acc)
-                    setPadding(dp(6), dp(if (first) 4 else 18), dp(6), dp(6))
-                })
-                first = false
-                for (pair in cards.chunked(2)) {
-                    val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                    for (c in pair) {
-                        row.addView(workToolCard(ctx, c.icon, c.label, c.hint) { dlg?.dismiss(); c.act() }, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                            setMargins(dp(4), dp(4), dp(4), dp(4))
-                        })
-                    }
-                    if (pair.size == 1) {   // última fila con una sola tarjeta: hueco del mismo ancho para que no se estire
-                        row.addView(View(ctx), android.widget.LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
-                    }
-                    root.addView(row, android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                }
-            }
-            if (first) {
-                root.addView(TextView(ctx).apply {
-                    text = "No hay herramientas con «" + query.trim() + "»"
-                    textSize = Tipo.SECUNDARIO
-                    setTextColor(subCol)
-                    setPadding(dp(6), dp(16), dp(6), dp(8))
-                })
-            }
-        }
-        // [UI-TALLER-1] Buscador con relleno translúcido (R14), igual que las tarjetas.
-        val search = android.widget.EditText(ctx).apply {
-            hint = "Buscar herramienta…"
-            textSize = Tipo.SECUNDARIO
-            isSingleLine = true
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-            setTextColor(textCol)
-            setHintTextColor(subCol)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
-            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(subCol)
-            compoundDrawablePadding = dp(8)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0x22888888)
-                setStroke(dp(1), 0x33888888)
-                cornerRadius = dp(14).toFloat()
-            }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) { render(s?.toString() ?: "") }
-            })
-            setOnEditorActionListener { v, _, _ ->
-                val imm = this@MainActivity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                imm.hideSoftInputFromWindow(v.windowToken, 0)
-                true
-            }
-        }
-        render("")
-        val scroll = android.widget.ScrollView(ctx).apply { addView(root) }
-        val box = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            addView(search, android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(4), dp(16), dp(4)) })
-            addView(scroll, android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        val d = builder
-            .setTitle("＋ Nuevo proyecto")
-            .setView(box)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg = d
-        d.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        d.show()
-    }
-
-    /** Lleva a la biblioteca para elegir el archivo (un toque lo usa); «Unir» pide marcar varios con pulsación larga. */
-    internal fun workStart(tool: Int) {
-        if (tool == 3) { workJoinPick(); return }   // [TALLER-2] Unir con lista para marcar
-        workTool = tool
-        groupReturn = null
-        resetFilters()
-        viewMode = ViewMode.ALL
-        val needVideo = tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9 || tool == 12   // [VED-1] [VID-2] [VID-8]
-        when {
-            needVideo && showingMusic -> showMovies()
-            (tool == 7 || tool == 10 || tool == 11) && !showingMusic -> showMusic()   // [AUD-2] [AUD-3]
-            else -> applyFilters()
-        }
-        // [DETALLES-1] sin aviso aparte: la etiqueta de arriba ya dice «…: toca un archivo» y tiene la ✕
-    }
-
-    /** Se tocó un archivo con una herramienta elegida en el Taller. */
-    private fun workPicked(item: MediaItem) {
-        val tool = workTool ?: return
-        if (item.isMusic && (tool == 2 || tool == 4 || tool == 5 || tool == 6 || tool == 8 || tool == 9 || tool == 12)) {   // [VID-8]
-            toast("Esta herramienta es para videos")
-            return
-        }
-        workTool = null
-        updateFilterChip()
-        val uri = uriOf(item)
-        val durMs = item.durationSec * 1000L
-        val pos: () -> Long = { 0L }
-        when (tool) {
-            1 -> {
-                if (item.isMusic) {
-                    CutAudio.pauseHook = { pauseAll() }
-                    CutAudio.show(this, uri, item.name, durMs, false, pos)
-                } else {
-                    val bldCt = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
-                    val icCt = bldCt.context
-                    bldCt
-                        .setTitle("Cortar")
-                        .setItems(arrayOf<CharSequence>(
-                            CastvIcons.item(icCt, R.drawable.ic_vp_mp3, "Solo el audio → MP3"),
-                            CastvIcons.item(icCt, R.drawable.ic_tl_video, "El video → MP4 (sin recodificar)"))) { _, which ->
-                            CutAudio.pauseHook = { pauseAll() }
-                            CutAudio.show(this, uri, item.name, durMs, which == 1, pos)
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                }
-            }
-            2 -> VideoSplit.show(this, uri, item.name)
-            4 -> VideoReduce.show(this, uri, item.name)
-            5 -> VideoMute.show(this, uri, item.name)
-            8 -> VideoEdit.show(this, uri, item.name)   // [VED-1]
-            9 -> VideoClips.gif(this, uri, item.name, 0L)   // [VID-2]
-            10 -> AudioSpeed.show(this, uri, item.name)   // [AUD-2]
-            11 -> AudioSilence.show(this, uri, item.name)   // [AUD-3]
-            12 -> VideoFrames.show(this, uri, item.name, 0L, 0L)   // [VID-8]
-            6 -> bulkMp3(listOf(item))
-            7 -> {
-                toast("En «Guardar en:» elige Tonos de llamada, Notificaciones o Alarmas")
-                CutAudio.pauseHook = { pauseAll() }
-                CutAudio.show(this, uri, item.name, durMs, false, pos)
-            }
-        }
-    }
-
-    /** Tarjeta de un proyecto: Reproducir · Compartir · Ubicación · Quitar de la lista (no borra el archivo). */
-    private fun workProjectMenu(key: String) {
-        val p = workProjects.firstOrNull { it.key == key } ?: return
-        val many = p.parts.size > 1
-        val bldPm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6] iconos vectoriales en vez de emojis
-        val icPm = bldPm.context
-        bldPm
-            .setTitle(p.base)
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icPm, R.drawable.ic_vp_play, if (many) "Reproducir las partes en orden" else "Reproducir"),
-                CastvIcons.item(icPm, R.drawable.ic_mn_share, if (many) "Compartir todas" else "Compartir"),
-                CastvIcons.item(icPm, R.drawable.ic_mn_folder_open, "Ubicación"),
-                CastvIcons.item(icPm, R.drawable.ic_tl_convert, "Usar con otra herramienta…"),
-                CastvIcons.item(icPm, R.drawable.ic_mn_edit, "Cambiar el nombre…"),   // [RENOMBRAR-1]
-                CastvIcons.item(icPm, R.drawable.ic_mn_remove, "Quitar de la lista"),
-                CastvIcons.item(icPm, R.drawable.ic_vp_delete, if (many) "Eliminar los archivos…" else "Eliminar el archivo…"))) { _, which ->
-                when (which) {
-                    0 -> {
-                        playlist = ArrayList(p.parts)
-                        playIndex = 0
-                        playingFromQueue = false
-                        if (outPhone) startPlayback(p.parts[0]) else TvElegir.antesDeEnviar(this) { startPlayback(p.parts[0], 0, true) }
-                    }
-                    1 -> workShare(p)
-                    2 -> workFolder(p)
-                    3 -> workReuse(p)   // [TALLER-2]
-                    4 -> workRename(p)   // [RENOMBRAR-1]
-                    6 -> {   // [TALLER-2] usa la misma confirmación, papelera y PIN que Eliminar de siempre
-                        workLastScan = 0L
-                        confirmDelete(p.parts)
-                    }
-                    else -> {
-                        Workshop.hide(this, p.key)
-                        workProjects = workProjects.filter { it.key != p.key }
-                        showWorkshop()
-                        toast("Quitado de la lista (el archivo sigue en el teléfono)")
-                    }
-                }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-    }
-
-    /** [TALLER-2] Unir desde el Taller: lista de la biblioteca actual (videos o audios) para marcar 2 o más; se unen en el orden en que se marcan. */
-    private fun workJoinPick() {
-        val all = allItems.sortedByDescending { it.dateAdded }
-        if (all.size < 2) { toast("No hay suficientes archivos para unir"); return }
-        val recent = all.take(300)
-        val chosen = ArrayList<MediaItem>()
-        var shown: List<MediaItem> = recent
-        // [BUSCA-UNIR-1] textos de búsqueda de toda la biblioteca (se preparan al escribir por 1.ª vez)
-        val keys by lazy { all.map { norm(prettyTitle(it) + " " + it.name) } }
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        val search = EditText(ctx).apply {
-            hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
-            textSize = Tipo.FILA
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-        }
-        val none = TextView(ctx).apply {
-            text = "Sin resultados"
-            gravity = android.view.Gravity.CENTER
-            visibility = View.GONE
-        }
-        val rows = JoinPickAdapter(this, chosen)   // [UNIR-MINI-1]
-        val photos = ArrayList<MediaItem>()   // [UNIR-6] fotos añadidas con «＋ Añadir fotos» (van aparte: se unen solas, sin videos)
-        val photosNote = TextView(ctx).apply {
-            textSize = Tipo.SECUNDARIO
-            visibility = View.GONE
-        }
-        val list = ListView(ctx).apply { adapter = rows }
-        // [DIALOGOS-12] «＋ Añadir fotos» va dentro del recuadro: con tres botones abajo se apilaban
-        val addPhotos = if (showingMusic) null else android.widget.Button(ctx).apply {
-            text = "＋ Añadir fotos"
-            DevUi.pill(this)
-        }
-        val fill = {
-            rows.items = shown
-            rows.notifyDataSetChanged()
-            none.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
-        }
-        fill()
-        val box = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val side = (16 * resources.displayMetrics.density).toInt()
-            setPadding(side, 0, side, 0)
-            addView(search)
-            if (addPhotos != null) addView(addPhotos, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(photosNote)
-            addView(none)
-            addView(list, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.40f).toInt(), 1f))
-        }
-        val dlg = builder
-            .setTitle(CastvIcons.emoji(this@MainActivity, if (showingMusic) "🔗 Unir audios" else "🔗 Unir videos"))
-            .setView(box)
-            .setPositiveButton("Siguiente", null)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        val refreshNext = {   // [UNIR-6] el botón y el aviso de fotos
-            val total = chosen.size + photos.size
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).text = if (total == 0) "Siguiente" else "Siguiente ($total)"
-            photosNote.visibility = if (photos.isEmpty()) View.GONE else View.VISIBLE
-            photosNote.text = countLabel(photos.size, "foto añadida", "fotos añadidas") + " (van al final; ordénalas en el paso siguiente). Toca aquí para quitarlas."
-        }
-        photosNote.setOnClickListener {
-            photos.clear()
-            refreshNext()
-        }
-        list.setOnItemClickListener { _, _, pos, _ ->
-            val m = shown[pos]
-            if (!chosen.remove(m)) chosen.add(m)
-            rows.notifyDataSetChanged()   // [UNIR-MINI-1] renumera 1, 2, 3…
-            refreshNext()
-        }
-        list.setOnItemLongClickListener { _, _, pos, _ ->   // [UNIR-VER-1] no cambia las marcas
-            workPreview(shown[pos])
-            true
-        }
-        search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val q = norm(s?.toString()?.trim() ?: "")
-                shown = if (q.isEmpty()) recent else all.filterIndexed { i, _ -> keys[i].contains(q) }
-                fill()
-            }
-        })
-        dlg.show()
-        addPhotos?.setOnClickListener {   // [UNIR-6] elegir fotos con el selector del sistema
-            photoSink = { added ->
-                val room = VideoJoin.MAX_FILES - photos.size
-                photos.addAll(added.take(maxOf(0, room)))
-                if (added.size > room) toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez")
-                refreshNext()
-            }
-            try {
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/*")
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqPhotos)
-            } catch (e: Exception) {
-                toast("No se pudo abrir el selector de archivos")
-            }
-        }
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val finalList: ArrayList<MediaItem> = if (photos.isNotEmpty()) ArrayList(chosen + photos) else chosen   // [UNIR-6b] videos y fotos juntos
-            if (finalList.size < 2) { toast("Marca 2 o más, en el orden en que quieres unirlos"); return@setOnClickListener }
-            if (finalList.size > VideoJoin.MAX_FILES) { toast("Máximo ${VideoJoin.MAX_FILES} archivos a la vez"); return@setOnClickListener }
-            // [UNIR-4] los audios de cualquier formato se unen (si no son .m4a iguales, se recodifican a M4A)
-            if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return@setOnClickListener }
-            // [UNIR-ORDEN-1] la lista de marcar sigue abierta detrás: «Volver» regresa sin perder las marcas
-            workJoinOrder(finalList, onClose = { rows.notifyDataSetChanged() }) {
-                if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-                    toast("Ya hay una conversión o descarga en curso")
-                } else {
-                    val vid = !showingMusic
-                    val goName = { photoMs: Long ->
-                        askJoinName(finalList[0], vid) { nm ->   // [UNIR-NOMBRE-1] si se cancela, la lista de marcar sigue abierta
-                            dlg.dismiss()
-                            runJoin(ArrayList(finalList), vid, nm, photoMs)
-                        }
-                    }
-                    if (photos.isNotEmpty()) askPhotoSeconds { sec -> goName(sec * 1000L) } else goName(0L)   // [UNIR-6]
-                }
-            }
-        }
-    }
-
-    /** [IMG-1] Abre el selector de archivos de Android para elegir la foto; el resultado llega a onActivityResult. */
-    @Suppress("DEPRECATION")
-    internal fun workImagePick() {
-        if (ImageEdit.running) { toast("Ya se está guardando una imagen"); return }
-        try {
-            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("image/*")
-            startActivityForResult(i, reqImage)
-        } catch (e: Exception) {
-            toast("No se pudo abrir el selector de archivos")
-        }
-    }
-
-    /** [IMG-4] [IMG-5] Abre el selector de archivos de Android para elegir una o varias fotos; el resultado llega a onActivityResult (reqImgTool). */
-    @Suppress("DEPRECATION")
-    private fun workLogoPick(cb: (Uri) -> Unit) {
-        logoSink = cb
-        try {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("image/*"), reqLogo)
-        } catch (e: Exception) {
-            logoSink = null
-            toast("No se pudo abrir el selector de archivos")
-        }
-    }
-
-    /** [CONV-1] Convertidor: marcar uno o varios archivos de la biblioteca actual (Pistas o Videos) y elegir el formato. */
-    internal fun workConvertPick() {
-        val all = allItems.sortedByDescending { it.dateAdded }
-        if (all.isEmpty()) { toast("No hay archivos para convertir"); return }
-        val recent = all.take(300)
-        val chosen = ArrayList<MediaItem>()
-        var shown: List<MediaItem> = recent
-        val keys by lazy { all.map { norm(prettyTitle(it) + " " + it.name) } }
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        val search = EditText(ctx).apply {
-            hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
-            textSize = Tipo.FILA
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-        }
-        val none = TextView(ctx).apply {
-            text = "Sin resultados"
-            gravity = android.view.Gravity.CENTER
-            visibility = View.GONE
-        }
-        val rows = JoinPickAdapter(this, chosen)
-        val list = ListView(ctx).apply { adapter = rows }
-        val fill = {
-            rows.items = shown
-            rows.notifyDataSetChanged()
-            none.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
-        }
-        fill()
-        val box = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val side = (16 * resources.displayMetrics.density).toInt()
-            setPadding(side, 0, side, 0)
-            addView(search)
-            addView(none)
-            addView(list, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.45f).toInt(), 1f))
-        }
-        val dlg = builder
-            .setTitle(CastvIcons.emoji(this@MainActivity, if (showingMusic) "🔄 Convertir audios" else "🔄 Convertir videos"))
-            .setView(box)
-            .setPositiveButton("Siguiente", null)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        list.setOnItemClickListener { _, _, pos, _ ->
-            val m = shown[pos]
-            if (!chosen.remove(m)) chosen.add(m)
-            rows.notifyDataSetChanged()
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).text =
-                if (chosen.isEmpty()) "Siguiente" else "Siguiente (${chosen.size})"
-        }
-        list.setOnItemLongClickListener { _, _, pos, _ ->
-            workPreview(shown[pos])
-            true
-        }
-        search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val q = norm(s?.toString()?.trim() ?: "")
-                shown = if (q.isEmpty()) recent else all.filterIndexed { i, _ -> keys[i].contains(q) }
-                fill()
-            }
-        })
-        dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (chosen.isEmpty()) { toast("Marca uno o más archivos"); return@setOnClickListener }
-            if (chosen.size > AudioConvert.MAX_FILES) { toast("Máximo ${AudioConvert.MAX_FILES} archivos a la vez"); return@setOnClickListener }
-            if (Mp3Converter.running.get() || LinkDownload.running.get() || AudioConvert.running.get()) {
-                toast("Ya hay una conversión o descarga en curso")
-                return@setOnClickListener
-            }
-            AudioConvert.show(this, chosen.map { uriOf(it) to it.name }, hasVideo = !showingMusic, onStart = { dlg.dismiss() },   // [CONV-2]
-                onShown = { dlg.hide() }, onCancel = { dlg.show() })   // [PULIDO-TALLER-1] sin dos recuadros apilados: el de elegir archivos vuelve si se cancela
-        }
-    }
-
-    /** [UNIR-ORDEN-1] Revisar y cambiar el orden con ↑ ↓ antes de unir. Cambia directamente la lista `order`. */
-    private fun workJoinOrder(order: ArrayList<MediaItem>, onClose: () -> Unit, onJoin: () -> Unit) {
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-        val wrap = android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-        val rows = object : BaseAdapter() {
-            override fun getCount() = order.size
-            override fun getItem(position: Int) = order[position]
-            override fun getItemId(position: Int) = position.toLong()
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val adapterRef = this
-                val item = order[position]
-                // filas nuevas cada vez: son 20 como mucho y así los botones nunca apuntan a otra posición
-                val thumb = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-                val pic = FrameLayout(ctx).apply {
-                    setBackgroundResource(R.drawable.bg_thumb)
-                    clipToOutline = true
-                    addView(ImageView(ctx).apply {
-                        setImageResource(if (item.isMusic) R.drawable.ic_nav_audio else R.drawable.ic_nav_video)
-                    }, FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
-                    addView(thumb, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                }
-                bindThumb(item, thumb)
-                val name = TextView(ctx).apply {
-                    textSize = Tipo.SECUNDARIO
-                    maxLines = 3
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(8), 0, dp(4), 0)
-                    text = "${position + 1}. " + prettyTitle(item) +
-                        (if (item.durationSec > 0) "  ·  " + fmt(item.durationSec) else "")
-                }
-                fun arrow(label: String, to: Int, desc: String) = TextView(ctx).apply {
-                    text = label
-                    textSize = Tipo.GRANDE
-                    gravity = android.view.Gravity.CENTER
-                    contentDescription = desc
-                    setTextColor(accentColor())
-                    val can = to >= 0 && to < order.size
-                    isEnabled = can
-                    alpha = if (can) 1f else 0.25f
-                    setOnClickListener {
-                        java.util.Collections.swap(order, position, to)
-                        adapterRef.notifyDataSetChanged()
-                    }
-                }
-                return android.widget.LinearLayout(ctx).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
-                    addView(pic, android.widget.LinearLayout.LayoutParams(dp(if (item.isMusic) 48 else 72), dp(48)))
-                    addView(name, android.widget.LinearLayout.LayoutParams(0, wrap, 1f))
-                    addView(arrow("↑", position - 1, "Subir"), android.widget.LinearLayout.LayoutParams(dp(44), dp(48)))
-                    addView(arrow("↓", position + 1, "Bajar"), android.widget.LinearLayout.LayoutParams(dp(44), dp(48)))
-                }
-            }
-        }
-        val note = TextView(ctx).apply {
-            text = if (order.all { it.id < 0L }) "Se unirán de arriba abajo, cada foto el mismo tiempo, sin sonido."   // [UNIR-6]
-                   else if (order.any { it.id < 0L }) "Se unirán de arriba abajo, siempre recodificando (tarda más); las fotos duran todas lo mismo y no llevan sonido."   // [UNIR-6b]
-                   else "Se unirán de arriba abajo. Sin recodificar: solo funciona si todos son iguales (mismo códec, tamaño y giro)."
-            textSize = Tipo.SECUNDARIO
-        }
-        val list = ListView(ctx).apply { adapter = rows }
-        val box = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), 0)
-            addView(note)
-            addView(list, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
-        }
-        val d = builder
-            .setTitle(CastvIcons.emoji(this@MainActivity, "🔗 Unir " + order.size + (if (showingMusic) " audios" else if (order.all { it.id < 0L }) " fotos" else if (order.any { it.id < 0L }) " archivos" else " videos")))   // [UNIR-6]
-            .setView(box)
-            .setPositiveButton("Unir") { _, _ -> onJoin() }
-            .setNegativeButton("Volver", null)
-            .create()
-        d.setOnDismissListener { onClose() }
-        d.show()
-    }
-
     /** [UNIR-VER-1] Ver u oír un archivo sin salir de la lista de Unir (reproductor propio; se detiene al cerrar). */
-    private fun workPreview(item: MediaItem) {
+    internal fun workPreview(item: MediaItem) {
         if (localActive) pauseAll()   // solo lo que suena en el teléfono; el TV no se toca
         val builder = AlertDialog.Builder(this)
         val ctx = builder.context
@@ -6752,7 +6193,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [TALLER-2] «Usar con otra herramienta»: el mismo archivo (la 1.ª parte, si hay varias) sin volver a buscarlo. */
-    private fun workReuse(p: Workshop.Project) {
+    internal fun workReuse(p: Workshop.Project) {
         val item = p.parts[0]
         val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8, 9, 12)   // [VED-1] [VID-2] [VID-8]
         val bldRu = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
@@ -6767,7 +6208,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun workShare(p: Workshop.Project) {
+    internal fun workShare(p: Workshop.Project) {
         if (p.parts.size > 50) { toast("Se pueden compartir hasta 50 a la vez"); return }
         val uris = ArrayList<Uri>()
         for (m in p.parts) uris.add(uriOf(m))
@@ -6871,7 +6312,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** ✏️ en la tarjeta: cambia el nombre del archivo (o de todas las partes). Conserva el sufijo que el Taller reconoce y la extensión. */
-    private fun workRename(p: Workshop.Project) {
+    internal fun workRename(p: Workshop.Project) {
         if (Build.VERSION.SDK_INT < 29) { toast("Cambiar el nombre necesita Android 10 o más"); return }
         val cur = playingItem
         if (cur != null && p.parts.any { it.id == cur.id && it.isMusic == cur.isMusic }) {
@@ -6986,7 +6427,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     } catch (e: Exception) { null }
 
-    private fun workFolder(p: Workshop.Project) {
+    internal fun workFolder(p: Workshop.Project) {
         val folder = p.parts[0].folder
         if (!folder.contains("download", ignoreCase = true)) {
             toast("Está en la carpeta «" + folder.trimEnd('/').substringAfterLast('/') + "»")
@@ -7050,7 +6491,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     @Volatile private var batchCancel = false
 
     /** Convierte a MP3 los videos seleccionados, uno tras otro (Descargas). Si uno falla sigue con el siguiente; Cancelar corta el lote. */
-    private fun bulkMp3(src: List<MediaItem> = selectedItems()) {   // [TALLER-1] el Taller lo llama con un solo video
+    internal fun bulkMp3(src: List<MediaItem> = selectedItems()) {   // [TALLER-1] el Taller lo llama con un solo video
         val vids = src.filter { !it.isMusic }
         if (vids.isEmpty()) { toast("Selecciona videos"); return }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return }
@@ -7147,7 +6588,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [UNIR-6] Cuánto dura cada foto en el video unido. Cancelar no une nada. */
-    private fun askPhotoSeconds(go: (Long) -> Unit) {
+    internal fun askPhotoSeconds(go: (Long) -> Unit) {
         val secs = longArrayOf(2L, 3L, 5L, 10L)
         AlertDialog.Builder(this)
             .setTitle("Duración de cada foto")
@@ -7161,7 +6602,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
      * (así el Taller lo reconoce) y la extensión; los caracteres que no valen en un archivo se cambian por «_». Cancelar no une nada.
      * Entrega el nombre con extensión para que `Mp3Converter.cleanTitle` solo quite esa (un nombre como «Fiesta 12.30» no se corta).
      */
-    private fun askJoinName(first: MediaItem, video: Boolean, go: (String?) -> Unit) {
+    internal fun askJoinName(first: MediaItem, video: Boolean, go: (String?) -> Unit) {
         val ext = if (video) ".mp4" else ".m4a"
         val tail = Regex("\\s*\\(unido\\)\\s*$")
         val def = Mp3Converter.cleanTitle(first.name).replace(tail, "")
@@ -7216,7 +6657,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var joinFadeSec = 0   // [VID-4b] lo pone askJoinName y lo toma runJoin
     private var joinDipMs = 0L   // [UNIR-7] fundido a negro entre clips (ms); lo pone askJoinName y lo toma runJoin
 
-    private fun runJoin(sel: List<MediaItem>, video: Boolean, typedName: String? = null, photoMs: Long = 0L) {
+    internal fun runJoin(sel: List<MediaItem>, video: Boolean, typedName: String? = null, photoMs: Long = 0L) {
         val app = applicationContext
         val fade = joinFadeSec   // [VID-4b] 0 = sin fundido
         joinFadeSec = 0
@@ -7409,7 +6850,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun uriOf(item: MediaItem): Uri {
+    internal fun uriOf(item: MediaItem): Uri {
         if (item.id < 0L) joinPhotos[item.id]?.let { return it }   // [UNIR-6] foto elegida con «＋ Fotos»
         val base = if (item.isMusic) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                    else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -7876,7 +7317,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- Temporizador de apagado
 
-    private fun pauseAll() {
+    internal fun pauseAll() {
         if (localActive) {
             withLocal { it.pause() }
             saveProgress()
