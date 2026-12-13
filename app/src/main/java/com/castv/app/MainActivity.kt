@@ -168,7 +168,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         const val TT_URL = "https://www.tiktok.com/@arieldejesusbueno0"
     }
     @Volatile private var tvPlaying = false
-    private var lastNotifKey = ""
+    internal var lastNotifKey = ""
     private var notifReceiverRegistered = false
     // [FOCO-2] la música del teléfono se pausa al desconectar audífonos / Bluetooth
     private var noisyRegistered = false
@@ -236,15 +236,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal var playIndex = -1
     private var unsupportedSkips = 0
     @Volatile internal var playingItem: MediaItem? = null
-    private val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
-    @Volatile private var linkStartedAt = 0L   // [COLA-TV-1] cuándo aceptó el TV el enlace actual
-    private var fromLinkQueue = false   // [COLA-TV-1] el próximo playLink viene de la cola (no la vacía)
+    internal val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
+    @Volatile internal var linkStartedAt = 0L   // [COLA-TV-1] cuándo aceptó el TV el enlace actual
+    internal var fromLinkQueue = false   // [COLA-TV-1] el próximo playLink viene de la cola (no la vacía)
     @Volatile internal var linkOnTv = false   // [PAUSA-1] hay un enlace de video sonando en el TV (playingItem sigue en null)
-    @Volatile private var linkDurSec = 0     // [PROG-1d] duración del enlace en el TV, leída por el teléfono (el TV siempre manda 0)
-    @Volatile private var linkGen = 0        // [PROG-1d] número del enlace actual, para descartar lecturas viejas
-    @Volatile private var linkTitleNow: String? = null   // [NOW-1] título del canal/enlace que está en el TV
-    @Volatile private var linkIsLive = false             // [NOW-1] ese enlace es un canal en vivo (HLS)
-    @Volatile private var linkUrlNow: String? = null     // [FAV-REPRO-3] enlace original del canal que está en el TV (para la ★)
+    @Volatile internal var linkDurSec = 0     // [PROG-1d] duración del enlace en el TV, leída por el teléfono (el TV siempre manda 0)
+    @Volatile internal var linkGen = 0        // [PROG-1d] número del enlace actual, para descartar lecturas viejas
+    @Volatile internal var linkTitleNow: String? = null   // [NOW-1] título del canal/enlace que está en el TV
+    @Volatile internal var linkIsLive = false             // [NOW-1] ese enlace es un canal en vivo (HLS)
+    @Volatile internal var linkUrlNow: String? = null     // [FAV-REPRO-3] enlace original del canal que está en el TV (para la ★)
     @Volatile private var tvFavNow = false               // [FAV-REPRO-3] ese canal es favorito (guardado aquí para no leer el disco en cada tic)
     internal var showingMusic = false
     private var repeatMode = Repeat.OFF
@@ -828,41 +828,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
      *  🎵 A MP3 · ⬇ Descargar (estas dos solo si el enlace es un archivo directo, igual que «Enlace → MP3 / descargar»).
      *  Los enlaces con usuario y clave se rechazan y el enlace no se muestra entero ni va al /log (R9): el título solo lleva el sitio.
      *  [SHARE-IN-2] Si llegó por «Compartir › Enviar a la TV (CASTV)» (alias `.ShareToTv`) va directo a la TV, sin menú. */
-    @Volatile private var noRecordUrl: String? = null   // [SHARE-IN-2b] enlace de «Enviar a la TV (CASTV)»: no entra a los historiales
-
-    private fun handleShareIn(i: Intent?) {
-        if (i == null || i.action != Intent.ACTION_SEND) return
-        val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
-        val direct = i.component?.className?.endsWith(".ShareToTv") == true   // [SHARE-IN-2] llegó por «Enviar a la TV (CASTV)»
-        noRecordUrl = null   // [SHARE-IN-2b]
-        i.action = null   // que no se repita al girar o volver
-        val m = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)
-        if (m == null) { toast("No encontré un enlace http(s) en lo compartido"); return }
-        val url = m.value.trimEnd('.', ',', ';', ')', ']', '>', '"', '\'')
-        val u = try { Uri.parse(url) } catch (e: Exception) { null }
-        val host = u?.host
-        if (u == null || host.isNullOrEmpty()) { toast("Enlace no válido"); return }
-        if (!u.userInfo.isNullOrEmpty()) { toast("Los enlaces con usuario y clave no se admiten"); return }
-        if (direct) {   // [SHARE-IN-2] sin menú: directo a la TV (si no hay TV elegida, el selector de siempre)
-            DebugLog.add("COMPARTIR: enlace de $host directo al TV (no se anota en los historiales)")
-            noRecordUrl = url   // [SHARE-IN-2b]
-            TvElegir.antesDeEnviar(this) { playLink(url, true) }
-            return
-        }
-        val opts = ArrayList<String>()
-        val acts = ArrayList<() -> Unit>()
-        opts.add("📺 Al TV"); acts.add { TvElegir.antesDeEnviar(this) { playLink(url, true) } }
-        opts.add("📱 En el teléfono"); acts.add { playLink(url, false) }
-        if (LinkDownload.check(url) == null) {
-            opts.add("🎵 A MP3"); acts.add { runLinkJob(url, true) }
-            opts.add("⬇ Descargar"); acts.add { runLinkJob(url, false) }
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Enlace de $host")
-            .setItems(CastvIcons.emojis(this@MainActivity, opts)) { _, which -> if (which in acts.indices) acts[which]() }   // [ICONOS-11]
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
+    @Volatile internal var noRecordUrl: String? = null   // [SHARE-IN-2b] enlace de «Enviar a la TV (CASTV)»: no entra a los historiales
 
     /** [AVISO-TV-1] Se tocó el aviso de un programa (EPG-RECORDA-1). Con la salida en TV el canal se manda al TV (si el TV
      *  no aparece en 6 s o no lo acepta, se abre en el teléfono y se avisa); con la salida en Teléfono, igual que antes. */
@@ -1991,7 +1957,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun updateMiniCompact() {
+    internal fun updateMiniCompact() {
         val idle = playingItem == null && !linkOnTv && !localActive
         if (lastMiniIdle == idle) return
         lastMiniIdle = idle
@@ -2920,7 +2886,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     internal fun fmt(totalSec: Int): String = CastvText.fmtTime(totalSec)
 
-    private fun resetProgress() {
+    internal fun resetProgress() {
         seekBar.isEnabled = false
         seekBar.max = 100
         seekBar.progress = 0
@@ -3012,7 +2978,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (outPhone) playLink(url, false, title) else TvElegir.antesDeEnviar(this) { playLink(url, true, title) }
     }
 
-    private var podNext: String? = null   // [PODCASTS-1d] enlace que viene de Podcasts: el reproductor guarda dónde te quedas y la velocidad
+    internal var podNext: String? = null   // [PODCASTS-1d] enlace que viene de Podcasts: el reproductor guarda dónde te quedas y la velocidad
 
     private fun podcastPlay(url: String, title: String) {
         podNext = url
@@ -3044,7 +3010,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun runLinkJob(url: String, toMp3: Boolean) {
+    internal fun runLinkJob(url: String, toMp3: Boolean) {
         val bad = LinkDownload.check(url)
         if (bad != null) { toast(bad); return }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) { toast("Ya hay una conversión o descarga en curso"); return }
@@ -3168,7 +3134,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
+    internal fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
 
     /** [ENVIOS-TV-1] Más › «Últimos envíos a la TV»: tocar uno lo vuelve a mandar a la TV. */
     private fun showSendHistory() {
@@ -3246,7 +3212,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Manda a la TV la siguiente de la cola de la fiesta, por el mismo camino de siempre (R15). */
-    private fun playPartyNext() {
+    internal fun playPartyNext() {
         if (PartyScreen.active) { PartyScreen.skip(); return }   // [FIESTA-27b] con la letra en la TV, saltar = pasar a la siguiente del flujo
         val song = Party.next() ?: return
         Party.waiting = false
@@ -3344,7 +3310,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun showPartyQueue() {
+    internal fun showPartyQueue() {
         val entries = Party.list()
         val b = AlertDialog.Builder(this)
             .setTitle("Cola de la fiesta (${entries.size})")
@@ -3354,21 +3320,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (entries.isEmpty()) b.setMessage("Aún no hay canciones.")
         else b.setItems(entries.map { it.song.title }.toTypedArray()) { _, i -> partyEntryMenu(entries[i]) }
         b.show()
-    }
-
-    private fun partyEntryMenu(e: Party.Entry) {
-        AlertDialog.Builder(this)
-            .setTitle(e.song.title)
-            .setItems(arrayOf("Sonar ahora", "Subir", "Bajar", "Quitar")) { _, i ->
-                when (i) {
-                    0 -> { Party.toFront(e); if (PartyScreen.active) PartyScreen.skip(true) else playPartyNext() }   // [FIESTA-27b]
-                    1 -> Party.move(e, -1)
-                    2 -> Party.move(e, 1)
-                    else -> Party.remove(e)
-                }
-                showPartyQueue()
-            }
-            .show()
     }
 
     /**
@@ -3502,13 +3453,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun linkTitle(url: String): String {
+    internal fun linkTitle(url: String): String {
         val last = url.substringBefore('?').trimEnd('/').substringAfterLast('/')
         return if (last.isBlank()) "Enlace" else last
     }
 
     /** [AVISO-HLS-2] El canal no se pudo preparar: se dice por qué y se ofrece verlo en el móvil o probar igual en el TV. */
-    private fun warnLink(url: String, title: String, why: String, titleOverride: String?) {
+    internal fun warnLink(url: String, title: String, why: String, titleOverride: String?) {
         AlertDialog.Builder(this)
             .setTitle("⚠️ Este canal puede no verse en el TV")
             .setMessage("«$title»\n\n$why\n\nPuedes verlo en el teléfono o probar en el TV de todas formas.")
@@ -3519,7 +3470,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [RED-1] true si la conexión activa es solo de datos móviles (no Wi-Fi). */
-    private fun onMobileData(): Boolean {
+    internal fun onMobileData(): Boolean {
         if (Build.VERSION.SDK_INT < 23) return false
         return try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -3531,126 +3482,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } catch (e: Exception) { false }
     }
 
-    private fun playLink(url: String, toTv: Boolean, titleOverride: String? = null, skipCheck: Boolean = false) {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            setStatus("⚠️ El enlace debe empezar con http:// o https://")
-            return
-        }
-        val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
-        // [RED-1] enlace en el móvil con datos móviles: se pregunta antes de gastar datos (Ajustes › Red)
-        if (!toTv && !skipCheck && getSharedPreferences("castv", MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
-            AlertDialog.Builder(this)
-                .setTitle("📶 Estás usando datos móviles")
-                .setMessage("Reproducir \"$title\" en el teléfono gastará datos de tu plan. ¿Seguir?")
-                .setPositiveButton("Reproducir") { _, _ -> playLink(url, false, titleOverride, true) }
-                .setNegativeButton("Cancelar", null)
-                .show()
-            return
-        }
-        // [AVISO-HLS-2] canal HLS al TV: antes de tocar nada (historial, lo que suena), se revisa que se pueda preparar
-        if (toTv && !skipCheck && isHls(url)) {
-            setStatus("🔎 Revisando el canal…")
-            thread {
-                val why = if (TvController.tvIp != null && getLocalIpAddress() != null) MediaServer.probeLive(url) else null
-                runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
-                    if (why == null) {
-                        playLink(url, true, titleOverride, true)
-                    } else {
-                        DebugLog.add("AVISO-HLS: $title: $why")
-                        setStatus("⚠️ $title: no se pudo preparar")
-                        warnLink(url, title, why, titleOverride)
-                    }
-                }
-            }
-            return
-        }
-        // [SEMAFORO-1] MP4 al TV: se mira el índice antes de tocar nada; la cola no se detiene a preguntar
-        if (toTv && !skipCheck && !isHls(url) && !fromLinkQueue) {
-            setStatus("🔎 Revisando el video…")
-            thread {
-                val aviso = if (TvController.tvIp != null) SemaforoAviso.revisar(this, url) else null
-                runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
-                    if (aviso == null) playLink(url, true, titleOverride, true)
-                    else {
-                        setStatus("🟡 $title: puede que el TV no lo reproduzca")
-                        SemaforoAviso.mostrar(this, aviso) { playLink(url, true, titleOverride, true) }
-                    }
-                }
-            }
-            return
-        }
-        if (url != noRecordUrl) Store.addLink(url, title)   // historial de enlaces [SHARE-IN-2b]
-        if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
-        Party.waiting = false; Party.now = ""   // [FIESTA-27a]
-        val fromQueueNow = fromLinkQueue
-        fromLinkQueue = false
-        Zap.nowTitle = null; linkOnTv = false   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace
-        linkDurSec = 0; val gen = ++linkGen   // [PROG-1d] enlace nuevo: duración en cero
-        if (playingItem != null) stopCurrentPlayback()   // detiene lo que suene antes de cambiar de destino
-        stopLocal()
-        adapter.playingId = -1
-        adapter.notifyDataSetChanged()
-        if (!toTv) {
-            val i = Intent(this, VideoPlayerActivity::class.java)
-                .putExtra("url", url).putExtra("urlTitle", title).putExtra("pod", podNext == url)   // [PODCASTS-1d]
-            @Suppress("DEPRECATION")
-            startActivityForResult(i, reqVideo)
-            return
-        }
-        val queued = fromQueueNow || linkQueue.isNotEmpty()   // [COMPAT-1] una cola no se detiene a preguntar
-        resetProgress()   // [PROG-1] barra en cero para el enlace nuevo
-        // Directo al TV por DLNA: no pasa por el servidor interno
-        if (url.startsWith("https://")) setStatus("🚀 Enviando enlace https al TV (algunos TV lo rechazan)…")
-        else setStatus("🚀 Enviando enlace al TV…")
-        thread {
-            if (TvController.tvIp == null) {
-                runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV.") }
-                return@thread
-            }
-            val live = isHls(url)   // [LIVE-1b] canal en vivo: el teléfono lo entrega como un solo flujo TS (/live)
-            val mime = if (live) "video/mp2t" else "video/mp4"
-            // [Etapa 13-A.2] mp4: el TV pide el video al teléfono (/relay) y el teléfono lo baja del enlace
-            // (https, redirecciones).
-            // [Etapa 13-A.3] HLS (.m3u8) también va por /relay: el teléfono reescribe la lista y sirve los
-            // trozos, así el TV solo habla http con el teléfono. La extensión (.m3u8 o .mp4) le dice al relay qué es.
-            val phoneIp = getLocalIpAddress()
-            val sendUrl = if (phoneIp != null) (if (live) TvSend.liveUrl(phoneIp, url) else TvSend.relayUrl(phoneIp, url, false)) else url   // [Etapa 14-C] [LIVE-1b]
-            DebugLog.add("ENLACE: $url -> $sendUrl")
-            val ok = TvController.setUriAndPlay(sendUrl, title, mime, false)
-            if (ok) linkOnTv = true   // [PAUSA-1] ⏸/▶ ahora controlan el enlace del TV
-            if (ok && url != noRecordUrl) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1] [SHARE-IN-2b]
-            noRecordUrl = null   // [SHARE-IN-2b] vale solo para este envío
-            if (ok) linkStartedAt = SystemClock.elapsedRealtime()   // [COLA-TV-1]
-            if (ok && !live) readLinkDuration(sendUrl, gen)   // [PROG-1d] (en vivo no hay duración: se evita abrir un segundo flujo)
-            runOnUiThread {
-                if (ok) {
-                    tvNowPlaying.text = title   // [PROG-1] título del enlace en el reproductor
-                    setNowArtist(null)   // [PLAYER-ARTISTA-1]
-                    nowBigArt.tag = null; nowBigArt.visibility = View.GONE   // [UI-3a]
-                    linkTitleNow = title; linkIsLive = live; lastNotifKey = ""   // [NOW-1] la notificación también lo muestra
-                    linkUrlNow = url; updateNowFav(); updateMiniCompact()   // [FAV-REPRO-3]
-                }
-                setStatus(
-                    if (ok) "✅ Enlace en el TV"
-                    else "❌ El TV no aceptó el enlace. ¿Está encendido y en el mismo Wi-Fi? Prueba otro enlace mp4.")
-                // [COMPAT-1] si la TV no lo reproduce, cadena de rescate
-                if (phoneIp != null && !queued) {
-                    LinkRescue.watch(this, url, title, live, ok, phoneIp, { gen == linkGen && (!ok || linkOnTv) }) {
-                        linkOnTv = true; linkStartedAt = SystemClock.elapsedRealtime()
-                        tvNowPlaying.text = title; linkTitleNow = title; linkIsLive = live; linkUrlNow = url; lastNotifKey = ""
-                        updateNowFav(); updateMiniCompact()
-                        setStatus("✅ Enlace en el TV")
-                    }
-                }
-            }
-        }
-    }
-
     // [PROG-1d] El TV Hisense informa siempre 00:00:00 para los enlaces; el teléfono lee la duración
     // del mismo video (por el relay, que ya maneja redirecciones y rangos) sin librerías extra.
-    private fun readLinkDuration(src: String, gen: Int) {
+    internal fun readLinkDuration(src: String, gen: Int) {
         thread {
             var secs = 0
             val mmr = android.media.MediaMetadataRetriever()
@@ -3967,7 +3801,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** IP del teléfono en la interfaz que realmente llega al TV (no la de datos móviles). */
-    private fun getLocalIpAddress(): String? = CastvNet.localIpAddress(TvController.tvIp)
+    internal fun getLocalIpAddress(): String? = CastvNet.localIpAddress(TvController.tvIp)
 
     // ------------------------------------------- Monitor: progreso + auto-avance
 
@@ -4503,7 +4337,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     @Suppress("DEPRECATION")
-    private fun stopLocal(keep: MediaPlayer? = null) {   // [GAPLESS-1] keep = el que baja en un fundido (lo suelta el fundido)
+    internal fun stopLocal(keep: MediaPlayer? = null) {   // [GAPLESS-1] keep = el que baja en un fundido (lo suelta el fundido)
         abReset()   // [AB-MUSICA-1] cambiar de pista, detener o pasar al TV apaga el A-B
         gapStop()   // [GAPLESS-1]
         val mp = localPlayer
@@ -4633,7 +4467,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [PLAYER-ARTISTA-1] Artista y álbum debajo de la carátula del panel expandido (solo música con datos; con `null` se oculta). */
-    private fun setNowArtist(item: MediaItem?) {
+    internal fun setNowArtist(item: MediaItem?) {
         val tv = tvNowArtist ?: return
         val sub = if (item != null && item.isMusic) listOf(item.artist, item.album).filter { it.isNotBlank() }.joinToString(" · ") else ""
         tv.text = sub
@@ -4691,7 +4525,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         return c
     }
 
-    private fun updateNowFav() {
+    internal fun updateNowFav() {
         val item = playingItem
         val chUrl = if (item == null && linkOnTv) linkUrlNow else null   // [FAV-REPRO-3] canal en el TV
         val fav = if (item != null) Store.isFav(item) else if (chUrl != null) Store.chFavs().contains(chUrl) else false
@@ -4913,7 +4747,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private val reqDelete = 4711
     private val reqDeleteOne = 4712
-    private val reqVideo = 4713
+    internal val reqVideo = 4713
     private val reqM3u = 4714   // [Etapa 13-B] listas M3U
     private val reqBackupOut = 4716   // [Respaldo JSON] exportar
     private val reqBackupIn = 4717    // [Respaldo JSON] importar
