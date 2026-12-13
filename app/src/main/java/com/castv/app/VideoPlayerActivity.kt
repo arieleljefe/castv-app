@@ -1699,6 +1699,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val pos = try { video.currentPosition / 1000 } catch (e: Exception) { 0 }
+        // [TV-SUBS-1] los subtítulos cargados (con su retraso) viajan con el video; sin subtítulos no cambia nada
+        if (subs.isNotEmpty()) {
+            try { TvSubs.offer("/video/${cur.id}.", subs.map { TvSubs.Cue(it.start, it.end, it.text) }, subOffset) }
+            catch (e: Exception) { DebugLog.err("TV SUBS", e) }
+        }
         setResult(
             RESULT_OK,
             Intent().putExtra("tvId", cur.id).putExtra("tvName", cur.name)

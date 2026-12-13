@@ -296,7 +296,23 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
     }
 
+    /** [TV-SUBS-1] Igual que antes; si la TV pide `getCaptionInfo.sec` y ese video tiene subtítulo, se lo anuncia en la respuesta. */
     override fun serve(session: IHTTPSession): Response {
+        val r = serveInner(session)
+        try {
+            if (session.headers["getcaptioninfo.sec"] != null) {
+                val n = TvSubs.numberFor(session.uri)
+                val host = session.headers["host"]
+                if (n != null && !host.isNullOrEmpty()) {
+                    r.addHeader("CaptionInfo.sec", "http://$host/sub/$n.srt")
+                    DebugLog.add("  -> SUBS anunciados en CaptionInfo.sec")
+                }
+            }
+        } catch (e: Exception) { }
+        return r
+    }
+
+    private fun serveInner(session: IHTTPSession): Response {
         // [QR-1] puerta temporal para recibir una lista desde otro dispositivo; va ANTES del registro de abajo para que la clave no quede en el /log
         if (session.uri == "/qr" || session.uri.startsWith("/qr/")) return serveQr(session)
         // [QR-2a] puerta temporal para ENVIAR una lista a otro dispositivo; también antes del registro (la clave no queda en el /log)
@@ -333,6 +349,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (parts.size == 2 && parts[0] == "camara") return serveCamara(session)
             // [FOTOS-TV-1a] /foto/<n>.jpg: la foto que se mostró último en «Fotos a la TV»
             if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
+            // [TV-SUBS-1] /sub/<n>.srt: el subtítulo del video que se mandó a la TV
+            if (parts.size == 2 && parts[0] == "sub") return serveSub(session, parts[1].substringBeforeLast('.').toIntOrNull())
             // [SEMAFORO-3] /conv/<n>.mp4: la copia convertida para la TV
             if (parts.size == 2 && parts[0] == "conv") return serveConv(session, parts[1].substringBeforeLast('.').toIntOrNull())
             if (parts.size == 2) {
@@ -2641,6 +2659,26 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         response.addHeader("transferMode.dlna.org", "Streaming")
         response.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
+    }
+
+    /** [TV-SUBS-1] El subtítulo en memoria (SRT, ver [TvSubs]) con Content-Length y HEAD. Solo el actual; si ya no es, 404. */
+    private fun serveSub(session: IHTTPSession, n: Int?): Response {
+        val data = if (n != null) TvSubs.bytesFor(n) else null
+        if (data == null) {
+            DebugLog.add("404 subtítulo (ya no es el actual)")
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        }
+        DebugLog.add("  -> SUBS 200 text/srt " + data.size + " bytes")
+        val response: Response
+        if (session.method == Method.HEAD) {
+            response = newFixedLengthResponse(Response.Status.OK, "text/srt", "")
+            response.addHeader("Content-Length", data.size.toString())
+        } else {
+            response = newFixedLengthResponse(Response.Status.OK, "text/srt", ByteArrayInputStream(data), data.size.toLong())
+        }
+        response.addHeader("Cache-Control", "no-store")
+        response.addHeader("transferMode.dlna.org", "Interactive")
         return response
     }
 

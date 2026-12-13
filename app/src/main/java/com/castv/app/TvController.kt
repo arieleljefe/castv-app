@@ -567,17 +567,25 @@ $innerXml
             else -> "http-get:*:$mime:DLNA.ORG_OP=$op;DLNA.ORG_CI=0;" +
                 "DLNA.ORG_FLAGS=01700000000000000000000000000000"
         }
+        // [TV-SUBS-1] solo si este video trae subtítulo; sin él el DIDL queda idéntico al de siempre
+        val subUrl = if (!mime.startsWith("image/") && !isMusic) TvSubs.urlFor(mediaUrl) else null
+        val subNs = if (subUrl != null) " xmlns:sec=\"http://www.sec.co.kr/\"" else ""
+        val subXml = if (subUrl == null) "" else
+            "<res protocolInfo=\"http-get:*:text/srt:*\">${xmlEscape(subUrl)}</res>" +
+                "<sec:CaptionInfoEx sec:type=\"srt\">${xmlEscape(subUrl)}</sec:CaptionInfoEx>"
         // DIDL bien formado y escapado UNA sola vez al meterlo en el SOAP
         val didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
                 "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +
+                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"$subNs>" +
                 "<item id=\"1\" parentID=\"0\" restricted=\"1\">" +
                 "<dc:title>${xmlEscape(title)}</dc:title>" +
                 "<upnp:class>$upnpClass</upnp:class>" +
                 "<res protocolInfo=\"${xmlEscape(protocolInfo)}\">${xmlEscape(mediaUrl)}</res>" +
+                subXml +
                 "</item></DIDL-Lite>"
         val diag = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/") || mediaUrl.contains("/mirror/") || mediaUrl.contains("/foto/")   // [COMPAT-TV-1] canales y enlaces; [ESPEJO-1] pantalla; [FOTOS-TV-1a] fotos
         if (diag) DebugLog.add("TV protocolInfo enviado: $protocolInfo")
+        if (subUrl != null) DebugLog.add("TV SUBS: se anuncia el subtítulo junto al video" + (if (rec.didl == "none") " (esta receta no manda metadatos: la TV no lo verá)" else ""))
         val inner = "<InstanceID>0</InstanceID>" +
                 "<CurrentURI>${xmlEscape(mediaUrl)}</CurrentURI>" +
                 "<CurrentURIMetaData>${if (rec.didl == "none") "" else xmlEscape(didl)}</CurrentURIMetaData>"

@@ -85,6 +85,7 @@ class BrowserActivity : CastvActivity() {
         var icon: Bitmap? = null      // [WEB-ANCLAS-3] logo de la página actual
         var iconUrl = ""
         var loading = false
+        val subs = ArrayList<Pair<String, String>>()   // [TV-SUBS-1] pistas de subtítulos de la página: (idioma, dirección)
         var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
         var desktop = false           // [NAV-4] «Sitio de escritorio» (solo esta pestaña, no se recuerda al salir)
@@ -590,7 +591,7 @@ class BrowserActivity : CastvActivity() {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, false)
 
-        WebExtractor.attach(w) { url, origin -> noteExtracted(t, url, origin) }   // [EXTRACTOR-1]
+        WebExtractor.attach(w, { url, origin -> noteExtracted(t, url, origin) }, { lang, url -> noteSub(t, lang, url) })   // [EXTRACTOR-1] [TV-SUBS-1]
 
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -612,6 +613,7 @@ class BrowserActivity : CastvActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 synchronized(t.media) { t.media.clear() }   // [NAV-6]
+                synchronized(t.subs) { t.subs.clear() }   // [TV-SUBS-1]
                 t.loading = true
                 t.url = url ?: t.url
                 t.title = ""
@@ -1565,6 +1567,29 @@ class BrowserActivity : CastvActivity() {
         runOnUiThread { if (!isFinishing && !isDestroyed && tabs.getOrNull(cur) === t) updateTvPill() }   // [NAV-TV-4]
     }
 
+    /** [TV-SUBS-1] Pista de subtítulos que el reproductor de la página tiene puesta (idioma y dirección). Solo se anota; no se baja hasta enviar. */
+    private fun noteSub(t: Tab, lang: String, url: String) {
+        synchronized(t.subs) {
+            if (t.subs.any { it.second == url }) return
+            t.subs.add(Pair(lang, url))
+            while (t.subs.size > 8) t.subs.removeAt(0)
+        }
+        DebugLog.add("EXTRACTOR: subtítulos de " + hostOf(url))
+    }
+
+    /** [TV-SUBS-1] Corre en un hilo, antes de mandar [sendUrl]: baja la pista que la página muestra (español, si hay) y la deja lista para la TV. */
+    private fun offerWebSubs(t: Tab?, sendUrl: String) {
+        if (t == null) return
+        val list = synchronized(t.subs) { ArrayList(t.subs) }
+        if (list.isEmpty()) return
+        val url = TvSubs.pickTrack(list) ?: return
+        val raw = TvSubs.download(url)
+        if (raw == null) { DebugLog.add("TV SUBS: no se pudo bajar el subtítulo de " + hostOf(url)); return }
+        val cues = TvSubs.parse(raw)
+        if (cues.isEmpty()) { DebugLog.add("TV SUBS: el subtítulo de la página no se pudo leer"); return }
+        TvSubs.offer(TvSubs.pathOf(sendUrl), cues)
+    }
+
     /** [EXTRACTOR-1] Video que el reproductor tiene puesto. Si la red ya lo anotó, se deja como está (sus cabeceras son mejores). */
     private fun noteExtracted(t: Tab, url: String, origin: String) {
         if (!NavStore.isWeb(url) || isPiece(url) || adLike(url)) return
@@ -1696,6 +1721,9 @@ class BrowserActivity : CastvActivity() {
         val live = isHls(url)
         val sendUrl = if (live) TvSend.liveUrl(phoneIp, url) else TvSend.relayUrl(phoneIp, url, false)
         DebugLog.add("NAV ENVIAR: video de " + hostOf(url) + " al TV" + (if (live) " (HLS en vivo)" else ""))
+        if (!live) {   // [TV-SUBS-1] un fallo con los subtítulos nunca impide mandar el video
+            try { offerWebSubs(tabs.getOrNull(cur), sendUrl) } catch (e: Exception) { DebugLog.err("TV SUBS", e) }
+        }
         val ok = TvController.setUriAndPlay(sendUrl, title, if (live) "video/mp2t" else "video/mp4", false)
         runOnUiThread {
             if (ok) {
