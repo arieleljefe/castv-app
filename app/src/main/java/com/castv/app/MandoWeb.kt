@@ -131,8 +131,10 @@ object MandoWeb {
      */
     fun handle(method: String, uri: String, ip: String, header: (String) -> String?, param: (String) -> String?,
                now: Long = System.currentTimeMillis()): Reply? {
-        synchronized(this) { if (!on) return null }
         val path = uri.trimEnd('/')
+        // [FIESTA-27a] los invitados tienen su propia clave y no dependen de que el mando esté encendido
+        if (path == "/mando/fiesta" || path.startsWith("/mando/fiesta/")) return Party.handle(method, path, ip, header, param)
+        synchronized(this) { if (!on) return null }
         if (path == "/mando") {
             if (method != "GET") return null
             return Reply(200, "text/html; charset=utf-8", PAGE)

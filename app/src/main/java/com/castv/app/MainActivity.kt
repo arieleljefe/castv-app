@@ -380,6 +380,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Store.init(this)
         TvConvert.limpiar(applicationContext)   // [SEMAFORO-3] copias viejas para la TV
         MandoWeb.bridge = mandoBridge   // [MANDO-WEB-1]
+        Party.onAdded = partyAdded   // [FIESTA-27a]
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         val nf = IntentFilter().apply { addAction(ACT_PREV); addAction(ACT_TOGGLE); addAction(ACT_NEXT); addAction(ACT_STOP_LOCAL); addAction(ACT_CHANNEL_ON_TV); addAction(ACT_FAV) }   // [NOW-1b] [FAV-REPRO-3]
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(notifReceiver, nf, Context.RECEIVER_NOT_EXPORTED)
@@ -865,6 +866,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     override fun onDestroy() {
         if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
         if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
+        if (Party.onAdded === partyAdded) Party.onAdded = null   // [FIESTA-27a]
+        if (isFinishing) Party.stop()
         cancelSleepFade()   // [FUNDIDO-1] que el reproductor no se quede con el volumen a medias al pasar a modo sin pantalla
         fullDialog?.dismiss()   // [UI-3b]
         monitoring = false
@@ -2048,6 +2051,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 42, 9, "Fotos a la TV")   // [FOTOS-TV-1a]
         menu.add(0, 47, 9, "Ver fotos")   // [FOTOS-APP-1]
         menu.add(0, 49, 9, "Últimos envíos a la TV")   // [ENVIOS-TV-1]
+        menu.add(0, 50, 9, "Modo fiesta")   // [FIESTA-27a]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
         if (Build.VERSION.SDK_INT >= 30) {
@@ -2137,6 +2141,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             42 -> pickFotosTv()   // [FOTOS-TV-1a]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
+            50 -> showParty()   // [FIESTA-27a]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -2239,7 +2244,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
         groups.add("Internet y equipos" to listOf(38, 39, 34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
         groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
+        groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
         // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
         groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
         // [MAS-10] sin nada que mostrar, la entrada no sale (el id sigue en su grupo y vuelve solo)
@@ -2267,7 +2272,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
         val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
         // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+        val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
         val opens = sp.getInt("opens", 0)
         if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
         val showNew = opens < 3
@@ -2349,6 +2354,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
                     47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
                     49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
+                    50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
                     15 -> R.drawable.ic_mas_link
                     25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
                     18 -> R.drawable.ic_mas_folder
@@ -3222,6 +3228,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Qué hacer cuando termina una pista (siempre en el hilo principal). */
     private fun advanceAfterEnd() {
         if (consumeSleepAfterTrack()) return
+        if (Party.isOn() && !outPhone) {   // [FIESTA-27a] manda la cola de la fiesta
+            if (Party.hasNext()) { playPartyNext(); return }
+            if (playingItem?.isMusic == true) { Party.now = ""; Party.waiting = true; return }
+        }
         if (playingItem == null && linkOnTv && linkQueue.isNotEmpty()) {   // [COLA-TV-1]
             val played = SystemClock.elapsedRealtime() - linkStartedAt
             if (played >= 30_000L) playNextInLinkQueue()
@@ -3249,6 +3259,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ---------------------------------------------------------- Reproducción
 
     private fun step(delta: Int) {
+        if (delta > 0 && !linkOnTv && !outPhone && Party.hasNext()) { playPartyNext(); return }   // [FIESTA-27a]
         // [ZAP-1] con un canal de una lista en el TV, ⏮ ⏭ cambian de canal (y no tocan la música ni el video)
         if (linkOnTv && Zap.matches(linkTitleNow)) {
             toast("Cambiando de canal…")
@@ -3556,6 +3567,117 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         playLink(next.url, true, next.title)
     }
 
+    // ------------------------------------------------- [FIESTA-27a] Modo fiesta
+
+    private val partyAdded: () -> Unit = {
+        runOnUiThread { if (!isFinishing && !isDestroyed && Party.waiting) playPartyNext() }
+    }
+
+    /** Manda a la TV la siguiente de la cola de la fiesta, por el mismo camino de siempre (R15). */
+    private fun playPartyNext() {
+        val song = Party.next() ?: return
+        Party.waiting = false
+        thread {
+            val found = try { MediaScanner.scanMusic(this).firstOrNull { it.id == song.id } } catch (e: Exception) { null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || !Party.isOn()) return@runOnUiThread
+                if (found == null) {
+                    if (Party.hasNext()) playPartyNext() else Party.waiting = true
+                    return@runOnUiThread
+                }
+                outPhone = false
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
+                updateOutputButton()
+                playlist = listOf(found); playIndex = 0
+                startPlayback(found)
+            }
+        }
+    }
+
+    private fun showParty() {
+        if (Party.isOn()) { showPartyQr(); return }
+        if (TvController.tvIp == null) { toast("Primero elige tu TV (Más › Elegir TV)"); return }
+        AlertDialog.Builder(this)
+            .setTitle("Modo fiesta")
+            .setMessage("Quien tenga la clave podrá ver los títulos de tus canciones MP3 (no las de carpetas ocultas) y añadirlas a la cola. " +
+                "No puede controlar la TV. Se apaga solo a las 6 horas.")
+            .setPositiveButton("Empezar") { _, _ -> startParty() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun startParty() {
+        Party.start()
+        Party.waiting = !tvPlaying && !linkOnTv
+        val hide = hiddenFolderSet()
+        thread {
+            try {
+                val songs = MediaScanner.scanMusic(this)
+                    .filter { it.folder !in hide && MediaScanner.extFor(it.name, true) == "mp3" }
+                    .distinctBy { Store.key(it) }
+                    .map { Party.Song(it.id, prettyTitle(it)) }
+                    .sortedBy { norm(it.title) }
+                if (Party.isOn()) Party.setSongs(songs)
+            } catch (e: Exception) { DebugLog.err("FIESTA canciones", e) }
+        }
+        showPartyQr()
+    }
+
+    private fun showPartyQr() {
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (ip == null || ServerState.error != null) { toast("Sin Wi-Fi o sin servidor: no se puede mostrar la fiesta"); return }
+        val addr = "http://$ip:${ServerPort.port}/mando/fiesta"
+        val px = (220 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(this)
+        box.orientation = android.widget.LinearLayout.VERTICAL
+        box.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        box.setPadding(px / 11, px / 22, px / 11, 0)
+        val bmp = QrImage.make(addr, px)
+        if (bmp != null) {
+            val img = android.widget.ImageView(this)
+            img.setImageBitmap(bmp)
+            box.addView(img, android.widget.LinearLayout.LayoutParams(px, px))
+        }
+        val t = android.widget.TextView(this)
+        t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}"
+        t.textSize = Tipo.SECUNDARIO
+        box.addView(t)
+        AlertDialog.Builder(this)
+            .setTitle("Modo fiesta")
+            .setView(box)
+            .setPositiveButton("Ver la cola") { _, _ -> showPartyQueue() }
+            .setNegativeButton("Terminar fiesta") { _, _ -> Party.stop(); toast("Fiesta terminada") }
+            .setNeutralButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showPartyQueue() {
+        val entries = Party.list()
+        val b = AlertDialog.Builder(this)
+            .setTitle("Cola de la fiesta (${entries.size})")
+            .setPositiveButton("Saltar") { _, _ -> if (Party.hasNext()) playPartyNext() else toast("La cola está vacía") }
+            .setNegativeButton("Pausar / seguir") { _, _ -> togglePlayPause() }
+            .setNeutralButton("Volver") { _, _ -> showParty() }
+        if (entries.isEmpty()) b.setMessage("Aún no hay canciones.")
+        else b.setItems(entries.map { it.song.title }.toTypedArray()) { _, i -> partyEntryMenu(entries[i]) }
+        b.show()
+    }
+
+    private fun partyEntryMenu(e: Party.Entry) {
+        AlertDialog.Builder(this)
+            .setTitle(e.song.title)
+            .setItems(arrayOf("Sonar ahora", "Subir", "Bajar", "Quitar")) { _, i ->
+                when (i) {
+                    0 -> { Party.toFront(e); playPartyNext() }
+                    1 -> Party.move(e, -1)
+                    2 -> Party.move(e, 1)
+                    else -> Party.remove(e)
+                }
+                showPartyQueue()
+            }
+            .show()
+    }
+
     /**
      * [MANDO-WEB-1] Órdenes del mando web. Cada una usa TvController y los mismos caminos de siempre (R15): pausa por `togglePlayPause`,
      * silencio por el botón de silencio, siguiente por `step`/cola, reenvío por `resendToTv` y enlaces por `playLink`.
@@ -3617,6 +3739,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
         override fun next(): Boolean {
             if (!tvReady()) return false
+            if (Party.hasNext()) {   // [FIESTA-27a]
+                runOnUiThread { if (alive()) playPartyNext() }
+                return true
+            }
             if (linkOnTv && linkQueue.isNotEmpty()) {
                 runOnUiThread { if (alive()) playNextInLinkQueue() }
                 return true
@@ -3764,6 +3890,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         Store.addLink(url, title)   // historial de enlaces
         if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
+        Party.waiting = false; Party.now = ""   // [FIESTA-27a]
         fromLinkQueue = false
         Zap.nowTitle = null; linkOnTv = false   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace
         linkDurSec = 0; val gen = ++linkGen   // [PROG-1d] enlace nuevo: duración en cero
@@ -4008,6 +4135,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         playingItem = item
+        Party.waiting = false; Party.now = prettyTitle(item)   // [FIESTA-27a]
         Zap.nowTitle = null; linkOnTv = false; linkDurSec = 0   // [PAUSA-1] lo nuevo reemplaza al enlace
         Store.registerPlay(item)
         pendingResume = resumeAt
