@@ -59,8 +59,8 @@ import kotlin.concurrent.thread
 
 class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
-    private lateinit var listFiles: ListView
-    private lateinit var adapter: FileAdapter
+    internal lateinit var listFiles: ListView
+    internal lateinit var adapter: FileAdapter
     private lateinit var tvStatus: TextView
     private lateinit var tvNowPlaying: TextView
     private lateinit var tvElapsed: TextView
@@ -100,13 +100,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var fullDialog: android.app.Dialog? = null   // [UI-3b] pantalla completa "Reproduciendo"
     private val fullHandler = android.os.Handler(android.os.Looper.getMainLooper())   // [UI-3b]
     private lateinit var tvFilter: TextView
-    private lateinit var tvEmpty: TextView
-    private lateinit var tvEmptyAction: TextView   // [VACIO-1]
+    internal lateinit var tvEmpty: TextView
+    internal lateinit var tvEmptyAction: TextView   // [VACIO-1]
     private lateinit var tvSearchChannels: TextView   // [BUSCA-1]
     private lateinit var btnPlay: ImageButton
     private lateinit var fab: View
-    private lateinit var footerView: View
-    private var footerAttached = true
+    internal lateinit var footerView: View
+    internal var footerAttached = true
     private var fabShown = true
     private var fabWanted = true    // [INTERFAZ-f] lo que pide la lista (al quedar quieta se muestra)
     private var fabBlocked = false  // [INTERFAZ-f] con el mini reproductor desplegado el botón 🔀 se esconde: tapaba filas y «+»
@@ -121,7 +121,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private enum class Repeat { OFF, ALL, ONE }
 
-    private enum class ViewMode(val label: String) {
+    internal enum class ViewMode(val label: String) {
         ALL("Ver: Todos"), FAVS("Ver: ⭐ Favoritos"), RESUME("Ver: ⏩ Continuar"),
         GROUPS("Ver: Álbumes / carpetas"), LISTS("Ver: Listas"),   // [TABS-1]
         WORKSHOP("Ver: Taller")   // [TALLER-1]
@@ -216,11 +216,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private var viewMode = ViewMode.ALL
+    internal var viewMode = ViewMode.ALL
     private var groupReturn: ViewMode? = null   // [TABS-1] pestaña (Álbumes/Carpetas/Listas) a la que vuelve ✕ o Atrás
     private var showSingleAlbums = false   // [ALBUMES-14] mostrar los álbumes de 1 pista en la pestaña Álbumes (no se guarda)
-    private var groupsShown = false             // [TABS-1] la lista muestra grupos y no archivos
-    private val groupAdapter by lazy { GroupAdapter() }   // [TABS-1]
+    internal var groupsShown = false             // [TABS-1] la lista muestra grupos y no archivos
+    internal val groupAdapter by lazy { GroupAdapter() }   // [TABS-1]
     private var onlyUnseen = false   // [NOVISTOS-1] filtro "solo no vistos" (solo videos; no se guarda)
     private var dupIds: Set<Long> = emptySet()               // copias repetidas (se conserva la más antigua)
     private val queue = ArrayList<MediaItem>()               // cola: suena antes de seguir con la lista
@@ -230,7 +230,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var allItems: List<MediaItem> = emptyList()    // todo lo escaneado de la pestaña
     private var sortMode = Sort.NAME_ASC
     private var selectedFolder: String? = null             // null = todas las carpetas
-    private var query = ""
+    internal var query = ""
     private var currentList: List<MediaItem> = emptyList() // lo que se ve en pantalla
     private var playlist: List<MediaItem> = emptyList()    // lista con la que se avanza
     private var playIndex = -1
@@ -1142,7 +1142,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- Buscar, ordenar, carpetas
 
     // [Etapa 14-A] la lógica vive en CastvUtils.kt
-    private fun norm(s: String): String = CastvText.norm(s)
+    internal fun norm(s: String): String = CastvText.norm(s)
 
     private fun nameKey(m: MediaItem): String = nameKeyCache.getOrPut(m.id) { norm(m.name) }
 
@@ -1437,7 +1437,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun inGroups(): Boolean = viewMode == ViewMode.GROUPS || viewMode == ViewMode.LISTS
 
-    private fun countLabel(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
+    internal fun countLabel(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
 
     /** Arma las filas de la pestaña Álbumes (música), Carpetas (videos) o Listas. */
     private fun showGroups() {
@@ -1542,7 +1542,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Etiqueta con los filtros activos; al tocarla se quitan todos. */
-    private fun updateFilterChip() {
+    internal fun updateFilterChip() {
         val parts = ArrayList<String>()
         if (viewMode == ViewMode.FAVS) parts.add("⭐ Favoritos")   // [TABS-1]
         if (viewMode == ViewMode.RESUME) parts.add("⏩ Continuar")   // [TABS-1]
@@ -1566,7 +1566,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun setFabShown(wanted: Boolean) {
+    internal fun setFabShown(wanted: Boolean) {
         fabWanted = wanted
         val show = wanted && !fabBlocked
         if (fabShown == show) return
@@ -1846,7 +1846,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    private fun updateTabs() {
+    internal fun updateTabs() {
         updateResumeStrip()   // [VIDEOS-12b]
         val on = accentColor()
         val off = col(R.color.vlc_muted)
@@ -5615,7 +5615,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val noteHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val noteHide = Runnable { hideNote() }
 
-    private fun toast(msg: String) {
+    internal fun toast(msg: String) {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             runOnUiThread { toast(msg) }
             return
@@ -5741,8 +5741,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
     private val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
     private val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
-    private val reqImgTool = 4723     // [IMG-4] [IMG-5] elegir fotos para reducirlas o pasarlas a PDF
-    private var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
+    internal val reqImgTool = 4723     // [IMG-4] [IMG-5] elegir fotos para reducirlas o pasarlas a PDF
+    internal var imgToolMode = 4       // [IMG-4] 4 = reducir fotos, 5 = fotos a PDF, 6 = collage, 7 = marca de agua
     private val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     private val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
@@ -6020,13 +6020,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [TALLER-1] Taller: todo lo que crea o altera archivos, en un solo lugar
 
     private var workTool: Int? = null            // herramienta elegida: el próximo archivo que se toque la usa (1 cortar, 2 dividir, 4 reducir, 5 quitar audio, 6 MP3, 7 tono, 8 editar video)
-    private var workProjects: List<Workshop.Project> = emptyList()
-    private var workScanning = false
-    @Volatile private var workImages: List<Workshop.ImageDoc> = emptyList()   // [TALLER-IMG-1]
+    internal var workProjects: List<Workshop.Project> = emptyList()
+    internal var workScanning = false
+    @Volatile internal var workImages: List<Workshop.ImageDoc> = emptyList()   // [TALLER-IMG-1]
 
     // [TALLER-FILTRO-1] 0 = Todos; solo cambia lo que se ve
-    private var workFilter = 0
-    private val workFilterNames = arrayOf("Todos", "Cortes", "Partes", "Unidos", "MP3", "Descargas", "Otros")
+    internal var workFilter = 0
+    internal val workFilterNames = arrayOf("Todos", "Cortes", "Partes", "Unidos", "MP3", "Descargas", "Otros")
 
     // [TALLER-ORDENAR-1] orden de las tarjetas; se recuerda en `castv_work`
     private val workSortNames = arrayOf("Recientes", "Antiguos", "Más pesados", "Nombre")
@@ -6034,7 +6034,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun workSortMode(): Int =
         getSharedPreferences("castv_work", MODE_PRIVATE).getInt("sort", 0).coerceIn(0, workSortNames.size - 1)
 
-    private fun workSorted(): List<Workshop.Project> = when (workSortMode()) {
+    internal fun workSorted(): List<Workshop.Project> = when (workSortMode()) {
         1 -> workProjects.sortedBy { workMs(it.newest) }
         2 -> workProjects.sortedByDescending { it.bytes }
         3 -> workProjects.sortedWith { a, b -> naturalCompare(norm(a.base), norm(b.base)) }
@@ -6053,7 +6053,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun workCategory(p: Workshop.Project): Int = when (p.tool) {
+    internal fun workCategory(p: Workshop.Project): Int = when (p.tool) {
         "✂️ Cortado" -> 1
         "📦 Dividido" -> 2
         "🔗 Unido" -> 3
@@ -6112,535 +6112,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             chip.setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)   // después del fondo, que puede cambiar el relleno
         }
     }
-    private var workLastScan = 0L
-    private var workGen = 0
-
-    private fun workToolLabel(t: Int): String = when (t) {
-        1 -> "Cortar"   // [PULIDO-TALLER-7] sin emoji; el icono va aparte (workToolIcon)
-        2 -> "Dividir"
-        3 -> "Unir"
-        4 -> "Reducir peso"
-        5 -> "Quitar audio"
-        6 -> "Convertir a MP3"
-        7 -> "Tono"
-        8 -> "Editar video"   // [VED-1]
-        9 -> "Video a GIF"   // [VID-2]
-        10 -> "Velocidad del audio"   // [AUD-2]
-        11 -> "Quitar silencios"   // [AUD-3]
-        12 -> "Video a fotos"   // [VID-8]
-        else -> "Taller"
-    }
-
-    /** [PULIDO-TALLER-7] Icono vectorial de cada herramienta del Taller. */
-    private fun workToolIcon(t: Int): Int = when (t) {
-        1 -> R.drawable.ic_tl_cut
-        2 -> R.drawable.ic_tl_split
-        3 -> R.drawable.ic_mas_link
-        4 -> R.drawable.ic_tl_reduce
-        5 -> R.drawable.ic_vol_off
-        6 -> R.drawable.ic_vp_mp3
-        7 -> R.drawable.ic_tl_bell
-        9 -> R.drawable.ic_tl_gif   // [VID-2]
-        10 -> R.drawable.ic_tl_convert   // [AUD-2]
-        11 -> R.drawable.ic_tl_cut   // [AUD-3]
-        12 -> R.drawable.ic_tl_image   // [VID-8]
-        else -> R.drawable.ic_tl_video
-    }
+    internal var workLastScan = 0L
+    internal var workGen = 0
 
     /** [PULIDO-TALLER-7] Quita el emoji del principio del nombre de herramienta guardado («✂️ Cortado» pasa a «Cortado»); la categoría sigue usando el nombre original. */
     internal fun workPlain(t: String): String = t.trimStart { !it.isLetterOrDigit() }.ifEmpty { t }
 
-    private fun workWhen(added: Long): String {
-        val ms = if (added < 100_000_000_000L) added * 1000L else added
-        return android.text.format.DateUtils.getRelativeTimeSpanString(
-            ms, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString()
-    }
-
-    /** Pestaña Taller: «＋ Nuevo proyecto» y, debajo, lo que CASTV generó (se reconoce por el nombre; se busca en Videos y Audio). */
-    private fun showWorkshop() {
-        if (!groupsShown) {
-            groupsShown = true
-            listFiles.adapter = groupAdapter
-        }
-        groupAdapter.grid = false
-        val q = norm(query).trim()
-        val rows = ArrayList<GroupRow>()
-        // [TALLER-MENU-3] sin proyectos ni imágenes (y ya escaneado): tarjetas de acceso rápido en vez de un texto suelto
-        val quick = workProjects.isEmpty() && workImages.isEmpty() && q.isEmpty() && !(workScanning || workLastScan == 0L)
-        rows.add(GroupRow(4, "＋ Nuevo proyecto", if (workProjects.isEmpty()) "Cortar, unir, convertir, editar y más"   // [PULIDO-TALLER-5] antes se cortaba en «editar vid…»
-            else countLabel(workProjects.size, "proyecto", "proyectos") + " · ocupan " + android.text.format.Formatter.formatShortFileSize(this, workProjects.sumOf { it.bytes }), null, ""))   // [TALLER-2]
-        if (quick) rows.add(GroupRow(10, "", "", null, ""))   // [TALLER-MENU-3]
-        if (workImages.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(9, "Imágenes editadas",   // [TALLER-IMG-1] [PULIDO-TALLER-3] sin emoji: ya tiene icono propio
-            countLabel(workImages.size, "imagen", "imágenes") + " · del Editor de imágenes", null, ""))
-        val nOld = workOld().size   // [TALLER-LIMPIA-1]
-        if (nOld > 0 && q.isEmpty()) rows.add(GroupRow(7, "Limpiar antiguos",   // [PULIDO-TALLER-5] sin emoji: icono propio
-            
-            countLabel(nOld, "proyecto", "proyectos") + " de más de 30 días · tú eliges qué borrar", null, ""))
-        if (workProjects.isNotEmpty() && q.isEmpty()) rows.add(GroupRow(8, "Compartir varios",   // [PULIDO-TALLER-5] sin emoji: icono propio
-            
-            "Marca varios proyectos y envíalos juntos", null, ""))   // [TALLER-COMPARTIR-1]
-        for (p in workSorted()) {   // [TALLER-ORDENAR-1]
-            if (workFilter != 0 && workCategory(p) != workFilter) continue   // [TALLER-FILTRO-1]
-            val bits = ArrayList<String>()
-            bits.add(workPlain(p.tool))   // [PULIDO-TALLER-7]
-            if (p.parts.size > 1) {
-                bits.add(if (p.parts.size == p.total) p.parts.size.toString() + " partes" else p.parts.size.toString() + " de " + p.total + " partes")
-            } else if (p.parts[0].durationSec > 0) {
-                bits.add(fmt(p.parts[0].durationSec))
-            }
-            if (p.bytes > 0) bits.add(android.text.format.Formatter.formatShortFileSize(this, p.bytes))   // [TALLER-2]
-            bits.add(workWhen(p.newest))
-            val sub = bits.joinToString("  ·  ")
-            if (q.isNotEmpty() && !norm(p.base + " " + sub).contains(q)) continue
-            rows.add(GroupRow(5, p.base, sub, p.parts.firstOrNull(), p.key))
-        }
-        val nHidden = Workshop.hidden(this).size
-        if (nHidden > 0 && q.isEmpty()) rows.add(GroupRow(6, "Mostrar los quitados ($nHidden)", "Vuelven a la lista; los archivos nunca se borraron", null, ""))
-        groupAdapter.rows = rows
-        groupAdapter.notifyDataSetChanged()
-        tvEmptyAction.visibility = View.GONE
-        if (workProjects.isEmpty() && workImages.isEmpty()) {   // [TALLER-IMG-1]
-            if (quick) {
-                tvEmpty.visibility = View.GONE   // [TALLER-MENU-3] el aviso va dentro del panel de tarjetas
-            } else {
-                val buscando = workScanning || workLastScan == 0L
-                tvEmpty.text = Estados.conIcono(this, if (buscando) R.drawable.ic_mas_refresh else R.drawable.ic_mas_folder,
-                    if (buscando) "Buscando tus proyectos…"
-                    else "Aún no hay proyectos.\nLo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí.")
-                tvEmpty.visibility = View.VISIBLE
-            }
-        } else if (workFilter != 0 && workProjects.none { workCategory(it) == workFilter }) {   // [TALLER-FILTRO-1]
-            tvEmpty.text = Estados.conIcono(this, R.drawable.ic_mas_folder, "No hay proyectos en «" + workFilterNames[workFilter] + "».")
-            tvEmpty.visibility = View.VISIBLE
-        } else {
-            tvEmpty.visibility = View.GONE
-        }
-        if (workProjects.isEmpty()) {   // [PIE-1] sin proyectos manda el mensaje; el pie de redes queda en Acerca de
-            if (footerAttached) {
-                listFiles.removeFooterView(footerView)
-                footerAttached = false
-            }
-        } else if (!footerAttached) {
-            // [PIE-2] sin pie en las listas
-            footerAttached = true
-        }
-        setFabShown(false)
-        updateTabs()
-        updateFilterChip()
-        // se vuelve a buscar al entrar (no a cada letra del buscador)
-        val now = System.currentTimeMillis()
-        if (workScanning || now - workLastScan < 5000L) return
-        workScanning = true
-        workLastScan = now
-        val gen = ++workGen
-        thread {
-            val found = try {
-                val all = ArrayList<MediaItem>()
-                all.addAll(MediaScanner.scanVideos(this))
-                all.addAll(MediaScanner.scanMusic(this))
-                val det = Workshop.detect(all, Workshop.hidden(this), Workshop.records(this))
-                for (p in det) p.bytes = Workshop.sizeOf(this, p)   // [TALLER-2]
-                workImages = Workshop.editedImages(this)   // [TALLER-IMG-1]
-                det
-            } catch (e: Exception) {
-                emptyList()
-            }
-            runOnUiThread {
-                workScanning = false
-                if (gen != workGen || isFinishing) return@runOnUiThread
-                workProjects = found
-                if (viewMode == ViewMode.WORKSHOP) showWorkshop()
-            }
-        }
-    }
-
-    // ------------------------------------------- [TALLER-IMG-1] imágenes editadas
-
-    /** Lista de las imágenes que guardó el Editor de imágenes; tocar una ofrece Abrir o Compartir. No borra ni cambia nada. */
-    private fun workImagesPick() {
-        val list = workImages
-        if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
-        val builder = AlertDialog.Builder(this)   // [PULIDO-TALLER-3] filas con miniatura y nombre corto
-        val ctx = builder.context
-        val dens = resources.displayMetrics.density
-        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
-        ta.recycle()
-        val adapter = object : BaseAdapter() {
-            override fun getCount(): Int = list.size
-            override fun getItem(position: Int): Any = list[position]
-            override fun getItemId(position: Int): Long = position.toLong()
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val row = (convertView as? android.widget.LinearLayout) ?: android.widget.LinearLayout(ctx).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding((20 * dens).toInt(), (8 * dens).toInt(), (20 * dens).toInt(), (8 * dens).toInt())
-                    addView(ImageView(ctx).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        setBackgroundColor(0x22888888)
-                        layoutParams = android.widget.LinearLayout.LayoutParams((56 * dens).toInt(), (56 * dens).toInt())
-                    })
-                    addView(TextView(ctx).apply {
-                        setTextColor(textCol)
-                        textSize = Tipo.FILA
-                        maxLines = 2
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = (14 * dens).toInt() }
-                    })
-                }
-                val im = list[position]
-                val iv = row.getChildAt(0) as ImageView
-                val tv = row.getChildAt(1) as TextView
-                val sub = android.text.format.Formatter.formatShortFileSize(ctx, im.bytes) + "  ·  " + workWhen(im.ms)
-                val sp = android.text.SpannableStringBuilder(workImgShortName(im)).append("\n")
-                val at = sp.length
-                sp.append(sub)
-                sp.setSpan(android.text.style.RelativeSizeSpan(0.82f), at, sp.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sp.setSpan(android.text.style.ForegroundColorSpan(col(R.color.vlc_muted)), at, sp.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                tv.text = sp
-                val key = im.uri.toString()
-                iv.tag = key
-                val hit = workImgThumbs.get(key)
-                if (hit != null) iv.setImageBitmap(hit)
-                else {
-                    iv.setImageDrawable(null)
-                    thread {
-                        val bmp = workImgThumb(im.uri, (56 * dens).toInt())
-                        if (bmp != null) {
-                            workImgThumbs.put(key, bmp)
-                            runOnUiThread { if (iv.tag == key) iv.setImageBitmap(bmp) }
-                        }
-                    }
-                }
-                return row
-            }
-        }
-        builder
-            .setTitle("Imágenes editadas")
-            .setAdapter(adapter) { _, which -> workImageMenu(list[which]) }
-            .setNeutralButton("Compartir varias…") { _, _ -> workImagesShareMany() }   // [TALLER-IMG-2]
-            .setNegativeButton("Cerrar", null)
-            .show()
-    }
-
     /** [PULIDO-TALLER-3] Miniaturas ya cargadas (máximo 60) para que la lista no parpadee al volver a abrirla. */
-    private val workImgThumbs = android.util.LruCache<String, android.graphics.Bitmap>(60)
-
-    /** [PULIDO-TALLER-3] Miniatura cuadrada de [px] píxeles; se llama fuera del hilo principal. Nunca cambia el archivo. */
-    private fun workImgThumb(uri: Uri, px: Int): android.graphics.Bitmap? {
-        return try {
-            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            val side = minOf(bounds.outWidth, bounds.outHeight)
-            while (side > 0 && side / (sample * 2) >= px * 2) sample *= 2
-            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
-        } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
-    }
-
-    /** [PULIDO-TALLER-3] Nombre corto para mostrar: sin « (editado)» ni extensión; si es un código largo de letras y números, «Imagen» con su fecha. El archivo conserva su nombre real. */
-    private fun workImgShortName(im: Workshop.ImageDoc): String {
-        var stem = im.name.substringBeforeLast('.', im.name)
-        stem = stem.replace(" (editado)", "").trim()
-        if (stem.length >= 16 && stem.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }) {
-            val ms = if (im.ms < 100_000_000_000L) im.ms * 1000L else im.ms
-            return "Imagen · " + android.text.format.DateFormat.format("d MMM, HH:mm", ms)
-        }
-        return stem.ifEmpty { im.name }
-    }
-
-    private fun workImageMenu(im: Workshop.ImageDoc) {
-        val bldIm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6]
-        val icIm = bldIm.context
-        bldIm
-            .setTitle(workImgShortName(im))   // [PULIDO-TALLER-3]
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icIm, R.drawable.ic_tl_image, "Abrir"),
-                CastvIcons.item(icIm, R.drawable.ic_mn_share, "Compartir"),
-                CastvIcons.item(icIm, R.drawable.ic_mn_edit, "Cambiar nombre"),
-                CastvIcons.item(icIm, R.drawable.ic_vp_delete, "Borrar"))) { _, which ->
-                if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
-                if (which == 3) { workImageDelete(im); return@setItems }   // [TALLER-IMG-3]
-                val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
-                        else Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, im.uri)
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                try {
-                    startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir"))
-                } catch (e: Exception) {
-                    toast(if (which == 0) "No hay una app para abrir la imagen" else "No se pudo compartir")
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    // ------------------------------------------- [TALLER-IMG-2] cambiar nombre y compartir varias imágenes
-
-    /** Cambia el nombre conservando « (editado)» y la extensión para que el Taller la siga reconociendo. */
-    private fun workImageRename(im: Workshop.ImageDoc) {
-        if (Build.VERSION.SDK_INT < 29) { toast("Cambiar el nombre necesita Android 10 o más"); return }
-        val ext = im.name.substringAfterLast('.', "")
-        val oldBase = im.name.substringBeforeLast(" (editado)", im.name.substringBeforeLast('.'))
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        val side = (20 * resources.displayMetrics.density).toInt()
-        val et = EditText(ctx).apply {
-            setText(oldBase)
-            setSingleLine(true)
-            hint = "Nombre"
-            setSelection(text.length)
-        }
-        val box = android.widget.LinearLayout(ctx).apply {
-            setPadding(side, side / 2, side, 0)
-            addView(et, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        val dlg = builder
-            .setTitle("Cambiar el nombre")   // [PULIDO-TALLER-6]
-            .setMessage("Se guardará como «nombre (editado)" + (if (ext.isNotEmpty()) "." + ext else "") + "».")
-            .setView(box)
-            .setPositiveButton("Cambiar") { _, _ ->
-                var nb = et.text.toString().replace(Regex("[\\\\/:*?\"<>|\\r\\n]+"), "_").replace(workReservedRe, "").trim()
-                if (ext.isNotEmpty() && nb.endsWith("." + ext, ignoreCase = true)) nb = nb.dropLast(ext.length + 1)
-                nb = nb.trim().trimEnd('.', ' ').take(100).trim()
-                if (nb.isEmpty()) { toast("Escribe un nombre"); return@setPositiveButton }
-                if (nb == oldBase) { toast("Es el mismo nombre"); return@setPositiveButton }
-                val full = nb + " (editado)" + (if (ext.isNotEmpty()) "." + ext else "")
-                thread {
-                    val err: String? = try {
-                        val taken = contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID),
-                            MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(full), null)?.use { c -> c.count > 0 } ?: false
-                        if (taken) "Ya hay un archivo llamado «$full»" else {
-                            val v = android.content.ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, full) }
-                            if (contentResolver.update(im.uri, v, null, null) <= 0) "No se pudo cambiar el nombre" else null
-                        }
-                    } catch (e: SecurityException) {
-                        "Android no deja cambiar el nombre de este archivo (no lo creó CASTV)"
-                    } catch (e: Exception) {
-                        "No se pudo cambiar el nombre"
-                    }
-                    runOnUiThread {
-                        if (isFinishing) return@runOnUiThread
-                        if (err != null) { toast(err); return@runOnUiThread }
-                        toast("Nombre cambiado")
-                        workLastScan = 0L
-                        if (viewMode == ViewMode.WORKSHOP) showWorkshop()
-                    }
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dlg.show()
-        et.requestFocus()
-    }
-
-    /** [TALLER-IMG-3] Borra una imagen editada, con confirmación. Es definitivo (no va a la papelera). Solo archivos que creó CASTV. */
-    private fun workImageDelete(im: Workshop.ImageDoc) {
-        AlertDialog.Builder(this)
-            .setTitle("Borrar imagen")   // [PULIDO-TALLER-6]
-            .setMessage("«" + im.name + "» se borra del teléfono para siempre. La imagen original no se toca.")
-            .setPositiveButton("Borrar") { _, _ ->
-                thread {
-                    val err: String? = try {
-                        if (contentResolver.delete(im.uri, null, null) > 0) null else "No se pudo borrar"
-                    } catch (e: SecurityException) {
-                        "Android no deja borrar este archivo (no lo creó CASTV)"
-                    } catch (e: Exception) {
-                        "No se pudo borrar"
-                    }
-                    runOnUiThread {
-                        if (isFinishing) return@runOnUiThread
-                        toast(err ?: "Imagen borrada")
-                        workLastScan = 0L
-                        if (viewMode == ViewMode.WORKSHOP) showWorkshop()
-                    }
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    /** Marca varias imágenes editadas y las envía juntas (máximo 50). No borra ni cambia nada. */
-    private fun workImagesShareMany() {
-        val list = workImages
-        if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
-        val names = Array<CharSequence>(list.size) { i -> workImgShortName(list[i]) }   // [PULIDO-TALLER-3]
-        val on = BooleanArray(list.size)
-        AlertDialog.Builder(this)
-            .setTitle("Compartir imágenes")   // [PULIDO-TALLER-6]
-            .setMultiChoiceItems(names, on) { _, i, checked -> on[i] = checked }
-            .setPositiveButton("Compartir") { _, _ ->
-                val uris = ArrayList<Uri>()
-                for (i in list.indices) if (on[i]) uris.add(list[i].uri)
-                if (uris.isEmpty()) { toast("No marcaste ninguna imagen"); return@setPositiveButton }
-                if (uris.size > 50) { toast("Se pueden compartir hasta 50 a la vez"); return@setPositiveButton }
-                val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, uris[0])
-                           else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                try {
-                    startActivity(Intent.createChooser(send, "Compartir"))
-                } catch (e: Exception) {
-                    toast("No se pudo compartir")
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    // ------------------------------------------- [TALLER-LIMPIA-1] limpiar proyectos antiguos
+    internal val workImgThumbs = android.util.LruCache<String, android.graphics.Bitmap>(60)
 
     /** Segundos o milisegundos → milisegundos. */
     internal fun workMs(t: Long): Long = if (t < 100_000_000_000L) t * 1000L else t
-
-    /** Proyectos de más de 30 días: cuentan la fecha del proyecto y la de TODOS sus archivos; sin fecha no cuenta. */
-    private fun workOld(): List<Workshop.Project> {
-        val limit = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
-        return workProjects.filter { p ->
-            p.newest > 0 && workMs(p.newest) < limit &&
-                p.parts.all { it.dateAdded > 0 && workMs(it.dateAdded) < limit }
-        }
-    }
-
-    /** Lista sin nada marcado; el borrado pasa por `confirmDelete` (PIN, papelera y confirmación de siempre). */
-    private fun workCleanPick() {
-        val old = workOld().sortedBy { workMs(it.newest) }   // lo más antiguo primero
-        if (old.isEmpty()) { toast("No hay proyectos de más de 30 días"); return }
-        val chosen = LinkedHashSet<String>()
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
-        val side = (16 * resources.displayMetrics.density).toInt()
-        val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
-        val rows = WorkCleanAdapter(this, old, chosen)
-        val list = ListView(ctx).apply { adapter = rows }
-        val box = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(side, 0, side, 0)
-            addView(summary)
-            addView(list, android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.5f).toInt(), 1f))
-        }
-        val dlg = builder
-            .setTitle("Limpiar antiguos")   // [PULIDO-TALLER-6]
-            .setView(box)
-            .setPositiveButton("Borrar…", null)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg.show()
-        val ok = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
-        ok.isEnabled = false
-        fun picked() = old.filter { it.key in chosen }
-        list.setOnItemClickListener { _, _, pos, _ ->
-            val key = old[pos].key
-            if (!chosen.remove(key)) chosen.add(key)
-            rows.notifyDataSetChanged()
-            val sel = picked()
-            ok.isEnabled = sel.isNotEmpty()
-            summary.text = if (sel.isEmpty()) "Nada marcado" else
-                "Marcado: " + countLabel(sel.size, "proyecto", "proyectos") + " · " +
-                countLabel(sel.sumOf { it.parts.size }, "archivo", "archivos") + " · " +
-                android.text.format.Formatter.formatShortFileSize(this, sel.sumOf { it.bytes })
-        }
-        ok.setOnClickListener {
-            val files = picked().flatMap { it.parts }
-            if (files.isNotEmpty()) {
-                dlg.dismiss()
-                confirmDelete(files)
-            }
-        }
-    }
-
-    /** [TALLER-MENU-3] Tarjeta de herramienta (icono en cuadro de acento, nombre y una línea): la usan el menú «Nuevo proyecto» y la pantalla vacía del Taller. */
-    private fun workToolCard(ctx: android.content.Context, icon: Int, label: String, hint: String, onClick: () -> Unit): View {
-        val dens = resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * dens).toInt()
-        val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
-        val textCol = ta.getColor(0, android.graphics.Color.WHITE)
-        val subCol = ta.getColor(1, 0xFFAAAAAA.toInt())
-        ta.recycle()
-        val acc = accentColor()
-        return android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            minimumHeight = dp(96)
-            // [R14] relleno translúcido, como los chips: no se pone fondo sólido
-            background = Tarjeta.pulsable(ctx)   // [TARJETA-1] receta única (antes relleno y borde fijos)
-            isClickable = true
-            isFocusable = true
-            contentDescription = label + ". " + hint
-            val badge = ImageView(ctx).apply {
-                setImageResource(icon)
-                setColorFilter(acc)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor((acc and 0x00FFFFFF) or 0x33000000)
-                    cornerRadius = dp(12).toFloat()
-                }
-            }
-            addView(badge, android.widget.LinearLayout.LayoutParams(dp(40), dp(40)))
-            addView(TextView(ctx).apply {
-                text = label
-                textSize = Tipo.SECUNDARIO
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(textCol)
-                setPadding(0, dp(8), 0, 0)
-            })
-            addView(TextView(ctx).apply {
-                text = hint
-                textSize = Tipo.METADATO
-                setTextColor(subCol)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            setOnClickListener { onClick() }
-        }
-    }
-
-    /** [TALLER-MENU-3] Pantalla vacía del Taller: seis herramientas a un toque y el aviso de dónde aparecerá lo que hagas. */
-    private fun buildWorkQuick(ctx: android.content.Context): View {
-        val dens = resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * dens).toInt()
-        class Q(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
-        val tools = listOf(
-            Q(R.drawable.ic_tl_cut, "Cortar", "Un tramo de audio o video") { workStart(1) },
-            Q(R.drawable.ic_mas_link, "Unir", "Videos o audios en uno solo") { workStart(3) },
-            Q(R.drawable.ic_tl_convert, "Convertidor", "MP3, M4A, WAV o MP4") { workConvertPick() },
-            Q(R.drawable.ic_vp_mp3, "Video a MP3", "Saca solo el audio") { workStart(6) },
-            Q(R.drawable.ic_tl_video, "Editor de video", "Recortar, texto, color y más") { workStart(8) },
-            Q(R.drawable.ic_tl_image, "Editor de imágenes", "Ajustes, recorte y texto") { workImagePick() })
-        val root = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(16))
-        }
-        root.addView(TextView(ctx).apply {
-            text = "EMPIEZA CON UNA HERRAMIENTA"
-            textSize = Tipo.METADATO
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            letterSpacing = 0.1f
-            setTextColor(accentColor())
-            setPadding(dp(6), dp(4), dp(6), dp(6))
-        })
-        for (pair in tools.chunked(2)) {
-            val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            for (q in pair) {
-                row.addView(workToolCard(ctx, q.icon, q.label, q.hint) { q.act() },
-                    android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
-            }
-            root.addView(row, android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        root.addView(TextView(ctx).apply {
-            text = "Lo que cortes, unas, reduzcas o dividas con CASTV aparecerá aquí.\nTodas las herramientas están en «＋ Nuevo proyecto»."
-            textSize = Tipo.SECUNDARIO
-            gravity = android.view.Gravity.CENTER
-            setLineSpacing(0f, 1.15f)
-            setTextColor(col(R.color.vlc_muted))
-            setPadding(dp(12), dp(16), dp(12), 0)
-        })
-        return root
-    }
 
     /** «＋ Nuevo proyecto»: elegir la herramienta. */
     private fun workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado · [UI-TALLER-1] apartados parejos y buscador
@@ -6777,7 +6259,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Lleva a la biblioteca para elegir el archivo (un toque lo usa); «Unir» pide marcar varios con pulsación larga. */
-    private fun workStart(tool: Int) {
+    internal fun workStart(tool: Int) {
         if (tool == 3) { workJoinPick(); return }   // [TALLER-2] Unir con lista para marcar
         workTool = tool
         groupReturn = null
@@ -7015,7 +6497,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [IMG-1] Abre el selector de archivos de Android para elegir la foto; el resultado llega a onActivityResult. */
     @Suppress("DEPRECATION")
-    private fun workImagePick() {
+    internal fun workImagePick() {
         if (ImageEdit.running) { toast("Ya se está guardando una imagen"); return }
         try {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -7028,20 +6510,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [IMG-4] [IMG-5] Abre el selector de archivos de Android para elegir una o varias fotos; el resultado llega a onActivityResult (reqImgTool). */
-    @Suppress("DEPRECATION")
-    private fun workImagesPick(mode: Int) {
-        imgToolMode = mode
-        try {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("image/*")
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqImgTool)
-        } catch (e: Exception) {
-            toast("No se pudo abrir el selector de archivos")
-        }
-    }
-
-    /** [IMG-7] Elige el logo de la marca de agua (una sola imagen) y se lo da a [cb]. */
     @Suppress("DEPRECATION")
     private fun workLogoPick(cb: (Uri) -> Unit) {
         logoSink = cb
@@ -7056,7 +6524,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [CONV-1] Convertidor: marcar uno o varios archivos de la biblioteca actual (Pistas o Videos) y elegir el formato. */
-    private fun workConvertPick() {
+    internal fun workConvertPick() {
         val all = allItems.sortedByDescending { it.dateAdded }
         if (all.isEmpty()) { toast("No hay archivos para convertir"); return }
         val recent = all.take(300)
@@ -7389,7 +6857,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [RENOMBRAR-1] cambiar el nombre de un proyecto
 
     private val workPartRe = Regex(" \\(parte (\\d+) de (\\d+)\\)")
-    private val workReservedRe = Regex(" ?\\((corte|unido|reducido|sin audio)\\)| ?\\(parte \\d+ de \\d+\\)")
+    internal val workReservedRe = Regex(" ?\\((corte|unido|reducido|sin audio)\\)| ?\\(parte \\d+ de \\d+\\)")
 
     /** Nombre nuevo de un archivo: la base nueva + lo que iba después de la base (sufijo y extensión, o « (parte N de M)»). null si no se puede calcular. */
     private fun workNewName(kind: String, oldBase: String, m: MediaItem, newBase: String): String? {
@@ -7960,7 +7428,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
               else "⚠️ Lo eliminado se perderá para siempre")   // [VOCAB-4] igual que en Ajustes
     }
 
-    private fun confirmDelete(items: List<MediaItem>, pinOk: Boolean = false) {
+    internal fun confirmDelete(items: List<MediaItem>, pinOk: Boolean = false) {
         if (items.isEmpty()) return
         if (!pinOk && ParentalPin.guardsDelete(this)) {   // [PARENTAL-2]
             ParentalPin.ask(this, "PIN para borrar") { confirmDelete(items, pinOk = true) }
@@ -9436,7 +8904,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ---------------------------------------------------------- Adaptador
 
-    private inner class FileAdapter : BaseAdapter() {
+    internal inner class FileAdapter : BaseAdapter() {
         var items: List<MediaItem> = emptyList()
         var playingId: Long = -1
         var playingMusic: Boolean = false
@@ -9636,7 +9104,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [TABS-1] Filas de Álbumes / Carpetas / Listas. */
-    private inner class GroupAdapter : BaseAdapter() {
+    internal inner class GroupAdapter : BaseAdapter() {
         var rows: List<GroupRow> = emptyList()
         var grid = false   // [ALBUMES-2] dos tarjetas por fila
 
