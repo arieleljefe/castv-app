@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1034
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1036
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1034, 13 dic):** **TV-SUBS-2 🧪 (`TV-SUBS-2.patch`)**, TV-SUBS-1 🧪, EXTRACTOR-1 🧪, MKV-1 🧪 y FIN-VIDEO-1 🧪 (Ariel prueba al final). **Siguiente:** punto 6 (calidad según la red), tras el «ya funciona» o «Sigamos».
+- **▶ AL RETOMAR (v1036, 14 dic):** **TV-SUBS-3 🧪, CALIDAD-2 🧪 y SHARE-IN-2 🧪 (tres parches encadenados)**, TV-SUBS-2 🧪, TV-SUBS-1 🧪, EXTRACTOR-1 🧪, MKV-1 🧪 y FIN-VIDEO-1 🧪 (Ariel prueba al final). COMPAT-INTERNET queda completo (1 a 7). **Siguiente:** la ronda de pruebas de Ariel; después SYNC-1, IDIOMA-1, DLNA-1.
 - **▶ AL RETOMAR (v1031, 13 dic):** **MKV-1 🧪** y FIN-VIDEO-1 🧪. **Siguiente:** punto 4.
 - **▶ AL RETOMAR (v1030, 13 dic):** DASH-2b ✅. **FIN-VIDEO-1 🧪** (la TV insistía al acabar el video). **Siguiente:** punto 3 (WebM/MKV), con los 6 archivos pedidos.
 - **▶ AL RETOMAR (v1029, 12 dic):** **DASH-2b 🧪 (`DASH-2b.patch`)**: enviar DASH a la TV. Probar según el changelog v1029 (`/log` «DASH» y «LIVE» si falla). **Siguiente:** punto 3 (WebM/MKV). 29 pospuesto.
@@ -156,9 +156,9 @@ Orden del documento: 1 sistema visual › 2 navegación › 3 pantallas › 4 po
 2. ⬜ **DASH (.mpd):** convertir a MPEG-TS, video y audio aparte unidos por tiempo; sin DRM.
 3. ⬜ **WebM/VP9 y MKV:** si dentro hay H.264, solo cambiar el contenedor; VP9 no aceptado cae a 1e o avisa.
 4. ⬜ **Extractor en los reproductores:** script en el WebView (androidx.webkit), sin copiar otras apps (R9).
-5. 🧪 **Subtítulos con el video** (srt/vtt): **5a 🧪 TV-SUBS-1 (v1033)**: se envían a la TV con el video (DIDL + `/sub/<n>.srt` + `CaptionInfo.sec`). **5b 🧪 TV-SUBS-2 (v1034):** si la TV no pide el subtítulo en 14 s, aviso «Quemar y enviar» (copia con los subtítulos pegados, solo videos del teléfono). **5b-2 ⬜:** lo mismo para enlaces de internet (sin «Dale» aún).
-6. ⬜ **Calidad según la red:** elegir en la lista maestra (apoyado en MEDIDOR-RED-1), con opción de forzar otra.
-7. ⬜ **«Compartir › Enviar a la TV (CASTV)»** desde otras apps; lo privado no se anota. Ver antes SHARE-IN-1 (R13).
+5. 🧪 **Subtítulos con el video** (srt/vtt): **5a 🧪 TV-SUBS-1 (v1033)**: se envían a la TV con el video (DIDL + `/sub/<n>.srt` + `CaptionInfo.sec`). **5b 🧪 TV-SUBS-2 (v1034):** si la TV no pide el subtítulo en 14 s, aviso «Quemar y enviar» (copia con los subtítulos pegados, solo videos del teléfono). **5b-2 🧪 TV-SUBS-3 (v1036):** lo mismo para enlaces de internet (solo si la TV reproduce; si no, el rescate de siempre).
+6. 🧪 **Calidad según la red:** elegir en la lista maestra (apoyado en MEDIDOR-RED-1), con opción de forzar otra. **🧪 CALIDAD-2 (v1036):** opción «Automática (según la red de casa)» con `NetMeter`; mide TV y Wi-Fi, no internet.
+7. 🧪 **«Compartir › Enviar a la TV (CASTV)»** desde otras apps; lo privado no se anota. Ver antes SHARE-IN-1 (R13). **🧪 SHARE-IN-2 (v1036):** entrada directa «Enviar a la TV (CASTV)» (activity-alias `.ShareToTv`). Por confirmar: si el envío directo no debe anotarse en el historial de enlaces.
 **Pruebas de cada punto:** build en verde, pruebas automáticas donde haya lógica pura, un enlace real de cada tipo y `/log` si falla.
 **DLNA ContentDirectory:** sigue en su sitio de la cola (solo diseño y «Dale»); este documento no lo adelanta.
 
