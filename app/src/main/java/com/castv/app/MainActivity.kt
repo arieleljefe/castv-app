@@ -1435,8 +1435,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [TABS-1] Álbumes, Carpetas y Listas
 
-    private class GroupRow(val kind: Int, val title: String, val sub: String, val rep: MediaItem?, val key: String)
-
     private fun inGroups(): Boolean = viewMode == ViewMode.GROUPS || viewMode == ViewMode.LISTS
 
     private fun countLabel(n: Int, one: String, many: String): String = if (n == 1) "1 $one" else "$n $many"
@@ -7414,9 +7412,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
     }
-
-    private class JoinRow(val icon: ImageView, val thumb: ImageView, val time: TextView,
-                          val name: TextView, val info: TextView, val mark: TextView)
 
     /** [TALLER-2] «Usar con otra herramienta»: el mismo archivo (la 1.ª parte, si hay varias) sin volver a buscarlo. */
     private fun workReuse(p: Workshop.Project) {
