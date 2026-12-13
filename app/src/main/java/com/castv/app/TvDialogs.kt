@@ -61,7 +61,7 @@ import kotlin.concurrent.thread
 
 /** [INTERFAZ-c] Aviso corto (solo las 3 primeras veces que se cambia la salida) de que mantener pulsado el chip abre el panel «TV». */
 internal fun MainActivity.tvPanelHint(): String {
-    val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+    val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     val n = sp.getInt("tvpanel_hint", 0)
     if (n >= 3) return ""
     sp.edit().putInt("tvpanel_hint", n + 1).apply()
@@ -206,7 +206,7 @@ internal fun MainActivity.toggleMirror() {
         return
     }
     // [ESPEJO-1b] el sonido del teléfono necesita el permiso de micrófono (Android 10 o más); se pide una sola vez
-    val sp = getSharedPreferences("castv_mirror", MODE_PRIVATE)
+    val sp = getSharedPreferences("castv_mirror", android.content.Context.MODE_PRIVATE)
     if (Build.VERSION.SDK_INT >= 29 && !sp.getBoolean("audio_asked", false) &&
         ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         sp.edit().putBoolean("audio_asked", true).apply()
@@ -220,7 +220,7 @@ internal fun MainActivity.toggleMirror() {
 /** [ESPEJO-1] Pide el permiso de captura de pantalla del sistema; al volver, `onActivityResult` arranca el servicio. */
 internal fun MainActivity.askMirrorCapture() {
     try {
-        val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+        val mpm = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
         @Suppress("DEPRECATION")
         startActivityForResult(mpm.createScreenCaptureIntent(), reqMirror)
     } catch (e: Exception) {
@@ -243,7 +243,7 @@ internal fun MainActivity.pickTv() {
 
 /** [TV-2] Usa el TV elegido: lo recuerda, lee sus rutas UPnP y actualiza el botón de salida. */
 internal fun MainActivity.connectTv(tv: TvController.Tv) {
-    getSharedPreferences("castv", MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
+    getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
     setStatus("🔌 Conectando con ${tv.name}...")
     thread {
         TvController.select(tv)

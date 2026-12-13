@@ -577,6 +577,8 @@ internal fun MainActivity.buildWorkQuick(ctx: android.content.Context): View {
     return root
 }
 
+/** [IMG-4] [IMG-5] Abre el selector de archivos de Android para elegir una o varias fotos; el resultado llega a onActivityResult (reqImgTool). */
+@Suppress("DEPRECATION")
 internal fun MainActivity.workImagesPick(mode: Int) {
     imgToolMode = mode
     try {
@@ -588,6 +590,3 @@ internal fun MainActivity.workImagesPick(mode: Int) {
         toast("No se pudo abrir el selector de archivos")
     }
 }
-
-/** [IMG-7] Elige el logo de la marca de agua (una sola imagen) y se lo da a [cb]. */
-@Suppress("DEPRECATION")

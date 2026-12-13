@@ -432,7 +432,6 @@ internal fun MainActivity.workJoinPick() {
 
 /** [IMG-1] Abre el selector de archivos de Android para elegir la foto; el resultado llega a onActivityResult. */
 @Suppress("DEPRECATION")
-
 internal fun MainActivity.workImagePick() {
     if (ImageEdit.running) { toast("Ya se está guardando una imagen"); return }
     try {
@@ -445,9 +444,8 @@ internal fun MainActivity.workImagePick() {
     }
 }
 
-/** [IMG-4] [IMG-5] Abre el selector de archivos de Android para elegir una o varias fotos; el resultado llega a onActivityResult (reqImgTool). */
+/** [IMG-7] Elige el logo de la marca de agua (una sola imagen) y se lo da a [cb]. */
 @Suppress("DEPRECATION")
-
 internal fun MainActivity.workLogoPick(cb: (Uri) -> Unit) {
     logoSink = cb
     try {

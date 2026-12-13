@@ -115,7 +115,7 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
     }
     val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
     // [RED-1] enlace en el móvil con datos móviles: se pregunta antes de gastar datos (Ajustes › Red)
-    if (!toTv && !skipCheck && getSharedPreferences("castv", MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
+    if (!toTv && !skipCheck && getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
         AlertDialog.Builder(this)
             .setTitle("📶 Estás usando datos móviles")
             .setMessage("Reproducir \"$title\" en el teléfono gastará datos de tu plan. ¿Seguir?")

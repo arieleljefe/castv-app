@@ -103,7 +103,7 @@ internal fun MainActivity.showMoreSheet() {
     theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
 
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
-    val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+    val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
     val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
     val opens = sp.getInt("opens", 0)
