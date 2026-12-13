@@ -102,6 +102,8 @@ class CastvService : Service() {
             if (!started) throw (lastErr ?: Exception("sin puerto libre"))
             ServerState.error = null
             DebugLog.add("Servidor iniciado en el puerto ${ServerPort.port}")
+            // [DLNA-1a] si la biblioteca en la TV sigue encendida (menos de 4 horas), vuelve a contestar a la TV
+            try { DlnaServer.start(applicationContext) } catch (e: Exception) { DebugLog.err("DLNA-1 arranque", e) }
         } catch (e: Exception) {
             ServerState.error = "Sin puerto libre del 8000 al 8010: ${e.message}"
             DebugLog.add("ERROR al iniciar el servidor: ${e.javaClass.simpleName}: ${e.message}")
@@ -131,6 +133,7 @@ class CastvService : Service() {
 
     override fun onDestroy() {
         DebugLog.add("SEGUNDO PLANO: el servicio se detiene (onDestroy)")   // [SEGUNDO-PLANO-1]
+        try { DlnaServer.stop() } catch (e: Exception) { }   // [DLNA-1a]
         server?.stop()
         try { screenReceiver?.let { unregisterReceiver(it) } } catch (e: Exception) { }
         try { wakeLock?.release() } catch (e: Exception) { }

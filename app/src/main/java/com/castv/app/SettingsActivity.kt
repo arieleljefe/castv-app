@@ -336,6 +336,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             { toggleNetGuard() }))
         // [MANDO-WEB-1] mando web: apagado por defecto; clave de 6 dígitos de un solo uso y QR
         l.add(Entry("Red", "Mando web", mandoSub(), { onMandoTap() }))
+        // [DLNA-1a] la biblioteca de videos del teléfono en el menú de la TV: apagada por defecto, se apaga sola a las 4 horas
+        l.add(Entry("Red", "Mostrar mi biblioteca en la TV", dlnaSub(), { onDlnaTap() }))
 
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
@@ -1478,6 +1480,41 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         NetGuard.setOn(this, now)
         toast(if (now) "🛡️ Servidor protegido: solo este teléfono y la TV elegida" else "🛡️ Servidor abierto, como antes")
         render()
+    }
+
+    // ------------------------------------------------- [DLNA-1a] Biblioteca del teléfono en la TV
+
+    private fun dlnaSub(): String {
+        if (!DlnaServer.isOn(this)) return "Apagado: la TV elegida podrá ver tus videos desde su propio menú (toca para encender)"
+        val hasta = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(DlnaServer.untilMs(this)))
+        return "Encendido hasta las $hasta, luego se apaga sola (toca para apagar)"
+    }
+
+    private fun onDlnaTap() {
+        if (DlnaServer.isOn(this)) {
+            DlnaServer.turnOff(this)
+            toast("📺 Biblioteca oculta de nuevo")
+            render()
+            return
+        }
+        if (!NetGuard.hasTvs(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Primero elige tu TV")
+                .setMessage("La biblioteca solo se muestra a la TV que ya elegiste en CASTV. Envía algo a tu TV una vez y vuelve a probar.")
+                .setPositiveButton("Entendido", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Mostrar mi biblioteca en la TV")
+            .setMessage("La TV que elegiste verá «CASTV» en su menú «Compartir contenido» (o «Medios») y podrá reproducir los videos de este teléfono con su control remoto. No se muestran las carpetas ocultas. Las demás TV y equipos de la red no la ven. Se apaga sola a las 4 horas.")
+            .setPositiveButton("Encender") { _, _ ->
+                DlnaServer.turnOn(this)
+                toast("📺 Biblioteca visible en la TV")
+                render()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     // ------------------------------------------------- [MANDO-WEB-1] Mando web

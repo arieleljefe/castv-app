@@ -58,6 +58,27 @@ object NetGuard {
         return false
     }
 
+    /**
+     * [DLNA-1a] ¿Es una de las TV elegidas (la actual o una recordada)? A diferencia de [allow], NO depende del interruptor
+     * «Proteger el servidor»: la biblioteca del teléfono solo se enseña a TV elegidas, aunque la protección esté apagada.
+     */
+    fun isKnownTv(ctx: Context, remote: String): Boolean {
+        load(ctx)
+        noteTv(ctx, TvController.tvIp)
+        val r = clean(remote)
+        return r.isNotEmpty() && tvs.contains(r)
+    }
+
+    /** [DLNA-1a] Las TV elegidas, para avisarles directamente (sin multicast) al encender y apagar la biblioteca. */
+    fun knownTvs(ctx: Context): List<String> {
+        load(ctx)
+        noteTv(ctx, TvController.tvIp)
+        return tvs.toList()
+    }
+
+    /** [DLNA-1a] ¿Hay alguna TV elegida? Sin ella no tiene sentido encender la biblioteca. */
+    fun hasTvs(ctx: Context): Boolean = knownTvs(ctx).isNotEmpty()
+
     private fun load(ctx: Context) {
         if (loaded) return
         synchronized(this) {

@@ -313,6 +313,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         // [FTP-6] /equipo/<clave>.<ext>: archivo de «Mis equipos» leído al vuelo; va antes del registro para que la clave no quede en el /log
         if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
+        // [DLNA-1a] /dlna/...: la biblioteca del teléfono para la TV que la navega con su propio control. Apagada por defecto; solo TV elegidas (ver DlnaServer). Registra por su cuenta, sin nombres de archivo
+        if (session.uri.startsWith("/dlna/")) return DlnaServer.serve(context, session)
         DebugLog.add("TV pide ${session.method} ${session.uri} range=${session.headers["range"] ?: "-"} " +
                 "de ${session.headers["remote-addr"] ?: "?"} ua=${session.headers["user-agent"] ?: "-"}")
         try {
