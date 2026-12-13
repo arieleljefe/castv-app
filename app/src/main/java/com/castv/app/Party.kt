@@ -75,6 +75,9 @@ object Party {
 
     @Synchronized fun toFront(e: Entry) { if (queue.remove(e)) queue.add(0, e) }
 
+    /** [FIESTA-27b] Devuelve a la cola, justo detrás de la primera, una canción ya sacada para prepararla. */
+    @Synchronized fun putBack(s: Song) { if (isOn()) queue.add(minOf(1, queue.size), Entry(s, "")) }
+
     // ------------------------------------------------- web de invitados
 
     private fun json(status: Int, ok: Boolean, msg: String, o: JSONObject = JSONObject()): MandoWeb.Reply {

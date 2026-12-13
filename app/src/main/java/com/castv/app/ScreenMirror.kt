@@ -63,7 +63,10 @@ object ScreenMirror {
         catch (e: Exception) { DebugLog.err("ESPEJO parar", e) }
     }
 
-    fun requestKeyFrame() { try { service?.keyFrame() } catch (e: Exception) { } }
+    fun requestKeyFrame() {
+        try { service?.keyFrame() } catch (e: Exception) { }
+        PartyScreen.keyFrame()   // [FIESTA-27b] la pantalla de la fiesta también pide clave cuando se conecta la TV
+    }
 }
 
 /** [ESPEJO-1] Reparte los fotogramas ya empaquetados a cada conexión de la TV. Una conexión nueva espera al siguiente

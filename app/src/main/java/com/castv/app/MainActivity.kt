@@ -3570,11 +3570,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------------- [FIESTA-27a] Modo fiesta
 
     private val partyAdded: () -> Unit = {
-        runOnUiThread { if (!isFinishing && !isDestroyed && Party.waiting) playPartyNext() }
+        runOnUiThread { if (!isFinishing && !isDestroyed && Party.waiting && !PartyScreen.active) playPartyNext() }   // [FIESTA-27b] con la letra en la TV la cola la lleva PartyScreen
     }
 
     /** Manda a la TV la siguiente de la cola de la fiesta, por el mismo camino de siempre (R15). */
     private fun playPartyNext() {
+        if (PartyScreen.active) { PartyScreen.skip(); return }   // [FIESTA-27b] con la letra en la TV, saltar = pasar a la siguiente del flujo
         val song = Party.next() ?: return
         Party.waiting = false
         thread {
@@ -3600,15 +3601,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("Modo fiesta")
             .setMessage("Quien tenga la clave podrá ver los títulos de tus canciones MP3 (no las de carpetas ocultas) y añadirlas a la cola. " +
-                "No puede controlar la TV. Se apaga solo a las 6 horas.")
+                "No puede controlar la TV. Se apaga solo a las 6 horas.\n\n«Con letra en la TV» manda a la TV un video con la letra grande y lo que sigue en la cola (MP3 con letra .lrc).")
             .setPositiveButton("Empezar") { _, _ -> startParty() }
+            .setNeutralButton("Con letra en la TV") { _, _ -> startParty(true) }   // [FIESTA-27b]
             .setNegativeButton("Cancelar", null)
             .show()
     }
 
-    private fun startParty() {
+    private fun startParty(screen: Boolean = false) {
         Party.start()
-        Party.waiting = !tvPlaying && !linkOnTv
+        Party.waiting = !tvPlaying && !linkOnTv && !screen
         val hide = hiddenFolderSet()
         thread {
             try {
@@ -3620,7 +3622,26 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (Party.isOn()) Party.setSongs(songs)
             } catch (e: Exception) { DebugLog.err("FIESTA canciones", e) }
         }
+        if (screen) startPartyScreen()   // [FIESTA-27b]
         showPartyQr()
+    }
+
+    /** [FIESTA-27b] Manda a la TV el video de la fiesta (letra grande, cola y QR). Lo que suene se para: la cola pasa a llevarla `PartyScreen`. */
+    private fun startPartyScreen() {
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (ip == null || ServerState.error != null) { toast("Sin Wi-Fi o sin servidor: no se puede mandar la fiesta a la TV"); return }
+        if (ScreenMirror.active && !PartyScreen.active) { toast("Primero para «Duplicar pantalla»"); return }
+        if (PartyScreen.active) return
+        if (playingItem != null) stopCurrentPlayback()
+        stopLocal()
+        Party.waiting = false
+        if (PartyScreen.start(this, "http://$ip:${ServerPort.port}/mando/fiesta")) toast("📺 Mandando la fiesta a la TV…")
+        else toast("No se pudo empezar la pantalla de la fiesta")
+    }
+
+    private fun stopPartyScreen() {
+        PartyScreen.stop()
+        toast("Letra en la TV apagada; la cola sigue por audio")
     }
 
     private fun showPartyQr() {
@@ -3639,7 +3660,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.addView(img, android.widget.LinearLayout.LayoutParams(px, px))
         }
         val t = android.widget.TextView(this)
-        t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}"
+        t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}\nLetra en la TV: ${if (PartyScreen.active) "sí" else "no"}"
         t.textSize = Tipo.SECUNDARIO
         box.addView(t)
         AlertDialog.Builder(this)
@@ -3647,7 +3668,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(box)
             .setPositiveButton("Ver la cola") { _, _ -> showPartyQueue() }
             .setNegativeButton("Terminar fiesta") { _, _ -> Party.stop(); toast("Fiesta terminada") }
-            .setNeutralButton("Cerrar", null)
+            .setNeutralButton(if (PartyScreen.active) "Quitar la letra" else "Letra en la TV") { _, _ -> if (PartyScreen.active) stopPartyScreen() else startPartyScreen() }   // [FIESTA-27b]
             .show()
     }
 
@@ -3655,8 +3676,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val entries = Party.list()
         val b = AlertDialog.Builder(this)
             .setTitle("Cola de la fiesta (${entries.size})")
-            .setPositiveButton("Saltar") { _, _ -> if (Party.hasNext()) playPartyNext() else toast("La cola está vacía") }
-            .setNegativeButton("Pausar / seguir") { _, _ -> togglePlayPause() }
+            .setPositiveButton("Saltar") { _, _ -> if (PartyScreen.active) PartyScreen.skip() else if (Party.hasNext()) playPartyNext() else toast("La cola está vacía") }   // [FIESTA-27b]
+            .setNegativeButton("Pausar / seguir") { _, _ -> if (PartyScreen.active) toast("Con la letra en la TV no se puede pausar: usa «Saltar»") else togglePlayPause() }
             .setNeutralButton("Volver") { _, _ -> showParty() }
         if (entries.isEmpty()) b.setMessage("Aún no hay canciones.")
         else b.setItems(entries.map { it.song.title }.toTypedArray()) { _, i -> partyEntryMenu(entries[i]) }
@@ -3668,7 +3689,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setTitle(e.song.title)
             .setItems(arrayOf("Sonar ahora", "Subir", "Bajar", "Quitar")) { _, i ->
                 when (i) {
-                    0 -> { Party.toFront(e); playPartyNext() }
+                    0 -> { Party.toFront(e); if (PartyScreen.active) PartyScreen.skip(true) else playPartyNext() }   // [FIESTA-27b]
                     1 -> Party.move(e, -1)
                     2 -> Party.move(e, 1)
                     else -> Party.remove(e)
@@ -9321,6 +9342,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [ESPEJO-1] Más › Duplicar pantalla: si ya está activa la para; si no, pide el permiso de captura del sistema
      *  (el servicio `MirrorService` arranca al volver, en `onActivityResult`). Hace falta una TV elegida. */
     private fun toggleMirror() {
+        if (PartyScreen.active) {   // [FIESTA-27b] la pantalla de la fiesta usa el mismo canal que «Duplicar pantalla»: este botón la para
+            PartyScreen.stop()
+            toast("Letra de la fiesta detenida")
+            return
+        }
         if (ScreenMirror.active) {
             ScreenMirror.stop(this)
             toast("Duplicación detenida")
