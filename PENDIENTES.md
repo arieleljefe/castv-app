@@ -1,11 +1,13 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1017
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1019
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1017, 12 dic):** **DLNA-1a 🧪 entregado (`DLNA-1a.patch`, punto 25a).** Falta: que Ariel suba el parche, pruebe en la TV («Compartir contenido») y diga «ya funciona» o pase el `/log` (líneas «DLNA-1»). Siguen 25b y 25c (§1d). SEMAFORO-3 subido, 🧪.
+- **▶ AL RETOMAR (v1019, 13 dic):** **DLNA-1b 🧪 entregado (`DLNA-1b.patch`, punto 25b; solo `DlnaServer.kt`)**: Videos por carpeta, Música por artista, álbum y todas las pistas, con páginas. Falta: que Ariel suba el parche (con 25a ya en verde, va después de él), pruebe en la TV y pase el `/log` («DLNA-1») si algo no sale. **Siguiente:** 25c (carátulas y miniaturas; pedir `Thumbs.kt` y lo de carátulas de `MainActivity.kt`).
+- **AL RETOMAR (v1018, 13 dic):** DLNA-1a subió en verde (🧪, sin probar en la TV). Sigue 25b: pedidos `MediaScanner.kt`, `MainActivity.kt` y `ParentalPin.kt`.
+- **AL RETOMAR (v1017, 12 dic):** **DLNA-1a 🧪 entregado (`DLNA-1a.patch`, punto 25a).** Falta: que Ariel suba el parche, pruebe en la TV («Compartir contenido») y diga «ya funciona» o pase el `/log` (líneas «DLNA-1»). Siguen 25b y 25c (§1d). SEMAFORO-3 subido, 🧪.
 - **AL RETOMAR (v1016, 12 dic):** SEMAFORO-3 subido, 🧪. Punto 25: diseño en §1d; la foto de la TV («Compartir contenido») mostró que sí navega servidores; Ariel dio el «Dale» a 25a.
 - **AL RETOMAR (v1015, 12 dic):** SEMAFORO-2 subido. **SEMAFORO-3 🧪 (punto 22c, «Convertir y enviar»).** Punto 22 entregado entero. **Siguiente:** 25 DLNA (solo diseño), 26, 27, 28. **Idea por comprobar:** los videos largos grabados con el teléfono también llevan el índice al final; si alguno falla en la TV, usar el índice al inicio en `/video`.
 - **AL RETOMAR (v1014, 12 dic):** SEMAFORO-1 en verde, 🧪. **SEMAFORO-2 🧪 (punto 22b):** el aviso también para videos del teléfono. **Siguiente:** 22c (convertir lo que la TV no acepte; empezar por el plan y esperar «Dale», R2); después 25.
@@ -147,12 +149,12 @@ Orden del documento: 1 sistema visual › 2 navegación › 3 pantallas › 4 po
 **Pruebas de cada punto:** build en verde, pruebas automáticas donde haya lógica pura, un enlace real de cada tipo y `/log` si falla.
 **DLNA ContentDirectory:** sigue en su sitio de la cola (solo diseño y «Dale»); este documento no lo adelanta.
 
-## 1d. DLNA-1 · punto 25: ver la biblioteca del teléfono desde la TV (25a 🧪 entregado el 12 dic, «Dale» de Ariel; 25b y 25c ⬜)
+## 1d. DLNA-1 · punto 25: ver la biblioteca del teléfono desde la TV (25a 🧪 y 25b 🧪 entregados, «Dale» de Ariel; 25c ⬜)
 **Qué es:** la TV busca «CASTV» en la red y navega los videos y la música del teléfono con su propio control remoto (servidor DLNA ContentDirectory).
 **Reglas de seguridad:** apagado por defecto (Ajustes › TV y red › «Mostrar mi biblioteca en la TV», R16); solo responde a las TV que Ariel ya eligió (la lista de RED-1, no se abre la red); las carpetas ocultas (`hidden_folders`) no aparecen; se apaga solo a las 4 horas; el `/log` anota cada acceso sin nombres de archivo (R9).
 **Partes:** 25a la TV encuentra «CASTV» y ve los videos en una sola lista (anuncio SSDP, permiso `CHANGE_WIFI_MULTICAST_STATE`, descripción del equipo y `Browse`; archivo nuevo `DlnaServer.kt`, más `MediaServer.kt`, `CastvService.kt`, `SettingsActivity.kt`, manifest) · 25b carpetas, música y listas largas por páginas · 25c carátulas y miniaturas.
 **Riesgo principal (resuelto a favor, 12 dic):** la foto de la TV muestra su pantalla «Compartir contenido», que busca servidores en la red; falta ver que encuentre «CASTV» (probar 25a). Otras marcas: estándar UPnP, sin valores fijos (R15).
-**25a 🧪 (v1017):** `DlnaServer.kt`, `NetGuard.isKnownTv`, ruta `/dlna/` en `MediaServer`, arranque en `CastvService`, interruptor en Ajustes › Red; una sola lista «Videos». **Preguntas abiertas para 25b:** (1) ¿lo que lleva PIN del control parental queda fuera de la TV? (hoy no se mira); (2) formato real de `hidden_folders` (hoy se compara por nombre y ruta). Archivos que harán falta: `MediaScanner.kt`, `MainActivity.kt`, `ParentalPin.kt`.
+**25a 🧪 (v1017):** `DlnaServer.kt`, `NetGuard.isKnownTv`, ruta `/dlna/` en `MediaServer`, arranque en `CastvService`, interruptor en Ajustes › Red; una sola lista «Videos». **25b 🧪 (v1019, `DLNA-1b.patch`; solo `DlnaServer.kt`):** Videos › «Recientes» y una carpeta por cada `folder`; Música › «Artistas», «Álbumes» y «Todas las pistas»; páginas de 500; títulos editados en CASTV; las pistas bajan por `/audio/<id>.<ext>`. **Preguntas de 25a resueltas (leído en el código):** el PIN solo protege borrar y Canales, así que nada de la biblioteca queda fuera por PIN; `hidden_folders` guarda `MediaItem.folder` (ruta relativa sin barras, «(raíz)» si vacía) y 25b usa la misma regla. **25c ⬜:** carátulas y miniaturas; archivos que harán falta: `Thumbs.kt` y la parte de carátulas de `MainActivity.kt`.
 
 ## 2. PULIDO-TEXTOS-1: lo que queda (⬜)
 - **1c · colores fijos:** unos 64 colores puestos en código Kotlin fuera de los temas. Solo con capturas y respetando R14 (la transparencia de paneles es el estilo de Ariel, no se toca).
