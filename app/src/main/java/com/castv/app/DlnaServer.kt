@@ -1,11 +1,14 @@
 package com.castv.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.database.Cursor
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.MediaStore
 import fi.iki.elonen.NanoHTTPD
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.net.DatagramPacket
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -21,10 +24,13 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * [DLNA-1a] La biblioteca del teléfono, visible desde el menú de la propia TV («Compartir contenido»).
  * [DLNA-1b] Videos por carpeta y música por artista, álbum o todas las pistas, siempre por páginas.
+ * [DLNA-1c] Miniaturas y carátulas en `/dlna/art/<v|a><id>.jpg` (las mismas de la app, con la carátula editada en CASTV).
  *
  * Qué hace: contesta a las búsquedas SSDP de la TV (puerto 1900), sirve la descripción del equipo y responde
  * a `Browse` de ContentDirectory. Los videos se bajan por `/video/<id>.<ext>` y la música por `/audio/<id>.<ext>` de `MediaServer`.
@@ -302,7 +308,7 @@ object DlnaServer {
                 "/dlna/cm.xml" -> xml(CM_SCPD)
                 "/dlna/ctl/cds" -> control(ctx, session, true, remote)
                 "/dlna/ctl/cm" -> control(ctx, session, false, remote)
-                else -> notFound()
+                else -> if (session.uri.startsWith("/dlna/art/")) art(ctx, session.uri.removePrefix("/dlna/art/"), remote) else notFound()
             }
         } catch (e: Exception) {
             DebugLog.err("DLNA-1 ${session.uri}", e)
@@ -393,9 +399,17 @@ object DlnaServer {
     private const val UNKNOWN = "Desconocido"
     private const val FLAGS = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
 
-    private fun container(id: String, parent: String, title: String, children: Int, klass: String): String =
+    private fun container(id: String, parent: String, title: String, children: Int, klass: String, art: String = ""): String =
         "<container id=\"${esc(id)}\" parentID=\"${esc(parent)}\" restricted=\"1\" searchable=\"0\" childCount=\"$children\">" +
-        "<dc:title>${esc(title)}</dc:title><upnp:class>$klass</upnp:class></container>"
+        "<dc:title>${esc(title)}</dc:title><upnp:class>$klass</upnp:class>$art</container>"
+
+    /** [DLNA-1c] Enlace a la miniatura o carátula; [token] es «v<id>» (video) o «a<id>» (pista). Vacío = sin imagen. */
+    private fun artTag(token: String, base: String): String =
+        if (token.isEmpty()) "" else "<upnp:albumArtURI>$base/dlna/art/$token.jpg</upnp:albumArtURI>"
+
+    private fun artV(l: List<Vid>): String = if (l.isEmpty()) "" else "v" + l[0].id
+
+    private fun artT(l: List<Trk>): String = if (l.isEmpty()) "" else "a" + l[0].id
 
     private fun extOf(name: String, def: String): String =
         name.substringAfterLast('.', def).lowercase().let { if (it.length in 1..5 && it.all { c -> c in 'a'..'z' || c in '0'..'9' }) it else def }
@@ -407,7 +421,7 @@ object DlnaServer {
         if (v.durMs > 0L) attrs.append(" duration=\"${fmtDur(v.durMs)}\"")
         if (v.w > 0 && v.h > 0) attrs.append(" resolution=\"${v.w}x${v.h}\"")
         return "<item id=\"v${v.id}\" parentID=\"${esc(parent)}\" restricted=\"1\">" +
-            "<dc:title>${esc(v.title)}</dc:title><upnp:class>object.item.videoItem</upnp:class>" +
+            "<dc:title>${esc(v.title)}</dc:title><upnp:class>object.item.videoItem</upnp:class>${artTag("v" + v.id, base)}" +
             "<res protocolInfo=\"http-get:*:${v.mime}:$FLAGS\"$attrs>" +
             "$base/video/${v.id}.$ext</res></item>"
     }
@@ -419,7 +433,7 @@ object DlnaServer {
         val who = if (t.artist.isNotEmpty()) "<dc:creator>${esc(t.artist)}</dc:creator><upnp:artist>${esc(t.artist)}</upnp:artist>" else ""
         val alb = if (t.album.isNotEmpty()) "<upnp:album>${esc(t.album)}</upnp:album>" else ""
         return "<item id=\"a${t.id}\" parentID=\"${esc(parent)}\" restricted=\"1\">" +
-            "<dc:title>${esc(t.title)}</dc:title>$who$alb<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
+            "<dc:title>${esc(t.title)}</dc:title>$who$alb<upnp:class>object.item.audioItem.musicTrack</upnp:class>${artTag("a" + t.id, base)}" +
             "<res protocolInfo=\"http-get:*:${t.mime}:$FLAGS\"$attrs>" +
             "$base/audio/${t.id}.$ext</res></item>"
     }
@@ -430,9 +444,9 @@ object DlnaServer {
     }
 
     /** Un contenedor (carpeta, artista, álbum…) del árbol que ve la TV. */
-    private class Node(val id: String, val parent: String, val title: String, val klass: String, val kids: Int)
+    private class Node(val id: String, val parent: String, val title: String, val klass: String, val kids: Int, val art: String = "")
 
-    private fun nodeXml(n: Node): String = container(n.id, n.parent, n.title, n.kids, n.klass)
+    private fun nodeXml(n: Node, base: String): String = container(n.id, n.parent, n.title, n.kids, n.klass, artTag(n.art, base))
 
     private fun folderLabel(f: String): String = f.replace("/", " › ")
 
@@ -446,9 +460,9 @@ object DlnaServer {
 
     private fun videoRoot(lib: Lib): List<Any> {
         val out = ArrayList<Any>()
-        out.add(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size))
+        out.add(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size, artV(lib.vids)))
         for (e in lib.vFolders.entries.sortedBy { folderLabel(it.key).lowercase() })
-            out.add(Node("vf:" + e.key, "1", folderLabel(e.key), C_FOLDER, e.value.size))
+            out.add(Node("vf:" + e.key, "1", folderLabel(e.key), C_FOLDER, e.value.size, artV(e.value)))
         return out
     }
 
@@ -467,32 +481,32 @@ object DlnaServer {
                 return Pair(Node("0", "-1", rootName, C_PLAIN, k.size), k)
             }
             id == "1" -> { val k = videoRoot(lib); return Pair(Node("1", "0", "Videos", C_FOLDER, k.size), k) }
-            id == "1r" -> return Pair(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size), lib.vids)
+            id == "1r" -> return Pair(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size, artV(lib.vids)), lib.vids)
             id.startsWith("vf:") -> {
                 val f = id.substring(3)
                 val l = lib.vFolders[f] ?: return null
-                return Pair(Node(id, "1", folderLabel(f), C_FOLDER, l.size), l)
+                return Pair(Node(id, "1", folderLabel(f), C_FOLDER, l.size, artV(l)), l)
             }
             id == "2" -> { val k = musicRoot(lib); return Pair(Node("2", "0", "Música", C_PLAIN, k.size), k) }
             id == "2a" -> {
                 val k = lib.byArtist.entries.sortedBy { artistLabel(it.key).lowercase() }
-                    .map { Node("ar:" + it.key, "2a", artistLabel(it.key), C_ARTIST, it.value.size) }
+                    .map { Node("ar:" + it.key, "2a", artistLabel(it.key), C_ARTIST, it.value.size, artT(it.value)) }
                 return Pair(Node("2a", "2", "Artistas", C_PLAIN, k.size), k)
             }
             id.startsWith("ar:") -> {
                 val a = id.substring(3)
                 val l = lib.byArtist[a] ?: return null
-                return Pair(Node(id, "2a", artistLabel(a), C_ARTIST, l.size), l)
+                return Pair(Node(id, "2a", artistLabel(a), C_ARTIST, l.size, artT(l)), l)
             }
             id == "2b" -> {
                 val k = lib.byAlbum.entries.sortedBy { albumLabel(it.value).lowercase() }
-                    .map { Node("al:" + it.key, "2b", albumLabel(it.value), C_ALBUM, it.value.size) }
+                    .map { Node("al:" + it.key, "2b", albumLabel(it.value), C_ALBUM, it.value.size, artT(it.value)) }
                 return Pair(Node("2b", "2", "Álbumes", C_PLAIN, k.size), k)
             }
             id.startsWith("al:") -> {
                 val key = id.substring(3).toLongOrNull() ?: return null
                 val l = lib.byAlbum[key] ?: return null
-                return Pair(Node(id, "2b", albumLabel(l), C_ALBUM, l.size), l)
+                return Pair(Node(id, "2b", albumLabel(l), C_ALBUM, l.size, artT(l)), l)
             }
             id == "2c" -> return Pair(Node("2c", "2", "Todas las pistas", C_PLAIN, lib.trks.size), lib.trks)
         }
@@ -500,7 +514,7 @@ object DlnaServer {
     }
 
     private fun render(e: Any, parent: String, base: String): String = when (e) {
-        is Node -> nodeXml(e)
+        is Node -> nodeXml(e, base)
         is Vid -> item(e, parent, base)
         is Trk -> track(e, parent, base)
         else -> ""
@@ -525,7 +539,7 @@ object DlnaServer {
             val node = d.first
             val kids = d.second
             if (meta) {
-                sb.append(nodeXml(node)); returned = 1; total = 1
+                sb.append(nodeXml(node, base)); returned = 1; total = 1
             } else {
                 total = kids.size
                 var i = start
@@ -550,6 +564,49 @@ object DlnaServer {
             "<TotalMatches>$total</TotalMatches><UpdateID>${lib.ver}</UpdateID>")
     }
 
+    // ---------------------------------------------------------------- [DLNA-1c] miniaturas y carátulas
+
+    /**
+     * `/dlna/art/v<id>.jpg` (miniatura de un video) o `/dlna/art/a<id>.jpg` (carátula de una pista). Solo sirve lo que está en la
+     * biblioteca visible (las carpetas ocultas no entran) y usa `Thumbs`, la misma fuente de la app, que prefiere la carátula editada en CASTV.
+     */
+    private fun art(ctx: Context, name: String, remote: String): NanoHTTPD.Response {
+        val notFound = { plain(NanoHTTPD.Response.Status.NOT_FOUND, "No encontrado") }
+        val stem = name.removeSuffix(".jpg")
+        if (stem.length < 2 || !stem.substring(1).all { it.isDigit() }) return notFound()
+        val n = stem.substring(1).toLongOrNull() ?: return notFound()
+        val lib = lib(ctx)
+        val item: MediaItem = when (stem[0]) {
+            'v' -> {
+                val v = lib.vById[n] ?: return notFound()
+                MediaItem(v.id, v.name, "${MediaStore.Video.Media.EXTERNAL_CONTENT_URI}/${v.id}", false, (v.durMs / 1000).toInt())
+            }
+            'a' -> {
+                val t = lib.tById[n] ?: return notFound()
+                MediaItem(t.id, t.name, "${MediaStore.Audio.Media.EXTERNAL_CONTENT_URI}/${t.id}", true, (t.durMs / 1000).toInt(),
+                    folder = t.folder, albumId = t.albumId)
+            }
+            else -> return notFound()
+        }
+        once("art|$remote", "DLNA-1: $remote pide miniaturas y carátulas")
+        if (Thumbs.isKnownMissing(item)) return notFound()
+        var bmp: Bitmap? = Thumbs.cached(item)
+        if (bmp == null) {
+            val got = AtomicReference<Bitmap?>(null)
+            val latch = java.util.concurrent.CountDownLatch(1)
+            Thumbs.load(ctx, item) { b -> got.set(b); latch.countDown() }
+            latch.await(6, TimeUnit.SECONDS)
+            bmp = got.get()
+        }
+        if (bmp == null) return notFound()
+        val bos = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 85, bos)
+        val bytes = bos.toByteArray()
+        val r = NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "image/jpeg", ByteArrayInputStream(bytes), bytes.size.toLong())
+        r.addHeader("Cache-Control", "max-age=3600")
+        return r
+    }
+
     // ---------------------------------------------------------------- la biblioteca (videos y música)
 
     private class Vid(val id: Long, val name: String, val title: String, val mime: String,
@@ -562,6 +619,8 @@ object DlnaServer {
         val vFolders: Map<String, List<Vid>> = vids.groupBy { it.folder }
         val byArtist: Map<String, List<Trk>> = trks.groupBy { it.artist }
         val byAlbum: Map<Long, List<Trk>> = trks.groupBy { it.albumId }
+        val vById: Map<Long, Vid> = vids.associateBy { it.id }
+        val tById: Map<Long, Trk> = trks.associateBy { it.id }
     }
 
     @Volatile private var cache: Lib? = null
