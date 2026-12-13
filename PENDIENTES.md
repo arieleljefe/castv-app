@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1032
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1033
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1032, 13 dic):** **EXTRACTOR-1 🧪**, MKV-1 🧪 y FIN-VIDEO-1 🧪 (Ariel prueba al final). **Siguiente:** punto 5 (subtítulos).
+- **▶ AL RETOMAR (v1033, 13 dic):** **TV-SUBS-1 🧪 (`TV-SUBS-1.patch`)**, EXTRACTOR-1 🧪, MKV-1 🧪 y FIN-VIDEO-1 🧪 (Ariel prueba al final). **Siguiente:** punto 5b (quemar los subtítulos si la TV no los acepta), tras el «ya funciona» o «Sigamos».
 - **▶ AL RETOMAR (v1031, 13 dic):** **MKV-1 🧪** y FIN-VIDEO-1 🧪. **Siguiente:** punto 4.
 - **▶ AL RETOMAR (v1030, 13 dic):** DASH-2b ✅. **FIN-VIDEO-1 🧪** (la TV insistía al acabar el video). **Siguiente:** punto 3 (WebM/MKV), con los 6 archivos pedidos.
 - **▶ AL RETOMAR (v1029, 12 dic):** **DASH-2b 🧪 (`DASH-2b.patch`)**: enviar DASH a la TV. Probar según el changelog v1029 (`/log` «DASH» y «LIVE» si falla). **Siguiente:** punto 3 (WebM/MKV). 29 pospuesto.
@@ -156,7 +156,7 @@ Orden del documento: 1 sistema visual › 2 navegación › 3 pantallas › 4 po
 2. ⬜ **DASH (.mpd):** convertir a MPEG-TS, video y audio aparte unidos por tiempo; sin DRM.
 3. ⬜ **WebM/VP9 y MKV:** si dentro hay H.264, solo cambiar el contenedor; VP9 no aceptado cae a 1e o avisa.
 4. ⬜ **Extractor en los reproductores:** script en el WebView (androidx.webkit), sin copiar otras apps (R9).
-5. ⬜ **Subtítulos con el video** (srt/vtt): enviarlos si la TV los acepta; si no, ofrecer quemarlos solo en ese envío, avisando.
+5. 🧪 **Subtítulos con el video** (srt/vtt): **5a 🧪 TV-SUBS-1 (v1033)**: se envían a la TV con el video (DIDL + `/sub/<n>.srt` + `CaptionInfo.sec`). **5b ⬜:** si la TV no los acepta, ofrecer quemarlos solo en ese envío, avisando.
 6. ⬜ **Calidad según la red:** elegir en la lista maestra (apoyado en MEDIDOR-RED-1), con opción de forzar otra.
 7. ⬜ **«Compartir › Enviar a la TV (CASTV)»** desde otras apps; lo privado no se anota. Ver antes SHARE-IN-1 (R13).
 **Pruebas de cada punto:** build en verde, pruebas automáticas donde haya lógica pura, un enlace real de cada tipo y `/log` si falla.
