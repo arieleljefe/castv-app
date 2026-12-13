@@ -828,10 +828,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
      *  🎵 A MP3 · ⬇ Descargar (estas dos solo si el enlace es un archivo directo, igual que «Enlace → MP3 / descargar»).
      *  Los enlaces con usuario y clave se rechazan y el enlace no se muestra entero ni va al /log (R9): el título solo lleva el sitio.
      *  [SHARE-IN-2] Si llegó por «Compartir › Enviar a la TV (CASTV)» (alias `.ShareToTv`) va directo a la TV, sin menú. */
+    @Volatile private var noRecordUrl: String? = null   // [SHARE-IN-2b] enlace de «Enviar a la TV (CASTV)»: no entra a los historiales
+
     private fun handleShareIn(i: Intent?) {
         if (i == null || i.action != Intent.ACTION_SEND) return
         val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
         val direct = i.component?.className?.endsWith(".ShareToTv") == true   // [SHARE-IN-2] llegó por «Enviar a la TV (CASTV)»
+        noRecordUrl = null   // [SHARE-IN-2b]
         i.action = null   // que no se repita al girar o volver
         val m = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)
         if (m == null) { toast("No encontré un enlace http(s) en lo compartido"); return }
@@ -841,7 +844,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (u == null || host.isNullOrEmpty()) { toast("Enlace no válido"); return }
         if (!u.userInfo.isNullOrEmpty()) { toast("Los enlaces con usuario y clave no se admiten"); return }
         if (direct) {   // [SHARE-IN-2] sin menú: directo a la TV (si no hay TV elegida, el selector de siempre)
-            DebugLog.add("COMPARTIR: enlace de $host directo al TV")
+            DebugLog.add("COMPARTIR: enlace de $host directo al TV (no se anota en los historiales)")
+            noRecordUrl = url   // [SHARE-IN-2b]
             TvElegir.antesDeEnviar(this) { playLink(url, true) }
             return
         }
@@ -3930,7 +3934,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             return
         }
-        Store.addLink(url, title)   // historial de enlaces
+        if (url != noRecordUrl) Store.addLink(url, title)   // historial de enlaces [SHARE-IN-2b]
         if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
         Party.waiting = false; Party.now = ""   // [FIESTA-27a]
         val fromQueueNow = fromLinkQueue
@@ -3969,7 +3973,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             DebugLog.add("ENLACE: $url -> $sendUrl")
             val ok = TvController.setUriAndPlay(sendUrl, title, mime, false)
             if (ok) linkOnTv = true   // [PAUSA-1] ⏸/▶ ahora controlan el enlace del TV
-            if (ok) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1]
+            if (ok && url != noRecordUrl) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1] [SHARE-IN-2b]
+            noRecordUrl = null   // [SHARE-IN-2b] vale solo para este envío
             if (ok) linkStartedAt = SystemClock.elapsedRealtime()   // [COLA-TV-1]
             if (ok && !live) readLinkDuration(sendUrl, gen)   // [PROG-1d] (en vivo no hay duración: se evita abrir un segundo flujo)
             runOnUiThread {
