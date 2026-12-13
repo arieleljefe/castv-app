@@ -2943,6 +2943,24 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         startPlayback(playlist[playIndex])
     }
 
+    /** [MEZCLA-1] ⋮ › «Mezcla con esta canción»: suena esta y le siguen hasta 30 temas parecidos (ver SimilarMix), puestos al frente de la cola (lo que ya había en la cola sigue después). Con la salida en la TV, solo mp3. */
+    private fun startMix(seed: MediaItem) {
+        try {
+            val base = if (showingMusic) (if (Store.hideDups) allItems.filter { it.id !in dupIds } else allItems) else SimilarMix.pool
+            val pool = base.filter { it.isMusic && (outPhone || MediaScanner.extFor(it.name, true) == "mp3") }
+            val more = SimilarMix.pick(pool, listOf(seed), seed, 30, System.currentTimeMillis(),
+                { Store.lastPlayed(it) }, { Store.playCount(it) }, { Store.isFav(it) }, java.util.Random())
+            if (more.isEmpty()) { toast("No encontré temas parecidos para esta mezcla"); return }
+            queue.addAll(0, more)
+            updateQueueBadge()
+            playlist = listOf(seed)
+            playIndex = 0
+            playingFromQueue = false
+            toast("🎛 Mezcla con «" + prettyTitle(seed) + "»: +" + more.size + " temas")
+            if (outPhone) startPlayback(seed) else TvElegir.antesDeEnviar(this) { startPlayback(seed) }
+        } catch (e: Exception) { DebugLog.err("MAIN mezcla", e) }
+    }
+
     /** [INFINITA-2] Mantener pulsado el botón de repetir: enciende o apaga «Seguir con música parecida» (el mismo ajuste de Ajustes › Reproducción). Al encenderlo se pone «Repetir toda la lista», que es cuando actúa. */
     private fun toggleInfinite() {
         val sp = getSharedPreferences("castv", MODE_PRIVATE)
@@ -5990,6 +6008,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_skip_next, "Reproducir a continuación"))
         actions.add {
             queue.add(0, item); updateQueueBadge(); toast("⏭ Sonará después de este")
+        }
+        if (item.isMusic) {   // [MEZCLA-1]
+            labels.add(CastvIcons.item(icIt, R.drawable.ic_shuffle, "Mezcla con esta canción"))
+            actions.add { startMix(item) }
         }
         if (Party.isOn() && item.isMusic && MediaScanner.extFor(item.name, true) == "mp3") {   // [FIESTA-27c] solo MP3, como los invitados
             labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))
