@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1041
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1042
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -537,3 +537,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 
 ## DASH (13 dic)
 - DASH-2b · 13 dic · enviar DASH (.mpd) sin DRM a la TV: H.264 hasta 1080p + AAC por `/live` (incluye el diagnóstico DASH-2a) · `DashHls.kt`, `DashDiag.kt`, `MediaServer.kt`, `MainActivity.kt`, `BrowserActivity.kt`.
+
+## Dividir MainActivity (14 dic)
+- MAIN-DIV-D1 · 14 dic · INTERFAZ-PRO punto 29, primer trozo: `GroupRow` y `JoinRow` salen de `MainActivity.kt` a `MainRows.kt` (la app hace lo mismo) · `MainRows.kt`, `MainActivity.kt`.
