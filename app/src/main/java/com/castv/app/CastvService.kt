@@ -33,6 +33,7 @@ class CastvService : Service() {
         startForeground(1, notification)
         // [ARRANQUE-1] al abrir la app se ponen de nuevo las alarmas de grabaciones y avisos
         Rearm.all(applicationContext)
+        BatteryGuard.start(applicationContext)   // [GUARDIAN-26b]
 
         // Mantiene CPU y Wi-Fi despiertos con la pantalla apagada
         try {
@@ -134,6 +135,7 @@ class CastvService : Service() {
     override fun onDestroy() {
         DebugLog.add("SEGUNDO PLANO: el servicio se detiene (onDestroy)")   // [SEGUNDO-PLANO-1]
         try { DlnaServer.stop() } catch (e: Exception) { }   // [DLNA-1a]
+        BatteryGuard.stop()   // [GUARDIAN-26b]
         server?.stop()
         try { screenReceiver?.let { unregisterReceiver(it) } } catch (e: Exception) { }
         try { wakeLock?.release() } catch (e: Exception) { }

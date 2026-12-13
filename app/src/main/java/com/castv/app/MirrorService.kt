@@ -393,6 +393,21 @@ class MirrorService : Service() {
         DebugLog.add("ESPEJO: fin del codificador ($frames fotogramas)")
     }
 
+    private var guardLow = false   // [GUARDIAN-26b]
+
+    /** [GUARDIAN-26b] Baja la calidad del video al 60 % sin cortar el espejo, o la devuelve. Se repite cada 30 s (cubre el giro). */
+    @Synchronized
+    fun guardBitrate(low: Boolean) {
+        if (!running || (!low && !guardLow)) return
+        val c = codec ?: return
+        try {
+            val b = Bundle()
+            b.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, if (low) curBitrate / 5 * 3 else curBitrate)
+            c.setParameters(b)
+            guardLow = low
+        } catch (e: Exception) { DebugLog.err("GUARDIAN espejo", e) }
+    }
+
     fun keyFrame() {
         try {
             val b = Bundle()

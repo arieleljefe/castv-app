@@ -339,6 +339,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [DLNA-1a] la biblioteca de videos del teléfono en el menú de la TV: apagada por defecto, se apaga sola a las 4 horas
         l.add(Entry("Red", "Mostrar mi biblioteca en la TV", dlnaSub(), { onDlnaTap() }))
 
+        // [GUARDIAN-26b] apagado por defecto
+        l.add(Entry("Red", "Guardián de batería y calor",
+            if (BatteryGuard.isOn(this)) "Sí: avisa con poca batería o calor al enviar; en el espejo baja la calidad"
+            else "No (toca para encender)",
+            { toggleGuardian() }))
+
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
         // [GESTOS-AJ-1] cada gesto se puede activar o desactivar; velocidad, controles y botones
@@ -2063,6 +2069,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val now = !warnMobile()
         prefs().edit().putBoolean("warn_mobile", now).apply()
         toast(if (now) "📶 Se avisará al usar datos móviles" else "📶 Sin aviso con datos móviles")
+        render()
+    }
+
+    private fun toggleGuardian() {   // [GUARDIAN-26b]
+        val now = !BatteryGuard.isOn(this)
+        prefs().edit().putBoolean("guardian", now).apply()
+        toast(if (now) "🔋 Guardián encendido" else "Guardián apagado")
         render()
     }
 
