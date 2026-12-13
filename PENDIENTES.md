@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1025
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1026
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **▶ AL RETOMAR (v1026, 12 dic):** **COMPAT-1 🧪 (`COMPAT-1.patch`)**: cadena de rescate (COMPAT-INTERNET punto 1). Probar según el changelog v1026. **Siguiente:** punto 2 (DASH), tras el «ya funciona» o «Sigamos». AUTOMAT-28 en verde, 🧪. 29 pospuesto.
 - **▶ AL RETOMAR (v1025, 12 dic):** **AUTOMAT-28 🧪 (`AUTOMAT-28.patch`)**: Ajustes › Red › «Automatizaciones» (abrir sección al conectar la TV; bajar el volumen a una hora; la de batería ya la hace el guardián). Ver «Probar» en el changelog v1025. **Siguiente:** 29 dividir `MainActivity.kt` (solo con «Dale»); después COMPAT-INTERNET 1.
 - **▶ AL RETOMAR (v1024, 12 dic):** FIESTA-27a subió en verde (🧪). **FIESTA-27b 🧪 entregado (`FIESTA-27b.patch`; `PartyScreen.kt` NUEVO, `MainActivity.kt`, `Party.kt`, `ScreenMirror.kt`)**: «Modo fiesta» › «Con letra en la TV» manda a la TV un video en vivo con la letra grande, lo que sigue en la cola y el QR con la clave; sin letra, carátula y título. **Probar:** ver el changelog (v1024, 8 pasos) y pasar el `/log` («FIESTA-PANTALLA») si algo no sale. **Límites:** solo MP3; sin pausa (usar «Saltar»); sin duplicar pantalla a la vez; el guardián (26b) solo avisa. **Punto 27 entregado entero (27a y 27b). Siguiente:** 28 Automatizaciones simples.
 - **AL RETOMAR (v1023, 12 dic):** **FIESTA-27a 🧪** (cola de invitados; subió en verde en v1024).
