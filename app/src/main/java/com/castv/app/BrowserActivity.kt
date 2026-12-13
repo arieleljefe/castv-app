@@ -590,6 +590,8 @@ class BrowserActivity : CastvActivity() {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, false)
 
+        WebExtractor.attach(w) { url, origin -> noteExtracted(t, url, origin) }   // [EXTRACTOR-1]
+
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -1561,6 +1563,19 @@ class BrowserActivity : CastvActivity() {
             while (t.media.size > 16) t.media.removeAt(0)
         }
         runOnUiThread { if (!isFinishing && !isDestroyed && tabs.getOrNull(cur) === t) updateTvPill() }   // [NAV-TV-4]
+    }
+
+    /** [EXTRACTOR-1] Video que el reproductor tiene puesto. Si la red ya lo anotó, se deja como está (sus cabeceras son mejores). */
+    private fun noteExtracted(t: Tab, url: String, origin: String) {
+        if (!NavStore.isWeb(url) || isPiece(url) || adLike(url)) return
+        synchronized(t.media) {
+            if (t.media.contains(url)) return
+            t.media.add(url)
+            while (t.media.size > 16) t.media.removeAt(0)
+        }
+        if (NavStore.isWeb(origin)) NavHeaders.noteSeen(url, "$origin/", origin)
+        DebugLog.add("EXTRACTOR: video de " + hostOf(url))
+        runOnUiThread { if (!isFinishing && !isDestroyed && tabs.getOrNull(cur) === t) updateTvPill() }
     }
 
     /** Lee de la página los `<video>`, `<audio>` y `<source>` con dirección (los `blob:` no sirven y se descartan después). */
