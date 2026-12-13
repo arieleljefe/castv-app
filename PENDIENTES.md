@@ -1,11 +1,13 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1020
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1022
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1020, 13 dic):** DLNA-1b subió en verde (🧪). **DLNA-1c 🧪 entregado (`DLNA-1c.patch`, punto 25c; solo `DlnaServer.kt`)**: miniaturas de video y carátulas de música, también en carpetas, artistas y álbumes. **Punto 25 entregado entero; falta probarlo en la TV** («Compartir contenido» › «CASTV») y pasar el `/log` («DLNA-1») si algo no sale. **Siguiente:** 26 (desfase audio/video y guardián de batería y calor), 27 (Modo fiesta), 28 (Automatizaciones).
+- **▶ AL RETOMAR (v1022, 12 dic):** **GUARDIAN-26b 🧪 entregado** (guardián de batería y calor). ⬜ Del 26a: ajuste en el reproductor del teléfono y en canales TS directos. **Siguiente:** 27 Modo fiesta; luego 28.
+- **AL RETOMAR (v1021, 12 dic):** **DESFASE-26a 🧪 subió en verde** (audio en la TV por canal; probar con Pluto). ⬜ Sin hacer: el mismo ajuste en el reproductor del teléfono y en canales TS directos. **Siguiente:** 26b guardián de batería y calor; luego 27 y 28.
+- **AL RETOMAR (v1020, 13 dic):** DLNA-1b subió en verde (🧪). **DLNA-1c 🧪 entregado (`DLNA-1c.patch`, punto 25c; solo `DlnaServer.kt`)**: miniaturas de video y carátulas de música, también en carpetas, artistas y álbumes. **Punto 25 entregado entero; falta probarlo en la TV** («Compartir contenido» › «CASTV») y pasar el `/log` («DLNA-1») si algo no sale. **Siguiente:** 26 (desfase audio/video y guardián de batería y calor), 27 (Modo fiesta), 28 (Automatizaciones).
 - **AL RETOMAR (v1019, 13 dic):** DLNA-1b 🧪 entregado (carpetas, música y páginas).
 - **AL RETOMAR (v1018, 13 dic):** DLNA-1a subió en verde (🧪, sin probar en la TV). Sigue 25b: pedidos `MediaScanner.kt`, `MainActivity.kt` y `ParentalPin.kt`.
 - **AL RETOMAR (v1017, 12 dic):** **DLNA-1a 🧪 entregado (`DLNA-1a.patch`, punto 25a).** Falta: que Ariel suba el parche, pruebe en la TV («Compartir contenido») y diga «ya funciona» o pase el `/log` (líneas «DLNA-1»). Siguen 25b y 25c (§1d). SEMAFORO-3 subido, 🧪.
