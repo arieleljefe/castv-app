@@ -1736,6 +1736,51 @@ class BrowserActivity : CastvActivity() {
                 toast("✅ En el TV")
             }
         }
+        if (ok && !live) watchWebSubs(url, title, sendUrl, phoneIp, priv)   // [TV-SUBS-3]
+    }
+
+    /**
+     * [TV-SUBS-3] Si el enlace salió con subtítulo, la TV reproduce y en 14 s no lo pidió, ofrece una copia con los subtítulos
+     * pegados a la imagen (igual que en los videos del teléfono). Si el video ni reproduce, manda el rescate de siempre (LinkRescue).
+     */
+    private fun watchWebSubs(url: String, title: String, sendUrl: String, phoneIp: String, priv: Boolean) {
+        val key = TvSubs.pathOf(sendUrl)
+        if (TvSubs.cuesFor(key) == null) return
+        kotlin.concurrent.thread {
+            var waited = 0
+            while (waited < 14 && !TvSubs.wasFetched(key)) {
+                try { Thread.sleep(1000) } catch (e: InterruptedException) { return@thread }
+                waited++
+            }
+            if (TvSubs.wasFetched(key)) { DebugLog.add("TV SUBS: la TV pidió el subtítulo"); return@thread }
+            val cues = TvSubs.cuesFor(key) ?: return@thread
+            if (TvController.getTransportState() != "PLAYING") return@thread
+            DebugLog.add("TV SUBS: la TV no pidió el subtítulo del enlace en 14 s")
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle("La TV no mostró los subtítulos")
+                    .setMessage("Esta TV no los pide por DLNA. Puedo hacer una copia con los subtítulos pegados a la imagen y mandarla en su lugar " +
+                        "(descarga el video entero y lo convierte en el teléfono: tarda y gasta batería).")
+                    .setNegativeButton("Así está bien", null)
+                    .setPositiveButton("Quemar y enviar") { _, _ ->
+                        TvConvert.showLinkBurn(this, Uri.parse(sendUrl), title, cues) { n ->
+                            kotlin.concurrent.thread {
+                                val copy = TvSend.convUrl(phoneIp, n)
+                                val ok2 = TvController.setUriAndPlay(copy, title, "video/mp4", false)
+                                DebugLog.add("TV SUBS: copia con subtítulos " + if (ok2) "enviada" else "rechazada")
+                                runOnUiThread {
+                                    if (ok2) {
+                                        NavHandoff.set(NavHandoff.Item(url, title, copy, false, priv))
+                                        toast("✅ En el TV, con subtítulos")
+                                    } else toast("❌ La TV no aceptó la copia con subtítulos")
+                                }
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }
     }
 
     // ------------------------------------------------------------------ [NAV-5] Permisos de sitio y ventanas emergentes

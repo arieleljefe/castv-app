@@ -96,7 +96,12 @@ object TvConvert {
     }
 
     /** [COMPAT-1] Lo mismo para un video de internet servido por /relay: el tamaño se lee fuera del hilo principal. */
-    fun showLink(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) {
+    fun showLink(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) = showLinkWith(act, uri, name, null, listo)
+
+    /** [TV-SUBS-3] Igual que [showLink], pero la copia lleva los subtítulos [cues] pegados a la imagen. */
+    fun showLinkBurn(act: Activity, uri: Uri, name: String, cues: List<TvSubs.Cue>, listo: (Int) -> Unit) = showLinkWith(act, uri, name, cues, listo)
+
+    private fun showLinkWith(act: Activity, uri: Uri, name: String, burn: List<TvSubs.Cue>?, listo: (Int) -> Unit) {
         val app = act.applicationContext
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
             Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
@@ -123,7 +128,7 @@ object TvConvert {
             Handler(Looper.getMainLooper()).post {
                 if (act.isFinishing || act.isDestroyed) return@post
                 if (w <= 0 || h <= 0 || ms <= 0L) Toast.makeText(app, "No pude leer este video: no se puede convertir", Toast.LENGTH_LONG).show()
-                else ask(act, uri, name, w, h, ms, listo)
+                else ask(act, uri, name, w, h, ms, listo, burn)
             }
         }
     }
