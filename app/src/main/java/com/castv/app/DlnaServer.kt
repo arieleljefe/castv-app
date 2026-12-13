@@ -23,10 +23,11 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * [DLNA-1a] La biblioteca de videos del teléfono, visible desde el menú de la propia TV («Compartir contenido»).
+ * [DLNA-1a] La biblioteca del teléfono, visible desde el menú de la propia TV («Compartir contenido»).
+ * [DLNA-1b] Videos por carpeta y música por artista, álbum o todas las pistas, siempre por páginas.
  *
  * Qué hace: contesta a las búsquedas SSDP de la TV (puerto 1900), sirve la descripción del equipo y responde
- * a `Browse` de ContentDirectory. Los videos se bajan por la ruta de siempre, `/video/<id>.<ext>` de `MediaServer`.
+ * a `Browse` de ContentDirectory. Los videos se bajan por `/video/<id>.<ext>` y la música por `/audio/<id>.<ext>` de `MediaServer`.
  *
  * Seguridad (PENDIENTES §1d):
  *  - Apagado por defecto. Se enciende en Ajustes › Red y se apaga solo a las 4 horas.
@@ -385,25 +386,124 @@ object DlnaServer {
         "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\" " +
         "xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">"
 
+    private const val C_PLAIN = "object.container"
+    private const val C_FOLDER = "object.container.storageFolder"
+    private const val C_ARTIST = "object.container.person.musicArtist"
+    private const val C_ALBUM = "object.container.album.musicAlbum"
+    private const val UNKNOWN = "Desconocido"
+    private const val FLAGS = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
     private fun container(id: String, parent: String, title: String, children: Int, klass: String): String =
-        "<container id=\"$id\" parentID=\"$parent\" restricted=\"1\" searchable=\"0\" childCount=\"$children\">" +
+        "<container id=\"${esc(id)}\" parentID=\"${esc(parent)}\" restricted=\"1\" searchable=\"0\" childCount=\"$children\">" +
         "<dc:title>${esc(title)}</dc:title><upnp:class>$klass</upnp:class></container>"
 
+    private fun extOf(name: String, def: String): String =
+        name.substringAfterLast('.', def).lowercase().let { if (it.length in 1..5 && it.all { c -> c in 'a'..'z' || c in '0'..'9' }) it else def }
+
     private fun item(v: Vid, parent: String, base: String): String {
-        val ext = v.name.substringAfterLast('.', "mp4").lowercase().let { if (it.length in 1..5 && it.all { c -> c in 'a'..'z' || c in '0'..'9' }) it else "mp4" }
+        val ext = extOf(v.name, "mp4")
         val attrs = StringBuilder()
         if (v.size > 0L) attrs.append(" size=\"${v.size}\"")
         if (v.durMs > 0L) attrs.append(" duration=\"${fmtDur(v.durMs)}\"")
         if (v.w > 0 && v.h > 0) attrs.append(" resolution=\"${v.w}x${v.h}\"")
-        return "<item id=\"v${v.id}\" parentID=\"$parent\" restricted=\"1\">" +
+        return "<item id=\"v${v.id}\" parentID=\"${esc(parent)}\" restricted=\"1\">" +
             "<dc:title>${esc(v.title)}</dc:title><upnp:class>object.item.videoItem</upnp:class>" +
-            "<res protocolInfo=\"http-get:*:${v.mime}:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\"$attrs>" +
+            "<res protocolInfo=\"http-get:*:${v.mime}:$FLAGS\"$attrs>" +
             "$base/video/${v.id}.$ext</res></item>"
+    }
+
+    /** [DLNA-1b] Una pista de música; baja por `/audio/<id>.<ext>` de `MediaServer`. */
+    private fun track(t: Trk, parent: String, base: String): String {
+        val ext = extOf(t.name, "mp3")
+        val attrs = if (t.durMs > 0L) " duration=\"${fmtDur(t.durMs)}\"" else ""
+        val who = if (t.artist.isNotEmpty()) "<dc:creator>${esc(t.artist)}</dc:creator><upnp:artist>${esc(t.artist)}</upnp:artist>" else ""
+        val alb = if (t.album.isNotEmpty()) "<upnp:album>${esc(t.album)}</upnp:album>" else ""
+        return "<item id=\"a${t.id}\" parentID=\"${esc(parent)}\" restricted=\"1\">" +
+            "<dc:title>${esc(t.title)}</dc:title>$who$alb<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
+            "<res protocolInfo=\"http-get:*:${t.mime}:$FLAGS\"$attrs>" +
+            "$base/audio/${t.id}.$ext</res></item>"
     }
 
     private fun fmtDur(ms: Long): String {
         val t = ms / 1000
         return String.format(Locale.US, "%d:%02d:%02d.%03d", t / 3600, (t % 3600) / 60, t % 60, ms % 1000)
+    }
+
+    /** Un contenedor (carpeta, artista, álbum…) del árbol que ve la TV. */
+    private class Node(val id: String, val parent: String, val title: String, val klass: String, val kids: Int)
+
+    private fun nodeXml(n: Node): String = container(n.id, n.parent, n.title, n.kids, n.klass)
+
+    private fun folderLabel(f: String): String = f.replace("/", " › ")
+
+    private fun artistLabel(a: String): String = if (a.isEmpty()) UNKNOWN else a
+
+    private fun albumLabel(l: List<Trk>): String {
+        val first = l[0]
+        val name = if (first.album.isEmpty()) UNKNOWN else first.album
+        return if (first.album.isNotEmpty() && first.artist.isNotEmpty()) name + " · " + first.artist else name
+    }
+
+    private fun videoRoot(lib: Lib): List<Any> {
+        val out = ArrayList<Any>()
+        out.add(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size))
+        for (e in lib.vFolders.entries.sortedBy { folderLabel(it.key).lowercase() })
+            out.add(Node("vf:" + e.key, "1", folderLabel(e.key), C_FOLDER, e.value.size))
+        return out
+    }
+
+    private fun musicRoot(lib: Lib): List<Any> = listOf(
+        Node("2a", "2", "Artistas", C_PLAIN, lib.byArtist.size),
+        Node("2b", "2", "Álbumes", C_PLAIN, lib.byAlbum.size),
+        Node("2c", "2", "Todas las pistas", C_PLAIN, lib.trks.size))
+
+    /** El contenedor [id] y lo que lleva dentro, o null si no existe. Cada hijo es un [Node], un [Vid] o un [Trk]. */
+    private fun describe(lib: Lib, id: String, rootName: String): Pair<Node, List<Any>>? {
+        when {
+            id == "0" -> {
+                val k = listOf<Any>(
+                    Node("1", "0", "Videos", C_FOLDER, videoRoot(lib).size),
+                    Node("2", "0", "Música", C_PLAIN, 3))
+                return Pair(Node("0", "-1", rootName, C_PLAIN, k.size), k)
+            }
+            id == "1" -> { val k = videoRoot(lib); return Pair(Node("1", "0", "Videos", C_FOLDER, k.size), k) }
+            id == "1r" -> return Pair(Node("1r", "1", "Recientes", C_FOLDER, lib.vids.size), lib.vids)
+            id.startsWith("vf:") -> {
+                val f = id.substring(3)
+                val l = lib.vFolders[f] ?: return null
+                return Pair(Node(id, "1", folderLabel(f), C_FOLDER, l.size), l)
+            }
+            id == "2" -> { val k = musicRoot(lib); return Pair(Node("2", "0", "Música", C_PLAIN, k.size), k) }
+            id == "2a" -> {
+                val k = lib.byArtist.entries.sortedBy { artistLabel(it.key).lowercase() }
+                    .map { Node("ar:" + it.key, "2a", artistLabel(it.key), C_ARTIST, it.value.size) }
+                return Pair(Node("2a", "2", "Artistas", C_PLAIN, k.size), k)
+            }
+            id.startsWith("ar:") -> {
+                val a = id.substring(3)
+                val l = lib.byArtist[a] ?: return null
+                return Pair(Node(id, "2a", artistLabel(a), C_ARTIST, l.size), l)
+            }
+            id == "2b" -> {
+                val k = lib.byAlbum.entries.sortedBy { albumLabel(it.value).lowercase() }
+                    .map { Node("al:" + it.key, "2b", albumLabel(it.value), C_ALBUM, it.value.size) }
+                return Pair(Node("2b", "2", "Álbumes", C_PLAIN, k.size), k)
+            }
+            id.startsWith("al:") -> {
+                val key = id.substring(3).toLongOrNull() ?: return null
+                val l = lib.byAlbum[key] ?: return null
+                return Pair(Node(id, "2b", albumLabel(l), C_ALBUM, l.size), l)
+            }
+            id == "2c" -> return Pair(Node("2c", "2", "Todas las pistas", C_PLAIN, lib.trks.size), lib.trks)
+        }
+        return null
+    }
+
+    private fun render(e: Any, parent: String, base: String): String = when (e) {
+        is Node -> nodeXml(e)
+        is Vid -> item(e, parent, base)
+        is Trk -> track(e, parent, base)
+        else -> ""
     }
 
     private fun browse(ctx: Context, body: String, remote: String): NanoHTTPD.Response {
@@ -413,54 +513,60 @@ object DlnaServer {
         val asked = tag(body, "RequestedCount")?.toIntOrNull() ?: 0
         val count = if (asked <= 0 || asked > MAX_PAGE) MAX_PAGE else asked
         val meta = flag == "BrowseMetadata"
-        val vids = videos(ctx)
+        val lib = lib(ctx)
         val host = CastvNet.localIpAddress(remote) ?: return fault(501, "Action Failed")
         val base = "http://$host:${ServerPort.port}"
 
         val sb = StringBuilder(DIDL_OPEN)
         var returned = 0
         var total = 0
-        when {
-            id == "0" && meta -> {
-                sb.append(container("0", "-1", friendly(), 1, "object.container")); returned = 1; total = 1
-            }
-            id == "0" -> {
-                total = 1
-                if (start == 0) { sb.append(container("1", "0", "Videos", vids.size, "object.container.storageFolder")); returned = 1 }
-            }
-            id == "1" && meta -> {
-                sb.append(container("1", "0", "Videos", vids.size, "object.container.storageFolder")); returned = 1; total = 1
-            }
-            id == "1" -> {
-                total = vids.size
+        val d = describe(lib, id, friendly())
+        if (d != null) {
+            val node = d.first
+            val kids = d.second
+            if (meta) {
+                sb.append(nodeXml(node)); returned = 1; total = 1
+            } else {
+                total = kids.size
                 var i = start
-                while (i < vids.size && returned < count) { sb.append(item(vids[i], "1", base)); returned++; i++ }
+                while (i < kids.size && returned < count) { sb.append(render(kids[i], id, base)); returned++; i++ }
             }
-            id.startsWith("v") && meta -> {
-                val n = id.substring(1).toLongOrNull()
-                val v = if (n != null) vids.firstOrNull { it.id == n } else null
-                if (v == null) return fault(701, "No such object")
-                sb.append(item(v, "1", base)); returned = 1; total = 1
-            }
-            id.startsWith("v") -> return fault(710, "No such container")
-            else -> return fault(701, "No such object")
+        } else {
+            val isV = id.length > 1 && id[0] == 'v' && id.substring(1).all { it.isDigit() }
+            val isA = id.length > 1 && id[0] == 'a' && id.substring(1).all { it.isDigit() }
+            if (!isV && !isA) return fault(701, "No such object")
+            if (!meta) return fault(710, "No such container")
+            val n = id.substring(1).toLongOrNull() ?: return fault(701, "No such object")
+            val e: Any? = if (isV) lib.vids.firstOrNull { it.id == n } else lib.trks.firstOrNull { it.id == n }
+            if (e == null) return fault(701, "No such object")
+            sb.append(render(e, if (isV) "1r" else "2c", base)); returned = 1; total = 1
         }
         sb.append("</DIDL-Lite>")
-        DebugLog.add("DLNA-1: $remote Browse $id (${flag.removePrefix("Browse")}) desde $start, pidió $asked: entrega $returned de $total")
+        // R9: los identificadores de carpeta, artista o álbum llevan nombres; en el /log solo va su tipo
+        val shown = if (id.contains(':')) id.substringBefore(':') + ":…" else id
+        DebugLog.add("DLNA-1: $remote Browse $shown (${flag.removePrefix("Browse")}) desde $start, pidió $asked: entrega $returned de $total")
         return soap(CDS, "Browse",
             "<Result>${esc(sb.toString())}</Result><NumberReturned>$returned</NumberReturned>" +
-            "<TotalMatches>$total</TotalMatches><UpdateID>${currentVersion(ctx)}</UpdateID>")
+            "<TotalMatches>$total</TotalMatches><UpdateID>${lib.ver}</UpdateID>")
     }
 
-    // ---------------------------------------------------------------- la lista de videos
+    // ---------------------------------------------------------------- la biblioteca (videos y música)
 
     private class Vid(val id: Long, val name: String, val title: String, val mime: String,
-                      val size: Long, val durMs: Long, val w: Int, val h: Int)
+                      val size: Long, val durMs: Long, val w: Int, val h: Int, val folder: String)
 
-    @Volatile private var cache: List<Vid> = emptyList()
+    private class Trk(val id: Long, val name: String, val title: String, val artist: String, val album: String,
+                      val albumId: Long, val mime: String, val durMs: Long, val folder: String)
+
+    private class Lib(val vids: List<Vid>, val trks: List<Trk>, val ver: Int) {
+        val vFolders: Map<String, List<Vid>> = vids.groupBy { it.folder }
+        val byArtist: Map<String, List<Trk>> = trks.groupBy { it.artist }
+        val byAlbum: Map<Long, List<Trk>> = trks.groupBy { it.albumId }
+    }
+
+    @Volatile private var cache: Lib? = null
     @Volatile private var cacheAt = 0L
     @Volatile private var cacheHidden: Set<String> = emptySet()
-    @Volatile private var cacheVer = 1
 
     private fun normFolder(s: String): String = s.trim().trim('/').lowercase()
 
@@ -485,6 +591,12 @@ object DlnaServer {
         return false
     }
 
+    /** Misma forma que `MediaScanner.folderOf` (ruta sin barras sobrantes; «(raíz)» si está vacía): es lo que guarda `hidden_folders`. */
+    private fun folderOf(raw: String): String {
+        val dir = raw.replace("/storage/emulated/0/", "").replace("/sdcard/", "").trim('/')
+        return if (dir.isEmpty()) "(raíz)" else dir
+    }
+
     private fun str(c: Cursor, name: String): String {
         val i = c.getColumnIndex(name)
         return if (i >= 0 && !c.isNull(i)) (c.getString(i) ?: "") else ""
@@ -495,13 +607,11 @@ object DlnaServer {
         return if (i >= 0 && !c.isNull(i)) c.getLong(i) else 0L
     }
 
-    @Synchronized
-    private fun videos(ctx: Context): List<Vid> {
-        val hidden = hiddenSet(ctx)
-        val now = System.currentTimeMillis()
-        if (now - cacheAt < CACHE_MS && hidden == cacheHidden) return cache
+    @Suppress("DEPRECATION")
+    private fun loadVideos(ctx: Context, hidden: Set<String>): List<Vid> {
         val out = ArrayList<Vid>()
         try {
+            val rel = Build.VERSION.SDK_INT >= 29
             val cols = ArrayList<String>()
             cols.add(MediaStore.Video.Media._ID)
             cols.add(MediaStore.Video.Media.DISPLAY_NAME)
@@ -512,7 +622,7 @@ object DlnaServer {
             cols.add(MediaStore.Video.Media.WIDTH)
             cols.add(MediaStore.Video.Media.HEIGHT)
             cols.add(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
-            if (Build.VERSION.SDK_INT >= 29) cols.add("relative_path")
+            cols.add(if (rel) "relative_path" else MediaStore.Video.Media.DATA)
             val c = ctx.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols.toTypedArray(), null, null,
                 MediaStore.Video.Media.DATE_ADDED + " DESC")
             if (c != null) {
@@ -522,33 +632,63 @@ object DlnaServer {
                         val name = str(c, MediaStore.Video.Media.DISPLAY_NAME)
                         val size = lng(c, MediaStore.Video.Media.SIZE)
                         if (id <= 0L || name.isEmpty() || size <= 0L) continue
-                        if (isHidden(hidden, str(c, MediaStore.Video.Media.BUCKET_DISPLAY_NAME), str(c, "relative_path"))) continue
+                        val raw = if (rel) str(c, "relative_path") else str(c, MediaStore.Video.Media.DATA).substringBeforeLast('/', "")
+                        val folder = folderOf(raw)
+                        if (isHidden(hidden, str(c, MediaStore.Video.Media.BUCKET_DISPLAY_NAME), folder)) continue
                         var title = str(c, MediaStore.Video.Media.TITLE)
                         if (title.isBlank()) title = name.substringBeforeLast('.')
                         var mime = str(c, MediaStore.Video.Media.MIME_TYPE)
                         if (!mime.startsWith("video/") || mime.any { it == ' ' || it == '"' || it == ';' || it == ':' }) mime = "video/mp4"
                         out.add(Vid(id, name, title, mime, size, lng(c, MediaStore.Video.Media.DURATION),
-                            lng(c, MediaStore.Video.Media.WIDTH).toInt(), lng(c, MediaStore.Video.Media.HEIGHT).toInt()))
+                            lng(c, MediaStore.Video.Media.WIDTH).toInt(), lng(c, MediaStore.Video.Media.HEIGHT).toInt(), folder))
                     }
                 } finally { c.close() }
             }
         } catch (e: Exception) {
             DebugLog.err("DLNA-1 lista de videos", e)
         }
-        var h = 17L
-        for (v in out) h = h * 31 + v.id
-        val ver = ((h and 0x7fffffffL).toInt()).coerceAtLeast(1)
-        if (ver != cacheVer) cacheVer = ver
-        cache = out
-        cacheHidden = hidden
-        cacheAt = now
         return out
     }
 
-    private fun currentVersion(ctx: Context): Int {
-        videos(ctx)
-        return cacheVer
+    /** [DLNA-1b] La música sale de `MediaScanner.scanMusic` (la misma lista de la app) y respeta los títulos editados en CASTV. */
+    private fun loadTracks(ctx: Context, hidden: Set<String>): List<Trk> {
+        val out = ArrayList<Trk>()
+        try {
+            for (m0 in MediaScanner.scanMusic(ctx)) {
+                if (m0.id <= 0L || m0.name.isEmpty()) continue
+                if (isHidden(hidden, "", m0.folder)) continue
+                val m = try { Store.applyTag(m0) } catch (_: Throwable) { m0 }
+                val title = if (m.title.isNotBlank()) m.title else m0.name.substringBeforeLast('.')
+                out.add(Trk(m0.id, m0.name, title, m.artist, m.album, m0.albumId,
+                    MediaScanner.mimeFor(m0.name, true), m0.durationSec * 1000L, m0.folder))
+            }
+        } catch (e: Exception) {
+            DebugLog.err("DLNA-1 lista de música", e)
+        }
+        out.sortBy { it.title.lowercase() }
+        return out
     }
+
+    @Synchronized
+    private fun lib(ctx: Context): Lib {
+        val hidden = hiddenSet(ctx)
+        val now = System.currentTimeMillis()
+        val cur = cache
+        if (cur != null && now - cacheAt < CACHE_MS && hidden == cacheHidden) return cur
+        val vids = loadVideos(ctx, hidden)
+        val trks = loadTracks(ctx, hidden)
+        var h = 17L
+        for (v in vids) h = h * 31 + v.id
+        for (t in trks) h = h * 31 + t.id + 1
+        val ver = ((h and 0x7fffffffL).toInt()).coerceAtLeast(1)
+        val l = Lib(vids, trks, ver)
+        cache = l
+        cacheHidden = hidden
+        cacheAt = now
+        return l
+    }
+
+    private fun currentVersion(ctx: Context): Int = lib(ctx).ver
 
     // ---------------------------------------------------------------- texto XML
 
@@ -583,7 +723,9 @@ object DlnaServer {
 
     private const val SOURCE_PROTOCOLS = "http-get:*:video/mp4:*,http-get:*:video/x-matroska:*,http-get:*:video/avi:*," +
         "http-get:*:video/x-msvideo:*,http-get:*:video/quicktime:*,http-get:*:video/mpeg:*,http-get:*:video/mp2t:*," +
-        "http-get:*:video/webm:*,http-get:*:video/3gpp:*,http-get:*:video/x-ms-wmv:*"
+        "http-get:*:video/webm:*,http-get:*:video/3gpp:*,http-get:*:video/x-ms-wmv:*," +
+        "http-get:*:audio/mpeg:*,http-get:*:audio/mp4:*,http-get:*:audio/aac:*,http-get:*:audio/wav:*," +
+        "http-get:*:audio/flac:*,http-get:*:audio/ogg:*"
 
     private const val CDS_SCPD = "<?xml version=\"1.0\"?>\n" +
         "<scpd xmlns=\"urn:schemas-upnp-org:service-1-0\">" +
