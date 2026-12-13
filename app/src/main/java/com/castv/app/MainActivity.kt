@@ -1749,7 +1749,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         else -> seg
     }
 
-    private fun folderLabel(path: String): String {
+    internal fun folderLabel(path: String): String {
         val segs = path.split('/').filter { it.isNotBlank() }
         if (segs.isEmpty() || path.trim().trim('/') == "(raíz)") return "Raíz del almacenamiento"
         var i = segs.size - 1
@@ -4538,7 +4538,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val hashNameRe = Regex("^[0-9a-fA-F]{20,}$")
     private val waNameRe = Regex("^(VID|AUD|PTT)-(\\d{4})(\\d{2})(\\d{2})-WA(\\d+)$", RegexOption.IGNORE_CASE)
 
-    private fun shortDate(sec: Long): String {
+    internal fun shortDate(sec: Long): String {
         val c = java.util.Calendar.getInstance().apply { timeInMillis = sec * 1000 }
         return "${c.get(java.util.Calendar.DAY_OF_MONTH)} ${monthsEs[c.get(java.util.Calendar.MONTH)]} ${c.get(java.util.Calendar.YEAR)}"
     }
@@ -4915,7 +4915,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------- Favoritos, continuar, cola
 
-    private fun bindThumb(item: MediaItem, thumb: ImageView) {
+    internal fun bindThumb(item: MediaItem, thumb: ImageView) {
         if (item.id < 0L) { bindPhotoThumb(item, thumb); return }   // [UNIR-6]
         val tkey = Thumbs.key(item)
         thumb.tag = tkey
@@ -6148,7 +6148,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [PULIDO-TALLER-7] Quita el emoji del principio del nombre de herramienta guardado («✂️ Cortado» pasa a «Cortado»); la categoría sigue usando el nombre original. */
-    private fun workPlain(t: String): String = t.trimStart { !it.isLetterOrDigit() }.ifEmpty { t }
+    internal fun workPlain(t: String): String = t.trimStart { !it.isLetterOrDigit() }.ifEmpty { t }
 
     private fun workWhen(added: Long): String {
         val ms = if (added < 100_000_000_000L) added * 1000L else added
@@ -6492,7 +6492,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [TALLER-LIMPIA-1] limpiar proyectos antiguos
 
     /** Segundos o milisegundos → milisegundos. */
-    private fun workMs(t: Long): Long = if (t < 100_000_000_000L) t * 1000L else t
+    internal fun workMs(t: Long): Long = if (t < 100_000_000_000L) t * 1000L else t
 
     /** Proyectos de más de 30 días: cuentan la fecha del proyecto y la de TODOS sus archivos; sin fecha no cuenta. */
     private fun workOld(): List<Workshop.Project> {
@@ -6512,7 +6512,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ctx = builder.context
         val side = (16 * resources.displayMetrics.density).toInt()
         val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
-        val rows = WorkCleanAdapter(old, chosen)
+        val rows = WorkCleanAdapter(this, old, chosen)
         val list = ListView(ctx).apply { adapter = rows }
         val box = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -6549,49 +6549,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 dlg.dismiss()
                 confirmDelete(files)
             }
-        }
-    }
-
-    private inner class WorkCleanAdapter(private val items: List<Workshop.Project>, private val chosen: Set<String>) : BaseAdapter() {
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val ctx = parent.context
-            fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
-            val p = items[position]
-            val first = p.parts[0]
-            val row = (convertView as? android.widget.LinearLayout) ?: android.widget.LinearLayout(ctx).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
-                val pic = FrameLayout(ctx).apply {
-                    setBackgroundResource(R.drawable.bg_thumb)
-                    clipToOutline = true
-                    addView(ImageView(ctx), FrameLayout.LayoutParams(dp(28), dp(28), android.view.Gravity.CENTER))
-                    addView(ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP },
-                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                }
-                addView(pic, android.widget.LinearLayout.LayoutParams(dp(80), dp(56)))
-                addView(TextView(ctx).apply { textSize = Tipo.SECUNDARIO; setPadding(dp(10), 0, dp(8), 0) },
-                    android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(android.widget.CheckBox(ctx).apply {
-                    isClickable = false
-                    isFocusable = false
-                })
-            }
-            val pic = row.getChildAt(0) as FrameLayout
-            (pic.getChildAt(0) as ImageView).setImageResource(if (first.isMusic) R.drawable.ic_nav_audio else R.drawable.ic_nav_video)
-            bindThumb(first, pic.getChildAt(1) as ImageView)
-            // nombre real del archivo y carpeta, para saber exactamente qué se borra
-            val name = if (p.parts.size > 1) p.base + " (" + p.parts.size + " archivos)" else first.name
-            var info = workPlain(p.tool) + "  ·  " + shortDate(workMs(p.newest) / 1000)
-            if (p.bytes > 0) info += "  ·  " + android.text.format.Formatter.formatShortFileSize(this@MainActivity, p.bytes)
-            val folders = p.parts.map { folderLabel(it.folder) }.distinct().joinToString(", ")   // [CARPETA-RUTA-1]
-            (row.getChildAt(1) as TextView).text = name + "\n" + info + "\n📁 " + folders
-            (row.getChildAt(2) as android.widget.CheckBox).isChecked = p.key in chosen
-            return row
         }
     }
 
@@ -7455,7 +7412,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ctx = builder.context
         val side = (16 * resources.displayMetrics.density).toInt()
         val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
-        val rows = WorkCleanAdapter(all, chosen)
+        val rows = WorkCleanAdapter(this, all, chosen)
         val list = ListView(ctx).apply { adapter = rows }
         val box = android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
