@@ -826,10 +826,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [SHARE-IN-1] «Compartir › CASTV» desde otra app: toma el primer enlace http(s) del texto y deja elegir 📺 TV · 📱 teléfono ·
      *  🎵 A MP3 · ⬇ Descargar (estas dos solo si el enlace es un archivo directo, igual que «Enlace → MP3 / descargar»).
-     *  Los enlaces con usuario y clave se rechazan y el enlace no se muestra entero ni va al /log (R9): el título solo lleva el sitio. */
+     *  Los enlaces con usuario y clave se rechazan y el enlace no se muestra entero ni va al /log (R9): el título solo lleva el sitio.
+     *  [SHARE-IN-2] Si llegó por «Compartir › Enviar a la TV (CASTV)» (alias `.ShareToTv`) va directo a la TV, sin menú. */
     private fun handleShareIn(i: Intent?) {
         if (i == null || i.action != Intent.ACTION_SEND) return
         val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val direct = i.component?.className?.endsWith(".ShareToTv") == true   // [SHARE-IN-2] llegó por «Enviar a la TV (CASTV)»
         i.action = null   // que no se repita al girar o volver
         val m = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)
         if (m == null) { toast("No encontré un enlace http(s) en lo compartido"); return }
@@ -838,6 +840,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val host = u?.host
         if (u == null || host.isNullOrEmpty()) { toast("Enlace no válido"); return }
         if (!u.userInfo.isNullOrEmpty()) { toast("Los enlaces con usuario y clave no se admiten"); return }
+        if (direct) {   // [SHARE-IN-2] sin menú: directo a la TV (si no hay TV elegida, el selector de siempre)
+            DebugLog.add("COMPARTIR: enlace de $host directo al TV")
+            TvElegir.antesDeEnviar(this) { playLink(url, true) }
+            return
+        }
         val opts = ArrayList<String>()
         val acts = ArrayList<() -> Unit>()
         opts.add("📺 Al TV"); acts.add { TvElegir.antesDeEnviar(this) { playLink(url, true) } }

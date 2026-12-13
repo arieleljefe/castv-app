@@ -65,6 +65,19 @@
             </intent-filter>
         </activity>
 
+        <!-- [SHARE-IN-2] «Compartir › Enviar a la TV (CASTV)»: la misma pantalla principal, pero el enlace va directo a la TV, sin el menú -->
+        <activity-alias
+            android:name=".ShareToTv"
+            android:targetActivity=".MainActivity"
+            android:label="Enviar a la TV (CASTV)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".VideoPlayerActivity"
             android:exported="false"
