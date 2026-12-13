@@ -1504,7 +1504,7 @@ class BrowserActivity : CastvActivity() {
 
     private fun mediaLike(url: String): Boolean {
         val p = url.substringBefore('?').substringBefore('#').lowercase()
-        return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8")
+        return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8") || p.endsWith(".mpd")   // [DASH-2a]
     }
 
     /** [NAV-TV-3] Una pieza suelta de un video por partes (init-v1.mp4, .m4s, .ts, .aac): no es el video; mandarla a la TV no reproduce nada. */
@@ -1605,7 +1605,7 @@ class BrowserActivity : CastvActivity() {
                 else -> {
                     val labels = Array(list.size) { i ->
                         val u = list[i]
-                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (isHls(u)) (if (rank(u) == 0) " (lista HLS maestra)" else " (lista HLS)") else if (!mediaLike(u)) " (video probable)" else "")
+                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (DashDiag.isDash(u)) " (DASH)" else if (isHls(u)) (if (rank(u) == 0) " (lista HLS maestra)" else " (lista HLS)") else if (!mediaLike(u)) " (video probable)" else "")
                     }
                     AlertDialog.Builder(this)
                         .setTitle("¿Cuál video?")
@@ -1623,6 +1623,11 @@ class BrowserActivity : CastvActivity() {
         val tab = tabs.getOrNull(cur)
         val pageUrl = tab?.url
         val ua = try { tab?.web?.settings?.userAgentString } catch (e: Exception) { null }
+        if (DashDiag.isDash(url)) {   // [DASH-2a] por ahora solo diagnóstico
+            NavHeaders.register(url, pageUrl, ua)
+            DashDiag.show(this, url)
+            return
+        }
         TvElegir.antesDeEnviar(this) {
             toast("Enviando al TV…")
             Thread {

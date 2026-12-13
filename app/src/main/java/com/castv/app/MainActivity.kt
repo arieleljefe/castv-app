@@ -3879,6 +3879,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
+        if (toTv && DashDiag.isDash(url)) { DashDiag.show(this, url); return }   // [DASH-2a]
         // [RED-1] enlace en el móvil con datos móviles: se pregunta antes de gastar datos (Ajustes › Red)
         if (!toTv && !skipCheck && getSharedPreferences("castv", MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
             AlertDialog.Builder(this)
