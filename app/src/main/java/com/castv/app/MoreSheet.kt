@@ -1,0 +1,379 @@
+package com.castv.app
+
+import android.Manifest
+import android.app.NotificationManager
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.ContentUris
+import android.content.Intent
+import android.app.RecoverableSecurityException
+import android.provider.MediaStore
+import android.view.Menu
+import android.view.MenuItem
+import androidx.appcompat.view.ActionMode
+import android.content.IntentFilter
+import androidx.core.app.NotificationCompat
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.content.res.ColorStateList
+import android.net.Uri
+import android.media.PlaybackParams
+import android.media.audiofx.BassBoost
+import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Equalizer
+import android.view.KeyEvent
+import android.widget.AbsListView
+import android.widget.PopupMenu
+import android.os.PowerManager
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.Button
+import android.widget.ListView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import android.widget.FrameLayout
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import kotlin.concurrent.thread
+
+/** Hoja «Más». Función de extensión de [MainActivity] (MAIN-DIV-D5): el código es el mismo que antes estaba dentro de la actividad. */
+
+internal fun MainActivity.showMoreSheet() {
+    fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // Lee las opciones de un menú auxiliar (sin mostrarlo) para no duplicar textos.
+    val aux = PopupMenu(this, navMore)
+    fillMainMenu(aux.menu)
+    val titles = LinkedHashMap<Int, String>()
+    for (i in 0 until aux.menu.size()) {
+        val mi = aux.menu.getItem(i)
+        titles[mi.itemId] = mi.title?.toString() ?: ""
+    }
+
+    val groups = ArrayList<Pair<String, List<Int>>>()
+    // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
+    // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
+    // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
+    groups.add("Internet y equipos" to listOf(38, 39, 34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
+    groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
+    groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
+    // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
+    groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
+    // [MAS-10] sin nada que mostrar, la entrada no sale (el id sigue en su grupo y vuelve solo)
+    if (allItems.none { Store.isFav(it) }) titles.remove(22)
+    if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
+    if (dupIds.isEmpty()) titles.remove(2)
+    val known = groups.flatMap { it.second }.toSet()
+    val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28, 35, 44)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
+    val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
+    if (extra.isNotEmpty()) groups.add("Más" to extra)
+
+    val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+    val r = dp(20).toFloat()
+    val root = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(0, dp(12), 0, dp(20))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Themes.color(this@showMoreSheet, R.attr.castvSheetBg))   // [TEMAS-2] [FONDO-PANEL-1]
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        }
+    }
+    val sel = android.util.TypedValue()
+    theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
+
+    // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
+    val sp = getSharedPreferences("castv_more", MODE_PRIVATE)
+    // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
+    val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+    val opens = sp.getInt("opens", 0)
+    if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
+    val showNew = opens < 3
+    val content = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+    fun norm(t: String): String =
+        java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+    var render: (String) -> Unit = { _ -> }
+    render = { query: String ->
+        content.removeAllViews()
+        val q = norm(query.trim())
+        val filtering = q.isNotEmpty()
+        var any = false
+        for ((name, ids) in groups) {
+            val shown = ids.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
+            if (shown.isEmpty()) continue
+            any = true
+            val isOpen = sp.getBoolean("open_" + name, name != "Organizar")
+            val head = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(28), dp(16), dp(24), dp(6))   // [MAS-CLAUDE-1]
+                if (!filtering) {
+                    setBackgroundResource(sel.resourceId)
+                    setOnClickListener {
+                        sp.edit().putBoolean("open_" + name, !isOpen).apply()
+                        render(query)
+                    }
+                }
+            }
+            head.addView(TextView(this).apply {
+                text = if (!filtering && !isOpen) name + " · " + shown.size else name
+                textSize = Tipo.SECUNDARIO
+                setTextColor(col(R.color.vlc_muted))   // [MAS-CLAUDE-1] título gris, como en Claude
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (!filtering) {
+                head.addView(TextView(this).apply {
+                    text = if (isOpen) "▾" else "▸"
+                    textSize = Tipo.SECUNDARIO
+                    setTextColor(col(R.color.vlc_muted))
+                })
+            }
+            content.addView(head)
+            if (!filtering && !isOpen) continue
+            // [MAS-CLAUDE-1] Una tarjeta redondeada por grupo, una opción por fila y línea fina entre filas.
+            // El relleno sigue siendo translúcido (R14): mismo tono que el buscador.
+            val card = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                background = Tarjeta.fondo(this@showMoreSheet)   // [TARJETA-1] receta única
+                clipToOutline = true
+            }
+            run {
+                for ((idx, id) in shown.withIndex()) {
+                    if (idx > 0) {
+                        card.addView(View(this).apply {
+                            setBackgroundColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x33000000)
+                        }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(56) })
+                    }
+                    // [MAS-1] Fila con icono propio, título y estado en texto gris pequeño debajo.
+                    val full = (titles[id] ?: "").removePrefix("📁 ")
+                    val cut = full.indexOf(": ")
+                    val label = if (cut > 0) full.substring(0, cut) else full
+                    val state = if (cut > 0) full.substring(cut + 2) else ""
+            val iconRes = when (id) {
+                1 -> R.drawable.ic_mas_sort
+                2 -> R.drawable.ic_mas_copy
+                3 -> if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv
+                4 -> R.drawable.ic_mas_list
+                5 -> R.drawable.ic_mas_person
+                6 -> R.drawable.ic_mas_album
+                7 -> R.drawable.ic_mas_timer
+                8 -> R.drawable.ic_mas_speed
+                9 -> R.drawable.ic_mas_eq
+                10 -> R.drawable.ic_tv
+                40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
+                41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
+                48 -> R.drawable.ic_tv   // [ESPEJO-LLENAR-1]
+                42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
+                47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
+                49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
+                50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
+                15 -> R.drawable.ic_mas_link
+                25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
+                18 -> R.drawable.ic_mas_folder
+                19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
+                20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
+                21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
+                32 -> R.drawable.ic_mas_timer   // [LISTAS-INT-1]
+                33 -> R.drawable.ic_mn_visibility   // [LISTAS-INT-1]
+                28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
+                29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
+                31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
+                34 -> R.drawable.ic_mas_camera    // [CAMARAS-1]
+                35 -> R.drawable.ic_mas_cam_add   // [CAMARAS-1]
+                36 -> R.drawable.ic_mas_folder   // [FTP-1]
+                37 -> R.drawable.ic_phone   // [FTP-3]
+                38 -> R.drawable.ic_mas_globe   // [NAV-1]
+                39 -> R.drawable.ic_mas_incognito   // [NAV-1]
+                43 -> R.drawable.ic_vol_on   // [PODCASTS-1a]
+                44 -> R.drawable.ic_mas_link   // [PODCASTS-1a]
+                45 -> R.drawable.ic_mas_eq   // [RADIO-1a]
+                46 -> R.drawable.ic_mas_list   // [RADIO-1b]
+                26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
+                22 -> R.drawable.ic_vp_star   // [TABS-1]
+                23 -> R.drawable.ic_vp_play   // [TABS-1]
+                else -> R.drawable.ic_nav_more
+            }
+                    val row = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(58)
+                        setPadding(dp(16), dp(8), dp(14), dp(8))   // [MENUS-2] [MAS-CLAUDE-1]
+                        setBackgroundResource(sel.resourceId)
+                        setOnClickListener {
+                            if (id in 34..39) MainActivity.moreReturn = true   // [MAS-VOLVER-1] pantallas que se abren desde Más
+                            sheet.dismiss()
+                            fromMore = true   // [MAS-VOLVER-2]
+                            try { runMenuAction(id) } finally { fromMore = false }
+                        }
+                    }
+                    row.addView(android.widget.ImageView(this).apply {
+                        setImageResource(iconRes)
+                        setColorFilter(col(R.color.vlc_muted))
+                        layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+                    })
+                    val texts = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }   // [MENUS-2] [MAS-CLAUDE-1]
+                    }
+                    texts.addView(TextView(this).apply {
+                        text = label
+                        textSize = Tipo.FILA   // [MENUS-2] [MAS-CLAUDE-1]
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setTextColor(col(R.color.vlc_text))
+                    })
+                    if (state.isNotEmpty()) {
+                        texts.addView(TextView(this).apply {
+                            text = state
+                            textSize = Tipo.METADATO   // [MENUS-2][MAS-12SP]
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setTextColor(col(R.color.vlc_muted))
+                        })
+                    }
+                    row.addView(texts)
+                    if (showNew && id in newIds) {   // [UI-MAS-2] relleno de acento y letra oscura, 11 sp
+                        row.addView(TextView(this).apply {
+                            text = "NUEVO"
+                            textSize = Tipo.METADATO
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                            setTextColor(0xFF111111.toInt())
+                            setPadding(dp(6), dp(2), dp(6), dp(2))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(accentColor())
+                                cornerRadius = dp(8).toFloat()
+                            }
+                        })
+                    }
+                    card.addView(row, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))   // [MAS-CLAUDE-1]
+                }
+            }
+            content.addView(card, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), 0, dp(16), dp(2)) })
+        }
+        // [MAS-AJUSTES-1] «Ajustes» casi al final, en su propia tarjeta [MAS-AUDIO-1] (mismo relleno translúcido, R14); pantalla Ajustes.
+        if (!filtering || norm("Ajustes interfaz video tv respaldo red").contains(q)) {
+            any = true
+            val setCard = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                background = Tarjeta.fondo(this@showMoreSheet)   // [TARJETA-1] receta única
+                clipToOutline = true
+            }
+            val setRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(58)
+                setPadding(dp(16), dp(8), dp(14), dp(8))
+                setBackgroundResource(sel.resourceId)
+                setOnClickListener {
+                    MainActivity.moreReturn = true   // [MAS-VOLVER-1]
+                    sheet.dismiss()
+                    startActivityForResult(Intent(this@showMoreSheet, SettingsActivity::class.java), reqSettings)
+                }
+            }
+            setRow.addView(android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_mas_settings)
+                setColorFilter(col(R.color.vlc_muted))
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+            })
+            val setTexts = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+            }
+            setTexts.addView(TextView(this).apply {
+                text = "Ajustes"
+                textSize = Tipo.FILA
+                setTextColor(col(R.color.vlc_text))
+            })
+            setTexts.addView(TextView(this).apply {
+                text = "Interfaz, video, TV, respaldo y más"
+                textSize = Tipo.METADATO
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(col(R.color.vlc_muted))
+            })
+            setRow.addView(setTexts)
+            setCard.addView(setRow, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            content.addView(setCard, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(14), dp(16), dp(4)) })
+        }
+        if (!any) {
+            content.addView(TextView(this).apply {
+                text = "No hay opciones con «" + query.trim() + "»"
+                textSize = Tipo.SECUNDARIO
+                setTextColor(col(R.color.vlc_muted))
+                setPadding(dp(20), dp(16), dp(20), dp(8))
+            })
+        }
+    }
+
+    // [UI-MAS-1] Buscador: relleno translúcido (R14), icono y sin teclado al abrir.
+    val search = android.widget.EditText(this).apply {
+        hint = "Buscar opción…"
+        textSize = Tipo.SECUNDARIO
+        isSingleLine = true
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        setTextColor(col(R.color.vlc_text))
+        setHintTextColor(col(R.color.vlc_muted))
+        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+        compoundDrawableTintList = android.content.res.ColorStateList.valueOf(col(R.color.vlc_muted))
+        compoundDrawablePadding = dp(8)
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x26000000)
+        }
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { render(s?.toString() ?: "") }
+        })
+        setOnEditorActionListener { v, _, _ ->
+            val imm = this@showMoreSheet.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(v.windowToken, 0)
+            true
+        }
+    }
+    root.addView(search, android.widget.LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(2), dp(16), dp(4)) })
+    root.addView(content)
+    render("")
+
+    val scroll = androidx.core.widget.NestedScrollView(this)
+    scroll.addView(root)
+    sheet.setContentView(scroll)
+    (scroll.parent as? View)?.setBackgroundColor(0)   // deja ver las esquinas redondeadas
+    sheet.window?.setSoftInputMode(
+        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    sheet.setOnShowListener {
+        sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+    }
+    sheet.show()
+}
+
+// ------------------------------------------- [TOP-1] Lo más visto
