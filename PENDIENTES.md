@@ -1,11 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1037
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1038
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1037, 14 dic):** TV-SUBS-3, CALIDAD-2 y SHARE-IN-2 subieron en verde (Ariel); junto a TV-SUBS-1/2, EXTRACTOR-1, MKV-1 y FIN-VIDEO-1 siguen 🧪 hasta su ronda de pruebas. **COMPAT-INTERNET (1 a 7) e INTERFAZ-PRO «Potencia» (22 a 28) entregados enteros (R18).** Sin «Dale» pendiente: por decidir SHARE-IN-2 (¿anotar el envío directo en el historial?), TV-DIAG-1 D (TV real), 29 dividir `MainActivity.kt` (solo si lo pide); IDIOMA-1 y LIVE-ATASCO-1 en pausa.
+- **▶ AL RETOMAR (v1038, 14 dic):** **SHARE-IN-2b 🧪 (`SHARE-IN-2b.patch`)** además de TV-SUBS-1/2/3, CALIDAD-2, SHARE-IN-2, EXTRACTOR-1, MKV-1 y FIN-VIDEO-1 (Ariel prueba al final). **COMPAT-INTERNET (1 a 7) e INTERFAZ-PRO entera (puntos 1 a 21 y Potencia 22 a 28) entregados (R18).** Documento «Interfaz: lo que falta» (14 dic): todo ya estaba hecho o cubierto sin parche; solo falta el fondo desenfocado de la carátula (15), con «Dale». Por decidir: fondo desenfocado, 29 dividir `MainActivity.kt`, TV-DIAG-1 D (TV real). IDIOMA-1 y LIVE-ATASCO-1 en pausa.
 - **▶ AL RETOMAR (v1031, 13 dic):** **MKV-1 🧪** y FIN-VIDEO-1 🧪. **Siguiente:** punto 4.
 - **▶ AL RETOMAR (v1030, 13 dic):** DASH-2b ✅. **FIN-VIDEO-1 🧪** (la TV insistía al acabar el video). **Siguiente:** punto 3 (WebM/MKV), con los 6 archivos pedidos.
 - **▶ AL RETOMAR (v1029, 12 dic):** **DASH-2b 🧪 (`DASH-2b.patch`)**: enviar DASH a la TV. Probar según el changelog v1029 (`/log` «DASH» y «LIVE» si falla). **Siguiente:** punto 3 (WebM/MKV). 29 pospuesto.
@@ -149,6 +149,8 @@ Orden del documento: 1 sistema visual › 2 navegación › 3 pantallas › 4 po
 - **Descartado (no proponer):** Chromecast/AirPlay, multi-TV, despertador, idioma (al final), DRM, YouTube/Netflix/Mega a la TV. Si un punto choca con una regla de Ariel, se para y se le pregunta.
 - **MANDO-WEB-1 🧪 entregado en v972 (ver §1; el texto de abajo es el diseño original) (11 dic, Ariel: «dale, dale»; diseño en el changelog v971):** Ajustes › Red › «Mando web», apagado por defecto; clave de 6 dígitos que caduca a los 10 min con QR; excepción acotada en `NetGuard` solo para `/mando`; sesión ligada a IP (30 min, máx. 3); 5 fallos = IP bloqueada 5 min; solo órdenes de TV por `TvController` (R15); sin HTTPS. **Archivos que se usaron:** `MediaServer.kt`, `MainActivity.kt`, `SettingsActivity.kt`, `TvSend.kt`, `Store.kt` y `SendHistory.kt`.
 
+- **INTERFAZ-PRO · documento «Interfaz: lo que falta» (14 dic; instrucción fija de Ariel: seguir el orden 7, 8, 9, 10, 13, 15, 17, 18, 19, 20 sin saltar, cada uno perfecto antes del siguiente; todo 🧪 hasta el «ya funciona»; la transparencia no se toca) — CERRADO ENTERO en los papeles (R13, 14 dic):** 7 ✔ sin parche · 8 PESTANAS-8 🧪 · 9 ✔ sin parche · 10 MAS-10 🧪 · 13 ✔ sin parche · 15 carátula grande y etiqueta ya existían, VOLUMEN-PEQ-1 🧪 (queda ⬜ solo el fondo desenfocado, opcional, con «Dale» de Ariel) · 17 NAV-TV-4 🧪 · 18 TV-ELEGIR-3 🧪 · 19 ✔ sin parche · 20 AVISOS-21 🧪. Ariel comprueba con `git log` que PESTANAS-8, MAS-10, VOLUMEN-PEQ-1, NAV-TV-4 y AVISOS-21 subieron. Lo siguiente de la cola general no se empieza sin su «Dale».
+
 ## 1c-ter. COMPAT-INTERNET (🧪 ENTREGADO ENTERO, puntos 1 a 7; tema nuevo, 12 dic; documento `CASTV_compatibilidad_internet_para_Claude.md`)
 **Instrucción fija de Ariel:** seguir el orden sin saltar pasos; cada punto se completa y perfecciona antes del siguiente; comprobar antes HISTORIAL y código (R13); CHANGELOG, HISTORIAL y PENDIENTES con el mismo número; 🧪 hasta el «ya funciona». **Va DESPUÉS de lo que ya está en cola** (interfaz, ronda de pruebas, semáforo de compatibilidad, modo fiesta 27, automatizaciones 28); no se adelanta.
 **Objetivo:** enviar a la TV (Hisense HL1, DLNA) casi cualquier video de internet con un toque. YouTube, Netflix, Mega y DRM siguen fuera (alternativa: espejo).
@@ -158,7 +160,7 @@ Orden del documento: 1 sistema visual › 2 navegación › 3 pantallas › 4 po
 4. 🧪 **Extractor en los reproductores (EXTRACTOR-1):** script en el WebView (androidx.webkit), sin copiar otras apps (R9).
 5. 🧪 **Subtítulos con el video** (srt/vtt): **5a 🧪 TV-SUBS-1 (v1033)**: se envían a la TV con el video (DIDL + `/sub/<n>.srt` + `CaptionInfo.sec`). **5b 🧪 TV-SUBS-2 (v1034):** si la TV no pide el subtítulo en 14 s, aviso «Quemar y enviar» (copia con los subtítulos pegados, solo videos del teléfono). **5b-2 🧪 TV-SUBS-3 (v1036):** lo mismo para enlaces de internet (solo si la TV reproduce; si no, el rescate de siempre).
 6. 🧪 **Calidad según la red:** elegir en la lista maestra (apoyado en MEDIDOR-RED-1), con opción de forzar otra. **🧪 CALIDAD-2 (v1036):** opción «Automática (según la red de casa)» con `NetMeter`; mide TV y Wi-Fi, no internet.
-7. 🧪 **«Compartir › Enviar a la TV (CASTV)»** desde otras apps; lo privado no se anota. Ver antes SHARE-IN-1 (R13). **🧪 SHARE-IN-2 (v1036):** entrada directa «Enviar a la TV (CASTV)» (activity-alias `.ShareToTv`). Por confirmar: si el envío directo no debe anotarse en el historial de enlaces.
+7. 🧪 **«Compartir › Enviar a la TV (CASTV)»** desde otras apps; lo privado no se anota. Ver antes SHARE-IN-1 (R13). **🧪 SHARE-IN-2 (v1036):** entrada directa «Enviar a la TV (CASTV)» (activity-alias `.ShareToTv`). **🧪 SHARE-IN-2b (v1038):** ese envío directo no se anota en el historial de enlaces ni en «Últimos envíos».
 **Pruebas de cada punto:** build en verde, pruebas automáticas donde haya lógica pura, un enlace real de cada tipo y `/log` si falla.
 **DLNA ContentDirectory:** sigue en su sitio de la cola (solo diseño y «Dale»); este documento no lo adelanta.
 
