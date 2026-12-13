@@ -2670,6 +2670,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
         }
         DebugLog.add("  -> SUBS 200 text/srt " + data.size + " bytes")
+        if (n != null) TvSubs.markFetched(n)
         val response: Response
         if (session.method == Method.HEAD) {
             response = newFixedLengthResponse(Response.Status.OK, "text/srt", "")

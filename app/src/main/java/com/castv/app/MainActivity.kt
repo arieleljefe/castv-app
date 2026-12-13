@@ -4239,6 +4239,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 else TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
             val ok = TvController.setUriAndPlay(mediaUrl, prettyTitle(item), mime, item.isMusic)
             if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
+            if (ok && copia == 0 && !item.isMusic) watchSubs(item)   // [TV-SUBS-2]
             playStartedAt = SystemClock.elapsedRealtime()
             runOnUiThread {
                 setStatus(
@@ -4246,6 +4247,36 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     else if (resumeAt > 0) "⏩ Retomando en ${fmt(resumeAt)}"
                     else "✅ Reproduciendo en el TV"
                 )
+            }
+        }
+    }
+
+    /** [TV-SUBS-2] Si el video salió con subtítulo y la TV no lo pidió en 14 s, ofrece una copia con los subtítulos pegados a la imagen. */
+    private fun watchSubs(item: MediaItem) {
+        val key = "/video/${item.id}."
+        if (TvSubs.cuesFor(key) == null) return
+        thread {
+            var waited = 0
+            while (waited < 14 && !TvSubs.wasFetched(key)) {
+                try { Thread.sleep(1000) } catch (e: InterruptedException) { return@thread }
+                waited++
+            }
+            if (TvSubs.wasFetched(key)) { DebugLog.add("TV SUBS: la TV pidió el subtítulo"); return@thread }
+            val cues = TvSubs.cuesFor(key) ?: return@thread
+            DebugLog.add("TV SUBS: la TV no pidió el subtítulo en 14 s")
+            runOnUiThread {
+                if (isFinishing || isDestroyed || outPhone || playingItem?.id != item.id) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle("La TV no mostró los subtítulos")
+                    .setMessage("Esta TV no los pide por DLNA. Puedo hacer una copia con los subtítulos pegados a la imagen y mandarla en su lugar (se convierte en el teléfono: tarda y gasta batería). El original no se toca.")
+                    .setNegativeButton("Así está bien", null)
+                    .setPositiveButton("Quemar y enviar") { _, _ ->
+                        TvConvert.showBurn(this, Uri.parse(item.uriString), prettyTitle(item), cues) { n ->
+                            if (!outPhone) startPlayback(item, lastPos, false, n)
+                            else toast("La copia para la TV está lista: cambia la salida a TV y elige el video")
+                        }
+                    }
+                    .show()
             }
         }
     }

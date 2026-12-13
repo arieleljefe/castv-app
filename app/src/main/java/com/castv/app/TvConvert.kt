@@ -57,7 +57,7 @@ object TvConvert {
     }
 
     /** Alto de salida (0 = no cambiar), bits por segundo de video y peso estimado. */
-    private class Plan(val alto: Int, val bps: Long, val bytes: Long)
+    private class Plan(val alto: Int, val bps: Long, val bytes: Long, val ow: Int = 0, val oh: Int = 0)
 
     /** [corto] y [largo] son los lados máximos (1080x1920 o 720x1280); sirve igual para videos verticales. */
     private fun plan(ancho: Int, altura: Int, durMs: Long, corto: Int, largo: Int): Plan {
@@ -67,7 +67,7 @@ object TvConvert {
         var alto = if (escala < 1.0) h.toInt() else 0
         if (alto % 2 != 0) alto -= 1
         val bps = maxOf(1_200_000L, (6_000_000.0 * minOf(1.0, w * h / (1920.0 * 1080.0))).toLong())
-        return Plan(alto, bps, (bps + AUDIO_BPS) * durMs / 8000L)
+        return Plan(alto, bps, (bps + AUDIO_BPS) * durMs / 8000L, (w.toInt() / 2) * 2, (h.toInt() / 2) * 2)
     }
 
     private fun peso(bytes: Long): String =
@@ -75,7 +75,12 @@ object TvConvert {
         else "" + maxOf(1L, bytes / 1_000_000L) + " MB"
 
     /** Pregunta la calidad, convierte y llama [listo] (hilo principal) con el número de la copia. */
-    fun show(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) {
+    fun show(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) = showWith(act, uri, name, null, listo)
+
+    /** [TV-SUBS-2] Igual que [show], pero la copia lleva los subtítulos [cues] pegados a la imagen. */
+    fun showBurn(act: Activity, uri: Uri, name: String, cues: List<TvSubs.Cue>, listo: (Int) -> Unit) = showWith(act, uri, name, cues, listo)
+
+    private fun showWith(act: Activity, uri: Uri, name: String, burn: List<TvSubs.Cue>?, listo: (Int) -> Unit) {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
@@ -87,7 +92,7 @@ object TvConvert {
             Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
-        ask(act, uri, name, m.w.toInt(), m.h.toInt(), m.durMs.toLong(), listo)
+        ask(act, uri, name, m.w.toInt(), m.h.toInt(), m.durMs.toLong(), listo, burn)
     }
 
     /** [COMPAT-1] Lo mismo para un video de internet servido por /relay: el tamaño se lee fuera del hilo principal. */
@@ -129,7 +134,7 @@ object TvConvert {
         start(act, uri, name, Plan(0, 0L, 0L), false, listo, true)
     }
 
-    private fun ask(act: Activity, uri: Uri, name: String, w: Int, h: Int, durMs: Long, listo: (Int) -> Unit) {
+    private fun ask(act: Activity, uri: Uri, name: String, w: Int, h: Int, durMs: Long, listo: (Int) -> Unit, burn: List<TvSubs.Cue>? = null) {
         val app = act.applicationContext
         val alta = plan(w, h, durMs, 1080, 1920)
         val media = plan(w, h, durMs, 720, 1280)
@@ -151,7 +156,7 @@ object TvConvert {
         guardar.text = "Guardar también la copia en Descargas"
         box.addView(guardar)
         AlertDialog.Builder(act)
-            .setTitle("Convertir y enviar")
+            .setTitle(if (burn != null) "Quemar subtítulos y enviar" else "Convertir y enviar")
             .setView(box)
             .setPositiveButton("Convertir") { _, _ ->
                 val p = opciones[(grupo.checkedRadioButtonId - 100).coerceIn(0, opciones.size - 1)].second
@@ -160,19 +165,19 @@ object TvConvert {
                     AlertDialog.Builder(act).setTitle("No hay espacio suficiente")
                         .setMessage("Hacen falta unos " + peso(hace) + " libres. Prueba 720p, sin guardar la copia, o libera espacio.")
                         .setPositiveButton("Entendido", null).show()
-                } else start(act, uri, name, p, guardar.isChecked, listo)
+                } else start(act, uri, name, p, guardar.isChecked, listo, false, burn)
             }
             .setNegativeButton("Cancelar", null)
             .show()
     }
 
-    private fun start(act: Activity, uri: Uri, name: String, p: Plan, guardar: Boolean, listo: (Int) -> Unit, soloContenedor: Boolean = false) {
+    private fun start(act: Activity, uri: Uri, name: String, p: Plan, guardar: Boolean, listo: (Int) -> Unit, soloContenedor: Boolean = false, burn: List<TvSubs.Cue>? = null) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
-        val title = if (soloContenedor) "📺 Preparando para la TV" else "📺 Convirtiendo para la TV"
+        val title = if (soloContenedor) "📺 Preparando para la TV" else if (burn != null) "📺 Quemando subtítulos" else "📺 Convirtiendo para la TV"
         cancelFlag = false
         LinkJobNotifier.cancel = false
         val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
@@ -214,6 +219,7 @@ object TvConvert {
         try {
             val videoEffects = ArrayList<Effect>()
             if (p.alto > 0) videoEffects.add(Presentation.createForHeight(p.alto))
+            if (burn != null && p.ow > 0 && p.oh > 0) videoEffects.add(SubBurn.effect(burn, p.ow, p.oh))   // [TV-SUBS-2]
             val edited = EditedMediaItem.Builder(MediaItem.fromUri(uri))
                 .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
                 .build()

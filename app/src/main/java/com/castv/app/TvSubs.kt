@@ -12,7 +12,9 @@ import java.net.URL
 object TvSubs {
     class Cue(val start: Int, val end: Int, val text: String)
 
-    private class Pending(val key: String, val n: Int, val srt: ByteArray, val at: Long)
+    private class Pending(val key: String, val n: Int, val srt: ByteArray, val at: Long, val cues: List<Cue>) {
+        @Volatile var fetched = false
+    }
 
     @Volatile private var pending: Pending? = null
     private var counter = 0
@@ -80,7 +82,8 @@ object TvSubs {
         val srt = toSrt(cues, offsetMs).toByteArray(Charsets.UTF_8)
         if (srt.isEmpty() || srt.size > MAX_BYTES) return false
         counter++
-        pending = Pending(key, counter, srt, System.currentTimeMillis())
+        val shifted = cues.map { Cue(it.start + offsetMs, it.end + offsetMs, it.text) }.filter { it.end > 0 }
+        pending = Pending(key, counter, srt, System.currentTimeMillis(), shifted)
         DebugLog.add("TV SUBS: subtítulo listo para la TV (" + cues.size + " líneas)")
         return true
     }
@@ -102,6 +105,24 @@ object TvSubs {
     fun numberFor(path: String): Int? {
         val p = live() ?: return null
         return if (path.startsWith(p.key)) p.n else null
+    }
+
+    /** La TV bajó el subtítulo número [n] (lo anota `MediaServer`). */
+    fun markFetched(n: Int) {
+        val p = pending
+        if (p != null && p.n == n) p.fetched = true
+    }
+
+    /** ¿La TV ya bajó el subtítulo del video de ruta [key]? */
+    fun wasFetched(key: String): Boolean {
+        val p = live() ?: return false
+        return p.key == key && p.fetched
+    }
+
+    /** Las líneas del subtítulo ofrecido para el video de ruta [key], ya con el retraso aplicado, o null. */
+    fun cuesFor(key: String): List<Cue>? {
+        val p = live() ?: return null
+        return if (p.key == key) p.cues else null
     }
 
     fun bytesFor(n: Int): ByteArray? {
