@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1050
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1051
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1050):** **IDIOMA-1 ⛔ DESCARTADO (Ariel).** Sale de las colas «al final» y de «En pausa»; ver §5. Lo demás igual que v1049: FIESTA-27c y todo lo 🧪 esperan la ronda de pruebas; en pausa quedan TV-DIAG-1 D y LIVE-ATASCO-1.
+- **▶ AL RETOMAR (v1051):** **FIESTA-27d 🧪 (`FIESTA-27d.patch`)**: «🎉 Añadir a la fiesta» también en la selección múltiple (va después de 27c). Reproductor grande descartado a propósito. Propuesta: etiqueta `v3.98` tras el verde (R12). Lo demás sigue 🧪.
+- **AL RETOMAR (v1050):** **IDIOMA-1 ⛔ DESCARTADO (Ariel).** Sale de las colas «al final» y de «En pausa»; ver §5. Lo demás igual que v1049: FIESTA-27c y todo lo 🧪 esperan la ronda de pruebas; en pausa quedan TV-DIAG-1 D y LIVE-ATASCO-1.
 - **AL RETOMAR (v1049):** FIESTA-27c subió en verde (🧪). No queda nada ⬜ con «Dale». Siguiente: ronda de pruebas o etiqueta nueva, ampliar «Añadir a la fiesta» (selección múltiple y reproductor grande) o una idea de §4.
 - **AL RETOMAR (v1048):** DOCS-3 y la etiqueta `v3.97` subieron bien (Ariel). FIESTA-27c 🧪 subiendo, falta el verde y no entra en `v3.97`. Sigue todo lo demás 🧪.
 - **AL RETOMAR (v1047):** **FIESTA-27c 🧪 (`FIESTA-27c.patch`)**: el dueño añade canciones MP3 a la cola de la fiesta desde ⋮ › «Añadir a la fiesta» (antes solo los invitados). Probar al final con el resto. Etiqueta `v3.97` indicada (R12), falta confirmar que subió. Siguen 🧪 todos los de abajo.
