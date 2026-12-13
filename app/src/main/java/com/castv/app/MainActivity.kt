@@ -62,13 +62,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal lateinit var listFiles: ListView
     internal lateinit var adapter: FileAdapter
     private lateinit var tvStatus: TextView
-    private lateinit var tvNowPlaying: TextView
-    private lateinit var tvElapsed: TextView
-    private lateinit var tvDuration: TextView
-    private lateinit var seekBar: SeekBar
-    private lateinit var btnAuto: ImageButton
-    private lateinit var btnMute: ImageButton
-    private lateinit var volSeek: SeekBar
+    internal lateinit var tvNowPlaying: TextView
+    internal lateinit var tvElapsed: TextView
+    internal lateinit var tvDuration: TextView
+    internal lateinit var seekBar: SeekBar
+    internal lateinit var btnAuto: ImageButton
+    internal lateinit var btnMute: ImageButton
+    internal lateinit var volSeek: SeekBar
 
     private lateinit var etSearch: EditText
     private lateinit var btnClearSearch: TextView
@@ -89,21 +89,21 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var btnExpand: ImageButton
     private lateinit var playerExpanded: View
     private var lastQuickPlaying: Boolean? = null
-    private lateinit var btnNowFav: Button
+    internal lateinit var btnNowFav: Button
     private lateinit var btnOutput: ImageButton
     private var tvNowArtist: TextView? = null   // [PLAYER-ARTISTA-1] segunda línea del panel expandido
     private var tvOutputLabel: TextView? = null   // [SALIDA-ETIQUETA-1] puede faltar en otro layout
     private lateinit var nowThumbBox: FrameLayout
     private lateinit var nowIcon: ImageView
     private lateinit var nowThumb: ImageView
-    private lateinit var nowBigArt: ImageView   // [UI-3a]
-    private var fullDialog: android.app.Dialog? = null   // [UI-3b] pantalla completa "Reproduciendo"
-    private val fullHandler = android.os.Handler(android.os.Looper.getMainLooper())   // [UI-3b]
+    internal lateinit var nowBigArt: ImageView   // [UI-3a]
+    internal var fullDialog: android.app.Dialog? = null   // [UI-3b] pantalla completa "Reproduciendo"
+    internal val fullHandler = android.os.Handler(android.os.Looper.getMainLooper())   // [UI-3b]
     private lateinit var tvFilter: TextView
     internal lateinit var tvEmpty: TextView
     internal lateinit var tvEmptyAction: TextView   // [VACIO-1]
     private lateinit var tvSearchChannels: TextView   // [BUSCA-1]
-    private lateinit var btnPlay: ImageButton
+    internal lateinit var btnPlay: ImageButton
     private lateinit var fab: View
     internal lateinit var footerView: View
     internal var footerAttached = true
@@ -142,7 +142,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var pausedByFocus: Boolean
         get() = PlayerCore.pausedByFocus
         set(v) { PlayerCore.pausedByFocus = v }
-    private lateinit var audioManager: AudioManager
+    internal lateinit var audioManager: AudioManager
 
     private val focusListener = PlayerCore.focusListener   // [SERVICIO-1a]
 
@@ -239,7 +239,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
     @Volatile private var linkStartedAt = 0L   // [COLA-TV-1] cuándo aceptó el TV el enlace actual
     private var fromLinkQueue = false   // [COLA-TV-1] el próximo playLink viene de la cola (no la vacía)
-    @Volatile private var linkOnTv = false   // [PAUSA-1] hay un enlace de video sonando en el TV (playingItem sigue en null)
+    @Volatile internal var linkOnTv = false   // [PAUSA-1] hay un enlace de video sonando en el TV (playingItem sigue en null)
     @Volatile private var linkDurSec = 0     // [PROG-1d] duración del enlace en el TV, leída por el teléfono (el TV siempre manda 0)
     @Volatile private var linkGen = 0        // [PROG-1d] número del enlace actual, para descartar lecturas viejas
     @Volatile private var linkTitleNow: String? = null   // [NOW-1] título del canal/enlace que está en el TV
@@ -266,9 +266,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     @Volatile internal var tvFails = 0
     @Volatile internal var tvOnline = false
     private val nameKeyCache = HashMap<Long, String>()
-    private var userSeeking = false
-    private var volTouching = false
-    private var muted = false
+    internal var userSeeking = false
+    internal var volTouching = false
+    internal var muted = false
     private var pendingShortcut: String? = null   // [ATAJOS-1] atajo pulsado que aún no se aplicó
     private var volBeforeMute = -1   // [REMOTO-1b] volumen del TV antes de silenciarlo (-1 = no lo silenció la app)
     @Volatile private var lastPos = 0
@@ -1921,7 +1921,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [VIBRA-1] Vibración suave (si está activada en Ajustes › Interfaz y el teléfono permite vibrar al tocar). */
-    private fun haptic(v: View) {
+    internal fun haptic(v: View) {
         if (!getSharedPreferences("castv", MODE_PRIVATE).getBoolean("haptic", true)) return
         v.performHapticFeedback(
             if (Build.VERSION.SDK_INT >= 23) android.view.HapticFeedbackConstants.CONTEXT_CLICK
@@ -1957,40 +1957,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         setFabShown(fabWanted)
     }
 
-    private var trimSrc: android.graphics.Bitmap? = null
-    private var trimOut: android.graphics.Bitmap? = null
-
-    /** [INTERFAZ-f] Quita las barras negras que algunas carátulas traen dentro de la propia imagen (miniaturas 16:9 con la portada cuadrada en medio), para que llene el recuadro. Si no hay barras claras, o recortaría casi todo, devuelve la misma imagen. */
-    private fun trimBars(b: android.graphics.Bitmap): android.graphics.Bitmap {
-        if (b === trimSrc) return trimOut ?: b
-        var out = b
-        try {
-            val w = b.width
-            val h = b.height
-            if (w >= 64 && h >= 64) {
-                val row = IntArray(w)
-                val colm = IntArray(h)
-                fun dark(px: Int): Boolean = ((px ushr 16) and 0xFF) < 28 && ((px ushr 8) and 0xFF) < 28 && (px and 0xFF) < 28
-                fun rowBlack(y: Int): Boolean { b.getPixels(row, 0, w, 0, y, w, 1); var n = 0; for (px in row) if (!dark(px)) n++; return n <= w / 50 }
-                fun colBlack(x: Int): Boolean { b.getPixels(colm, 0, 1, x, 0, 1, h); var n = 0; for (px in colm) if (!dark(px)) n++; return n <= h / 50 }
-                var top = 0
-                while (top < h / 2 && rowBlack(top)) top++
-                var bot = h - 1
-                while (bot > h / 2 && rowBlack(bot)) bot--
-                var left = 0
-                while (left < w / 2 && colBlack(left)) left++
-                var right = w - 1
-                while (right > w / 2 && colBlack(right)) right--
-                val nw = right - left + 1
-                val nh = bot - top + 1
-                // solo si sobra al menos un 3 % y no se pierde más de la mitad de ningún lado
-                if (nw * nh < w * h * 0.97 && nw >= w / 2 && nh >= h / 2) out = android.graphics.Bitmap.createBitmap(b, left, top, nw, nh)
-            }
-        } catch (e: Exception) { DebugLog.err("PORTADA recorte", e) }
-        trimSrc = b
-        trimOut = out
-        return out
-    }
+    internal var trimSrc: android.graphics.Bitmap? = null
+    internal var trimOut: android.graphics.Bitmap? = null
 
     // [PULIDO-2b] Mientras no haya sonado nada, el mini reproductor se compacta: sin barra de progreso ni ☆.
     @Volatile private var lastMiniIdle: Boolean? = null
@@ -4419,14 +4387,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tvOutputLabel?.setTextColor(outTint)
     }
 
-    private fun withLocal(block: (MediaPlayer) -> Unit) {
+    internal fun withLocal(block: (MediaPlayer) -> Unit) {
         val mp = localPlayer
         if (!localActive || mp == null || !localPrepared) return
         try { block(mp) } catch (e: Exception) { }
     }
 
     /** [REMOTO-1b] Si se sube el volumen con el TV en silencio, se quita el silencio (el icono vuelve a 🔊). */
-    private fun leaveMuteIfRaised(v: Int) {
+    internal fun leaveMuteIfRaised(v: Int) {
         if (!localActive && muted && v > 0) {
             muted = false
             volBeforeMute = -1
@@ -4672,474 +4640,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /**
-     * [ARTE-DESENF-1] Con «Carátula con fondo desenfocado» encendido, la carátula ocupa todo el ancho y detrás se ve ella misma
-     * borrosa y oscurecida (esquinas redondeadas); apagado, queda como antes: del ancho de la imagen, centrada, con su fondo de siempre.
-     */
-    private fun styleBigArt(art: android.graphics.Bitmap) {
-        val lp = nowBigArt.layoutParams
-        val back = if (ArtBlur.on(this)) ArtBlur.backdrop(art) else null
-        if (back != null) {
-            lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-            nowBigArt.adjustViewBounds = false
-            nowBigArt.background = back
-            val r = 12f * resources.displayMetrics.density
-            nowBigArt.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
-            }
-            nowBigArt.clipToOutline = true
-        } else {
-            lp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-            nowBigArt.adjustViewBounds = true
-            nowBigArt.setBackgroundResource(R.drawable.bg_thumb)
-            nowBigArt.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            nowBigArt.clipToOutline = true
-        }
-        nowBigArt.layoutParams = lp
-    }
-
-    /** [UI-3a] Carátula grande del panel expandido: la nítida si ya está, o la miniatura mientras llega. */
-    private fun bindBigArt(item: MediaItem) {
-        val tkey = Thumbs.key(item)
-        nowBigArt.tag = tkey
-        val big = Thumbs.cachedBig(item)
-        val first = big ?: Thumbs.cached(item)
-        if (first != null) {
-            val shown = trimBars(first)   // [INTERFAZ-f]
-            nowBigArt.setImageBitmap(shown)
-            styleBigArt(shown)   // [ARTE-DESENF-1]
-            nowBigArt.visibility = View.VISIBLE
-        } else {
-            nowBigArt.setImageDrawable(null)
-            nowBigArt.visibility = View.GONE
-        }
-        if (big != null) return
-        Thumbs.loadBig(this, item) { bmp ->
-            if (nowBigArt.tag != tkey) return@loadBig   // ya cambió la canción o llegó un canal
-            val show = bmp ?: Thumbs.cached(item)
-            if (show != null) {
-                val shown = trimBars(show)   // [INTERFAZ-f]
-                nowBigArt.setImageBitmap(shown)
-                styleBigArt(shown)   // [ARTE-DESENF-1]
-                nowBigArt.visibility = View.VISIBLE
-            }
-        }
-    }
-
-    /**
-     * [UI-3b] Pantalla completa "Reproduciendo": una ventana propia que refleja el panel del mini reproductor
-     * (título, carátula, progreso, ▶/⏸, ★, repetir) y manda sus toques a los mismos botones, así que la
-     * reproducción no cambia. Se cierra con ⌄ o con "atrás".
-     */
-    private fun showFullPlayer() {
-        if (playingItem == null && !linkOnTv) { toast("No hay nada reproduciéndose"); return }
-        fullDialog?.dismiss()
-        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-        val bgTv = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.colorBackground, bgTv, true)
-        val ripple = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
-        val lin = android.widget.LinearLayout.LayoutParams.MATCH_PARENT
-        val wrap = android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setBackgroundColor(bgTv.data)
-            setPadding(dp(20), dp(12), dp(20), dp(20))
-        }
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins ->
-            val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            v.setPadding(dp(20) + b.left, dp(12) + b.top, dp(20) + b.right, dp(20) + b.bottom)
-            ins
-        }
-
-        fun imgBtn(res: Int, desc: String, h: Int, onClick: () -> Unit) = ImageButton(this).apply {
-            setImageResource(res)
-            contentDescription = desc
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundResource(ripple.resourceId)
-            setPadding(dp(11), dp(11), dp(11), dp(11))
-            layoutParams = android.widget.LinearLayout.LayoutParams(0, dp(h), 1f)
-            setOnClickListener { haptic(it); onClick() }   // [VIBRA-1]
-        }
-        fun txtBtn(t: String, onClick: () -> Unit) = TextView(this).apply {
-            text = t
-            gravity = android.view.Gravity.CENTER
-            textSize = Tipo.FILA
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(col(R.color.vlc_text))
-            setBackgroundResource(ripple.resourceId)
-            layoutParams = android.widget.LinearLayout.LayoutParams(0, dp(48), 1f)
-            setOnClickListener { haptic(it); onClick() }   // [VIBRA-1]
-        }
-
-        val dlg = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar)
-
-        // Arriba: ⌄ para cerrar
-        val close = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_expand)
-            rotation = 180f
-            contentDescription = "Cerrar"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundResource(ripple.resourceId)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
-            setOnClickListener { dlg.dismiss() }
-        }
-        root.addView(close)
-
-        // Carátula grande (ocupa el espacio que sobra)
-        val art = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = null
-            setBackgroundResource(R.drawable.bg_thumb)
-            clipToOutline = true
-        }
-        // [LRC-1] La carátula y la letra comparten el mismo espacio: se ve una u otra
-        val artBox = android.widget.FrameLayout(this)
-        artBox.addView(art, android.widget.FrameLayout.LayoutParams(lin, lin))
-        val lyrBox = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(8), dp(110), dp(8), dp(110))
-        }
-        val lyrScroll = android.widget.ScrollView(this).apply {
-            visibility = View.GONE
-            isVerticalScrollBarEnabled = false
-            setBackgroundResource(R.drawable.bg_thumb)
-            clipToOutline = true
-            addView(lyrBox, ViewGroup.LayoutParams(lin, wrap))
-        }
-        artBox.addView(lyrScroll, android.widget.FrameLayout.LayoutParams(lin, lin))
-        root.addView(artBox, android.widget.LinearLayout.LayoutParams(lin, 0, 1f).apply { setMargins(0, dp(8), 0, dp(16)) })
-        var lyrDoc: Lrc.Doc? = null
-        var lyrKey: String? = null
-        var lyrRev = -1
-        var showLyr = false
-        var lyrIdx = -2
-        var tintAcc = accentColor()
-        val lyrViews = ArrayList<TextView>()
-
-        val title = TextView(this).apply {
-            gravity = android.view.Gravity.CENTER
-            textSize = Tipo.PANTALLA
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            if (Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED   // [TITULO-BAL-1]
-            setTextColor(col(R.color.vlc_text))
-        }
-        root.addView(title, android.widget.LinearLayout.LayoutParams(lin, wrap))
-
-        // Progreso
-        val seek = SeekBar(this).apply {
-            max = 100
-            isEnabled = false
-            progressTintList = ColorStateList.valueOf(accentColor())
-            thumbTintList = ColorStateList.valueOf(accentColor())
-            progressBackgroundTintList = ColorStateList.valueOf(0xFF555555.toInt())
-            setPadding(0, 0, 0, 0)
-        }
-        root.addView(seek, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(16) })
-        val times = android.widget.RelativeLayout(this)
-        val el = TextView(this).apply { text = "0:00"; textSize = Tipo.METADATO; setTextColor(col(R.color.vlc_muted)) }
-        val du = TextView(this).apply { text = "--:--"; textSize = Tipo.METADATO; setTextColor(col(R.color.vlc_muted)) }
-        times.addView(el, android.widget.RelativeLayout.LayoutParams(wrap, wrap).apply { addRule(android.widget.RelativeLayout.ALIGN_PARENT_START) })
-        times.addView(du, android.widget.RelativeLayout.LayoutParams(wrap, wrap).apply { addRule(android.widget.RelativeLayout.ALIGN_PARENT_END) })
-        root.addView(times, android.widget.LinearLayout.LayoutParams(lin, wrap))
-
-        var dragging = false
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) el.text = fmt(progress)
-            }
-            override fun onStartTrackingTouch(sb: SeekBar) { dragging = true; userSeeking = true }
-            override fun onStopTrackingTouch(sb: SeekBar) {
-                val target = sb.progress
-                dragging = false
-                userSeeking = false
-                if (localActive) withLocal { it.seekTo(target * 1000) }
-                else thread { TvController.seek(target) }
-            }
-        })
-
-        // Fila 1: −10, anterior, ▶/⏸, siguiente, +10
-        val row1 = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        row1.addView(txtBtn("−10") { findViewById<View>(R.id.btnBack10).performClick() })
-        row1.addView(imgBtn(R.drawable.ic_prev, "Anterior", 52) { findViewById<View>(R.id.btnPrev).performClick() })
-        val play = ImageButton(this).apply {
-            Themes.setBg(this, R.drawable.ctrl_play)   // [TEMAS-8j]
-            contentDescription = "Reproducir o pausar"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(68), dp(68))
-            setOnClickListener { haptic(it); btnPlay.performClick() }   // [VIBRA-1]
-        }
-        row1.addView(play)
-        row1.addView(imgBtn(R.drawable.ic_next, "Siguiente", 52) { findViewById<View>(R.id.btnNext).performClick() })
-        row1.addView(txtBtn("+10") { findViewById<View>(R.id.btnFwd10).performClick() })
-        root.addView(row1, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(8) })
-
-        // Fila 2: mezclar, detener, ★, repetir
-        val row2 = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        row2.addView(imgBtn(R.drawable.ic_shuffle, "Mezclar", 48) { findViewById<View>(R.id.btnShuffle).performClick() })
-        row2.addView(imgBtn(R.drawable.ic_stop, "Detener", 48) {
-            findViewById<View>(R.id.btnStop).performClick()
-            dlg.dismiss()
-        })
-        val fav = txtBtn("☆") { }.apply { textSize = Tipo.GRANDE }
-        row2.addView(fav)
-        fav.setOnClickListener {   // [ANIM-1] igual que antes (vibración + ★ del mini reproductor), y la ★ grande también «late»
-            haptic(it)
-            btnNowFav.performClick()
-            if (btnNowFav.text.toString() == "★") StarPop.pop(fav)
-        }
-        val auto = imgBtn(R.drawable.ic_repeat, "Auto-avance", 48) { btnAuto.performClick() }
-        row2.addView(auto)
-        val lyrBtn = txtBtn("🎤") { }.apply {   // [LRC-1] los toques se ponen más abajo, cuando ya existen las funciones de la letra
-            textSize = Tipo.PANTALLA
-            visibility = View.GONE
-        }
-        row2.addView(lyrBtn)
-        val cutBtn = txtBtn("✂️") { }.apply {   // [CORTAR-1a] los toques se ponen más abajo; solo se ve con algo sonando
-            textSize = Tipo.PANTALLA
-            visibility = View.GONE
-        }
-        row2.addView(cutBtn)
-        val abBtn = txtBtn("A-B") { }.apply {   // [AB-MUSICA-1] los toques se ponen más abajo; solo se ve con música en el teléfono
-            textSize = Tipo.SECUNDARIO
-            visibility = View.GONE
-        }
-        row2.addView(abBtn)
-        root.addView(row2, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(8) })
-
-        // [REMOTO-1a] Fila 3: silencio + volumen (reflejan y mandan lo mismo que el mini reproductor)
-        val row3 = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        val muteBtn = ImageButton(this).apply {
-            setImageResource(if (muted) R.drawable.ic_vol_off else R.drawable.ic_vol_on)
-            contentDescription = "Silenciar"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundResource(ripple.resourceId)
-            setPadding(dp(11), dp(11), dp(11), dp(11))
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener { btnMute.performClick() }
-        }
-        row3.addView(muteBtn)
-        val volFull = SeekBar(this).apply {
-            max = 100
-            progress = volSeek.progress
-            progressTintList = ColorStateList.valueOf(accentColor())
-            thumbTintList = ColorStateList.valueOf(accentColor())
-            progressBackgroundTintList = ColorStateList.valueOf(0xFF555555.toInt())
-            layoutParams = android.widget.LinearLayout.LayoutParams(0, wrap, 1f)
-        }
-        volFull.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {}
-            override fun onStartTrackingTouch(sb: SeekBar) { volTouching = true }
-            override fun onStopTrackingTouch(sb: SeekBar) {
-                val v = sb.progress
-                volSeek.progress = v
-                volTouching = false
-                if (localActive) {
-                    val mx = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (v * mx + 50) / 100, 0)
-                } else {
-                    leaveMuteIfRaised(v)   // [REMOTO-1b]
-                    thread { TvController.setVolume(v) }
-                }
-            }
-        })
-        row3.addView(volFull)
-        root.addView(row3, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(8) })
-
-        // [UI-ART-1] El fondo y las barras toman el color de la carátula (sin carátula, los de siempre)
-        fun applyArtTint(bmp: android.graphics.Bitmap?) {
-            val dom = if (bmp != null) dominantColor(bmp) else null
-            val bg = if (dom != null) androidx.core.graphics.ColorUtils.blendARGB(bgTv.data, dom, 0.30f) else bgTv.data
-            val img = BgImage.windowDrawable(this)   // [FONDO-PANEL-1] con imagen o arte de fondo, se ve detrás del color de la carátula
-            if (img != null) {
-                root.background = android.graphics.drawable.LayerDrawable(arrayOf(img,
-                    android.graphics.drawable.ColorDrawable(androidx.core.graphics.ColorUtils.setAlphaComponent(bg, 0xB0))))
-            } else {
-                root.setBackgroundColor(bg)
-            }
-            val acc = if (dom != null) readableAccent(dom, bgTv.data) else accentColor()
-            for (sb in arrayOf(seek, volFull)) {
-                sb.progressTintList = ColorStateList.valueOf(acc)
-                sb.thumbTintList = ColorStateList.valueOf(acc)
-            }
-            tintAcc = acc   // [LRC-1] la línea de la letra que suena usa el mismo color
-            lyrIdx = -2
-        }
-
-        // [LRC-1] Letra sincronizada (.lrc): se ve en lugar de la carátula, con la línea que suena resaltada
-        fun showLyrics(on: Boolean) {
-            showLyr = on
-            val vis = on && lyrDoc != null
-            lyrScroll.visibility = if (vis) View.VISIBLE else View.GONE
-            art.visibility = if (vis) View.GONE else View.VISIBLE
-            lyrBtn.alpha = if (lyrDoc == null) 0.45f else if (vis) 1f else 0.75f
-            lyrIdx = -2
-        }
-
-        fun buildLyrics() {
-            lyrBox.removeAllViews()
-            lyrViews.clear()
-            val d = lyrDoc ?: return
-            for (ln in d.lines) {
-                val tv = TextView(this).apply {
-                    text = if (ln.text.isEmpty()) "♪" else ln.text
-                    gravity = android.view.Gravity.CENTER
-                    textSize = Tipo.PANTALLA
-                    setPadding(dp(6), dp(7), dp(6), dp(7))
-                    setTextColor(col(R.color.vlc_muted))
-                }
-                lyrBox.addView(tv, android.widget.LinearLayout.LayoutParams(lin, wrap))
-                lyrViews.add(tv)
-            }
-            lyrScroll.scrollTo(0, 0)
-        }
-
-        fun loadLyrics(item: MediaItem?) {
-            lyrDoc = if (item != null && item.isMusic) Lrc.load(this, item) else null
-            buildLyrics()
-            showLyrics(showLyr)
-        }
-
-        fun paintLyrics(posMs: Int) {
-            val d = lyrDoc ?: return
-            if (lyrScroll.height == 0) return   // todavía no se dibujó: se reintenta en la próxima vuelta
-            val i = Lrc.indexAt(d, posMs + 250)
-            if (i == lyrIdx) return
-            lyrIdx = i
-            for (k in lyrViews.indices) lyrViews[k].setTextColor(if (k == i) tintAcc else col(R.color.vlc_muted))
-            if (i >= 0 && i < lyrViews.size) {
-                val tv = lyrViews[i]
-                lyrScroll.smoothScrollTo(0, maxOf(tv.top + tv.height / 2 - lyrScroll.height / 2, 0))
-            }
-        }
-
-        fun pickLrc() {
-            val item = playingItem ?: return
-            lrcPending = item
-            try {
-                startActivityForResult(
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), reqLrc)
-            } catch (e: Exception) {
-                lrcPending = null
-                toast("No pude abrir el selector de archivos")
-            }
-        }
-
-        fun askLrc() {
-            AlertDialog.Builder(this)
-                .setTitle("Letra de la canción")
-                .setMessage("Elige el archivo .lrc (letra con tiempos) de esta canción. CASTV guarda una copia y la muestra aquí, siguiendo la música.")
-                .setPositiveButton("Elegir archivo…") { _, _ -> pickLrc() }
-                .setNegativeButton("Cancelar", null)
-                .show()
-        }
-
-        fun onLyrTap() {
-            if (playingItem?.isMusic != true) return
-            if (lyrDoc != null) showLyrics(!showLyr) else askLrc()
-        }
-
-        fun onLyrMenu() {
-            val item = playingItem ?: return
-            if (!item.isMusic) return
-            val opts = ArrayList<String>()
-            opts.add("Elegir otro archivo .lrc…")
-            if (Lrc.hasSaved(this, item)) opts.add("Quitar la letra guardada")
-            AlertDialog.Builder(this)
-                .setTitle("Letra")
-                .setItems(opts.toTypedArray()) { _, which ->
-                    if (which == 0) pickLrc()
-                    else { Lrc.remove(this, item); lrcRev++; toast("Letra quitada") }
-                }
-                .show()
-        }
-
-        lyrBtn.setOnClickListener { haptic(it); onLyrTap() }
-        lyrBtn.setOnLongClickListener { onLyrMenu(); true }
-        cutBtn.setOnClickListener { haptic(it); cutPlaying() }   // [CORTAR-1a]
-        fun paintAb() {   // [AB-MUSICA-1]
-            abBtn.text = when (abMode) { 0 -> "A-B"; 1 -> "A·"; else -> "A⇄B" }
-            abBtn.setTextColor(if (abMode == 0) col(R.color.vlc_text) else accentColor())
-            val it0 = playingItem
-            abBtn.visibility = if (it0 != null && it0.isMusic && localActive) View.VISIBLE else View.GONE
-        }
-        abBtn.setOnClickListener { haptic(it); abTap(); paintAb() }
-        art.setOnClickListener { if (lyrDoc != null) showLyrics(true) }
-        lyrScroll.setOnClickListener { showLyrics(false) }
-
-        // Refleja el panel cada medio segundo mientras la ventana está abierta
-        var shownKey: Any? = null
-        val sync = object : Runnable {
-            override fun run() {
-                if (!dlg.isShowing) return
-                title.text = tvNowPlaying.text
-                val bmp = (nowBigArt.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-                    ?.takeIf { nowBigArt.visibility == View.VISIBLE }
-                val key: Any = bmp ?: (if (playingItem?.isMusic == true) "m" else "v")
-                if (key != shownKey) {
-                    shownKey = key
-                    if (bmp != null) {
-                        art.clearColorFilter()
-                        art.setPadding(0, 0, 0, 0)
-                        art.setImageBitmap(bmp)
-                        applyArtTint(bmp)   // [UI-ART-1]
-                    } else {
-                        applyArtTint(null)   // [UI-ART-1]
-                        art.setPadding(dp(64), dp(64), dp(64), dp(64))
-                        art.setColorFilter(col(R.color.vlc_muted))
-                        art.setImageResource(if (playingItem?.isMusic == true) R.drawable.ic_nav_audio else R.drawable.ic_nav_video)
-                    }
-                }
-                // [LRC-1] letra: se carga al cambiar de canción (o al elegir/quitar el archivo) y se resalta la línea que suena
-                val curLy = playingItem
-                val lk = if (curLy != null && curLy.isMusic) Store.key(curLy) else null
-                if (lk != lyrKey || lrcRev != lyrRev) {
-                    lyrKey = lk
-                    lyrRev = lrcRev
-                    loadLyrics(curLy)
-                    if (lyrDoc != null && lrcShowNext) { lrcShowNext = false; showLyrics(true) }
-                }
-                lyrBtn.visibility = if (lk != null) View.VISIBLE else View.GONE
-                cutBtn.visibility = if (curLy != null) View.VISIBLE else View.GONE   // [CORTAR-1a]
-                paintAb()   // [AB-MUSICA-1]
-                if (lyrDoc != null && lyrScroll.visibility == View.VISIBLE) {
-                    var posMs = seekBar.progress * 1000
-                    withLocal { posMs = it.currentPosition }
-                    paintLyrics(posMs)
-                }
-                if (!dragging) {
-                    seek.isEnabled = seekBar.isEnabled
-                    seek.max = seekBar.max
-                    seek.progress = seekBar.progress
-                    el.text = tvElapsed.text
-                    du.text = tvDuration.text
-                }
-                btnPlay.drawable?.constantState?.newDrawable()?.let { play.setImageDrawable(it) }
-                fav.text = btnNowFav.text
-                fav.setTextColor(btnNowFav.currentTextColor)
-                btnAuto.background?.constantState?.newDrawable()?.let { auto.background = it }
-                muteBtn.setImageResource(if (muted) R.drawable.ic_vol_off else R.drawable.ic_vol_on)   // [REMOTO-1a]
-                if (!volTouching) volFull.progress = volSeek.progress
-                fullHandler.postDelayed(this, if (lyrScroll.visibility == View.VISIBLE) 250L else 500L)   // [LRC-1] con letra, más seguido
-            }
-        }
-
-        dlg.setContentView(root)
-        dlg.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        dlg.setOnDismissListener {
-            fullHandler.removeCallbacks(sync)
-            if (fullDialog === dlg) fullDialog = null
-        }
-        fullDialog = dlg
-        dlg.show()
-        sync.run()
-    }
-
     /** [LRC-1] Guarda como letra de [item] el .lrc elegido (con marcas de tiempo); si no las trae, avisa y no guarda nada. */
     private fun importLrc(u: Uri, item: MediaItem) {
         val text = try { contentResolver.openInputStream(u)?.use { Lrc.readText(it) } } catch (e: Exception) { null }
@@ -5158,7 +4658,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [UI-ART-1] Color dominante de una carátula: promedio de una versión de 24×24 donde los colores vivos pesan más. Null si es gris o no se puede leer. */
-    private fun dominantColor(src: android.graphics.Bitmap): Int? {
+    internal fun dominantColor(src: android.graphics.Bitmap): Int? {
         return try {
             val s = android.graphics.Bitmap.createScaledBitmap(src, 24, 24, true)
             var r = 0.0; var g = 0.0; var b = 0.0; var wSum = 0.0
@@ -5178,7 +4678,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [UI-ART-1] Aclara (fondo oscuro) u oscurece (fondo claro) el color para que las barras se vean. */
-    private fun readableAccent(dom: Int, bg: Int): Int {
+    internal fun readableAccent(dom: Int, bg: Int): Int {
         val bgDark = androidx.core.graphics.ColorUtils.calculateLuminance(bg) < 0.5
         var c = dom
         var n = 0
@@ -5418,7 +4918,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqBackupOut = 4716   // [Respaldo JSON] exportar
     private val reqBackupIn = 4717    // [Respaldo JSON] importar
     internal val reqSettings = 4718    // [UI-1b] pantalla Ajustes
-    private val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
+    internal val reqLrc = 4719         // [LRC-1] elegir el archivo .lrc de la canción
     private val reqVoice = 4720       // [VOZ-BIBLIOTECA-1] dictado para el buscador de Pistas y Videos
     internal val reqImage = 4721       // [IMG-1] elegir la foto para el editor de imágenes
     internal val reqPhotos = 4722      // [UNIR-6] elegir fotos para unirlas en un video
@@ -5449,9 +4949,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         try { startActivityForResult(i, reqVoice) } catch (e: Exception) { toast("Este teléfono no tiene dictado por voz") }
     }
-    private var lrcPending: MediaItem? = null   // [LRC-1] canción a la que va el archivo que se está eligiendo
-    private var lrcRev = 0                      // [LRC-1] sube al guardar o quitar una letra: «Reproduciendo» la vuelve a leer
-    private var lrcShowNext = false             // [LRC-1] al guardar una letra, mostrarla enseguida
+    internal var lrcPending: MediaItem? = null   // [LRC-1] canción a la que va el archivo que se está eligiendo
+    internal var lrcRev = 0                      // [LRC-1] sube al guardar o quitar una letra: «Reproduciendo» la vuelve a leer
+    internal var lrcShowNext = false             // [LRC-1] al guardar una letra, mostrarla enseguida
     private var accentAtStart = 0     // [UI-1b] color con el que se dibujó esta pantalla
     private var bgAtStart = 0         // [TEMAS-2] fondo con el que se dibujó esta pantalla
     private var styleAtStart = 0     // [TEMAS-3a] forma y letra con las que se dibujó esta pantalla
@@ -5641,7 +5141,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [AB-MUSICA-1] Repetir un tramo (A-B) de la música del teléfono
 
-    private var abMode = 0      // 0 apagado · 1 marcado A · 2 repitiendo de A a B
+    internal var abMode = 0      // 0 apagado · 1 marcado A · 2 repitiendo de A a B
     private var abA = 0         // ms
     private var abB = 0         // ms
     private val abHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -5665,7 +5165,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Un toque en «A-B»: 1.º marca A (donde va ahora), 2.º marca B y repite el tramo, 3.º lo apaga. */
-    private fun abTap() {
+    internal fun abTap() {
         val item = playingItem
         if (item == null || !item.isMusic || !localActive || !localPrepared) {
             toast("A-B solo funciona con música en el teléfono")
@@ -5831,7 +5331,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [CORTAR-1a] Cortar audio de lo que suena
 
     /** ✂️ en «Reproduciendo»: elige inicio y fin de la pista (o video) actual y guarda ese tramo como MP3 en Descargas. */
-    private fun cutPlaying() {
+    internal fun cutPlaying() {
         val item = playingItem
         if (item == null) { toast("No hay nada reproduciéndose"); return }
         val uri = uriOf(item)
