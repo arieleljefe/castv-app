@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1029
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1030
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -534,3 +534,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 ## Confirmados el 12 dic (Ariel: «Ya funciona todo bien de bien»)
 - NAV-TV-3d · 12 dic · el video de Voe (HLS fMP4 con audio aparte y lista completa) ya suena en la TV: `refreshAudio` no recorta a 40 las listas con `EXT-X-ENDLIST` · `MediaServer.kt`
 - NAV-TV-4 · 12 dic · INTERFAZ-PRO puntos 17 y 18: botón «Enviar al TV» visible en el Navegador cuando la página carga un video, e icono vectorial de TV en el selector «¿A qué TV?» · `BrowserActivity.kt`, `TvElegir.kt`
+
+## DASH (13 dic)
+- DASH-2b · 13 dic · enviar DASH (.mpd) sin DRM a la TV: H.264 hasta 1080p + AAC por `/live` (incluye el diagnóstico DASH-2a) · `DashHls.kt`, `DashDiag.kt`, `MediaServer.kt`, `MainActivity.kt`, `BrowserActivity.kt`.

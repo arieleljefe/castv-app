@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1029
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1030
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **▶ AL RETOMAR (v1030, 13 dic):** DASH-2b ✅. **FIN-VIDEO-1 🧪** (la TV insistía al acabar el video). **Siguiente:** punto 3 (WebM/MKV), con los 6 archivos pedidos.
 - **▶ AL RETOMAR (v1029, 12 dic):** **DASH-2b 🧪 (`DASH-2b.patch`)**: enviar DASH a la TV. Probar según el changelog v1029 (`/log` «DASH» y «LIVE» si falla). **Siguiente:** punto 3 (WebM/MKV). 29 pospuesto.
 - **▶ AL RETOMAR (v1028, 12 dic):** DASH-2a en verde. 🧪 sin probar: AUTOMAT-28, COMPAT-1, DASH-2a. Falta el `/log` «DASH» para 2b; si no hay ningún DASH, preguntar a Ariel si se pasa al punto 3. 29 pospuesto.
 - **▶ AL RETOMAR (v1027, 12 dic):** **DASH-2a 🧪** (solo diagnóstico). Falta un `/log` con líneas «DASH» para diseñar 2b (convertir a TS). COMPAT-1 sin probar.
