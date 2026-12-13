@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1053
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1054
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1053):** **INFINITA-1 🧪 (`INFINITA-1.patch`, va después de FIESTA-27e)**: Ajustes › Reproducción › «Seguir con música parecida» (apagado por defecto): con «Repetir toda la lista», al llegar a la última pista la lista se amplía con 10 temas parecidos (artista, álbum, carpeta, favoritas, más escuchadas). Solo música del teléfono. **⬜ Ideas de ampliación (sin «Dale» propio):** salida a la TV (por `TvController`, R15), botón rápido ∞ en el reproductor, prueba automática de `SimilarMix.pick`, comprobar el respaldo de la clave `infinite`. Todo lo demás sigue 🧪.
+- **▶ AL RETOMAR (v1054):** **INFINITA-2 🧪 (`INFINITA-2.patch`, va después de INFINITA-1)**: «Seguir con música parecida» también con la salida en la TV (solo mp3) y atajo: mantener pulsado el botón de repetir. **⬜ INFINITA-3 (Dale de Ariel, esperan archivos):** icono ∞ propio en el botón, prueba automática de `SimilarMix.pick` y revisar el respaldo de la clave `infinite`. Todo lo demás sigue 🧪.
+- **AL RETOMAR (v1053):** **INFINITA-1 🧪 (`INFINITA-1.patch`, va después de FIESTA-27e)**: Ajustes › Reproducción › «Seguir con música parecida» (apagado por defecto): con «Repetir toda la lista», al llegar a la última pista la lista se amplía con 10 temas parecidos (artista, álbum, carpeta, favoritas, más escuchadas). Solo música del teléfono. **⬜ Ideas de ampliación (sin «Dale» propio):** salida a la TV (por `TvController`, R15), botón rápido ∞ en el reproductor, prueba automática de `SimilarMix.pick`, comprobar el respaldo de la clave `infinite`. Todo lo demás sigue 🧪.
 - **AL RETOMAR (v1052):** **FIESTA-27e 🧪 (`FIESTA-27e.patch`)**: «Añadir a la fiesta» para un álbum (mantener pulsado) y para una lista (menú de la lista); solo con la fiesta encendida y solo MP3. **El tema fiesta queda cerrado (27a a 27e).** Etiqueta `v3.98` indicada (no incluye 27e si se sube antes). Todo lo demás sigue 🧪.
 - **AL RETOMAR (v1051):** **FIESTA-27d 🧪 (`FIESTA-27d.patch`)**: «🎉 Añadir a la fiesta» también en la selección múltiple (va después de 27c). Reproductor grande descartado a propósito. Propuesta: etiqueta `v3.98` tras el verde (R12). Lo demás sigue 🧪.
 - **AL RETOMAR (v1050):** **IDIOMA-1 ⛔ DESCARTADO (Ariel).** Sale de las colas «al final» y de «En pausa»; ver §5. Lo demás igual que v1049: FIESTA-27c y todo lo 🧪 esperan la ronda de pruebas; en pausa quedan TV-DIAG-1 D y LIVE-ATASCO-1.
