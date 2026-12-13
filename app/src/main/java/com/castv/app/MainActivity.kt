@@ -4814,6 +4814,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         adapter.notifyDataSetChanged()
     }
 
+    /** [FIESTA-27d] Añade a la cola de la fiesta los MP3 de la selección (los demás, repetidos o con la cola llena se saltan y se avisa). */
+    private fun bulkToParty() {
+        val sel = selectedItems()
+        val songs = sel.filter { it.isMusic && MediaScanner.extFor(it.name, true) == "mp3" }
+        if (songs.isEmpty()) return
+        var added = 0
+        for (m in songs) if (Party.addOwn(Party.Song(m.id, prettyTitle(m))) == "ok") added++
+        val skipped = sel.size - added
+        actionMode?.finish()
+        toast("🎉 $added en la cola de la fiesta" + if (skipped > 0) " ($skipped no se añadieron: ya estaban, no son MP3 o la cola está llena)" else "")
+    }
+
     private fun startSelection(first: MediaItem) {
         selectedIds.clear()
         selectedIds.add(first.id)
@@ -4831,6 +4843,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 menu.add(0, 8, 6, "👁 Marcar como visto").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)   // [VISTO-1]
                 menu.add(0, 9, 7, "🎵 Convertir a MP3").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)   // [MP3-LOTE-1]
                 menu.add(0, 10, 8, "🔗 Unir").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)   // [UNIR-1]
+                menu.add(0, 11, 9, "🎉 Añadir a la fiesta").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)   // [FIESTA-27d]
                 mode.title = "1 seleccionado"
                 return true
             }
@@ -4844,6 +4857,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 menu.findItem(8)?.title = if (vids.isNotEmpty() && vids.all { Store.isSeen(it) }) "👁 Marcar como no visto" else "👁 Marcar como visto"
                 menu.findItem(9)?.isVisible = vids.isNotEmpty()   // [MP3-LOTE-1] solo si hay videos en la selección
                 menu.findItem(10)?.isVisible = sel.size >= 2 && (sel.all { !it.isMusic } || sel.all { it.isMusic })   // [UNIR-1] 2 o más videos, o 2 o más audios
+                menu.findItem(11)?.isVisible = Party.isOn() && sel.any { it.isMusic && MediaScanner.extFor(it.name, true) == "mp3" }   // [FIESTA-27d] con la fiesta encendida y algún MP3
                 return true
             }
 
@@ -4864,6 +4878,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     8 -> bulkSeen()      // [VISTO-1]
                     9 -> bulkMp3()       // [MP3-LOTE-1]
                     10 -> bulkJoin()     // [UNIR-1]
+                    11 -> bulkToParty()  // [FIESTA-27d]
                 }
                 return true
             }
