@@ -2513,13 +2513,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    // [CALIDAD-1] Calidad de los canales en vivo al TV: 0 = Baja (la de siempre), 1 = Media, 2 = Alta
+    // [CALIDAD-1] Calidad de los canales en vivo al TV: 0 = Baja (la de siempre), 1 = Media, 2 = Alta, 3 = Automática [CALIDAD-2]
     private val tvQualityNames = arrayOf(
         "Baja (la de siempre, la más estable)",
         "Media",
-        "Alta (puede atascarse con un Wi-Fi flojo)")
+        "Alta (puede atascarse con un Wi-Fi flojo)",
+        "Automática (según la red de casa)")   // [CALIDAD-2]
 
-    private fun tvQualityIdx(): Int = prefs().getInt("tv_quality", 0).let { if (it in 0..2) it else 0 }
+    private fun tvQualityIdx(): Int = prefs().getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }
 
     private fun pickTvQuality() {
         AlertDialog.Builder(this)
@@ -2527,7 +2528,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setSingleChoiceItems(tvQualityNames, tvQualityIdx()) { d, which ->
                 prefs().edit().putInt("tv_quality", which).apply()
                 d.dismiss()
-                toast("Se aplica al abrir el próximo canal en el TV")
+                toast(if (which == 3) "Mide la red de casa al abrir el próximo canal; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV")
                 render()
             }
             .show()

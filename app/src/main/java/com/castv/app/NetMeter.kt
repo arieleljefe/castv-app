@@ -5,6 +5,7 @@ import android.net.wifi.WifiManager
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /**
  * [MEDIDOR-RED-1] Medidor de la red local: banda, señal y velocidad del enlace Wi-Fi, y latencia y pérdida (pruebas de
@@ -17,6 +18,12 @@ object NetMeter {
     private const val TIMEOUT_MS = 800
     private const val GAP_MS = 100L
     private val ROUTER_PORTS = intArrayOf(80, 443, 53, 8080)
+    private const val FRESH_MS = 30 * 60_000L   // [CALIDAD-2] una medida sirve 30 minutos
+
+    /** [CALIDAD-2] Última medida completa (la del Medidor de red o la automática) y cuándo se hizo. */
+    @Volatile var last: Result? = null
+    @Volatile var lastAt: Long = 0L
+    @Volatile private var autoRunning = false
 
     class Wifi(val freqMhz: Int, val rssi: Int, val linkMbps: Int) {
         val band: String get() = bandOf(freqMhz)
@@ -64,6 +71,20 @@ object NetMeter {
     }
 
     // ------------------------------------------------------------------ partes puras (sin Android)
+    /**
+     * [CALIDAD-2] Calidad de los canales en vivo según la red de casa: 0 Baja, 1 Media, 2 Alta. null = la TV no se pudo medir.
+     * Baja si la TV pierde 5 % o más de las pruebas, tarda 60 ms o más, no contesta, o el enlace Wi-Fi es de menos de 50 Mbps;
+     * Alta solo con casi cero pérdida, 25 ms o menos y un enlace de 150 Mbps o más; el resto, Media.
+     */
+    internal fun qualityOf(wifi: Wifi?, tv: Probe?): Int? {
+        if (tv == null) return null
+        if (tv.samples.isEmpty()) return 0
+        val link = wifi?.linkMbps ?: 0
+        if (tv.lossPct >= 5 || tv.median >= 60 || link in 1..49) return 0
+        if (tv.lossPct <= 1 && tv.median <= 25 && link >= 150) return 2
+        return 1
+    }
+
 
     internal fun bandOf(freqMhz: Int): String = when {
         freqMhz in 2400..2500 -> "2,4 GHz"
@@ -209,9 +230,35 @@ object NetMeter {
         val verdict = verdictOf(phoneIp, wifi, r, v, noTv)
         val secs = ((System.currentTimeMillis() - t0) / 1000L).toInt()
         val res = Result(phoneIp, wifi, r, v, tvName, noTv, verdict, secs)
+        last = res
+        lastAt = System.currentTimeMillis()
         DebugLog.add("MEDIDOR RED: " + verdict + " | wifi=" + (if (wifi == null) "?" else wifi.band + " " + wifi.rssi + "dBm " + wifi.linkMbps + "Mbps") +
             " | router=" + (r?.let { it.ip + ":" + it.port + " med " + it.median + "ms pérdida " + it.lossPct + "%" } ?: "-") +
             " | tv=" + (v?.let { it.ip + ":" + it.port + " med " + it.median + "ms pérdida " + it.lossPct + "%" } ?: "-"))
         return res
+    }
+
+    /** [CALIDAD-2] Calidad que toca ahora con «Automática» y el motivo para el /log. Sin medida reciente: Media. Nunca bloquea. */
+    fun autoQuality(): Pair<Int, String> {
+        val r = last
+        if (r == null || System.currentTimeMillis() - lastAt > FRESH_MS) return Pair(1, "sin medida reciente de la red: Media")
+        val q = qualityOf(r.wifi, r.tv) ?: return Pair(1, "la TV no se pudo medir: Media")
+        val names = arrayOf("Baja", "Media", "Alta")
+        val tv = r.tv
+        val why = if (tv == null) "" else " (TV: mediana " + tv.median + " ms, pérdida " + tv.lossPct + " %" +
+            (if (r.wifi != null && r.wifi.linkMbps > 0) ", enlace " + r.wifi.linkMbps + " Mbps" else "") + ")"
+        return Pair(q, "según la red" + why + ": " + names[q])
+    }
+
+    /** [CALIDAD-2] Mide la red en segundo plano si no hay medida reciente de la TV actual (para que la siguiente emisión ya la tenga). */
+    fun measureIfStale(ctx: Context) {
+        val r = last
+        if (r != null && System.currentTimeMillis() - lastAt <= FRESH_MS && r.tv?.ip == TvController.tvIp) return
+        if (TvController.tvIp == null || autoRunning) return
+        autoRunning = true
+        val app = ctx.applicationContext
+        thread {
+            try { run(app, { false }, { }) } catch (e: Exception) { DebugLog.err("MEDIDOR RED", e) } finally { autoRunning = false }
+        }
     }
 }

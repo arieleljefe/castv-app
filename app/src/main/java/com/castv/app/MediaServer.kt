@@ -1026,7 +1026,13 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private fun pickByQuality(pool: List<Triple<Long, String, Boolean>>): Triple<Long, String, Boolean> {
             val sorted = pool.sortedBy { it.first }
             val known = sorted.filter { it.first < Long.MAX_VALUE - 1 }.ifEmpty { sorted }
-            return when (MediaServer.liveQuality) {
+            var q = MediaServer.liveQuality
+            if (q == 3) {   // [CALIDAD-2] automática: según la última medida de la red
+                val auto = NetMeter.autoQuality()
+                q = auto.first
+                DebugLog.add("  LIVE calidad automática " + auto.second)
+            }
+            return when (q) {
                 2 -> known.last()
                 1 -> known[(known.size - 1) / 2]
                 else -> sorted.first()
@@ -2124,7 +2130,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
     /** [GZIP-1] Crea el flujo del canal y lee la primera lista; ante un fallo pasajero reintenta una vez. */
     private fun openLiveStream(target: String): LiveHlsStream {
-        liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..2) it else 0 }   // [CALIDAD-1]
+        liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }   // [CALIDAD-1] 3 = automática [CALIDAD-2]
+        if (liveQuality == 3) NetMeter.measureIfStale(context)   // [CALIDAD-2]
         var stream = LiveHlsStream(target)
         try {
             stream.prepare()
@@ -2174,7 +2181,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val prof = TvProfile.current()   // [COMPAT-TV-1b] cada TV tiene su forma: la clásica (Hisense) queda igual
             DebugLog.add("  LIVE2 perfil de TV: ${prof.id} (${prof.reason})")
             h = if (prof.quickStart) {
-                liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..2) it else 0 }   // [CALIDAD-1]
+                liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }   // [CALIDAD-1] 3 = automática [CALIDAD-2]
+                if (liveQuality == 3) NetMeter.measureIfStale(context)   // [CALIDAD-2]
                 LiveHub(LiveHlsStream(target), true, prof.fillAfterMs) { openLiveStream(target) }
             } else {
                 LiveHub(openLiveStream(target), false, prof.fillAfterMs) { openLiveStream(target) }   // [RECUP-1] el 2.º es para reabrir
