@@ -6,7 +6,7 @@ import java.util.Random
 /**
  * [INFINITA-1] «Seguir con música parecida»: con «Repetir toda la lista» y la última pista sonando, en vez de volver al
  * principio se añaden al final de la lista temas parecidos de la biblioteca (mismo artista, álbum o carpeta; favoritas y
- * más escuchadas suman; lo que sonó en la última hora resta). Solo música del teléfono. Apagado por defecto
+ * más escuchadas suman; lo que sonó en la última hora resta). Música del teléfono, también con la salida en la TV (solo mp3). Apagado por defecto
  * (Ajustes › Reproducción). Lo usan MainActivity y el modo sin pantalla (PlayerCore); sin servicios externos.
  */
 object SimilarMix {
@@ -55,12 +55,14 @@ object SimilarMix {
      * la última pista de [playlist]); null si no hay que cambiar nada.
      */
     fun extend(
-        ctx: Context, playlist: List<MediaItem>, index: Int, current: MediaItem, queueEmpty: Boolean, repeatAll: Boolean
+        ctx: Context, playlist: List<MediaItem>, index: Int, current: MediaItem, queueEmpty: Boolean, repeatAll: Boolean,
+        tvOnly: Boolean = false
     ): List<MediaItem>? {
         if (!repeatAll || !queueEmpty || !current.isMusic) return null
         if (index != playlist.size - 1 || playlist.getOrNull(index)?.id != current.id) return null
         if (!enabled(ctx) || Party.isOn()) return null
-        val p = pool
+        // [INFINITA-2] con la salida en la TV solo valen los mp3 (lo único de música que la TV lee, como en startPlayback)
+        val p = if (tvOnly) pool.filter { MediaScanner.extFor(it.name, true) == "mp3" } else pool
         if (p.isEmpty()) return null
         val more = try {
             pick(p, playlist, current, BATCH, System.currentTimeMillis(),

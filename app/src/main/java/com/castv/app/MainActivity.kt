@@ -632,6 +632,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         findViewById<View>(R.id.btnNext).setOnClickListener { step(+1) }
         findViewById<View>(R.id.btnShuffle).setOnClickListener { shuffleAndPlay() }
         btnAuto.setOnClickListener { cycleRepeat() }
+        btnAuto.setOnLongClickListener { toggleInfinite(); true }   // [INFINITA-2] mantener pulsado: «Seguir con música parecida»
         // [PLAYER-TIPS-1] mantener pulsado un botón del reproductor dice qué hace (btnExpand ya tiene su pulsación larga)
         for ((id, tip) in listOf(
             R.id.btnShuffle to "Mezclar y reproducir", R.id.btnPrev to "Anterior", R.id.btnPlay to "Reproducir o pausar",
@@ -2856,7 +2857,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         btnAuto.alpha = if (repeatMode == Repeat.OFF) 0.5f else 1f
         val rep = when (repeatMode) {   // [PLAYER-TIPS-1] el texto del botón sigue el modo
             Repeat.OFF -> "Repetir: apagado"
-            Repeat.ALL -> "Repetir: toda la lista"
+            Repeat.ALL -> if (SimilarMix.enabled(this)) "Repetir: toda la lista y seguir con música parecida ∞" else "Repetir: toda la lista"   // [INFINITA-2]
             Repeat.ONE -> "Repetir: una pista"
         }
         btnAuto.contentDescription = rep
@@ -2938,6 +2939,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         startPlayback(playlist[playIndex])
     }
 
+    /** [INFINITA-2] Mantener pulsado el botón de repetir: enciende o apaga «Seguir con música parecida» (el mismo ajuste de Ajustes › Reproducción). Al encenderlo se pone «Repetir toda la lista», que es cuando actúa. */
+    private fun toggleInfinite() {
+        val sp = getSharedPreferences("castv", MODE_PRIVATE)
+        val now = !sp.getBoolean(SimilarMix.KEY, false)
+        val ed = sp.edit().putBoolean(SimilarMix.KEY, now)
+        if (now && repeatMode != Repeat.ALL) {
+            repeatMode = Repeat.ALL
+            ed.putInt("repeat", repeatMode.ordinal)
+        }
+        ed.apply()
+        updateRepeatButton()
+        toast(if (now) "∞ Al acabar la lista seguiré con música parecida" else "∞ La lista vuelve a empezar como siempre")
+    }
+
     /** [INFINITA-1] Con «Seguir con música parecida» y la última pista de la lista sonando, la lista se amplía con temas parecidos (ver SimilarMix). */
     private fun extendInfinite(item: MediaItem) {
         try {
@@ -2948,7 +2963,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 thread { try { SimilarMix.pool = MediaScanner.scanMusic(applicationContext) } catch (e: Exception) { DebugLog.err("INFINITA biblioteca", e) } }
                 return
             }
-            val more = SimilarMix.extend(this, playlist, playIndex, item, queue.isEmpty(), true) ?: return
+            val more = SimilarMix.extend(this, playlist, playIndex, item, queue.isEmpty(), true, tvOnly = !outPhone) ?: return   // [INFINITA-2]
             val added = more.size - playlist.size
             playlist = more
             toast("∞ Sigo con música parecida (+$added)")
@@ -3694,7 +3709,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Party.waiting = false; Party.now = prettyTitle(item)   // [FIESTA-27a]
         Zap.nowTitle = null; linkOnTv = false; linkDurSec = 0   // [PAUSA-1] lo nuevo reemplaza al enlace
         Store.registerPlay(item)
-        if (item.isMusic && outPhone && !playingFromQueue && repeatMode == Repeat.ALL) extendInfinite(item)   // [INFINITA-1]
+        if (item.isMusic && !playingFromQueue && repeatMode == Repeat.ALL) extendInfinite(item)   // [INFINITA-1] [INFINITA-2] también con la salida en la TV
         pendingResume = resumeAt
         resumeTries = 0
         manualStop = false
