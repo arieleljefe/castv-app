@@ -22,7 +22,7 @@ import java.net.URL
  *  por http al teléfono. */
 class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
-    init { instance = this }   // [LIVE-FRESCO-1]
+    init { instance = this; AvSync.attach(context) }   // [LIVE-FRESCO-1] · [DESFASE-26a]
 
     companion object {
         /** [LIVE-FRESCO-1] El servidor en marcha (para cerrar flujos de canales desde fuera). */
@@ -1478,10 +1478,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             try {
                 try { at.join(4000) } catch (_: InterruptedException) {}
                 val ab = audioBox[0] ?: throw IllegalStateException(audioErr[0] ?: "el audio no llegó a tiempo")
-                out = tsMux.join(vb, ab)
+                val avOff = AvSync.offsetMs(startUrl)   // [DESFASE-26a]
+                out = tsMux.join(vb, ab, avOff)
                 if (muxLogged < 3) {
                     muxLogged++
-                    DebugLog.add("  LIVE audio+video: ${videoUrl.substringAfterLast('/')} (video ${vb.size} + audio ${ab.size} -> ${out.size} bytes)")
+                    DebugLog.add("  LIVE audio+video: ${videoUrl.substringAfterLast('/')} (video ${vb.size} + audio ${ab.size} -> ${out.size} bytes)" +
+                        (if (avOff != 0) "; desfase del audio ${AvSync.fmt(avOff)}" else ""))
                 }
             } catch (e: Exception) {
                 muxFails++
@@ -1590,6 +1592,26 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             ((b[p].toLong() and 0x0e) shl 29) or ((b[p + 1].toLong() and 0xff) shl 22) or
                 ((b[p + 2].toLong() and 0xfe) shl 14) or ((b[p + 3].toLong() and 0xff) shl 7) or
                 ((b[p + 4].toLong() and 0xff) shr 1)
+
+        /** [DESFASE-26a] Escribe una marca de tiempo de 33 bits en las 5 posiciones del PES, conservando el prefijo y los bits marcador. */
+        private fun putTs(b: ByteArray, p: Int, value: Long) {
+            val m = 1L shl 33
+            val t = ((value % m) + m) % m
+            b[p] = ((b[p].toInt() and 0xf0) or (((t shr 30) and 7L).toInt() shl 1) or 1).toByte()
+            b[p + 1] = ((t shr 22) and 0xffL).toByte()
+            b[p + 2] = (((((t shr 15) and 0x7fL).toInt()) shl 1) or 1).toByte()
+            b[p + 3] = ((t shr 7) and 0xffL).toByte()
+            b[p + 4] = ((((t and 0x7fL).toInt()) shl 1) or 1).toByte()
+        }
+
+        /** [DESFASE-26a] Corre PTS (y DTS, si hay) de un paquete que abre un PES. Sin cabecera completa en el paquete, no toca nada. */
+        private fun shiftPes(b: ByteArray, shift: Long) {
+            val p = payloadPos(b, 0)
+            if (p < 0 || p + 14 > 188 || u(b, p) != 0 || u(b, p + 1) != 0 || u(b, p + 2) != 1) return
+            val fl = (u(b, p + 7) shr 6) and 3
+            if (fl >= 2) putTs(b, p + 9, ts33(b, p + 9) + shift)
+            if (fl == 3 && p + 19 <= 188) putTs(b, p + 14, ts33(b, p + 14) + shift)
+        }
 
         private fun parsePsi(b: ByteArray, n: Int): Psi {
             var tsid = 0
@@ -1740,7 +1762,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return withCrc(out.toByteArray())
         }
 
-        fun join(vb: ByteArray, ab: ByteArray): ByteArray {
+        fun join(vb: ByteArray, ab: ByteArray, offsetMs: Int = 0): ByteArray {   // [DESFASE-26a] offsetMs > 0 retrasa el audio
             val nv = syncCheck(vb)
             val na = syncCheck(ab)
             val vp = parsePsi(vb, nv)
@@ -1767,6 +1789,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
             val kv = keysOf(vb, nv)
             val ka = keysOf(ab, na)
+            val shift = offsetMs * 90L   // 90 ticks por milisegundo (reloj de 90 kHz)
+            if (shift != 0L) for (k in ka.indices) ka[k] += shift
             val vIdx = ArrayList<Int>()
             for (k in 0 until nv) {
                 val pid = pidOf(vb, k * 188)
@@ -1794,6 +1818,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     i++
                 } else {
                     System.arraycopy(ab, aIdx[j] * 188, tmp, 0, 188)
+                    if (shift != 0L && (u(tmp, 1) and 0x40) != 0) shiftPes(tmp, shift)   // [DESFASE-26a]
                     val old = pidOf(tmp, 0)
                     val np = audioMap[old] ?: old
                     if (np != old) {

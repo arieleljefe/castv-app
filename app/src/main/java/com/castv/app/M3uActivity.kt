@@ -2136,6 +2136,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, avSyncLabel(c))); acts.add { avSyncDialog(c) }   // [DESFASE-26a]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Respaldos (${Store.chAlts(c.url).size})…")); acts.add { showAlts(c) }   // [FUENTES-FAV-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mover a grupo…")); acts.add { pickFavGroup(c) }   // [FAV-GRUPOS-1]
         addRecItem(ic, opts, acts, c)   // [REC-1]
@@ -2169,12 +2170,66 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, avSyncLabel(c))); acts.add { avSyncDialog(c) }   // [DESFASE-26a]
         addRecItem(ic, opts, acts, c)   // [REC-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
         b
             .setTitle(c.name)
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ [DESFASE-26a] Audio y video en la TV
+
+    private fun avSyncLabel(c: M3uChannel): String {
+        val v = AvSync.get(this, c.url)
+        return if (v == 0) "Ajustar el audio en la TV…" else "Audio en la TV: " + AvSync.fmt(v) + " (ajustar)…"
+    }
+
+    /** Subir (+) retrasa el audio; bajar (−) lo adelanta. Cada toque se guarda; se nota en unos segundos (el siguiente fragmento). */
+    private fun avSyncDialog(c: M3uChannel) {
+        var v = AvSync.get(this, c.url)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val hint = TextView(this)
+        hint.text = "Solo cuando este canal va a la TV con el audio unido por CASTV (por ejemplo Pluto). Si la voz se oye ANTES que la imagen, sube (+); si se oye DESPUÉS, baja (−). Se nota en unos segundos."
+        hint.textSize = Tipo.SECUNDARIO
+        val value = TextView(this)
+        value.textSize = Tipo.GRANDE
+        value.gravity = Gravity.CENTER
+        value.setTextColor(accent())
+        value.setPadding(0, dp(12), 0, dp(12))
+        fun paint() { value.text = AvSync.fmt(v) }
+        fun change(d: Int) {
+            v = (v + d).coerceIn(-AvSync.MAX_MS, AvSync.MAX_MS)
+            AvSync.set(this, c.url, v)
+            paint()
+        }
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER
+        fun btn(label: String, d: Int) {
+            val b = android.widget.Button(this)
+            b.text = label
+            b.textSize = Tipo.SECUNDARIO
+            b.setOnClickListener { change(d) }
+            row.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        btn("\u2212500", -500)
+        btn("\u2212100", -AvSync.STEP_MS)
+        btn("+100", AvSync.STEP_MS)
+        btn("+500", 500)
+        paint()
+        box.addView(hint)
+        box.addView(value)
+        box.addView(row)
+        AlertDialog.Builder(this)
+            .setTitle("Audio en la TV · " + c.name)
+            .setView(box)
+            .setNeutralButton("A cero") { _, _ -> AvSync.set(this, c.url, 0) }
+            .setPositiveButton("Listo", null)
             .show()
     }
 
