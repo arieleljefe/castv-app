@@ -2037,6 +2037,16 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             DebugLog.add("  LIVE ERROR al preparar: ${e.javaClass.simpleName}: ${e.message}")
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
         }
+        // [FIN-VIDEO-1] video completo ya entregado: se dice dónde acaba, en vez de responder vacío y que la TV insista sin fin
+        if (hub != null && hub.isPastEnd(start)) {
+            val total = hub.total()
+            hub.release()
+            if (hub.firstPastEnd()) DebugLog.add("  LIVE2 fin del video ($total bytes): 416 a lo que pida más allá")
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+            r.addHeader("Content-Range", "bytes */$total")
+            r.addHeader("Connection", "close")
+            return r
+        }
         val body: InputStream = if (hub != null && hub.canServe(start)) HubStream(hub, start, length)
             else { hub?.release(); NullTsStream(start, length) }
         DebugLog.add("  -> LIVE2 ${if (partial) "206" else "200"} bytes $start-$end " +
@@ -2226,6 +2236,25 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val s = maxOf(maxOf(0L, head - cap), head - back)
                 return ((s + 187L) / 188L) * 188L
             } finally { lock.unlock() }
+        }
+
+        /** [FIN-VIDEO-1] true si el flujo ya terminó y [start] cae después del último byte. */
+        fun isPastEnd(start: Long): Boolean {
+            lock.lock()
+            try { return ended && head > 0L && start >= head } finally { lock.unlock() }
+        }
+
+        fun total(): Long {
+            lock.lock()
+            try { return head } finally { lock.unlock() }
+        }
+
+        private var pastEndLogged = false
+        /** true solo la primera vez, para anotarlo una vez en el /log. */
+        @Synchronized fun firstPastEnd(): Boolean {
+            if (pastEndLogged) return false
+            pastEndLogged = true
+            return true
         }
 
         fun window(): String {
