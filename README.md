@@ -4,7 +4,7 @@ Reproductor para Android que **envía tus videos, tu música y tus canales en vi
 
 Creado por **Ariel De Jesus Bueno**.
 
-> Estado: última versión publicada **3.90**. Lo marcado **«en prueba»** en esta página ya está en el código, pero aún no se confirmó en el teléfono ni llegó a un Release. Probada con un Samsung Galaxy S21 Ultra, un TV JVC (Vidaa) y equipos DLNA de Windows (Reproductor de Windows Media). Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
+> Estado: la última versión publicada está en [Releases](https://github.com/arieleljefe/castv-app/releases) (la app también la muestra en Ajustes › Acerca de). Lo marcado **«en prueba»** en esta página ya está en el código, pero aún no se confirmó en el teléfono. Probada con un Samsung Galaxy S21 Ultra, un TV JVC (Vidaa) y equipos DLNA de Windows (Reproductor de Windows Media). Si tu TV usa otro sistema, puede que algún detalle cambie (ver [Problemas frecuentes](#problemas-frecuentes)).
 
 ---
 
@@ -35,7 +35,7 @@ Creado por **Ariel De Jesus Bueno**.
 - Buscador en todas tus listas, dictado por voz, chips de ánimo (Relajarme, Cine y series, Deportes, etc.).
 - Los canales en vivo se **recuperan solos** si el origen se corta, y la app busca **otra fuente** del mismo canal si uno falla.
 - ⏮ ⏭ cambian de canal, en el TV y en el teléfono.
-- **Grabar** un canal, en el momento o a una hora.
+- **Grabar** un canal, en el momento o a una hora, y convertir las grabaciones a MP4 («Mis grabaciones»).
 
 ### Navegador y envíos a la TV
 - **Navegador propio** (Más › Navegador, y *Navegación privada* aparte, que no deja nada en los historiales).
@@ -45,8 +45,35 @@ Creado por **Ariel De Jesus Bueno**.
 - **Últimos envíos a la TV** (Más › «Últimos envíos a la TV»): lo último que la TV aceptó (10 enlaces y 5 archivos del teléfono); tocar uno lo **vuelve a enviar**. No entra en el respaldo y el modo incógnito no lo anota. *En prueba (ENVIOS-TV-1).*
 - **Cola para la TV** («➕ Armar cola» dentro de «Últimos envíos a la TV»): varios enlaces seguidos; al terminar uno pasa solo al siguiente. **Límite:** un video de menos de 30 s no avanza solo (se toma como un fallo). Para archivos del teléfono ya existe la **cola de reproducción**. *En prueba (COLA-TV-1).*
 
+### Radio y Podcasts
+- **Radio** (Más › Internet y equipos): busca emisoras por nombre, género o país, las más escuchadas, **Mis radios** (☆/★ favoritas, entran en el respaldo) y «qué suena ahora» al mantener pulsada una emisora.
+- **Podcasts:** añade uno pegando el RSS o buscándolo en un catálogo abierto, mira los **más escuchados**, descarga episodios, sigue donde lo dejaste y recuerda la velocidad. Todo suena en el teléfono o en la TV, según la salida.
+
+### Mis equipos, Duplicar pantalla y Cámaras
+- **Mis equipos** (Más › Mis dispositivos): entra a tu PC u otros equipos por **FTP** o por **carpeta compartida de Windows (SMB)**, baja y sube varios archivos o carpetas en segundo plano (con aviso y «Cancelar») y **enciende el equipo** con Wake-on-LAN. Tocar un video o audio lo manda a la TV sin copiarlo. **Compartir con PC** hace lo contrario: el teléfono ofrece sus archivos por FTP.
+- **Duplicar pantalla** (Más › Reproducir y TV): muestra la pantalla del teléfono en la TV, a 480p, 720p o 1080p, con sonido en Android 10 o superior y con algo de retraso. También hay un mosaico en los ajustes rápidos.
+- **Cámaras:** el directo de las cámaras de tu red, con «📷 Foto» (JPG en `Descargas/CASTV/Fotos de cámaras`). Mandar el directo a la TV con «📺 TV» está *en prueba* (CAMARAS-TV-1).
+
+### Novedades en prueba (12 a 14 dic)
+Todo esto ya está en el código y compila, pero falta probarlo en el teléfono y en la TV:
+- **Tu biblioteca en la TV** (Ajustes › Red › «Mostrar mi biblioteca en la TV»): la TV ve «CASTV» en «Compartir contenido» con tus videos (recientes y por carpeta) y tu música (artistas, álbumes y pistas), con miniaturas y carátulas. Apagado por defecto, se apaga solo a las 4 horas y solo contesta a las TVs elegidas. *(DLNA-1)*
+- **Modo fiesta** (Más › «Modo fiesta»): los invitados añaden canciones MP3 desde su celular con un QR y una clave; con «Con letra en la TV» la TV muestra la letra `.lrc` grande, lo que sigue y el QR. *(FIESTA-27)*
+- **Mando web** (Ajustes › Red): apagado por defecto; QR y clave de 6 dígitos de un solo uso (caduca a los 10 minutos) para usar un mando desde el navegador de otro celular. *(MANDO-WEB-1)*
+- **Más video de internet en la TV:** si la TV rechaza un enlace, la app prueba directo y ofrece convertirlo a H.264 + AAC; los `.mkv` y `.webm` con H.264 pasan a MP4 sin recodificar; los enlaces **DASH** (`.mpd`) sin DRM se envían hasta 1080p; el Navegador detecta más reproductores incrustados. *(COMPAT-INTERNET)*
+- **Subtítulos en la TV:** el video lleva su subtítulo y, si la TV no lo muestra, se ofrece **quemarlo** en una copia (videos del teléfono y enlaces de internet). *(TV-SUBS)*
+- **Semáforo de compatibilidad:** antes de enviar un MP4 por enlace avisa si es H.265, AV1, VP9, 10 bits, más de Full HD o con audio AC-3/DTS/Opus/FLAC. Nunca bloquea. *(SEMAFORO)*
+- **Calidad en TV «Automática»** (Ajustes › Emisión al TV): elige la calidad de un canal en vivo según la red de casa, que mide el **medidor de red**. *(CALIDAD-2, MEDIDOR-RED-1)*
+- **Compartir › «Enviar a la TV (CASTV)»:** desde cualquier app, manda un enlace directo a la TV sin menú. *(SHARE-IN-2)*
+- **Automatizaciones, Guardián de batería y calor** (Ajustes › Red) y **«Ajustar el audio en la TV…»** (mantener pulsado un canal, de −2000 a +2000 ms). *(AUTOMAT-28, GUARDIAN-26b, DESFASE-26a)*
+- **Carátula con fondo desenfocado** (Ajustes › Interfaz). *(ARTE-DESENF-1)*
+- **Canal de actualizaciones** (Ajustes › Actualizaciones): «Estable» (por defecto) o «Último parche», que ofrece cada build de `main` como build de prueba. *(ACTUALIZACIONES-1)*
+
 ### Taller
-Una pestaña para trabajar con tus archivos, sin salir de la app: **cortar, dividir, unir, reducir el peso, quitar el audio, convertir a MP3** y descargar un enlace como MP3. Muestra el peso de cada proyecto, permite renombrar, compartir varios a la vez y eliminar.
+Una pestaña para trabajar con tus archivos, sin salir de la app, con todo lo de editar o alterar en un lugar visible:
+- **Video:** cortar, dividir, **unir** (con fundido entre clips), quitar tramos, reducir el peso, quitar el audio, girar, color, **texto y logo** sobre el video, fundidos, música y volumen, video a **GIF**, video a fotos y «foto de este momento».
+- **Audio:** cortar (con fundidos), cambiar la velocidad, quitar silencios y **convertir** a MP3 (128 a 320 kbps), M4A, WAV y MP4. También descarga un enlace como MP3.
+- **Imágenes:** editor con deshacer y rehacer, recorte con enderezado, filtros, dibujo, formas, texto y zonas ocultas; **collage**, **marca de agua**, reducir fotos y fotos a PDF.
+Muestra el peso de cada proyecto, permite renombrar, compartir varios a la vez y eliminar.
 
 ### Apariencia
 - **Temas** de fábrica (CASTV, Cine, Neón, Cassette, Papel, Quisqueya y siete de anime), **«Mis temas»** con editor, compartir e importar por código.
@@ -92,7 +119,7 @@ Una vez instalada, la app te avisa cuando hay una versión nueva y se actualiza 
 
 ### Opción B: probar el último build de `main`
 
-Cada subida a `main` publica un Release `build-<número>` marcado como **Pre-release** con su APK. Úsalo solo para probar lo más nuevo; la app no los ofrece como actualización.
+Cada subida a `main` publica un Release `build-<número>` marcado como **Pre-release** con su APK. Úsalo solo para probar lo más nuevo; la app no los ofrece como actualización salvo que elijas el canal «Último parche» (Ajustes › Actualizaciones).
 
 ---
 
@@ -153,6 +180,7 @@ Antes de compilar, GitHub Actions corre las pruebas de `app/src/test/java/com/ca
 - compileSdk / targetSdk 34, minSdk 24
 - Dependencias: AndroidX (core, appcompat, media, constraintlayout), Material Components y [NanoHTTPD](https://github.com/NanoHttpd/nanohttpd) 2.3.1
 - También: [ZXing](https://github.com/zxing/zxing) 3.5.3 (código QR) y AndroidX Media3 1.3.1 (`transformer`, `effect` y `common`; recodificar y reducir videos)
+- También: AndroidX WebKit 1.9.0 (guion del Navegador que detecta videos), jcifs-ng (carpetas compartidas de Windows) y libvlc (directo de las cámaras)
 - Código nativo en C++17 (CMake 3.22.1): Whisper (subtítulos con IA) y LAME 3.100 (convertir un video a MP3). El APK solo incluye `arm64-v8a` (teléfonos Android de 64 bits)
 
 ---
@@ -173,11 +201,11 @@ Al subir a `main`, GitHub pasa las pruebas y compila el APK nuevo automáticamen
 Al subir una **etiqueta** que empiece con `v`, GitHub compila el APK firmado y lo publica solo en **Releases**:
 
 ```
-git tag v3.91
-git push origin v3.91
+git tag v<N>
+git push origin v<N>
 ```
 
-(Usa un número nuevo en cada versión: las publicadas llegan hasta `v3.90`, y `git ls-remote --tags origin` muestra la última. La app solo ve como actualización las etiquetas que empiezan con `v`.)
+(Usa un número nuevo en cada versión: `git fetch --tags origin && git tag --list 'v[0-9]*' | sort -V | tail -3` muestra las últimas. La app solo ve como actualización estable las etiquetas que empiezan con `v`. El texto del Release lo genera GitHub con los cambios desde la etiqueta anterior.)
 
 ---
 
@@ -187,8 +215,9 @@ git push origin v3.91
 2. **Servidor:** levanta un servidor HTTP propio en un **puerto libre entre 8000 y 8010** que sirve los archivos con soporte de `Range` (206) y `HEAD`, y los canales en vivo como un flujo continuo. Un HLS en trozos fMP4 se convierte a MPEG-TS en el teléfono antes de entregarlo (en prueba).
 3. **Envío:** manda al TV las órdenes SOAP `Stop`, `SetAVTransportURI` y `Play` con la URL del servidor del teléfono.
 4. **Control:** consulta posición y estado del TV (`GetPositionInfo`, `GetTransportInfo`) y envía `Pause`, `Play`, `Seek` y volumen (`RenderingControl`).
+5. **Al revés (en prueba):** si lo activas, el teléfono también se anuncia como servidor de medios (SSDP, `ContentDirectory`) y la TV navega tu biblioteca desde su propio menú.
 
-El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.md). Los términos que usa la app en pantalla están en [`VOCABULARIO.md`](VOCABULARIO.md).
+El código está dividido en muchos archivos pequeños (`MainActivity.kt` ya no pasa de unas 7.100 líneas). El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.md). Los términos que usa la app en pantalla están en [`VOCABULARIO.md`](VOCABULARIO.md).
 
 ### Documentos del proyecto
 
