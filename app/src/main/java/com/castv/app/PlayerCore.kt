@@ -456,6 +456,10 @@ object PlayerCore {
         pausedByFocus = false
         hlCurrent = item
         Store.registerPlay(item)
+        if (!hlFromQueue) SimilarMix.extend(ctx, hlList, hlIndex, item, hlQueue.isEmpty(), hlRepeat == 1)?.let { more ->   // [INFINITA-1]
+            DebugLog.add("INFINITA: la lista sigue con ${more.size - hlList.size} temas parecidos")
+            hlList = more
+        }
         if (pre != null) {   // [GAPLESS-1] sin pausa o fundido: no hay que preparar nada
             player = pre
             active = true

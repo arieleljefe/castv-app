@@ -399,6 +399,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Reproducción", "Fundido entre canciones",   // [GAPLESS-1]
             if (xfadeIdx() == 0) "Apagado"
             else xfadeLabels[xfadeIdx()] + ": una canción baja mientras la otra sube (tiene prioridad sobre «Sin pausa»)", { pickXfade() }))
+        l.add(Entry("Reproducción", "Seguir con música parecida",   // [INFINITA-1]
+            if (infiniteOn()) "Sí: con «Repetir toda la lista», al acabar la lista se añaden temas parecidos de tu biblioteca (música del teléfono)"
+            else "No: la lista vuelve a empezar", { toggleInfinite() }))
 
         // [PARENTAL-1] Control parental
         l.add(Entry("Control parental", "PIN de bloqueo",
@@ -494,7 +497,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Red" -> "Datos móviles, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
         "Biblioteca" -> "Re-escanear al volver, carpetas y canales ocultos y eliminado (papelera o permanente)"
-        "Reproducción" -> "Sin pausa y fundido entre canciones"
+        "Reproducción" -> "Sin pausa, fundido y música parecida al acabar la lista"
         "Control parental" -> "PIN de bloqueo"
         "Emisión al TV" -> "Salida al abrir, calidad en TV, a qué TV enviar y TV detectada"
         "Historial" -> "Enlaces, búsquedas y puntos guardados"
@@ -2491,6 +2494,16 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val now = !gaplessOn()
         prefs().edit().putBoolean("gapless", now).apply()
         toast(if (now) "▶▶ Sin pausa entre canciones" else "▶▶ Canciones como siempre")
+        render()
+    }
+
+    /** [INFINITA-1] «Seguir con música parecida»: lo leen MainActivity y el modo sin pantalla (SimilarMix). */
+    private fun infiniteOn(): Boolean = prefs().getBoolean(SimilarMix.KEY, false)
+
+    private fun toggleInfinite() {
+        val now = !infiniteOn()
+        prefs().edit().putBoolean(SimilarMix.KEY, now).apply()
+        toast(if (now) "∞ Al acabar la lista seguiré con música parecida" else "∞ La lista vuelve a empezar como siempre")
         render()
     }
 

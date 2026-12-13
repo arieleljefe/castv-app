@@ -2938,6 +2938,23 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         startPlayback(playlist[playIndex])
     }
 
+    /** [INFINITA-1] Con «Seguir con música parecida» y la última pista de la lista sonando, la lista se amplía con temas parecidos (ver SimilarMix). */
+    private fun extendInfinite(item: MediaItem) {
+        try {
+            if (!SimilarMix.enabled(this)) return
+            if (showingMusic) {
+                SimilarMix.pool = (if (Store.hideDups) allItems.filter { it.id !in dupIds } else allItems).filter { it.isMusic }
+            } else if (SimilarMix.pool.isEmpty()) {   // música sonando desde la pestaña de videos: se carga la biblioteca de audio una vez
+                thread { try { SimilarMix.pool = MediaScanner.scanMusic(applicationContext) } catch (e: Exception) { DebugLog.err("INFINITA biblioteca", e) } }
+                return
+            }
+            val more = SimilarMix.extend(this, playlist, playIndex, item, queue.isEmpty(), true) ?: return
+            val added = more.size - playlist.size
+            playlist = more
+            toast("∞ Sigo con música parecida (+$added)")
+        } catch (e: Exception) { DebugLog.err("MAIN infinita", e) }
+    }
+
     private fun shuffleAndPlay() {
         if (currentList.isEmpty()) {
             setStatus("⚠️ Lista vacía")
@@ -3677,6 +3694,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Party.waiting = false; Party.now = prettyTitle(item)   // [FIESTA-27a]
         Zap.nowTitle = null; linkOnTv = false; linkDurSec = 0   // [PAUSA-1] lo nuevo reemplaza al enlace
         Store.registerPlay(item)
+        if (item.isMusic && outPhone && !playingFromQueue && repeatMode == Repeat.ALL) extendInfinite(item)   // [INFINITA-1]
         pendingResume = resumeAt
         resumeTries = 0
         manualStop = false
