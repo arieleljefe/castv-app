@@ -1500,7 +1500,7 @@ class BrowserActivity : CastvActivity() {
     private val PIECE_NAME = Regex("(^|[-_])(init|segment|chunk|fragment|seg)[-_0-9.]")
     private val AD_WORDS = listOf("/notifications/", "/banner", "/ads/", "/adserver", "doubleclick", "googlesyndication", "popunder", "gambling", "casino", "/preroll", "/promo/")
 
-    private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8")
+    private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
 
     private fun mediaLike(url: String): Boolean {
         val p = url.substringBefore('?').substringBefore('#').lowercase()
@@ -1623,11 +1623,6 @@ class BrowserActivity : CastvActivity() {
         val tab = tabs.getOrNull(cur)
         val pageUrl = tab?.url
         val ua = try { tab?.web?.settings?.userAgentString } catch (e: Exception) { null }
-        if (DashDiag.isDash(url)) {   // [DASH-2a] por ahora solo diagnóstico
-            NavHeaders.register(url, pageUrl, ua)
-            DashDiag.show(this, url)
-            return
-        }
         TvElegir.antesDeEnviar(this) {
             toast("Enviando al TV…")
             Thread {

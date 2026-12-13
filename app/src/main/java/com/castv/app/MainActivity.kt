@@ -3510,7 +3510,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8")
+    private fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
 
     /** [ENVIOS-TV-1] Más › «Últimos envíos a la TV»: tocar uno lo vuelve a mandar a la TV. */
     private fun showSendHistory() {
@@ -3879,7 +3879,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
-        if (toTv && DashDiag.isDash(url)) { DashDiag.show(this, url); return }   // [DASH-2a]
         // [RED-1] enlace en el móvil con datos móviles: se pregunta antes de gastar datos (Ajustes › Red)
         if (!toTv && !skipCheck && getSharedPreferences("castv", MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
             AlertDialog.Builder(this)

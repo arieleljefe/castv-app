@@ -923,7 +923,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         if (out.size() > 2_000_000) break
                     }
                 }
-                return Pair(String(out.toByteArray(), Charsets.UTF_8), opened.second)
+                val body = String(out.toByteArray(), Charsets.UTF_8)
+                if (!DashDiag.isDash(url)) return Pair(body, opened.second)
+                // [DASH-2b] la lista DASH se entrega al resto de /live como si fuera HLS
+                if (!url.contains('#')) DebugLog.add("DASH: " + DashDiag.summary(body).replace("\n", " | "))
+                val hls = try { DashHls.playlist(url, opened.second, body) } catch (e: DashHls.Unsupported) {
+                    DebugLog.add("DASH: no se puede enviar: ${e.message}")
+                    throw LiveUnsupported(e.message ?: "DASH")
+                }
+                return Pair(hls, url)
             } finally {
                 try { c.disconnect() } catch (_: Exception) {}
             }
