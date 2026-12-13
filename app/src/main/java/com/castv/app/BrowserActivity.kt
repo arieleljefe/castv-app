@@ -1686,6 +1686,11 @@ class BrowserActivity : CastvActivity() {
                 NavHandoff.set(NavHandoff.Item(url, title, sendUrl, live, priv))
                 toast("✅ En el TV. Los controles están en la pantalla principal")
             } else toast("❌ El TV no aceptó el video. ¿Está encendida y en el mismo Wi-Fi?")
+            // [COMPAT-1] cadena de rescate
+            LinkRescue.watch(this, url, title, live, ok, phoneIp, { true }) { played ->
+                NavHandoff.set(NavHandoff.Item(url, title, played, live, priv))
+                toast("✅ En el TV")
+            }
         }
     }
 

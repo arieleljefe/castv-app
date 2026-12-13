@@ -60,14 +60,14 @@ object TvConvert {
     private class Plan(val alto: Int, val bps: Long, val bytes: Long)
 
     /** [corto] y [largo] son los lados máximos (1080x1920 o 720x1280); sirve igual para videos verticales. */
-    private fun plan(m: VideoReduce.Meta, corto: Int, largo: Int): Plan {
-        val escala = minOf(1.0, corto.toDouble() / minOf(m.w, m.h), largo.toDouble() / maxOf(m.w, m.h))
-        val w = m.w * escala
-        val h = m.h * escala
+    private fun plan(ancho: Int, altura: Int, durMs: Long, corto: Int, largo: Int): Plan {
+        val escala = minOf(1.0, corto.toDouble() / minOf(ancho, altura), largo.toDouble() / maxOf(ancho, altura))
+        val w = ancho * escala
+        val h = altura * escala
         var alto = if (escala < 1.0) h.toInt() else 0
         if (alto % 2 != 0) alto -= 1
         val bps = maxOf(1_200_000L, (6_000_000.0 * minOf(1.0, w * h / (1920.0 * 1080.0))).toLong())
-        return Plan(alto, bps, (bps + AUDIO_BPS) * m.durMs / 8000L)
+        return Plan(alto, bps, (bps + AUDIO_BPS) * durMs / 8000L)
     }
 
     private fun peso(bytes: Long): String =
@@ -87,8 +87,46 @@ object TvConvert {
             Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
-        val alta = plan(m, 1080, 1920)
-        val media = plan(m, 720, 1280)
+        ask(act, uri, name, m.w.toInt(), m.h.toInt(), m.durMs.toLong(), listo)
+    }
+
+    /** [COMPAT-1] Lo mismo para un video de internet servido por /relay: el tamaño se lee fuera del hilo principal. */
+    fun showLink(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) {
+        val app = act.applicationContext
+        if (Mp3Converter.running.get() || LinkDownload.running.get()) {
+            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(app, "Leyendo el video…", Toast.LENGTH_SHORT).show()
+        thread {
+            var w = 0
+            var h = 0
+            var ms = 0L
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(uri.toString(), HashMap<String, String>())
+                w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+            } catch (e: Exception) {
+                DebugLog.err("RESCATE leer video", e)
+            } finally {
+                try { r.release() } catch (e: Exception) { }
+            }
+            Handler(Looper.getMainLooper()).post {
+                if (act.isFinishing || act.isDestroyed) return@post
+                if (w <= 0 || h <= 0 || ms <= 0L) Toast.makeText(app, "No pude leer este video: no se puede convertir", Toast.LENGTH_LONG).show()
+                else ask(act, uri, name, w, h, ms, listo)
+            }
+        }
+    }
+
+    private fun ask(act: Activity, uri: Uri, name: String, w: Int, h: Int, durMs: Long, listo: (Int) -> Unit) {
+        val app = act.applicationContext
+        val alta = plan(w, h, durMs, 1080, 1920)
+        val media = plan(w, h, durMs, 720, 1280)
         val opciones = if (media.bps < alta.bps) listOf("1080p" to alta, "720p" to media) else listOf("Misma resolución" to alta)
         val dens = act.resources.displayMetrics.density
         val box = LinearLayout(act)

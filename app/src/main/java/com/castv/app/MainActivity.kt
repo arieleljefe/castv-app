@@ -3926,6 +3926,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Store.addLink(url, title)   // historial de enlaces
         if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
         Party.waiting = false; Party.now = ""   // [FIESTA-27a]
+        val fromQueueNow = fromLinkQueue
         fromLinkQueue = false
         Zap.nowTitle = null; linkOnTv = false   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace
         linkDurSec = 0; val gen = ++linkGen   // [PROG-1d] enlace nuevo: duración en cero
@@ -3940,6 +3941,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             startActivityForResult(i, reqVideo)
             return
         }
+        val queued = fromQueueNow || linkQueue.isNotEmpty()   // [COMPAT-1] una cola no se detiene a preguntar
         resetProgress()   // [PROG-1] barra en cero para el enlace nuevo
         // Directo al TV por DLNA: no pasa por el servidor interno
         if (url.startsWith("https://")) setStatus("🚀 Enviando enlace https al TV (algunos TV lo rechazan)…")
@@ -3974,6 +3976,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 setStatus(
                     if (ok) "✅ Enlace en el TV"
                     else "❌ El TV no aceptó el enlace. ¿Está encendido y en el mismo Wi-Fi? Prueba otro enlace mp4.")
+                // [COMPAT-1] si la TV no lo reproduce, cadena de rescate
+                if (phoneIp != null && !queued) {
+                    LinkRescue.watch(this, url, title, live, ok, phoneIp, { gen == linkGen && (!ok || linkOnTv) }) {
+                        linkOnTv = true; linkStartedAt = SystemClock.elapsedRealtime()
+                        tvNowPlaying.text = title; linkTitleNow = title; linkIsLive = live; linkUrlNow = url; lastNotifKey = ""
+                        updateNowFav(); updateMiniCompact()
+                        setStatus("✅ Enlace en el TV")
+                    }
+                }
             }
         }
     }
