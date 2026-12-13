@@ -2852,7 +2852,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun updateRepeatButton() {
-        btnAuto.setImageResource(if (repeatMode == Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
+        btnAuto.setImageResource(when {   // [INFINITA-3] con «Seguir con música parecida» encendido, el modo «toda la lista» lleva el ∞
+            repeatMode == Repeat.ONE -> R.drawable.ic_repeat_one
+            repeatMode == Repeat.ALL && SimilarMix.enabled(this) -> R.drawable.ic_repeat_inf
+            else -> R.drawable.ic_repeat
+        })
         btnAuto.setBackgroundResource(if (repeatMode == Repeat.OFF) R.drawable.ctrl_off else R.drawable.ctrl_on)
         btnAuto.alpha = if (repeatMode == Repeat.OFF) 0.5f else 1f
         val rep = when (repeatMode) {   // [PLAYER-TIPS-1] el texto del botón sigue el modo
@@ -3575,6 +3579,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (Themes.styleKey(this) != styleAtStart) { recreate(); return }   // [TEMAS-3a] forma o letra cambiadas en Ajustes
         if (CastvTextSize.saved(this) != textAtStart) { recreate(); return }   // [TEXTO-TAM-1] tamaño de texto cambiado en Ajustes
         updateIncogBadge()   // [INCOG-2]
+        if (::btnAuto.isInitialized) updateRepeatButton()   // [INFINITA-3] «Seguir con música parecida» cambiado en Ajustes
         applySofa()   // [SOFA-1] «Botones grandes» cambiado en Ajustes
         applyNavStyle()   // [INTERFAZ-2] estilo de la barra inferior cambiado en Ajustes
         if (::adapter.isInitialized) {   // refresca "Continuar" (y "No vistos") al volver del reproductor

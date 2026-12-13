@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [INFINITA-3] Infinito (∞): el botón de repetir cuando «Seguir con música parecida» está encendido. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/vlc_text"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,12C10,8.5 5,8.5 5,12C5,15.5 10,15.5 12,12C14,8.5 19,8.5 19,12C19,15.5 14,15.5 12,12Z" />
+</vector>
