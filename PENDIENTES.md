@@ -1,11 +1,14 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1047
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1050
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1047):** **FIESTA-27c 🧪 (`FIESTA-27c.patch`)**: el dueño añade canciones MP3 a la cola de la fiesta desde ⋮ › «Añadir a la fiesta» (antes solo los invitados). Probar al final con el resto. Etiqueta `v3.97` indicada (R12), falta confirmar que subió. Siguen 🧪 todos los de abajo.
+- **▶ AL RETOMAR (v1050):** **IDIOMA-1 ⛔ DESCARTADO (Ariel).** Sale de las colas «al final» y de «En pausa»; ver §5. Lo demás igual que v1049: FIESTA-27c y todo lo 🧪 esperan la ronda de pruebas; en pausa quedan TV-DIAG-1 D y LIVE-ATASCO-1.
+- **AL RETOMAR (v1049):** FIESTA-27c subió en verde (🧪). No queda nada ⬜ con «Dale». Siguiente: ronda de pruebas o etiqueta nueva, ampliar «Añadir a la fiesta» (selección múltiple y reproductor grande) o una idea de §4.
+- **AL RETOMAR (v1048):** DOCS-3 y la etiqueta `v3.97` subieron bien (Ariel). FIESTA-27c 🧪 subiendo, falta el verde y no entra en `v3.97`. Sigue todo lo demás 🧪.
+- **AL RETOMAR (v1047):** **FIESTA-27c 🧪 (`FIESTA-27c.patch`)**: el dueño añade canciones MP3 a la cola de la fiesta desde ⋮ › «Añadir a la fiesta» (antes solo los invitados). Probar al final con el resto. Etiqueta `v3.97` indicada (R12), falta confirmar que subió. Siguen 🧪 todos los de abajo.
 - **AL RETOMAR (v1046):** **DOCS-3 🧪 (`DOCS-3.patch`, solo `README.md` y `MAPA.md`)**: el README y el MAPA quedan al día con todo hasta MAIN-DIV (ver changelog v1046); no cambia código. Se propone la etiqueta (R12) tras subir DOCS-3. Siguen 🧪 todos los de abajo. No queda nada ⬜ con «Dale».
 - **AL RETOMAR (v1045, 14 dic):** el build de `main` salió en verde con MAIN-DIV-D2b a D7 y FIX1 (🧪): **punto 29 entregado entero** (`MainActivity.kt` 9.835 → 7.119 líneas). Siguen 🧪 ARTE-DESENF-1, SHARE-IN-2b, SHARE-IN-2, TV-SUBS-1/2/3, CALIDAD-2, EXTRACTOR-1, MKV-1 y FIN-VIDEO-1 y todo lo del punto 29 (Ariel prueba al final). **No queda nada ⬜ con «Dale».** **Siguiente:** etiqueta propuesta (R12) para instalar el APK y hacer la ronda de pruebas, o una idea de §4 con su «Dale». TV-DIAG-1 D, IDIOMA-1 y LIVE-ATASCO-1 en pausa.
 - **AL RETOMAR (v1044, 14 dic):** el build de MAIN-DIV-D2b a D7 falló (7 errores: `MODE_PRIVATE` y `MEDIA_PROJECTION_SERVICE` sin nombre completo y una anotación colgando en `WorkshopUi.kt`). **MAIN-DIV-FIX1 🧪 (`MAIN-DIV-FIX1.patch`)** lo arregla; va después de D2b a D7, que ya están en `main`. Siguen 🧪 ARTE-DESENF-1, SHARE-IN-2b, SHARE-IN-2, TV-SUBS-1/2/3, CALIDAD-2, EXTRACTOR-1, MKV-1 y FIN-VIDEO-1 (Ariel prueba al final). **Siguiente:** tu «Sigamos» con el verde (o el `e: file:` si falla otra cosa). TV-DIAG-1 D, IDIOMA-1 y LIVE-ATASCO-1 en pausa.
@@ -124,10 +127,10 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **SHARE-1 🧪 (7 dic; Ariel: «Sigamos y probamos al terminar»; entregado `SHARE-1.patch`, `DevicesActivity.kt` y `AndroidManifest.xml`; va DESPUÉS de FTP-AUTO-1):** en cualquier app, «Compartir › Enviar a mis equipos (CASTV)» con fotos, videos, audios o documentos (hasta 50). Se abre Mis equipos con el aviso «Elige a dónde enviar N archivos»; se toca un equipo, se entra a la carpeta y sale «📤 Enviar N archivos aquí» (misma subida con avance y aviso; no reemplaza lo que ya existe). El texto y los enlaces siguen yendo a la pantalla principal (SHARE-IN-1). En la raíz de un Windows (SMB) no se puede enviar: hay que entrar a una carpeta compartida. **Límite:** el permiso de Android para leer los archivos compartidos dura mientras la pantalla siga abierta; hay que dejar la app en primer plano hasta que termine. **Probar:** en la galería, «Compartir» de 2 fotos › «Enviar a mis equipos (CASTV)» › equipo › carpeta › «Enviar aquí».
 - **WEB-ANCLAS-1** pasó a 🧪 (§1, 10 dic): entregado entero; no queda nada por hacer de ese tema.
 - **SYNC-1** pasó a 🧪 (§1, 10 dic): entregado entero.
-- **IDIOMA-1 ⏳ POSPUESTO (Ariel, 10 dic: «No lo voy a instalar, idiomas se queda para después»):** no proponer ni pedir archivos hasta que él lo pida. Plan guardado: traductor interno `Tr.t("texto")` (inglés si se elige English, si no el mismo texto), selector en Ajustes › Interfaz (R16), pantalla por pantalla; antes, el zip del código (plantilla D) para ver dónde está `CastvActivity` y buscar los textos.
+- **IDIOMA-1 ⛔ DESCARTADO (Ariel, «Vamos a descartar idiomas»; antes ⏳ POSPUESTO el 10 dic):** no proponer, no pedir archivos ni nombrarlo en planes; solo si Ariel lo pide de nuevo. Texto anterior, ya sin vigencia: no proponer ni pedir archivos hasta que él lo pida. Plan guardado: traductor interno `Tr.t("texto")` (inglés si se elige English, si no el mismo texto), selector en Ajustes › Interfaz (R16), pantalla por pantalla; antes, el zip del código (plantilla D) para ver dónde está `CastvActivity` y buscar los textos.
 - **CÁMARAS, IDEAS NUEVAS (Ariel, 5 dic): ⛔ cerradas el 6 dic.** DIAG-1 ✅ ya hecho; AUDIO-1 ✅; HABLAR-1, LUZ-1 y SD-1 ⛔ (las 4 cámaras no ofrecen ONVIF ni canal de voz por RTSP; R9).
 - **CÁMARAS (Ariel, 5 dic):** **CAMARAS-GRID-1 🧪** y **CAMARAS-PTZ-1 🧪** entregados (§1). Queda ⬜ solo lo que salga de probarlos: si ONVIF no mueve la Yoosee, otro protocolo; posiciones guardadas; cuadrícula 3×3 o elegir cuáles ver. Las 4 cámaras de Ariel (Habitación .8, Cocina .13, Sherley y mariel .18, Sala .6) son Yoosee en calidad alta. Ver CAMARAS-6 en §1.
-- **IDIOMA-1 ⏳ EN PAUSA hasta nuevo aviso (Ariel, 5 dic):** no proponer.
+- **IDIOMA-1 ⛔ (descartado, ver arriba):** no proponer.
 - **PLAN «hasta terminar todo» (Ariel, 5 dic, R2b):** RADIO-1c ✔ e INTERFAZ-e1/e2/e3 ✔ entregados › ETIQUETAS-2 ✔ entregado › IDIOMA-1 (`Tr.t`, muy pesado) › etiqueta `v3.79`. Fuera: lo ⛔ y ⏳ de §5, TV-DIAG-1 D (necesita TV real) y PULIDO-TEXTOS (solo con capturas, R14).
 - **RADIO-1 🧪 (a, b y c entregados, §1):** nada por entregar.
 - **FOTOS-TV-1 (R18): entregado entero.** 1a, 1b y 1c 🧪 (queda ⬜ solo ajustar calidad si el `/log` de la Hisense lo pide) y, con el «Dale» de Ariel (5 dic), podcasts, radio por internet y el visor de fotos en la app (FOTOS-APP-1), todos 🧪 en §1.
@@ -213,6 +216,7 @@ Nuevas (verificadas en el código el 11 dic): **15) historial de envíos a la TV
 Pendiente menor de TESTS-3: un fixture con un fragmento real de Voe, no solo el fabricado.
 
 ## 5. En pausa o descartado (no tocar)
+- ⛔ **IDIOMA-1** (Ariel, «Vamos a descartar idiomas»): ya no va al final del proyecto ni en ningún plan (el traductor interno `Tr.t` y el selector de idioma quedan sin hacer). Solo si él lo pide de nuevo.
 - ⛔ **DESPERTADOR-1** (Ariel, 4 dic: «No quiero el despertador… puede ser que algún día lo pida»): no proponer; solo si él lo pide.
 - ⛔ **MULTI-TV-1** (Ariel, 4 dic: «Mejor dejemos que la app siga igual, proyectando solo para 1 TV»): no proponer; solo si él lo pide. Plan guardado en el changelog.
 - **Clave al azar en las URL de la TV:** sin hacer (RED-1 ya filtra por dirección). No tocar sin que Ariel lo pida.
