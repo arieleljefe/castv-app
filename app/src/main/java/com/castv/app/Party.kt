@@ -78,6 +78,18 @@ object Party {
     /** [FIESTA-27b] Devuelve a la cola, justo detrás de la primera, una canción ya sacada para prepararla. */
     @Synchronized fun putBack(s: Song) { if (isOn()) queue.add(minOf(1, queue.size), Entry(s, "")) }
 
+    /** [FIESTA-27c] El dueño añade una canción desde su propia lista (⋮ › Añadir a la fiesta). Devuelve «ok» o el aviso a mostrar. */
+    fun addOwn(s: Song): String {
+        synchronized(this) {
+            if (!isOn()) return "La fiesta no está activa"
+            if (queue.any { it.song.id == s.id }) return "Ya está en la cola de la fiesta"
+            if (queue.size >= MAX_QUEUE) return "La cola está llena"
+            queue.add(Entry(s, ""))
+        }
+        onAdded?.invoke()
+        return "ok"
+    }
+
     // ------------------------------------------------- web de invitados
 
     private fun json(status: Int, ok: Boolean, msg: String, o: JSONObject = JSONObject()): MandoWeb.Reply {

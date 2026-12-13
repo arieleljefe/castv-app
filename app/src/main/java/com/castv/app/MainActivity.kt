@@ -3298,7 +3298,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.addView(img, android.widget.LinearLayout.LayoutParams(px, px))
         }
         val t = android.widget.TextView(this)
-        t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}\nLetra en la TV: ${if (PartyScreen.active) "sí" else "no"}"
+        t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}\nLetra en la TV: ${if (PartyScreen.active) "sí" else "no"}\n\nTú también: ⋮ en una canción › Añadir a la fiesta"
         t.textSize = Tipo.SECUNDARIO
         box.addView(t)
         AlertDialog.Builder(this)
@@ -5910,6 +5910,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_skip_next, "Reproducir a continuación"))
         actions.add {
             queue.add(0, item); updateQueueBadge(); toast("⏭ Sonará después de este")
+        }
+        if (Party.isOn() && item.isMusic && MediaScanner.extFor(item.name, true) == "mp3") {   // [FIESTA-27c] solo MP3, como los invitados
+            labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))
+            actions.add {
+                val r = Party.addOwn(Party.Song(item.id, prettyTitle(item)))
+                toast(if (r == "ok") "🎉 En la cola de la fiesta: ${prettyTitle(item)}" else r)
+            }
         }
         labels.add(if (Store.isFav(item)) CastvIcons.item(icIt, R.drawable.ic_vp_star_border, "Quitar de favoritos") else CastvIcons.item(icIt, R.drawable.ic_vp_star, "Añadir a favoritos"))
         actions.add { toggleFav(item) }
