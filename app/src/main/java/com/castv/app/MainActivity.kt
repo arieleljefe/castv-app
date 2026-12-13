@@ -726,7 +726,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         listFiles.setOnItemLongClickListener { _, _, position, _ ->
             val idx = position - listFiles.headerViewsCount
             if (groupsShown) {   // [TABS-1] mantener pulsada una lista: Abrir / Quitar lista
-                groupAdapter.rows.getOrNull(idx)?.let { if (it.kind == 2) openPlaylistMenu(it.key) else if (it.kind == 5) workProjectMenu(it.key) }   // [TALLER-1]
+                groupAdapter.rows.getOrNull(idx)?.let { if (it.kind == 2) openPlaylistMenu(it.key) else if (it.kind == 5) workProjectMenu(it.key) else if (it.kind == 0 && Party.isOn()) albumPartyMenu(it) }   // [TALLER-1] [FIESTA-27e]
                 return@setOnItemLongClickListener true
             }
             if (adapter.grid) return@setOnItemLongClickListener true   // [VIDEO-GRID-1]
@@ -4814,6 +4814,33 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         adapter.notifyDataSetChanged()
     }
 
+    /** [FIESTA-27e] Añade a la cola de la fiesta los MP3 de un álbum o una lista (los repetidos, los que no son MP3 o con la cola llena se saltan y se avisa). */
+    private fun partyAddAll(items: List<MediaItem>) {
+        val songs = items.filter { it.isMusic && MediaScanner.extFor(it.name, true) == "mp3" }
+        if (songs.isEmpty()) { toast("No hay MP3 para añadir a la fiesta"); return }
+        var added = 0
+        for (m in songs) if (Party.addOwn(Party.Song(m.id, prettyTitle(m))) == "ok") added++
+        val skipped = items.size - added
+        toast("🎉 $added en la cola de la fiesta" + if (skipped > 0) " ($skipped no se añadieron: ya estaban, no son MP3 o la cola está llena)" else "")
+    }
+
+    /** [FIESTA-27e] Mantener pulsado un álbum con la fiesta encendida: Abrir o Añadir a la fiesta. */
+    private fun albumPartyMenu(g: GroupRow) {
+        val bld = AlertDialog.Builder(this)
+        val ic = bld.context
+        bld.setTitle(g.title)
+            .setItems(arrayOf<CharSequence>(
+                CastvIcons.item(ic, R.drawable.ic_mn_folder_open, "Abrir"),
+                CastvIcons.item(ic, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))) { _, which ->
+                if (which == 0) openGroup(g)
+                else {
+                    val base = if (Store.hideDups) allItems.filter { it.id !in dupIds } else allItems
+                    partyAddAll(base.filter { it.album == g.key })
+                }
+            }
+            .show()
+    }
+
     /** [FIESTA-27d] Añade a la cola de la fiesta los MP3 de la selección (los demás, repetidos o con la cola llena se saltan y se avisa). */
     private fun bulkToParty() {
         val sel = selectedItems()
@@ -6701,29 +6728,32 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun openPlaylistMenu(name: String, onBack: (() -> Unit)? = null) {
         val bldPl = AlertDialog.Builder(this)   // [ICONOS-9]
         val icPl = bldPl.context
+        val labels = ArrayList<CharSequence>()   // [FIESTA-27e] filas y acciones en paralelo (la fiesta añade una fila solo si está encendida)
+        val actions = ArrayList<() -> Unit>()
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_mn_folder_open, "Abrir"))
+        actions.add {
+            selectedPlaylist = name
+            groupReturn = if (inGroups()) viewMode else null   // [TABS-1]
+            viewMode = ViewMode.ALL
+            applyFilters()
+        }
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_vp_play, "Reproducir"))
+        actions.add { playPlaylist(name, false) }
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_shuffle, "Mezclar"))
+        actions.add { playPlaylist(name, true) }
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_mn_queue_add, "Añadir a la cola"))
+        actions.add { queuePlaylist(name) }
+        if (Party.isOn() && showingMusic) {   // [FIESTA-27e]
+            labels.add(CastvIcons.item(icPl, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))
+            actions.add { partyAddAll(allItems.filter { Store.inList(name, it) }) }
+        }
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_mn_edit, "Renombrar…"))
+        actions.add { renamePlaylist(name) }
+        labels.add(CastvIcons.item(icPl, R.drawable.ic_vp_delete, "Quitar lista"))
+        actions.add { confirmRemovePlaylist(name) }
         bldPl
             .setTitle(name + " (" + Store.listSize(name) + ")")   // [LISTAS-1]
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icPl, R.drawable.ic_mn_folder_open, "Abrir"),
-                CastvIcons.item(icPl, R.drawable.ic_vp_play, "Reproducir"),
-                CastvIcons.item(icPl, R.drawable.ic_shuffle, "Mezclar"),
-                CastvIcons.item(icPl, R.drawable.ic_mn_queue_add, "Añadir a la cola"),
-                CastvIcons.item(icPl, R.drawable.ic_mn_edit, "Renombrar…"),
-                CastvIcons.item(icPl, R.drawable.ic_vp_delete, "Quitar lista"))) { _, which ->
-                when (which) {
-                    0 -> {
-                        selectedPlaylist = name
-                        groupReturn = if (inGroups()) viewMode else null   // [TABS-1]
-                        viewMode = ViewMode.ALL
-                        applyFilters()
-                    }
-                    1 -> playPlaylist(name, false)
-                    2 -> playPlaylist(name, true)
-                    3 -> queuePlaylist(name)
-                    4 -> renamePlaylist(name)
-                    else -> confirmRemovePlaylist(name)
-                }
-            }
+            .setItems(labels.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
             .setOnCancelListener { onBack?.invoke() }   // [MAS-VOLVER-3]
             .show()
     }
