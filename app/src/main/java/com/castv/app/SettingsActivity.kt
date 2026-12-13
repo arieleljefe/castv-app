@@ -344,6 +344,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (BatteryGuard.isOn(this)) "Sí: avisa con poca batería o calor al enviar; en el espejo baja la calidad"
             else "No (toca para encender)",
             { toggleGuardian() }))
+        // [AUTOMAT-28] reglas «cuando pase esto, haz esto»: apagadas por defecto
+        l.add(Entry("Red", "Automatizaciones", Automations.summary(this), { Automations.dialog(this) { render() } }))
 
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))

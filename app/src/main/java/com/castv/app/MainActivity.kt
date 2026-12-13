@@ -789,6 +789,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    /** [AUTOMAT-28] Al conectar la TV abre la sección elegida, solo con la app a la vista y sin recuadros ni selección abiertos. */
+    private fun autoTvConnected() {
+        if (isFinishing || isDestroyed) return
+        val online = !outPhone && tvOnline && TvController.tvIp != null
+        when (Automations.onTv(this, online, hasWindowFocus() && actionMode == null)) {
+            "video" -> { viewMode = ViewMode.ALL; showMovies() }
+            "music" -> { viewMode = ViewMode.ALL; showMusic() }
+            "channels" -> runMenuAction(16)   // respeta el PIN de Canales
+            "radio" -> runMenuAction(45)
+            "podcasts" -> runMenuAction(43)
+            "cameras" -> runMenuAction(34)
+        }
+    }
+
     /** Con la app ya abierta, un atajo llega aquí (launchMode singleTop). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -4290,6 +4304,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 }
                 updateMiniCompact()   // [PULIDO-2b]
                 checkSleep()
+                runOnUiThread { autoTvConnected() }   // [AUTOMAT-28]
             } catch (e: Exception) { DebugLog.err("MAIN poll", e) }
             tick++
             try { Thread.sleep(1000) } catch (e: InterruptedException) { return }
