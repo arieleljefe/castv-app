@@ -123,6 +123,12 @@ object TvConvert {
         }
     }
 
+    /** [MKV-1] Video de internet con H.264 en un contenedor que la TV no abre (MKV, WebM): pasa a MP4 sin recodificar
+     *  la imagen (el audio solo se convierte si no es AAC). */
+    fun remux(act: Activity, uri: Uri, name: String, listo: (Int) -> Unit) {
+        start(act, uri, name, Plan(0, 0L, 0L), false, listo, true)
+    }
+
     private fun ask(act: Activity, uri: Uri, name: String, w: Int, h: Int, durMs: Long, listo: (Int) -> Unit) {
         val app = act.applicationContext
         val alta = plan(w, h, durMs, 1080, 1920)
@@ -160,13 +166,13 @@ object TvConvert {
             .show()
     }
 
-    private fun start(act: Activity, uri: Uri, name: String, p: Plan, guardar: Boolean, listo: (Int) -> Unit) {
+    private fun start(act: Activity, uri: Uri, name: String, p: Plan, guardar: Boolean, listo: (Int) -> Unit, soloContenedor: Boolean = false) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
-        val title = "📺 Convirtiendo para la TV"
+        val title = if (soloContenedor) "📺 Preparando para la TV" else "📺 Convirtiendo para la TV"
         cancelFlag = false
         LinkJobNotifier.cancel = false
         val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
@@ -212,10 +218,10 @@ object TvConvert {
                 .setEffects(Effects(ArrayList<AudioProcessor>(), videoEffects))
                 .build()
             // pedir un bitrate obliga a recodificar aunque el original ya sea H.264 (10 bits, nivel alto)
-            val encoder = DefaultEncoderFactory.Builder(app)
-                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(p.bps.toInt()).build())
-                .setEnableFallback(true)
-                .build()
+            // [MKV-1] sin pedir bitrate ni efectos, Transformer copia el H.264 tal cual
+            val builder = DefaultEncoderFactory.Builder(app)
+            if (!soloContenedor) builder.setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(p.bps.toInt()).build())
+            val encoder = builder.setEnableFallback(true).build()
             var finished = false
             lateinit var transformer: Transformer
             val poll = object : Runnable {

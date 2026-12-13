@@ -1504,7 +1504,8 @@ class BrowserActivity : CastvActivity() {
 
     private fun mediaLike(url: String): Boolean {
         val p = url.substringBefore('?').substringBefore('#').lowercase()
-        return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8") || p.endsWith(".mpd")   // [DASH-2a]
+        return p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".m3u8") || p.endsWith(".mpd") ||   // [DASH-2a]
+            p.endsWith(".mkv") || p.endsWith(".webm")   // [MKV-1]
     }
 
     /** [NAV-TV-3] Una pieza suelta de un video por partes (init-v1.mp4, .m4s, .ts, .aac): no es el video; mandarla a la TV no reproduce nada. */
@@ -1526,7 +1527,7 @@ class BrowserActivity : CastvActivity() {
         return when {
             p.endsWith(".m3u8") && p.substringAfterLast('/').contains("master") -> 0
             p.endsWith(".m3u8") -> 1
-            p.endsWith(".mp4") || p.endsWith(".m4v") -> 2
+            p.endsWith(".mp4") || p.endsWith(".m4v") || p.endsWith(".mkv") || p.endsWith(".webm") -> 2
             else -> 3
         }
     }

@@ -3,6 +3,8 @@ package com.castv.app
 import android.app.Activity
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.BatteryManager
 import android.widget.Toast
@@ -46,7 +48,8 @@ object LinkRescue {
                     } else if (live) {
                         DebugLog.add("RESCATE: canal en vivo, no se puede convertir")
                         Toast.makeText(act, "La TV no reproduce este canal en vivo y no se puede convertir", Toast.LENGTH_LONG).show()
-                    } else offerConvert(act, url, title, phoneIp, onSent)
+                    } else if (isMatroska(url)) offerRemux(act, url, title, phoneIp, mine, onSent)
+                    else offerConvert(act, url, title, phoneIp, onSent)
                 }
             } catch (e: Exception) { DebugLog.err("RESCATE", e) }
         }
@@ -64,6 +67,70 @@ object LinkRescue {
             if (i >= 12 && stopped >= 4) return true
         }
         return stopped >= 4
+    }
+
+    private fun isMatroska(url: String): Boolean {
+        val p = url.substringBefore('?').substringBefore('#').lowercase()
+        return p.endsWith(".mkv") || p.endsWith(".webm")
+    }
+
+    /** true si dentro hay H.264 de 1080p o menos. Lee por la red: fuera del hilo principal. */
+    private fun hasH264(src: String): Boolean {
+        val x = MediaExtractor()
+        return try {
+            x.setDataSource(src, HashMap<String, String>())
+            (0 until x.trackCount).map { x.getTrackFormat(it) }.any {
+                if (it.getString(MediaFormat.KEY_MIME) != "video/avc") false
+                else {
+                    val w = if (it.containsKey(MediaFormat.KEY_WIDTH)) it.getInteger(MediaFormat.KEY_WIDTH) else 0
+                    val h = if (it.containsKey(MediaFormat.KEY_HEIGHT)) it.getInteger(MediaFormat.KEY_HEIGHT) else 0
+                    maxOf(w, h) <= 1920 && minOf(w, h) <= 1088
+                }
+            }
+        } catch (e: Exception) {
+            DebugLog.err("RESCATE leer contenedor", e)
+            false
+        } finally {
+            x.release()
+        }
+    }
+
+    /** [MKV-1] MKV o WebM: si dentro hay H.264 basta cambiar el contenedor; si no, la conversión completa. */
+    private fun offerRemux(act: Activity, url: String, title: String, phoneIp: String, mine: Int, onSent: (String) -> Unit) {
+        val src = TvSend.relayUrl(phoneIp, url, false)
+        thread {
+            val h264 = hasH264(src)
+            act.runOnUiThread {
+                if (mine != turn || act.isFinishing || act.isDestroyed) return@runOnUiThread
+                if (!h264) {
+                    DebugLog.add("RESCATE: MKV/WebM sin H.264 utilizable, hace falta convertir")
+                    offerConvert(act, url, title, phoneIp, onSent)
+                    return@runOnUiThread
+                }
+                AlertDialog.Builder(act)
+                    .setTitle("La TV no puede con este video")
+                    .setMessage("Dentro trae H.264: CASTV puede pasarlo a MP4 sin recodificar la imagen. " +
+                        "Es más rápido, pero descarga el video entero.")
+                    .setPositiveButton("Preparar") { _, _ ->
+                        DebugLog.add("RESCATE: paso 3, cambiar contenedor")
+                        TvConvert.remux(act, Uri.parse(src), title) { n ->
+                            thread {
+                                val copy = TvSend.convUrl(phoneIp, n)
+                                val ok = TvController.setUriAndPlay(copy, title, "video/mp4", false)
+                                val stopped = ok && failed { mine == turn && !act.isDestroyed }
+                                DebugLog.add("RESCATE: copia MP4 " + if (!ok) "rechazada" else if (stopped) "enviada pero sin reproducir" else "enviada")
+                                act.runOnUiThread {
+                                    if (mine != turn || act.isFinishing || act.isDestroyed) return@runOnUiThread
+                                    if (ok && !stopped) onSent(copy)
+                                    else offerConvert(act, url, title, phoneIp, onSent)
+                                }
+                            }
+                        }
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+        }
     }
 
     private fun offerConvert(act: Activity, url: String, title: String, phoneIp: String, onSent: (String) -> Unit) {
