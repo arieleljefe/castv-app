@@ -282,6 +282,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
 
+        l.add(Entry("Interfaz", "Carátula con fondo desenfocado",   // [ARTE-DESENF-1]
+            if (ArtBlur.on(this)) "Sí: en el reproductor desplegado, la carátula grande lleva detrás ella misma borrosa"
+            else "No: carátula centrada con franjas a los lados, como antes",
+            { toggleArtBlur() }))
+
         l.add(Entry("Interfaz", "Filas compactas",   // [COMPACTO-1]
             if (CastvCompact.on(this)) "Sí: filas más bajas en Pistas, Videos y Canales" else "No: filas como siempre",
             { toggleCompact() }))
@@ -2437,6 +2442,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val now = !RowStyle.wide(this)
         prefs().edit().putBoolean("rowwide", now).apply()
         toast(if (now) "🎞 Miniaturas anchas" else "▫ Miniaturas cuadradas")
+        render()
+    }
+
+    /** [ARTE-DESENF-1] Fondo desenfocado detrás de la carátula grande (MainActivity lo lee al cambiar de canción). */
+    private fun toggleArtBlur() {
+        val now = !ArtBlur.on(this)
+        prefs().edit().putBoolean("art_blur", now).apply()
+        toast(if (now) "🖼 Carátula con fondo desenfocado" else "🖼 Carátula como antes")
         render()
     }
 

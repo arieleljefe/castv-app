@@ -4993,6 +4993,32 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    /**
+     * [ARTE-DESENF-1] Con «Carátula con fondo desenfocado» encendido, la carátula ocupa todo el ancho y detrás se ve ella misma
+     * borrosa y oscurecida (esquinas redondeadas); apagado, queda como antes: del ancho de la imagen, centrada, con su fondo de siempre.
+     */
+    private fun styleBigArt(art: android.graphics.Bitmap) {
+        val lp = nowBigArt.layoutParams
+        val back = if (ArtBlur.on(this)) ArtBlur.backdrop(art) else null
+        if (back != null) {
+            lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            nowBigArt.adjustViewBounds = false
+            nowBigArt.background = back
+            val r = 12f * resources.displayMetrics.density
+            nowBigArt.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
+            }
+            nowBigArt.clipToOutline = true
+        } else {
+            lp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            nowBigArt.adjustViewBounds = true
+            nowBigArt.setBackgroundResource(R.drawable.bg_thumb)
+            nowBigArt.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            nowBigArt.clipToOutline = true
+        }
+        nowBigArt.layoutParams = lp
+    }
+
     /** [UI-3a] Carátula grande del panel expandido: la nítida si ya está, o la miniatura mientras llega. */
     private fun bindBigArt(item: MediaItem) {
         val tkey = Thumbs.key(item)
@@ -5000,7 +5026,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val big = Thumbs.cachedBig(item)
         val first = big ?: Thumbs.cached(item)
         if (first != null) {
-            nowBigArt.setImageBitmap(trimBars(first))   // [INTERFAZ-f]
+            val shown = trimBars(first)   // [INTERFAZ-f]
+            nowBigArt.setImageBitmap(shown)
+            styleBigArt(shown)   // [ARTE-DESENF-1]
             nowBigArt.visibility = View.VISIBLE
         } else {
             nowBigArt.setImageDrawable(null)
@@ -5011,7 +5039,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (nowBigArt.tag != tkey) return@loadBig   // ya cambió la canción o llegó un canal
             val show = bmp ?: Thumbs.cached(item)
             if (show != null) {
-                nowBigArt.setImageBitmap(trimBars(show))   // [INTERFAZ-f]
+                val shown = trimBars(show)   // [INTERFAZ-f]
+                nowBigArt.setImageBitmap(shown)
+                styleBigArt(shown)   // [ARTE-DESENF-1]
                 nowBigArt.visibility = View.VISIBLE
             }
         }
