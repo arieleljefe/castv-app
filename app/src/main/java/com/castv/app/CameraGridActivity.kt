@@ -50,6 +50,10 @@ class CameraGridActivity : CastvActivity() {
     private val tiles = ArrayList<Tile>()
     private val reloj = Handler(Looper.getMainLooper())
     private val arranques = ArrayList<Runnable>()
+    private val cells = ArrayList<FrameLayout>()   // [SECCIONES-10b] los cuadros se crean ya, pero se colocan cuando se sabe el tamaño de la pantalla
+    private lateinit var grid: LinearLayout
+    private var laidOut = false
+    private var arrancarPendiente = false
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,23 +96,10 @@ class CameraGridActivity : CastvActivity() {
         top.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(top)
 
-        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val cols = if (land) 3 else 2
-        val gap = dp(4)
-        val metrics = resources.displayMetrics
-        val tileW = (metrics.widthPixels - gap * (cols + 1)) / cols
-        val tileH = tileW * 9 / 16
-
-        val grid = LinearLayout(this)
+        grid = LinearLayout(this)
         grid.orientation = LinearLayout.VERTICAL
-        grid.setPadding(gap, gap, gap, gap)
-        var row: LinearLayout? = null
+        grid.gravity = Gravity.CENTER   // [SECCIONES-10b] los cuadros quedan centrados y usan el alto disponible
         for ((i, c) in cams.withIndex()) {
-            if (i % cols == 0) {
-                row = LinearLayout(this)
-                row.orientation = LinearLayout.HORIZONTAL
-                grid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
             val cell = FrameLayout(this)
             val bg = GradientDrawable()
             bg.cornerRadius = dp(10).toFloat()
@@ -119,7 +110,7 @@ class CameraGridActivity : CastvActivity() {
             cell.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             val st = TextView(this)
             st.text = "Conectando…"
-            st.textSize = Tipo.METADATO
+            st.textSize = Tipo.SECUNDARIO   // [SECCIONES-10b]
             st.setTextColor(Color.WHITE)
             st.gravity = Gravity.CENTER
             st.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -135,15 +126,51 @@ class CameraGridActivity : CastvActivity() {
             name.setPadding(dp(8), dp(3), dp(8), dp(3))
             cell.addView(name, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
             cell.setOnClickListener { startActivity(Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id)) }
-            val lp = LinearLayout.LayoutParams(tileW, tileH)
-            lp.setMargins(gap / 2, gap / 2, gap / 2, gap / 2)
-            row!!.addView(cell, lp)
+            cells.add(cell)
             tiles.add(Tile(c, v, st))
         }
         val sv = ScrollView(this)
-        sv.addView(grid)
+        sv.isFillViewport = true
+        sv.addView(grid, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        sv.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            if (!laidOut && r - l > 0 && b - t > 0) sv.post { if (!laidOut && !isFinishing) arrange(r - l, b - t) }
+        }
+    }
+
+    /** [SECCIONES-10b] Elige cuántas columnas dan el cuadro 16:9 más grande para el espacio que hay (pocas cámaras = cuadros grandes,
+     *  antes quedaba media pantalla negra) y los coloca centrados. Si no caben, la pantalla se desliza como siempre. */
+    private fun arrange(w: Int, h: Int) {
+        laidOut = true
+        val n = cells.size
+        val gap = dp(4)
+        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        var bestCols = 1
+        var bestW = 0
+        for (cols in 1..minOf(if (land) 4 else 3, n)) {
+            val rows = (n + cols - 1) / cols
+            val byW = (w - gap * (cols + 1)) / cols
+            val byH = (h - gap * (rows + 1)) / rows * 16 / 9
+            val tw = minOf(byW, byH)
+            if (tw > bestW + dp(8)) { bestW = tw; bestCols = cols }   // gana más columnas solo si el cuadro crece de verdad
+        }
+        val tileW = bestW.coerceAtLeast(dp(120))
+        val tileH = tileW * 9 / 16
+        grid.setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
+        grid.removeAllViews()
+        var row: LinearLayout? = null
+        for ((i, cell) in cells.withIndex()) {
+            if (i % bestCols == 0) {
+                row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                grid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            val lp = LinearLayout.LayoutParams(tileW, tileH)
+            lp.setMargins(gap / 2, gap / 2, gap / 2, gap / 2)
+            row!!.addView(cell, lp)
+        }
+        if (arrancarPendiente) { arrancarPendiente = false; arrancar() }
     }
 
     override fun onStart() {
@@ -163,6 +190,7 @@ class CameraGridActivity : CastvActivity() {
     }
 
     private fun arrancar() {
+        if (!laidOut) { arrancarPendiente = true; return }   // [SECCIONES-10b] las cámaras se abren cuando los cuadros ya están colocados
         soltarTodo()
         DebugLog.add("CAMARAS-GRID: abriendo " + tiles.size + " cámaras")
         for ((i, t) in tiles.withIndex()) {
