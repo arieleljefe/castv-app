@@ -1212,6 +1212,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         homeScroll.visibility = if (homeActive) View.VISIBLE else View.GONE
         tabsRow.visibility = if (homeActive) View.GONE else View.VISIBLE
         if (homeActive) findViewById<View>(R.id.resumeStripBox)?.visibility = View.GONE
+        // [INICIO-3] con imagen de fondo Inicio es translúcido: la lista de detrás no debe dibujarse (se veía superpuesta).
+        // Se usa alpha y no visibility para no pelear con lo que la lista, el índice A–Z y el aviso de vacío hacen por su cuenta.
+        (homeScroll.parent as? ViewGroup)?.let { box ->
+            for (i in 0 until box.childCount) {
+                val child = box.getChildAt(i)
+                if (child !== homeScroll && child !== fab) child.alpha = if (homeActive) 0f else 1f
+            }
+        }
+        tvEmpty.alpha = if (homeActive) 0f else 1f
+        tvEmptyAction.alpha = if (homeActive) 0f else 1f
+        setFabShown(fabWanted)   // [INICIO-3] el botón 🔀 es de la lista: en Inicio se esconde
         getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("home_open", homeActive).apply()
     }
 
@@ -1815,7 +1826,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     internal fun setFabShown(wanted: Boolean) {
         fabWanted = wanted
-        val show = wanted && !fabBlocked
+        val show = wanted && !fabBlocked && !homeActive   // [INICIO-3]
         if (fabShown == show) return
         fabShown = show
         if (show) {
