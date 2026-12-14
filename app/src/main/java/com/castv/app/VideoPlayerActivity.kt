@@ -198,6 +198,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
+    private var songChip: View? = null   // [CANCION-20b] «Guardar canción» cuando suena una radio
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Themes.apply(this, false)   // [UI-2d] color de acento; [TEMAS-2] ahora los 10 colores y el fondo de los diálogos
@@ -308,6 +310,12 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         })
         sleepChip = chip("😴") { showSleepMenu() }   // [GESTO-2] ya no va en la barra: solo guarda el texto del temporizador para el menú ⋯
         topBar.addView(chip("⋯") { showMoreMenu() })   // [BARRA-1] 🔒 🖼 😴 🛠 💬 agrupados
+        // [CANCION-20b] consulta qué suena y deja guardarlo; solo se ve con una radio
+        songChip = chip("☆ Canción") {
+            val cur = items[index]
+            Radio.stationUrl(this, cur.uriString, cur.name)?.let { u -> Radio.whatsPlaying(this, cur.name, u) }
+        }.apply { visibility = View.GONE }
+        topBar.addView(songChip)
         topBar.addView(chip("📺 TV") { sendToTv() })
         root.addView(
             topBar,
@@ -717,6 +725,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         fwdSkip.text = "+${btnSec()}"
         bottomBar.visibility = View.VISIBLE
         topBar.visibility = View.VISIBLE
+        val radio = Radio.stationUrl(this, items[index].uriString, items[index].name)   // [CANCION-20b]
+        songChip?.visibility = if (radio != null) View.VISIBLE else View.GONE
         keepControls()
         updateProgress()
         updatePlayIcon()
