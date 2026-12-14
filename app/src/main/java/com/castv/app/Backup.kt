@@ -31,11 +31,21 @@ object Backup {
     private const val VERSION = 1         // los respaldos completos siguen siendo v1 (cualquier CASTV los lee)
     private const val MAX_READABLE = 2    // [AUTORESPALDO-1] v2 = parcial; una versión vieja de CASTV lo rechaza
     private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams",
-        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
+        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs", "castv_profiles")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
     private val SKIP = setOf("tvIp", "pin_hash")   // [BACKUP-1] propios de cada teléfono/red: no se respaldan ni se tocan al importar
 
     /** [BACKUP-2] Qué claves de cada archivo se respaldan: en castv_stats solo las marcas "visto" (v|...). */
-    internal fun keep(name: String, k: String): Boolean = when (name) {
+    // [PERFILES-14c] archivos de cada perfil extra: favoritos e historial (castv_pN) y marcas «visto» (castv_stats_pN)
+    private val PROFILE_FILE = Regex("castv_(stats_)?p\\d+")
+    private fun isLib(name: String): Boolean = name == "castv_lib" || (PROFILE_FILE.matches(name) && !name.startsWith("castv_stats"))
+
+    private fun profileFiles(ctx: Context): List<String> = try {
+        val a = JSONArray(ctx.getSharedPreferences("castv_profiles", Context.MODE_PRIVATE).getString("list", "[]") ?: "[]")
+        (0 until a.length()).map { a.getJSONObject(it).getInt("id") }.filter { it > 0 }.flatMap { listOf("castv_p$it", "castv_stats_p$it") }
+    } catch (e: Exception) { emptyList() }
+
+    internal fun keep(name: String, k: String): Boolean = if (name.startsWith("castv_stats_p")) k.startsWith("v|") else when (name) {
+        "castv_profiles" -> k == "list" || k == "next"   // [PERFILES-14c] el perfil activo es de cada teléfono
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
@@ -146,14 +156,14 @@ object Backup {
         root.put("v", VERSION)
         root.put("time", System.currentTimeMillis())
         val prefsObj = JSONObject()
-        for (name in FILES) {
+        for (name in FILES + profileFiles(ctx)) {
             val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
             val o = JSONObject()
             loop@ for ((k, v) in sp.all) {
                 if (!keep(name, k)) continue@loop
                 val e = JSONObject()
                 when (v) {
-                    is String -> e.put("t", "s").put("v", if (name == "castv_lib") scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1]
+                    is String -> e.put("t", "s").put("v", if (isLib(name)) scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1]
                     is Int -> e.put("t", "i").put("v", v)
                     is Long -> e.put("t", "l").put("v", v)
                     is Float -> e.put("t", "f").put("v", v.toDouble())
@@ -198,7 +208,8 @@ object Backup {
         // 1) Leer y validar todo en memoria
         val staged = LinkedHashMap<String, Map<String, Any>>()
         try {
-            for (name in FILES) {
+            val extra = prefs.keys().asSequence().filter { PROFILE_FILE.matches(it) }.toList()   // [PERFILES-14c]
+            for (name in FILES + extra) {
                 val o = prefs.optJSONObject(name) ?: continue
                 val m = LinkedHashMap<String, Any>()
                 val keys = o.keys()
@@ -232,7 +243,7 @@ object Backup {
         // 2) Aplicar: reemplaza lo actual (salvo lo que no se respalda)
         for ((name, m0) in staged) {
             val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
-            val m = if (name == "castv_lib") withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1]
+            val m = if (isLib(name)) withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1]
             val ed = sp.edit()
             for (k in sp.all.keys) {
                 if (!keep(name, k)) continue
@@ -314,7 +325,8 @@ object Backup {
     /** Arma un parcial ("history" o "favs"); devuelve null si no hay nada que compartir. */
     fun buildPart(ctx: Context, part: String): String? {
         val keys = PARTS[part] ?: return null
-        val sp = ctx.getSharedPreferences("castv_lib", Context.MODE_PRIVATE)
+        Store.init(ctx)
+        val sp = ctx.getSharedPreferences(Store.userFile(Store.activeProfile()), Context.MODE_PRIVATE)   // [PERFILES-14c]
         val o = JSONObject()
         for (k in keys) {
             val v = scrub(k, sp.getString(k, null) ?: continue, Xtream.leakFilter(ctx))   // [XTREAM-1] sin enlaces con usuario y clave
@@ -337,7 +349,8 @@ object Backup {
         val keys = PARTS[root.optString("part")]
             ?: return "El respaldo es de una versión más nueva de CASTV. Actualiza la app."
         val lib = root.optJSONObject("prefs")?.optJSONObject("castv_lib") ?: return "El respaldo está vacío."
-        val sp = ctx.getSharedPreferences("castv_lib", Context.MODE_PRIVATE)
+        Store.init(ctx)
+        val sp = ctx.getSharedPreferences(Store.userFile(Store.activeProfile()), Context.MODE_PRIVATE)   // [PERFILES-14c]
 
         // 1) Leer y validar todo en memoria (si algo falla no se toca nada)
         val out = LinkedHashMap<String, String>()
