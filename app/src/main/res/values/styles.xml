@@ -31,6 +31,14 @@
         <item name="android:navigationBarColor">?attr/castvSurface</item>
         <!-- [PULIDO-1] Todos los AlertDialog de la app usan el estilo de abajo -->
         <item name="alertDialogTheme">@style/ThemeOverlay.Castv.Dialog</item>
+        <!-- [SECCIONES-5] pantallas que entran sin fundido: la nueva tapa a la de detrás y no se mezclan los textos -->
+        <item name="android:windowAnimationStyle">@style/Animation.Castv.Screen</item>
+    </style>
+    <style name="Animation.Castv.Screen" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/castv_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/castv_stay</item>
+        <item name="android:activityCloseEnterAnimation">@anim/castv_stay</item>
+        <item name="android:activityCloseExitAnimation">@anim/castv_out</item>
     </style>
     <style name="ThemeOverlay.Castv.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog</item>

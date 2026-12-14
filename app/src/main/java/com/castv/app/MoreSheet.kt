@@ -368,8 +368,18 @@ internal fun MainActivity.showMoreSheet() {
     sheet.window?.setSoftInputMode(
         android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    // [SECCIONES-5] mientras la hoja sube, un velo más oscuro tapa los textos de detrás; al llegar, vuelve al de siempre
+    val dim = sheet.window?.attributes?.dimAmount ?: 0.6f
+    val animScale = CastvMotion.scale(this)
+    if (animScale > 0f) sheet.window?.setDimAmount(0.9f)
     sheet.setOnShowListener {
         sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        if (animScale > 0f) android.animation.ValueAnimator.ofFloat(0.9f, dim).apply {
+            startDelay = (260 * animScale).toLong()
+            duration = 200
+            addUpdateListener { if (sheet.isShowing) sheet.window?.setDimAmount(it.animatedValue as Float) }
+            start()
+        }
     }
     sheet.show()
 }
