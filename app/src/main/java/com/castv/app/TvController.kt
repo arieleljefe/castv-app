@@ -17,6 +17,9 @@ object TvController {
 
     var tvName: String = ""
 
+    /** [ROKU-34b] La TV elegida es un Roku (control externo ECP, puerto 8060): no tiene AVTransport y se maneja con [RokuEcp]. */
+    val esRoku: Boolean get() = tvIp != null && tvPort == RokuEcp.PORT
+
     // [COMPAT-TV-1] diagnóstico de la TV (solo escribe en el /log; no cambia nada de lo que se envía)
     var connPath: String? = null             // controlURL de ConnectionManager (para GetProtocolInfo)
     private var diagIp: String? = null       // TV de la que ya se anotó el diagnóstico
@@ -36,6 +39,7 @@ object TvController {
             "ST: $st\r\n\r\n"
 
     private const val ST_AVT = "urn:schemas-upnp-org:service:AVTransport:1"
+    private const val ST_ROKU = "roku:ecp"   // [ROKU-34b] los Roku contestan a esta búsqueda con Location http://IP:8060/
     private const val ST_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"   // [TV-BUSCAR-1] segunda pregunta, por si una TV no contesta a la primera
 
     private val ssdpMsg = ssdpMsgFor(ST_AVT, 3)
@@ -54,7 +58,13 @@ object TvController {
         controlPath = DEFAULT_CONTROL
         renderPath = null
         connPath = null
-        fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
+        if (tv.port == RokuEcp.PORT) {   // [ROKU-34b] Roku: sin AVTransport; solo se lee el nombre
+            controlPath = ""
+            try {
+                fetchDescription("http://${tv.ip}:${tv.port}${tv.path}")?.let { x -> friendlyOf(x)?.let { n -> tvName = n } }
+            } catch (e: Exception) { DebugLog.err("ROKU leer-nombre", e) }
+            DebugLog.add("ROKU-34: Roku elegido (se maneja por ECP, no por DLNA)")
+        } else fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
         // [TV-MEMORIA-1] recordar toda TV que se elige (para que reaparezca sola al volver a la red)
         try {
             val mc = MediaServer.appContext()
@@ -151,19 +161,22 @@ object TvController {
         val socket = DatagramSocket()
         socket.soTimeout = 300
         try {
-            val msgs = arrayOf(ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_RENDERER, 2))
+            val msgs = arrayOf(ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_ROKU, 2), ssdpMsgFor(ST_AVT, 2), ssdpMsgFor(ST_RENDERER, 2))   // [ROKU-34b]
             // [TV-BUSCAR-2] Barrido directo: algunas TVs (comprobado con una de 192.168.100.79) NO contestan a la pregunta
             // por multicast pero SÍ a la misma pregunta mandada directo a su IP. Se manda a las 254 direcciones de la red del teléfono.
             val myIp = try { CastvNet.localIpAddress(null) } catch (e: Exception) { null }
             val prefix = myIp?.substringBeforeLast('.', "")?.takeIf { it.isNotEmpty() }
             val direct = ssdpMsgFor(ST_AVT, 1).toByteArray()
+            val directRoku = ssdpMsgFor(ST_ROKU, 1).toByteArray()   // [ROKU-34b]
             fun sweep() {
                 if (prefix == null) return
                 for (i in 1..254) {
                     val ip = "$prefix.$i"
                     if (ip == myIp) continue
                     try {
-                        socket.send(DatagramPacket(direct, direct.size, InetSocketAddress(java.net.InetAddress.getByName(ip), 1900)))
+                        val dest = InetSocketAddress(java.net.InetAddress.getByName(ip), 1900)
+                        socket.send(DatagramPacket(direct, direct.size, dest))
+                        socket.send(DatagramPacket(directRoku, directRoku.size, dest))   // [ROKU-34b]
                     } catch (e: Exception) { }
                 }
             }
@@ -476,6 +489,15 @@ $innerXml
 
     /** PLAYING, PAUSED, STOPPED (incluye NO_MEDIA_PRESENT) o UNKNOWN. */
     fun getTransportState(): String {
+        if (esRoku) {   // [ROKU-34b]
+            val p = RokuEcp.reproductor(tvIp ?: return "UNKNOWN") ?: return "UNKNOWN"
+            return when (p.estado) {
+                "play", "buffer", "startup" -> "PLAYING"
+                "pause" -> "PAUSED"
+                "close", "none", "stop" -> "STOPPED"
+                else -> "UNKNOWN"
+            }
+        }
         val body = soapCall("GetTransportInfo", "<InstanceID>0</InstanceID>") ?: return "UNKNOWN"
         return when (tag(body, "CurrentTransportState")?.uppercase()) {
             "PLAYING" -> "PLAYING"
@@ -499,6 +521,10 @@ $innerXml
 
     /** Devuelve (posición, duración) en segundos, o null si el TV no responde. */
     fun getPositionInfo(): Pair<Int, Int>? {
+        if (esRoku) {   // [ROKU-34b]
+            val p = RokuEcp.reproductor(tvIp ?: return null) ?: return null
+            return Pair((p.posMs / 1000).toInt(), (p.durMs / 1000).toInt())
+        }
         val body = soapCall("GetPositionInfo", "<InstanceID>0</InstanceID>") ?: return null
         val pos = parseTime(tag(body, "RelTime"))
         val dur = parseTime(tag(body, "TrackDuration"))
@@ -516,6 +542,10 @@ $innerXml
 
     /** Salta a un segundo concreto de la pista (si el TV lo soporta). */
     fun seek(seconds: Int): Boolean {
+        if (esRoku) {   // [ROKU-34b] ECP no tiene «ir a un punto»
+            DebugLog.add("ROKU-34: saltar a un punto no existe en el Roku")
+            return false
+        }
         val h = seconds / 3600
         val m = (seconds % 3600) / 60
         val s = seconds % 60
@@ -527,6 +557,7 @@ $innerXml
      *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
+        if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
         if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
         val ip = tvIp
         val ctx = MediaServer.appContext()
@@ -552,6 +583,21 @@ $innerXml
             }
         }
         return false
+    }
+
+    /** [ROKU-34b] Envío a un Roku por «Play on Roku». Sin recetas ni DLNA; si no arranca se dice en el /log y se devuelve false. */
+    private fun rokuEnviar(mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
+        val ip = tvIp ?: return false
+        DebugLog.add("ENVIANDO al Roku -> $mediaUrl ($mime)")
+        if (mediaUrl.contains("/live/")) {   // [LIVE-FRESCO-1] igual que en DLNA: flujo nuevo en directo
+            try {
+                val tok = mediaUrl.substringAfter("/live/").substringBefore('?').substringBeforeLast('.')
+                val real = String(android.util.Base64.decode(tok,
+                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING), Charsets.UTF_8)
+                MediaServer.dropLive(real)
+            } catch (e: Exception) { DebugLog.err("TV soltar-live", e) }
+        }
+        return RokuEcp.reproducir(ip, mediaUrl, title, mime, isMusic)
     }
 
     private fun sendOnce(mediaUrl: String, title: String, mimeIn: String, isMusic: Boolean, r: TvReceta.Receta?): Boolean {
@@ -615,9 +661,26 @@ $innerXml
         return okPlay
     }
 
-    fun pause() = sendSoap("Pause", "<InstanceID>0</InstanceID>")
-    fun play() = sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
-    fun stop() = sendSoap("Stop", "<InstanceID>0</InstanceID>")
+    fun pause(): Boolean = if (esRoku) rokuAlternar("play") else sendSoap("Pause", "<InstanceID>0</InstanceID>")
+    fun play(): Boolean = if (esRoku) rokuAlternar("pause") else sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+    fun stop(): Boolean = if (esRoku) rokuDetener() else sendSoap("Stop", "<InstanceID>0</InstanceID>")
+
+    /** [ROKU-34b] En el Roku la tecla «Play» alterna: solo se manda si el estado es [cuando] («play» para pausar, «pause» para seguir). */
+    private fun rokuAlternar(cuando: String): Boolean {
+        val ip = tvIp ?: return false
+        val p = RokuEcp.reproductor(ip) ?: return false
+        if (p.estado != cuando) return true
+        return RokuEcp.tecla(ip, "Play").code in 200..299
+    }
+
+    /** [ROKU-34b] Vuelve al inicio del Roku, pero solo si lo que suena lo puso CASTV (así nunca saca a nadie de un Netflix). */
+    private fun rokuDetener(): Boolean {
+        val ip = tvIp ?: return false
+        val p = RokuEcp.reproductor(ip) ?: return false
+        if (p.estado == "close" || p.estado == "none" || p.estado == "?") return true
+        if (RokuEcp.appEnviada.isEmpty() || p.app != RokuEcp.appEnviada) return true
+        return RokuEcp.tecla(ip, "Home").code in 200..299
+    }
 
     // ------------------------------------------------ Volumen (RenderingControl)
 
@@ -655,6 +718,7 @@ $innerXml
     @Volatile var lastVol = -1
 
     fun getVolume(): Int? {
+        if (esRoku) return null   // [ROKU-34b] el Roku no dice su volumen
         val body = rcCall("GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>") ?: return null
         val v = tag(body, "CurrentVolume")?.trim()?.toIntOrNull()
         if (v != null && v > 0) lastVol = v   // [VOLUMEN-TV-1]
@@ -662,6 +726,10 @@ $innerXml
     }
 
     fun setVolume(v: Int): Boolean {
+        if (esRoku) {   // [ROKU-34b] ECP solo sube, baja o silencia; no hay volumen exacto
+            DebugLog.add("ROKU-34: volumen exacto no existe en el Roku")
+            return false
+        }
         val ok = rcCall("SetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>${v.coerceIn(0, 100)}</DesiredVolume>") != null
         DebugLog.add("TV VOLUMEN set=${v.coerceIn(0, 100)} -> ${if (ok) "OK" else "FALLO"}")   // [REMOTO-1b]
         if (ok && v > 0) lastVol = v.coerceIn(0, 100)   // [VOLUMEN-TV-1]
@@ -669,5 +737,6 @@ $innerXml
     }
 
     fun setMute(mute: Boolean): Boolean =
+        if (esRoku) RokuEcp.tecla(tvIp ?: "", "VolumeMute").code in 200..299 else   // [ROKU-34b] la tecla alterna
         rcCall("SetMute", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>${if (mute) 1 else 0}</DesiredMute>") != null
 }

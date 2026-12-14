@@ -2,6 +2,7 @@ package com.castv.app
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /**
  * [ROKU-34a] Habla con un Roku (o Roku TV) por ECP, el control externo de Roku: HTTP en el puerto 8060, sin clave ni emparejamiento.
@@ -63,11 +64,64 @@ object RokuEcp {
             .map { App(it.groupValues[1], unesc(it.groupValues[2]).trim()) }.toList()
     }
 
-    /** Estado del reproductor del Roku («play», «pause», «close»…), o null. */
-    fun estadoReproductor(ip: String): String? {
+    /** [ROKU-34b] Lo que dice `query/media-player`: estado («play», «pause», «buffer», «startup», «close»…), posición y duración en ms,
+     *  y el id de la app que reproduce (vacío si no lo dice). */
+    class Player(val estado: String, val posMs: Long, val durMs: Long, val app: String)
+
+    fun reproductor(ip: String): Player? {
         val r = call(ip, "GET", "/query/media-player")
         if (r.code != 200) return null
-        return Regex("<player[^>]*state=\"([^\"]*)\"").find(r.body)?.groupValues?.get(1) ?: "?"
+        val st = Regex("<player[^>]*\\bstate=\"([^\"]*)\"").find(r.body)?.groupValues?.get(1) ?: "?"
+        fun ms(n: String) = Regex("<" + n + ">\\s*(\\d+)\\s*ms\\s*</" + n + ">").find(r.body)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val app = Regex("<plugin[^>]*\\bid=\"([^\"]*)\"").find(r.body)?.groupValues?.get(1) ?: ""
+        return Player(st, ms("position"), ms("duration"), app)
+    }
+
+    /** Estado del reproductor del Roku («play», «pause», «close»…), o null. */
+    fun estadoReproductor(ip: String): String? = reproductor(ip)?.estado
+
+    /** [ROKU-34b] Valor de `videoFormat` de «Play on Roku» según el enlace y el tipo (mp4, hls, mkv, mp3, dash). */
+    fun formatoDe(url: String, mime: String): String {
+        val u = url.substringBefore('?').lowercase()
+        return when {
+            u.endsWith(".m3u8") || mime.contains("mpegurl", ignoreCase = true) -> "hls"
+            u.endsWith(".mkv") || mime.contains("matroska", ignoreCase = true) -> "mkv"
+            u.endsWith(".mp3") || mime.equals("audio/mpeg", ignoreCase = true) -> "mp3"
+            u.endsWith(".mpd") -> "dash"
+            else -> "mp4"   // mp4, m4v, mov y, a falta de algo mejor, ts
+        }
+    }
+
+    /** [ROKU-34b] App que arrancó con el último envío (para que «Detener» solo cierre lo que CASTV puso, no un Netflix). */
+    @Volatile var appEnviada: String = ""
+
+    /**
+     * [ROKU-34b] Manda [url] a «Play on Roku» (app 15985, ruta no documentada: `POST /input/15985?t=v|a|p&u=<url>…`) y espera hasta 8 s
+     * a que el reproductor arranque de verdad. Devuelve true si arrancó (las fotos, `t=p`, no se pueden comprobar: true si el Roku aceptó).
+     */
+    fun reproducir(ip: String, url: String, titulo: String, mime: String, esMusica: Boolean): Boolean {
+        val tipo = if (mime.startsWith("image/")) "p" else if (esMusica || mime.startsWith("audio/")) "a" else "v"
+        val fmt = formatoDe(url, mime)
+        fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        var path = "/input/$APP_PLAY_ON_ROKU?t=$tipo&u=" + enc(url) + "&k=(null)"
+        if (tipo != "p") path += "&videoName=" + enc(titulo.take(80)) + "&videoFormat=" + fmt
+        val r = call(ip, "POST", path, 4000)
+        DebugLog.add("ROKU-34: envío t=$tipo formato=$fmt -> código ${r.code}")
+        if (r.code !in 200..299) return false
+        if (tipo == "p") return true
+        var ultimo = "?"
+        for (i in 1..16) {
+            try { Thread.sleep(500) } catch (e: InterruptedException) { return false }
+            val p = reproductor(ip) ?: continue
+            ultimo = p.estado
+            if (p.estado == "play" || p.estado == "buffer" || p.estado == "startup" || p.estado == "pause") {
+                appEnviada = p.app
+                DebugLog.add("ROKU-34: arrancó (estado ${p.estado}, app ${p.app.ifEmpty { "?" }}) en ${i * 500} ms")
+                return true
+            }
+        }
+        DebugLog.add("ROKU-34: el Roku aceptó la orden pero no arrancó (último estado $ultimo)")
+        return false
     }
 
     /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
