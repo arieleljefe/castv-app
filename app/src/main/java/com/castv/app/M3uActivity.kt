@@ -2173,6 +2173,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
         fun moved(done: Boolean) { if (done) { reloadFavChannels(); applyFilter() } }
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, "Enviar al TV")); acts.add { menuSendChannel(c) }   // [ENVIAR-TV-13b]
         if (i > 0 && !favTop && !favAz) {   // [FAV-TOP-1] con «Más vistos» el orden mostrado no es el guardado: no se mueve
             val prev = shown[i - 1].url
             opts.add(CastvIcons.item(ic, R.drawable.ic_ch_top, "Poner el primero")); acts.add { moved(Store.moveChFavFirst(c.url)) }
@@ -2217,6 +2218,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ic = b.context
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
+        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, "Enviar al TV")); acts.add { menuSendChannel(c) }   // [ENVIAR-TV-13b]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
@@ -2229,6 +2231,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    /** [ENVIAR-TV-13b] El mismo camino que tocar el canal y elegir «Al TV» (revisa el canal antes de enviar). */
+    private fun menuSendChannel(c: M3uChannel) {
+        TvElegir.antesDeEnviar(this) { pendingQueue = null; playChannel(c, true) }
     }
 
     // ------------------------------------------------------------ [DESFASE-26a] Audio y video en la TV
