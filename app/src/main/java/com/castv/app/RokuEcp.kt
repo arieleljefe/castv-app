@@ -57,8 +57,9 @@ object RokuEcp {
     }
 
     /** Apps instaladas (id y nombre), o null si el Roku no contestó. */
-    fun apps(ip: String): List<App>? {
-        val r = call(ip, "GET", "/query/apps")
+    fun apps(ip: String): List<App>? = appsDe(call(ip, "GET", "/query/apps"))
+
+    private fun appsDe(r: Res): List<App>? {
         if (r.code != 200) return null
         return Regex("<app id=\"([^\"]+)\"[^>]*>([^<]*)</app>").findAll(r.body)
             .map { App(it.groupValues[1], unesc(it.groupValues[2]).trim()) }.toList()
@@ -133,7 +134,7 @@ object RokuEcp {
     /** Texto corto para decir por qué no funcionó una orden. */
     fun motivo(r: Res): String = when (r.code) {
         -1 -> "el Roku no contesta (¿apagado o en otra Wi-Fi?)"
-        401, 403 -> "el Roku no deja el control desde el teléfono (Ajustes › Sistema › Ajustes avanzados › Control por red: pon «Permisivo»)"
+        401, 403 -> "el Roku está en modo «Limitado»: en el Roku, Ajustes › Sistema › Ajustes avanzados del sistema › Control por apps móviles (Control by mobile apps) › Acceso a la red (Network access) › «Permisivo» o «Habilitado»"
         404 -> "esta orden no existe en este Roku"
         else -> "código " + r.code
     }
@@ -153,11 +154,13 @@ object RokuEcp {
         }
         paso("✅ Ficha: " + i.nombre + " · modelo " + i.modelo + " · software " + i.version)
         paso("ℹ️ Energía: " + i.energia.ifEmpty { "?" } + " · control por red: " + i.ecp.ifEmpty { "no lo dice" } + (if (i.esTv) " · es TV" else ""))
-        val l = apps(ip)
+        val ra = call(ip, "GET", "/query/apps")
+        val l = appsDe(ra)
+        val limitado = ra.code == 401 || ra.code == 403   // [ROKU-34c] «Limitado»: deja leer la ficha pero no el resto del control
         var tieneRmp = false
         var tienePor = false
         if (l == null) {
-            paso("❌ Apps: no se pudo leer la lista")
+            paso("❌ Apps: " + (if (limitado) "el Roku no lo permite (código ${ra.code}): está en modo «Limitado»" else "no se pudo leer la lista (código ${ra.code})"))
         } else {
             tieneRmp = l.any { it.id == APP_MEDIA_PLAYER }
             tienePor = l.any { it.id == APP_PLAY_ON_ROKU }
@@ -167,10 +170,14 @@ object RokuEcp {
         }
         val est = estadoReproductor(ip)
         paso(if (est != null) "✅ Reproductor: $est" else "❌ Reproductor: sin respuesta")
-        paso("Resultado: el mando por red " + (if (est != null || l != null) "contesta" else "no contesta") +
-            ". Para mandar video falta ROKU-34b; pásame este texto (Copiar).")
+        if (limitado) {
+            paso("Resultado: el Roku está en modo «Limitado» y no deja mandarle nada. Solución: en el Roku, Ajustes › Sistema › Ajustes avanzados del sistema › " +
+                "Control por apps móviles (Control by mobile apps) › Acceso a la red (Network access) › «Permisivo» o «Habilitado»; después vuelve a probar.")
+        } else {
+            paso("Resultado: el mando por red " + (if (est != null || l != null) "contesta" else "no contesta") + ". Pásame este texto (Copiar).")
+        }
         DebugLog.add("ROKU-34: modelo=" + i.modelo + " sw=" + i.version + " ecp=" + i.ecp.ifEmpty { "?" } + " apps=" + (l?.size ?: -1) +
-            " rmp=" + tieneRmp + " por=" + tienePor + " reproductor=" + (est ?: "-"))
+            " rmp=" + tieneRmp + " por=" + tienePor + " reproductor=" + (est ?: "-") + " codigoApps=" + ra.code)
         return sb.toString().trimEnd()
     }
 }
