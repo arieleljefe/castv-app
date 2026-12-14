@@ -558,7 +558,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             override fun onScroll(view: AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {}
         })
-        btnSearch.setOnClickListener { toggleSearch() }
+        btnSearch.setOnClickListener { if (homeActive) SearchAll.show(this, "") else toggleSearch() }   // [BUSCAR-TODO-3] en Inicio no hay lista que filtrar
         btnMenu.setOnClickListener { showAudioMenu() }   // [MAS-AUDIO-1] el ⋮ es el menú de audio; Ajustes vive en Más
         btnQuick.setOnClickListener { if (playingItem == null && !linkOnTv) step(+1) else togglePlayPause() }
         val toggleExpand = View.OnClickListener { setPlayerExpanded(!CastvMotion.isOpen(playerExpanded)) }   // [ANIM-1b]
@@ -608,8 +608,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 query = s?.toString()?.trim() ?: ""
                 if (query.isNotEmpty()) recentPop?.dismiss()   // [BUSQ-RECIENTES-1]
                 btnClearSearch.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
-                tvSearchChannels.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE   // [BUSCA-1]
-                tvSearchChannels.text = CastvIcons.emoji(this@MainActivity, "🔎 Buscar «$query» en todo ›", tvSearchChannels.currentTextColor)   // [BUSCA-UNIF-1] [ICONOS-11]
+                tvSearchChannels.visibility = if (query.isEmpty() && searchBar.visibility != View.VISIBLE) View.GONE else View.VISIBLE   // [BUSCA-1] [BUSCAR-TODO-3]
+                tvSearchChannels.text = CastvIcons.emoji(this@MainActivity, if (query.isEmpty()) "🔎 Buscar en todo ›" else "🔎 Buscar «$query» en todo ›", tvSearchChannels.currentTextColor)   // [BUSCA-UNIF-1] [ICONOS-11]
                 applyFilters()
             }
         })
@@ -2035,9 +2035,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             recentPop?.dismiss()
             etSearch.setText("")
             searchBar.visibility = View.GONE
+            tvSearchChannels.visibility = View.GONE   // [BUSCAR-TODO-3]
             imm.hideSoftInputFromWindow(etSearch.windowToken, 0)
         } else {
             searchBar.visibility = View.VISIBLE
+            // [BUSCAR-TODO-3] «Buscar en todo» a la vista desde el principio, sin tener que escribir antes
+            tvSearchChannels.text = CastvIcons.emoji(this, "🔎 Buscar en todo ›", tvSearchChannels.currentTextColor)
+            tvSearchChannels.visibility = View.VISIBLE
             etSearch.requestFocus()
             imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT)
         }
