@@ -1605,6 +1605,18 @@ class BrowserActivity : CastvActivity() {
         runOnUiThread { if (!isFinishing && !isDestroyed && tabs.getOrNull(cur) === t) updateTvPill() }
     }
 
+    /** [SECCIONES-4] El menú «Enviar al TV» mira también los `<video>` de la página; el botón flotante solo veía los pedidos de red.
+     *  Mientras la pantalla se ve, se miran igual cada poco para que el botón salga sin abrir el menú. */
+    private val pillScan = object : Runnable {
+        override fun run() {
+            val t = tabs.getOrNull(cur)
+            if (t != null && fullView == null && ::tvPill.isInitialized && tvPill.visibility != View.VISIBLE) {
+                scanVideos(t) { found -> if (t in tabs) for (u in found) noteExtracted(t, u, "") }
+            }
+            uiHandler.postDelayed(this, 2500)
+        }
+    }
+
     /** Lee de la página los `<video>`, `<audio>` y `<source>` con dirección (los `blob:` no sirven y se descartan después). */
     private fun scanVideos(t: Tab, done: (List<String>) -> Unit) {
         val js = "(function(){var o=[];document.querySelectorAll('video,audio,source').forEach(function(e){var u=e.currentSrc||e.src;if(u)o.push(u);});return JSON.stringify(o);})()"
@@ -2104,9 +2116,13 @@ class BrowserActivity : CastvActivity() {
         super.onResume()
         sectionBar?.let { SectionBar.refresh(this, it) }
         tabs.getOrNull(cur)?.web?.onResume()
+        updateTvPill()                       // [SECCIONES-4] al volver de otra sección
+        uiHandler.removeCallbacks(pillScan)
+        uiHandler.postDelayed(pillScan, 800)
     }
 
     override fun onPause() {
+        uiHandler.removeCallbacks(pillScan)   // [SECCIONES-4]
         for (t in tabs) t.web.onPause()
         saveSession()
         try { CookieManager.getInstance().flush() } catch (e: Exception) { }
