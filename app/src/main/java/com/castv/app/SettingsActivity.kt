@@ -282,6 +282,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvNavStyle.names[CastvNavStyle.saved(this)],
             { pickNavStyle() }))
 
+        l.add(Entry("Interfaz", "Al abrir la app",   // [INICIO-1]
+            if (prefs().getBoolean("start_home", true)) "Inicio («Para ti»)" else "Video o Audio, donde lo dejaste",
+            { toggleStartHome() }))
+
         l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
@@ -691,7 +695,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val t = norm(title)
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
-            "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
+            "al abrir la app" to R.drawable.ic_nav_home, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
             "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
@@ -2460,6 +2464,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val now = !ArtBlur.on(this)
         prefs().edit().putBoolean("art_blur", now).apply()
         toast(if (now) "🖼 Carátula con fondo desenfocado" else "🖼 Carátula como antes")
+        render()
+    }
+
+    /** [INICIO-1] Con qué pantalla abre la app: Inicio o la última lista (Video o Audio). */
+    private fun toggleStartHome() {
+        val now = !prefs().getBoolean("start_home", true)
+        prefs().edit().putBoolean("start_home", now).apply()
+        toast(if (now) "🏠 Al abrir: Inicio" else "🎬 Al abrir: Video o Audio, donde lo dejaste")
         render()
     }
 
