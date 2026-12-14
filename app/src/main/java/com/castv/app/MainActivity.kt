@@ -657,8 +657,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         for ((id, tip) in listOf(
             R.id.btnShuffle to "Mezclar y reproducir", R.id.btnPrev to "Anterior", R.id.btnPlay to "Reproducir o pausar",
             R.id.btnStop to "Detener", R.id.btnNext to "Siguiente", R.id.btnBack10 to "Atrás 10 segundos",
-            R.id.btnFwd10 to "Adelantar 10 segundos", R.id.btnMute to "Silencio", R.id.btnQuick to "Reproducir o pausar",
-            R.id.btnNowFav to "Favorito")) {
+            R.id.btnMute to "Silencio", R.id.btnQuick to "Reproducir o pausar",
+            R.id.btnNowFav to "Favorito", R.id.btnFwd10 to "Adelantar 10 segundos (mantener: marcadores)")) {
             findViewById<View>(id)?.let { androidx.appcompat.widget.TooltipCompat.setTooltipText(it, tip) }
         }
 
@@ -672,6 +672,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (localActive) withLocal { it.seekTo(t * 1000) }
             else thread { TvController.seek(t) }
         }
+        findViewById<Button>(R.id.btnFwd10).setOnLongClickListener { showTvMarks(); true }   // [MARCAS-2] mantener +10: marcadores del video que suena en la TV
         btnMute.setOnClickListener {
             muted = !muted
             btnMute.setImageResource(if (muted) R.drawable.ic_vol_off else R.drawable.ic_vol_on)
@@ -4374,6 +4375,79 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun seekToSec(t: Int) {
         if (localActive) withLocal { it.seekTo(t * 1000) } else thread { TvController.seek(t) }
+    }
+
+    // ------------------------------------------------------------ [MARCAS-2] Marcadores con el video en la TV
+
+    /** Marcadores del video del teléfono que suena en la TV: añadir aquí, saltar, cambiar nombre y eliminar. Usa los mismos de [Store.marks]. */
+    private fun showTvMarks() {
+        val cur = playingItem
+        if (cur == null || cur.isMusic || cur.id == 0L || localActive) {
+            toast("Los marcadores se usan con un video del teléfono sonando en la TV")
+            return
+        }
+        val list = Store.marks(cur)
+        val b = AlertDialog.Builder(this)
+        val ic = b.context
+        val labels = ArrayList<CharSequence>()
+        labels.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(lastPos) + ")"))
+        for (mk in list) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_bookmark, fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else "")))
+        b
+            .setTitle("Marcadores")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == 0) askTvMarkName(cur, null, lastPos) else tvMarkActions(cur, list[which - 1])
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    /** [old] null = marcador nuevo en [sec]; si no, cambia el nombre de ese marcador. */
+    private fun askTvMarkName(cur: MediaItem, old: VideoMark?, sec: Int) {
+        val input = EditText(this).apply {
+            if (old != null) { setText(old.name); setSelection(old.name.length) }
+            hint = "Nombre (opcional)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+        }
+        val box = FrameLayout(this).apply {
+            val dd = resources.displayMetrics.density
+            setPadding((20 * dd).toInt(), (8 * dd).toInt(), (20 * dd).toInt(), 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle((if (old == null) "Marcador en " else "Nombre del marcador en ") + fmt(sec))
+            .setView(box)
+            .setPositiveButton("Guardar") { _, _ ->
+                val name = input.text.toString().trim()
+                val ok = if (old == null) Store.addMark(cur, sec, name) else Store.renameMark(cur, sec, name)
+                if (ok) toast("🔖 Marcador en " + fmt(sec))
+                else toast(if (Store.incognito) "🕵️‍♂️ Incógnito: no se guardan marcadores"
+                           else "Ya hay demasiados marcadores en este video (máximo 50)")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun tvMarkActions(cur: MediaItem, mk: VideoMark) {
+        val b = AlertDialog.Builder(this)
+        val ic = b.context
+        b
+            .setTitle("🔖 " + fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else ""))
+            .setItems(arrayOf<CharSequence>(
+                CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí en la TV"),
+                CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Cambiar nombre"),
+                CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))) { _, which ->
+                when (which) {
+                    0 -> thread {
+                        val ok = TvController.seek(mk.sec)
+                        toast(if (ok) "⏩ " + fmt(mk.sec) else "La TV no aceptó el salto")
+                    }
+                    1 -> askTvMarkName(cur, mk, mk.sec)
+                    else -> { Store.removeMark(cur, mk.sec); toast("🗑 Marcador borrado") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     /** Nombre sin extensión ni etiquetas tipo "(MP3_160K)". */

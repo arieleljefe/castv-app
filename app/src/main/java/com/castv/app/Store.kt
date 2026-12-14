@@ -429,6 +429,16 @@ object Store {
         saveMarks(item, marks(item).filter { it.sec != sec })
     }
 
+    /** [MARCAS-2] Cambia el nombre de un marcador (vacío = sin nombre). Devuelve false si no se guardó (incógnito o no existe). */
+    @Synchronized
+    fun renameMark(item: MediaItem, sec: Int, name: String): Boolean {
+        if (incognito) return false
+        val list = marks(item)
+        if (list.none { it.sec == sec }) return false
+        saveMarks(item, list.map { if (it.sec == sec) VideoMark(sec, name) else it })
+        return true
+    }
+
     // ------------------------------------------------------------ Duplicados
 
     var hideDups: Boolean

@@ -2395,10 +2395,30 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ic = b.context
         b
             .setTitle("🔖 " + fmt(m.sec * 1000) + (if (m.name.isNotBlank()) " · " + m.name else ""))
-            .setItems(arrayOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí"), CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))) { _, which ->
+            .setItems(arrayOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí"), CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Cambiar nombre"), CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))) { _, which ->   // [MARCAS-2]
                 if (which == 0) {
                     video.seekTo(m.sec * 1000)
                     showHud("⏩ " + fmt(m.sec * 1000))
+                } else if (which == 1) {
+                    val input = EditText(this).apply {
+                        setText(m.name); setSelection(m.name.length)
+                        hint = "Nombre (opcional)"
+                        inputType = InputType.TYPE_CLASS_TEXT
+                        setSingleLine(true)
+                    }
+                    val box = FrameLayout(this).apply {
+                        setPadding(dp(20), dp(8), dp(20), 0)
+                        addView(input)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Nombre del marcador en " + fmt(m.sec * 1000))
+                        .setView(box)
+                        .setPositiveButton("Guardar") { _, _ ->
+                            if (Store.renameMark(cur, m.sec, input.text.toString().trim())) toast("🔖 Nombre guardado")
+                            else toast("🕵️‍♂️ Incógnito: no se guardan cambios en los marcadores")
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
                 } else {
                     Store.removeMark(cur, m.sec)
                     toast("🗑 Marcador borrado")
