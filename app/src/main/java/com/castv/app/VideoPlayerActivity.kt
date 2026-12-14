@@ -183,6 +183,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (fadeStartAt > 0L && sleepFadeStep(nowMs)) return   // [FUNDIDO-1]
             abLoop()   // [AB-1]
             trackWatch()   // [TIEMPO-1]
+            juntosPublish()   // [JUNTOS-25]
             updateSub()
             if (controlsShowing()) {   // [UI-2b]
                 updateSleepChip()   // [GESTO-2]
@@ -192,6 +193,17 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             handler.postDelayed(this, 250)
         }
+    }
+
+    /** [JUNTOS-25] Con «Ver juntos» encendido, dice qué video del teléfono suena y en qué punto (sin eso no hace nada). */
+    private fun juntosPublish() {
+        if (!Juntos.isOn()) return
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L || cur.isMusic) return
+        try {
+            Juntos.publish(cur.id, MediaScanner.mimeFor(cur.name, false), cur.name.substringBeforeLast('.'),
+                video.currentPosition, video.duration, video.isPlaying)
+        } catch (e: Exception) { }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -2515,6 +2527,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onDestroy() {
+        Juntos.clearSource()   // [JUNTOS-25]
         flushWatch()   // [TIEMPO-1]
         if (SubtitleGen.running) { aiCancel = true; SubtitleGen.requestCancel() }   // [IA-3]
         try { aiDialog?.dismiss() } catch (e: Exception) { }

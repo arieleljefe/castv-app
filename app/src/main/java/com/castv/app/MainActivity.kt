@@ -894,7 +894,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
         if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
         if (Party.onAdded === partyAdded) Party.onAdded = null   // [FIESTA-27a]
-        if (isFinishing) Party.stop()
+        if (isFinishing) { Party.stop(); Juntos.stop() }   // [JUNTOS-25]
         cancelSleepFade()   // [FUNDIDO-1] que el reproductor no se quede con el volumen a medias al pasar a modo sin pantalla
         fullDialog?.dismiss()   // [UI-3b]
         monitoring = false
@@ -2315,6 +2315,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 47, 9, "Ver fotos")   // [FOTOS-APP-1]
         menu.add(0, 49, 9, "Últimos envíos a la TV")   // [ENVIOS-TV-1]
         menu.add(0, 50, 9, "Modo fiesta")   // [FIESTA-27a]
+        menu.add(0, 52, 9, "Ver juntos" + (if (Juntos.isOn()) ": encendido" else ""))   // [JUNTOS-25]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
         if (Build.VERSION.SDK_INT >= 30) {
@@ -2405,6 +2406,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
             50 -> showParty()   // [FIESTA-27a]
+            52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
             11 -> showSocials()
             12 -> pickTheme()
@@ -3595,6 +3597,51 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 startPlayback(found)
             }
         }
+    }
+
+    /** [JUNTOS-25] Más › Ver juntos: otro teléfono de la casa ve el mismo video del teléfono, sincronizado (solo mira). */
+    private fun showJuntos() {
+        if (Guest.isOn(this)) { toast("No está disponible en el modo invitado"); return }
+        if (Juntos.isOn()) { showJuntosQr(); return }
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (ip == null || ServerState.error != null) { toast("Sin Wi-Fi o sin servidor: no se puede compartir"); return }
+        AlertDialog.Builder(this)
+            .setTitle("Ver juntos")
+            .setMessage("Otro teléfono de tu Wi-Fi podrá ver el MISMO video que abras en este teléfono, con pausa, seguir y saltos sincronizados. " +
+                "Solo puede mirar, y solo con la clave. Se apaga solo a las 2 horas.\n\nAbre un video del teléfono después de empezar. " +
+                "Videos MP4 con H.264 se ven en casi todos los navegadores; otros formatos quizá no.")
+            .setPositiveButton("Empezar") { _, _ -> Juntos.start(); showJuntosQr() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showJuntosQr() {
+        val ip = CastvNet.localIpAddress(TvController.tvIp)
+        if (ip == null || ServerState.error != null) { toast("Sin Wi-Fi o sin servidor: no se puede mostrar"); return }
+        val addr = "http://$ip:${ServerPort.port}/juntos"
+        val px = (220 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(this)
+        box.orientation = android.widget.LinearLayout.VERTICAL
+        box.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        box.setPadding(px / 11, px / 22, px / 11, 0)
+        val bmp = QrImage.make(addr, px)
+        if (bmp != null) {
+            val img = android.widget.ImageView(this)
+            img.setImageBitmap(bmp)
+            box.addView(img, android.widget.LinearLayout.LayoutParams(px, px))
+        }
+        val t = android.widget.TextView(this)
+        t.text = "Clave: ${Juntos.currentCode() ?: "ya se usó o caducó: toca «Clave nueva»"}\n$addr\n\nViendo ahora: ${Juntos.sessionCount()}\n" +
+            "Compartiendo un video: ${if (Juntos.sharing()) "sí" else "no (abre uno del teléfono)"}"
+        t.textSize = Tipo.SECUNDARIO
+        box.addView(t)
+        AlertDialog.Builder(this)
+            .setTitle("Ver juntos")
+            .setView(box)
+            .setPositiveButton("Clave nueva") { _, _ -> Juntos.newCode(); showJuntosQr() }
+            .setNegativeButton("Terminar") { _, _ -> Juntos.stop(); toast("Ver juntos terminado") }
+            .setNeutralButton("Cerrar", null)
+            .show()
     }
 
     private fun showParty() {
