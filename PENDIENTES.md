@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1086
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1087
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **▶ AL RETOMAR (v1087, 14 dic):** **CANCION-20b 🧪 (`CANCION-20b.patch`; `VideoPlayerActivity.kt`; va después de CANCION-20):** con una radio sonando en el teléfono, al tocar la pantalla sale «☆ Canción» arriba: consulta qué suena y deja guardarla. Con esto el punto 20 queda entregado entero. Sin compilar aquí (R4). **Probar:** radio desde Radio y desde Mis radios; guardar; un video normal no debe mostrar el botón. **Siguiente:** punto 21 (grabar la radio con temporizador): plan y «Dale».
 - **▶ AL RETOMAR (v1086, 14 dic):** **CANCION-20 🧪 (`CANCION-20.patch`; `Radio.kt`, `FullPlayer.kt`; va después de KARAOKE-19):** punto 20. Mantener pulsada una emisora › «☆ Guardar canción»; Más › Radio › «🎵 Canciones guardadas» (tocar copia el nombre, ✕ quita; viajan en el respaldo con `castv_radio`, sin tocar `Backup.kt`). Con la radio en la TV, botón «☆ Guardar canción» en «Reproduciendo». Sin compilar aquí (R4). **Probar:** guardar desde Radio y desde Mis radios; repetir la misma; una emisora sin datos; en la TV, el botón; copiar y quitar; respaldo. **Límites:** nombre según los datos ICY de la emisora (no reconoce por sonido). **Falta:** el botón con la radio sonando en el teléfono (pedir `VideoPlayerActivity.kt`).
 - **▶ AL RETOMAR (v1085, 14 dic):** **KARAOKE-19 subió en verde (🧪, «Sigamos», R21).** **Plan del punto 20, CANCION-20 ⬜ (espera «Dale»):** guardar la canción que suena en la radio con los datos ICY que manda la emisora (ya existe «🎵 qué suena ahora», RADIO-1c): botón «☆ Guardar canción», lista «Canciones guardadas» en Radio, incluida en el respaldo. **Límites:** sin cuentas ni servicios externos no se reconoce por el sonido; las emisoras sin ICY y casi todos los canales de TV no dan el nombre. **Archivos pedidos:** `Radio.kt`, `FullPlayer.kt`, `MainActivity.kt`, `Backup.kt`.
 - **▶ AL RETOMAR (v1084):** «Dale» al punto 19. **KARAOKE-19 🧪 (`KARAOKE-19.patch`; `Karaoke.kt` nuevo, `FullPlayer.kt`, `MainActivity.kt`; va después de VOZ-18):** en «Reproduciendo», con música en el teléfono y letra `.lrc`, botón «🎤 Cantar»: pide el micrófono la primera vez, avisa si no hay audífonos, muestra la nota parcial y da la final al tocar «Terminar», al cambiar de canción o al salir de la app. Cerrar la pantalla suelta el micrófono sin nota. No graba ni guarda audio. Sin compilar aquí (R4). **Probar:** con audífonos cantar bien, callarse y hacer ruido entre líneas y comparar notas; pausar; cambiar de canción; negar el permiso. **Límites:** no juzga la melodía; umbral de voz fijo (se ajusta con la prueba); con Bluetooth el retraso puede bajar la nota; no en la fiesta todavía.
@@ -152,7 +153,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 20 🧪 (20: falta el botón en el teléfono) · puntos 21 en adelante ⬜.
+**Estado:** puntos 1 a 20 🧪 · puntos 21 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
@@ -203,7 +204,7 @@ Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repet
 17. 🧪 **ENTREGADO (v1078; 17b Navegador ⬜ sin «Dale»).** **Modo invitado:** esconder listas, historial y cámaras cuando se presta el teléfono o la TV; se entra y se sale con el PIN existente.
 18. 🧪 **ENTREGADO (VOZ-18).** **Comandos de voz completos:** pausa, siguiente, «envía esto a la TV», «pon el canal X», además de la búsqueda por voz que ya existe.
 19. 🧪 **ENTREGADO EN EL TELÉFONO (KARAOKE-19, v1085; falta la fiesta).** **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
-20. 🧪 **ENTREGADO (CANCION-20, v1086; falta el botón en el teléfono).** **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
+20. 🧪 **ENTREGADO (CANCION-20 y 20b, v1087).** **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
 21. **Grabar la radio** con temporizador, como ya se graban canales.
 22. **Listas inteligentes** con reglas de Ariel («sin escuchar hace 30 días», «mis 5 estrellas») que se llenan solas.
 23. **Crossfade entre canciones** con fundido configurable y apagado por defecto.
