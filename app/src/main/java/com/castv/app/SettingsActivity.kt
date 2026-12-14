@@ -195,6 +195,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         content.orientation = LinearLayout.VERTICAL
         val scroll = ScrollView(this)
         scroll.addView(content)
+        // [SECCIONES-6] velo suave detrás de las filas (15 % arriba, 35 % abajo; oscuro si el texto del tema es claro): el fondo ilustrado deja de comerse el texto sin subir la opacidad de los paneles (R14)
+        val veilRgb = if (androidx.core.graphics.ColorUtils.calculateLuminance(txtColor) > 0.5) 0x000000 else 0xFFFFFF
+        scroll.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf((0x26 shl 24) or veilRgb, (0x59 shl 24) or veilRgb))
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -637,6 +641,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.textSize = Tipo.FILA
         t.setTypeface(null, android.graphics.Typeface.BOLD)
         t.setTextColor(txtColor)
+        t.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [SECCIONES-6]
         col.addView(t)
         if (summary != null) {
             val s = TextView(this)
@@ -676,6 +681,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.textSize = Tipo.SECUNDARIO
         tv.setTypeface(null, android.graphics.Typeface.BOLD)
         tv.setTextColor(accent())
+        tv.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [SECCIONES-6]
         tv.setPadding(dp(20), dp(16), dp(20), dp(4))
         content.addView(tv)
     }
@@ -743,6 +749,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.text = title
         t.textSize = Tipo.FILA
         t.setTextColor(txtColor)
+        t.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())   // [SECCIONES-6]
         col.addView(t)
         if (subtitle != null) {
             val s = TextView(this)
