@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1059
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1060
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1059):** **SECCIONES-3 🧪** (alternar sin perder estado). **Siguiente:** punto 4 (nada se corta al alternar y «Enviar al TV» visible), tras el verde.
+- **▶ AL RETOMAR (v1060):** **SECCIONES-4 🧪** (botón «Enviar al TV» y nada se corta). **Siguiente:** punto 5 (transiciones), tras el verde.
+- **AL RETOMAR (v1059):** **SECCIONES-3 🧪** (alternar sin perder estado). **Siguiente:** punto 4 (nada se corta al alternar y «Enviar al TV» visible), tras el verde.
 - **AL RETOMAR (v1058):** **SECCIONES-2 🧪** (barra dentro de Navegador y Canales). **Siguiente:** punto 3 (alternar sin perder estado: comprobar en la prueba y ajustar). Sin saltar puntos.
 - **AL RETOMAR (v1057):** **SECCIONES-1 🧪 (`SECCIONES-1.patch`)**: punto 1 de §1a (Navegador en la barra inferior). **Siguiente:** punto 2, tras el build en verde. Sin saltar puntos.
 - **AL RETOMAR (v1056):** **MEZCLA-1 🧪 (`MEZCLA-1.patch`, va después de INFINITA-3)**: ⋮ de una canción › «Mezcla con esta canción» (suena esa y le siguen hasta 30 parecidas, al frente de la cola). INFINITA-3 subió en verde (🧪). Propuesta: etiqueta `v3.99` (R12). Todo lo demás sigue 🧪.
@@ -126,7 +127,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 3 🧪 (SECCIONES-1 a 3) · puntos 4 en adelante ⬜.
+**Estado:** puntos 1 a 4 🧪 (SECCIONES-1 a 4) · puntos 5 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
