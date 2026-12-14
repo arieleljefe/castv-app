@@ -3,6 +3,7 @@ package com.castv.app
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Handler
+import android.content.Intent
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
@@ -20,7 +21,8 @@ import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 /**
- * [BUSCAR-TODO-1] Pantalla «Buscar en todo»: un solo campo que busca a la vez en Videos, Música, Canales, Radios y Podcasts,
+ * [BUSCAR-TODO-1] [BUSCAR-TODO-2] Pantalla «Buscar en todo»: un solo campo que busca a la vez en Videos, Música, Canales, Radios, Podcasts,
+ * Mis equipos y Cámaras (estos dos por nombre: no mira dentro de los equipos, eso exigiría red),
  * con los resultados agrupados. Un toque reproduce según la Salida (teléfono o TV); mantener pulsado ofrece enviar al TV,
  * poner en la cola o elegir destino. Solo mira lo que ya hay guardado en el teléfono: no usa la red ni descarga nada.
  * Canales sale de las copias ya guardadas de mis listas, sin los ocultos; con PIN de Canales pide el PIN antes de mirarlos.
@@ -28,6 +30,9 @@ import kotlin.concurrent.thread
 object SearchAll {
     private const val FIRST = 5     // filas que se ven de cada grupo
     private const val MORE = 30     // tope al pulsar «Ver todos»
+
+    /** [BUSCAR-TODO-2] Un equipo guardado de Mis equipos: nombre y «host:puerto» (nada de usuario ni clave). */
+    private class EqHit(val name: String, val sub: String)
 
     fun show(a: MainActivity, initial: String) {
         val d = a.resources.displayMetrics.density
@@ -45,6 +50,8 @@ object SearchAll {
         var chans: List<M3uChannel> = emptyList(); var cHay: List<String> = emptyList()
         var radios: List<RadioStore.Fav> = emptyList()
         var pods: List<PodStore.Sub> = emptyList()
+        var eqs: List<EqHit> = emptyList()   // [BUSCAR-TODO-2]
+        var cams: List<Cameras.Cam> = emptyList()   // [BUSCAR-TODO-2]
         val guard = ParentalPin.guardsChannels(a)
         var unlocked = !guard
         val limits = HashMap<String, Int>()
@@ -81,7 +88,7 @@ object SearchAll {
         }
         val input = EditText(a).apply {
             setBackgroundResource(R.drawable.bg_search)
-            hint = "Buscar en videos, música, canales, radios y podcasts"
+            hint = "Buscar en videos, música, canales, radios, equipos…"
             setHintTextColor(mutedC); setTextColor(textC)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             inputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -221,6 +228,15 @@ object SearchAll {
             group("p", "🎙 Podcasts", pHits) { s, _ ->
                 row(s.title, "Ver episodios ›", { finish(q) { a.searchOpenPodcast(s.url) } }, null)
             }
+            // [BUSCAR-TODO-2] Mis equipos y Cámaras, por nombre (tocar los abre; sin claves ni red)
+            val eHits = eqs.filter { e -> val hh = norm(e.name + " " + e.sub); toks.all { hh.contains(it) } }
+            group("e", "📂 Mis equipos", eHits) { e, _ ->
+                row(e.name, e.sub + " · abrir ›", { finish(q) { a.startActivity(Intent(a, DevicesActivity::class.java).putExtra("open_equipo", e.name)) } }, null)
+            }
+            val camHits = cams.filter { c -> val hh = norm(c.name + " " + c.ip); toks.all { hh.contains(it) } }
+            group("k", "📷 Cámaras", camHits) { c, _ ->
+                row(c.name, c.ip + ":" + c.port + " · ver en directo ›", { finish(q) { a.startActivity(Intent(a, CameraViewActivity::class.java).putExtra("cam_id", c.id)) } }, null)
+            }
             if (results.childCount == 0) note("Sin resultados para «$q» en lo que hay guardado.")
         }
         renderHook = ::render
@@ -235,9 +251,16 @@ object SearchAll {
             val mh = m.map { norm(it.name + " " + a.prettyTitle(it) + " " + it.artist + " " + it.album) }
             val rd = try { RadioStore.favs(app) } catch (e: Exception) { emptyList() }
             val pd = try { PodStore.subs(app) } catch (e: Exception) { emptyList() }
+            val eq = try {   // [BUSCAR-TODO-2] solo nombre, dirección y tipo; la clave no se lee
+                val arr = org.json.JSONArray(app.getSharedPreferences("castv_devices", Context.MODE_PRIVATE).getString("list", "[]") ?: "[]")
+                (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
+                    EqHit(o.optString("name"), (if (o.optString("tipo", "ftp") == "smb") "Windows · " else "") + o.optString("host") + ":" + o.optInt("port", 2121))
+                }
+            } catch (e: Exception) { emptyList() }
+            val cm = try { Cameras.all(app) } catch (e: Exception) { emptyList() }
             a.runOnUiThread {
                 if (a.isFinishing) return@runOnUiThread
-                vids = v; vHay = vh; music = m; mHay = mh; radios = rd; pods = pd
+                vids = v; vHay = vh; music = m; mHay = mh; radios = rd; pods = pd; eqs = eq; cams = cm
                 loaded = true
                 render()
             }

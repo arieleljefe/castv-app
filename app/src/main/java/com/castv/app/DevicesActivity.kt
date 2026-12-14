@@ -128,7 +128,9 @@ class DevicesActivity : CastvActivity() {
         if (!TransferService.activo) try { File(cacheDir, ENVIO).deleteRecursively() } catch (x: Exception) { }   // [SHARE-2] copias que quedaron
         recibirCompartido(intent)   // [SHARE-1] antes de pintar, para que las tarjetas ya avisen
         tarjetas()
-        buscar()   // [FTP-AUTO-1] al abrir la pantalla busca solo
+        // [BUSCAR-TODO-2] «Buscar en todo» abre directo un equipo guardado (por su nombre); entonces no se barre la Wi-Fi
+        val directo = intent.getStringExtra("open_equipo")?.let { n -> leer().firstOrNull { it.name == n } }
+        if (directo != null) abrir(directo, "/") else buscar()   // [FTP-AUTO-1] al abrir la pantalla busca solo
     }
 
     override fun onDestroy() {
