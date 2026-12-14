@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1074
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1075
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1074):** **ENVIAR-TV-13c 🧪 (`ENVIAR-TV-13c.patch`; `HomeScreen.kt`, `MainActivity.kt`, `M3uActivity.kt`)**: mantener pulsada una tarjeta de Inicio (video, música o canal) ofrece «Enviar al TV»; en Canales, las filas «Continuar» y «Más vistos» abren el menú completo del canal (con «Ocultar…») en vez de ir directo a ocultar. **Punto 13 entregado entero.** **Siguiente:** punto 14 (perfiles de la casa): plan primero y «Dale» (R2); pedir `Store.kt` y `Backup.kt`.
+- **▶ AL RETOMAR (v1075):** **PERFILES-14 🧪** (punto 14; tres parches en orden): `PERFILES-14a.patch` (`Store.kt`: favoritos, historial y «Continuar» por perfil; el principal sigue en los archivos de siempre, no se mueve ningún dato), `PERFILES-14b.patch` (`HomeScreen.kt`, `MainActivity.kt`: ficha «● Principal» en Inicio para crear, cambiar, editar y borrar; no deja cambiar con algo sonando) y `PERFILES-14c.patch` (`Backup.kt`: los perfiles viajan en el respaldo). **Límites:** listas, «Ver más tarde», canales ocultos, ajustes y «Últimos envíos a la TV» son de todos; sin contraseñas. **Siguiente:** punto 15. Detalle y pruebas: `CHANGELOG` v1075.
+- **AL RETOMAR (v1074):** **ENVIAR-TV-13c 🧪 (`ENVIAR-TV-13c.patch`; `HomeScreen.kt`, `MainActivity.kt`, `M3uActivity.kt`)**: mantener pulsada una tarjeta de Inicio (video, música o canal) ofrece «Enviar al TV»; en Canales, las filas «Continuar» y «Más vistos» abren el menú completo del canal (con «Ocultar…») en vez de ir directo a ocultar. **Punto 13 entregado entero.** **Siguiente:** punto 14 (perfiles de la casa): plan primero y «Dale» (R2); pedir `Store.kt` y `Backup.kt`.
 - **AL RETOMAR (v1073):** **ENVIAR-TV-13a y 13b 🧪** (`ENVIAR-TV-13a.patch`, `MainActivity.kt`; `ENVIAR-TV-13b.patch`, `M3uActivity.kt`; punto 13): «Enviar al TV» en el ⋮ de videos y canciones (con «Continuar desde» y semáforo) y al mantener pulsado un canal (lista y ★ Favs). El semáforo ya existía (SEMAFORO-1/2/3 y AVISO-HLS); no se duplicó. **Queda ⬜ 13c (sin «Dale»):** mantener pulsado en las tarjetas de Inicio; las filas «Continuar» y «Más vistos» de Canales siguen ofreciendo ocultar al mantener pulsado. Detalle: `CHANGELOG` v1073.
 - **AL RETOMAR (v1072):** BUSCAR-TODO-2 subió en verde (🧪). **BUSCAR-TODO-3 🧪 (`BUSCAR-TODO-3.patch`; solo `MainActivity.kt`)**: punto 12, parte 12c. La lupa de la cabecera en Inicio abre directamente «Buscar en todo»; en Video y Audio sigue filtrando la lista y muestra «Buscar en todo ›» desde que se abre, sin escribir antes. No hizo falta tocar `HomeScreen.kt` (la lupa ya estaba en la cabecera común). **Punto 12 entregado entero.** Detalle y pasos de prueba: `CHANGELOG` v1072.
 - **AL RETOMAR (v1071):** BUSCAR-TODO-1 subió en verde (🧪). **BUSCAR-TODO-2 🧪 (`BUSCAR-TODO-2.patch`; `SearchAll.kt` y `DevicesActivity.kt`)**: punto 12, parte 12b. «Buscar en todo» suma «Mis equipos» y «Cámaras» por nombre y dirección; tocar un equipo abre Mis equipos dentro de él (extra `open_equipo`, sin barrer la Wi-Fi) y tocar una cámara abre su directo. No busca archivos dentro de los equipos. **Siguiente:** **BUSCAR-TODO-3** (lupa fija en la cabecera de Inicio, Video y Audio, sin octava entrada; pedir `HomeScreen.kt`, plantilla A). Todo sigue 🧪 hasta el «ya funciona» (R3, R21). Detalle y pasos de prueba: `CHANGELOG` v1071.
@@ -141,7 +142,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 13 🧪 · puntos 14 en adelante ⬜.
+**Estado:** puntos 1 a 14 🧪 · puntos 15 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
@@ -181,7 +182,7 @@ Ariel autoriza un cambio de forma radical si hace falta: lo que quiere es que la
 11. 🧪 **ENTREGADO (INICIO-1 e INICIO-2, v1069).** **Inicio («Para ti»):** primera sección al abrir, con continuar viendo/escuchando, favoritos, recientes, lo más visto y acceso rápido a Navegador, Canales y enviar a la TV. Todo con datos que la app ya guarda; sin cuentas ni servicios externos.
 12. 🧪 **ENTREGADO ENTERO: 12a BUSCAR-TODO-1 🧪 entregado (v1070); 12b BUSCAR-TODO-2 🧪 entregado (v1071: equipos y cámaras); 12c BUSCAR-TODO-3 🧪 entregado (v1072: lupa de la cabecera).** **Buscar en todo desde la barra:** lupa fija que busca en videos, música, canales, radios, podcasts y equipos, con resultados agrupados y un toque para reproducir o enviar a la TV.
 13. 🧪 **ENTREGADO ENTERO: 13a, 13b (v1073) y 13c (v1074).** **Enviar a la TV desde cualquier sitio:** mantener pulsado cualquier video, canción o canal ofrece «Enviar al TV» con el semáforo de compatibilidad antes de enviar.
-14. **Perfiles de la casa:** perfiles simples (nombre y color) que separan favoritos, historial y continuar viendo; sin contraseñas.
+14. 🧪 **ENTREGADO (v1075).** **Perfiles de la casa:** perfiles simples (nombre y color) que separan favoritos, historial y continuar viendo; sin contraseñas.
 15. **Modo noche de verdad:** bajar brillo de la interfaz y volumen de la TV a una hora elegida, reutilizando las automatizaciones existentes, apagado por defecto.
 16. **Atajos con gestos:** deslizar en el reproductor para volumen y brillo, doble toque para adelantar/retroceder, con interruptor para apagarlos.
 
