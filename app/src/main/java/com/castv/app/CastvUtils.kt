@@ -223,6 +223,25 @@ open class CastvActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    // [NOCHE-15] mientras la pantalla está a la vista se revisa cada 30 s si toca atenuar
+    private val nightTick = object : Runnable {
+        override fun run() {
+            NightDim.apply(this@CastvActivity)
+            window.decorView.postDelayed(this, 30_000L)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.decorView.removeCallbacks(nightTick)
+        window.decorView.post(nightTick)
+    }
+
+    override fun onPause() {
+        window.decorView.removeCallbacks(nightTick)
+        super.onPause()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(CastvTextSize.wrap(newBase))
     }

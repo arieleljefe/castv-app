@@ -17,6 +17,11 @@ object Automations {
     private const val K_AT = "auto_vol_at"            // minutos del día; -1 = apagada
     private const val K_TO = "auto_vol_to"
     private const val K_DAY = "auto_vol_day"          // día en que ya se ejecutó
+    private const val K_NIGHT_FROM = "auto_night_from"   // [NOCHE-15] minutos del día; -1 = apagado
+    private const val K_NIGHT_TO = "auto_night_to"
+    private const val K_NIGHT_DIM = "auto_night_dim"     // opacidad del velo, en %
+    private val DIMS = intArrayOf(25, 45, 65)
+    private val DIM_NAMES = arrayOf("Suave", "Medio", "Fuerte")
     private const val WINDOW_MIN = 5
     private const val PERIOD_MS = 30_000L
     private const val REARM_MS = 600_000L             // la TV perdida 10 min cuenta como conexión nueva
@@ -122,16 +127,68 @@ object Automations {
         else "A las ${hhmm(at)}: volumen de la TV a ${sp(c).getInt(K_TO, 10)}"
     }
 
-    fun summary(c: Context): String = sectionText(c) + " · " + volumeText(c)
+    private fun nightText(c: Context): String {
+        val p = sp(c)
+        val from = p.getInt(K_NIGHT_FROM, -1)
+        if (from < 0) return "Modo noche: apagado"
+        val i = DIMS.indexOf(p.getInt(K_NIGHT_DIM, 45)).coerceAtLeast(0)
+        return "Modo noche: ${hhmm(from)} a ${hhmm(p.getInt(K_NIGHT_TO, 7 * 60))} (${DIM_NAMES[i].lowercase()})"
+    }
+
+    /** [NOCHE-15] Opacidad (0..100) que toca ahora; 0 = no atenuar. El tramo puede cruzar la medianoche. */
+    fun nightDimNow(c: Context): Int {
+        val p = sp(c)
+        val from = p.getInt(K_NIGHT_FROM, -1)
+        if (from < 0) return 0
+        val to = p.getInt(K_NIGHT_TO, 7 * 60)
+        val cal = Calendar.getInstance()
+        val now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val inside = if (from <= to) now >= from && now < to else now >= from || now < to
+        return if (inside) p.getInt(K_NIGHT_DIM, 45).coerceIn(10, 80) else 0
+    }
+
+    fun summary(c: Context): String = sectionText(c) + " · " + volumeText(c) + " · " + nightText(c)
 
     fun dialog(c: Context, onChange: () -> Unit) {
         AlertDialog.Builder(c)
             .setTitle("Automatizaciones")
-            .setItems(arrayOf(sectionText(c), volumeText(c))) { _, i ->
-                if (i == 0) pickSection(c, onChange) else editVolume(c, onChange)
+            .setItems(arrayOf(sectionText(c), volumeText(c), nightText(c))) { _, i ->
+                when (i) {
+                    0 -> pickSection(c, onChange)
+                    1 -> editVolume(c, onChange)
+                    else -> editNight(c, onChange)
+                }
             }
             .setNegativeButton("Cerrar", null)
             .show()
+    }
+
+    private fun editNight(c: Context, onChange: () -> Unit) {
+        val p = sp(c)
+        val from = p.getInt(K_NIGHT_FROM, -1)
+        val to = p.getInt(K_NIGHT_TO, 7 * 60)
+        fun changed() { (c as? android.app.Activity)?.let { NightDim.apply(it) }; onChange() }
+        val start = if (from < 0) 22 * 60 else from
+        val first = TimePickerDialog(c, { _, h, m ->
+            val second = TimePickerDialog(c, { _, h2, m2 ->
+                AlertDialog.Builder(c)
+                    .setTitle("Cuánto atenuar")
+                    .setItems(arrayOf<CharSequence>(*DIM_NAMES)) { _, i ->
+                        p.edit().putInt(K_NIGHT_FROM, h * 60 + m).putInt(K_NIGHT_TO, h2 * 60 + m2).putInt(K_NIGHT_DIM, DIMS[i]).apply()
+                        changed()
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }, to / 60, to % 60, true)
+            second.setTitle("Hasta qué hora")
+            second.show()
+        }, start / 60, start % 60, true)
+        first.setTitle("Desde qué hora")
+        if (from >= 0) first.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "Apagar") { _, _ ->
+            p.edit().remove(K_NIGHT_FROM).apply()
+            changed()
+        }
+        first.show()
     }
 
     private fun pickSection(c: Context, onChange: () -> Unit) {
@@ -168,5 +225,29 @@ object Automations {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+}
+
+/**
+ * [NOCHE-15] Modo noche: un velo negro por encima de la pantalla de CASTV (no toca el brillo del teléfono ni pide permisos y
+ * no recibe toques). El reproductor de video queda fuera: tiene su propio control de brillo.
+ */
+object NightDim {
+    private const val TAG = "castv_noche"
+
+    fun apply(a: android.app.Activity) {
+        if (a.javaClass.simpleName == "VideoPlayerActivity") return
+        val root = a.window.decorView as? android.view.ViewGroup ?: return
+        val pct = Automations.nightDimNow(a)
+        var v: android.view.View? = root.findViewWithTag(TAG)
+        if (pct == 0) { if (v != null) root.removeView(v); return }
+        if (v == null) {
+            v = android.view.View(a)
+            v.tag = TAG
+            v.elevation = 1000f
+            v.outlineProvider = null
+            root.addView(v, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        v.setBackgroundColor((pct * 255 / 100) shl 24)
     }
 }
