@@ -2180,13 +2180,26 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         add(7, R.drawable.ic_mas_timer, sleepLabel())
         val bld = AlertDialog.Builder(this)
         val ic = bld.context
-        bld
+        // [SECCIONES-9] «Volumen extra» cicla niveles: el menú se queda abierto y solo cambia su texto; se cierra con «Cerrar», tocando fuera o al elegir otra opción
+        val labels = ArrayList<CharSequence>(rows.size)
+        for (r in rows) labels.add(CastvIcons.item(ic, r.first, r.second))
+        val adapter = android.widget.ArrayAdapter<CharSequence>(ic, androidx.appcompat.R.layout.select_dialog_item_material, android.R.id.text1, labels)
+        val dlg = bld
             .setTitle("Audio")
-            .setItems(Array<CharSequence>(rows.size) { CastvIcons.item(ic, rows[it].first, rows[it].second) }) { _, which ->
-                runMenuAction(ids[which])
-            }
+            .setAdapter(adapter, null)
             .setNegativeButton("Cerrar", null)
-            .show()
+            .create()
+        dlg.show()
+        dlg.listView.setOnItemClickListener { _, _, pos, _ ->
+            if (ids[pos] == 28) {
+                cycleGain()
+                labels[pos] = CastvIcons.item(ic, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
+                adapter.notifyDataSetChanged()
+            } else {
+                runMenuAction(ids[pos])
+                dlg.dismiss()
+            }
+        }
     }
 
     // ------------------------------------------- Hoja "Más" [UI-1]
