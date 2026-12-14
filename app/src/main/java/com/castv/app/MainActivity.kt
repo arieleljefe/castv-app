@@ -1212,6 +1212,24 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt, true) }
     }
 
+    /** [ENVIAR-TV-13c] Mantener pulsada una tarjeta de video o música en Inicio. */
+    internal fun homeItemMenu(list: List<MediaItem>, idx: Int) {
+        val item = list.getOrNull(idx) ?: return
+        AlertDialog.Builder(this).setTitle(prettyTitle(item))
+            .setItems(arrayOf<CharSequence>("Enviar al TV")) { _, _ ->
+                switchOutputToTv()
+                playFromHome(list, idx)
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    /** [ENVIAR-TV-13c] Mantener pulsado un canal favorito en Inicio. */
+    internal fun homeChannelMenu(url: String, name: String) {
+        AlertDialog.Builder(this).setTitle(name)
+            .setItems(arrayOf<CharSequence>("Enviar al TV")) { _, _ -> searchLinkToTv(url, name) }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
     // ------------------------------------------- Buscar, ordenar, carpetas
 
     // [Etapa 14-A] la lógica vive en CastvUtils.kt

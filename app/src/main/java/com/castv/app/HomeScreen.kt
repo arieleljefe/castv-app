@@ -120,6 +120,7 @@ object HomeScreen {
                 setTextColor(cAcc)
             })
             c.setOnClickListener { a.playFromHome(list, idx) }
+            c.setOnLongClickListener { a.homeItemMenu(list, idx); true }   // [ENVIAR-TV-13c]
             return c
         }
 
@@ -150,6 +151,7 @@ object HomeScreen {
                 setPadding(dp(4), 0, dp(4), dp(2))
             })
             card.setOnClickListener { SectionBar.open(a, SectionBar.CHANNELS, c.name) }
+            card.setOnLongClickListener { a.homeChannelMenu(c.url, c.name); true }   // [ENVIAR-TV-13c]
             return card
         }
 

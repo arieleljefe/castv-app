@@ -2045,7 +2045,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.addView(g, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
         }
         box.setOnClickListener { openChannel(c) }
-        box.setOnLongClickListener { confirmHide(c); true }
+        box.setOnLongClickListener { channelMenu(c); true }   // [ENVIAR-TV-13c] menú completo (incluye «Ocultar…»)
         return box
     }
 
@@ -2095,7 +2095,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         box.setOnClickListener { openChannel(c) }
-        box.setOnLongClickListener { confirmHide(c); true }
+        box.setOnLongClickListener { channelMenu(c); true }   // [ENVIAR-TV-13c] menú completo (incluye «Ocultar…»)
         return box
     }
 
@@ -2212,8 +2212,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [ENVIAR-CANAL-1] Mantener pulsado un canal (fuera de ★ Favs): compartirlo u ocultarlo. */
     private fun channelMenu(i: Int) {
-        if (i !in shown.indices) return
-        val c = shown[i]
+        if (i in shown.indices) channelMenu(shown[i])
+    }
+
+    private fun channelMenu(c: M3uChannel) {
         val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-2]
         val ic = b.context
         val opts = ArrayList<CharSequence>()
