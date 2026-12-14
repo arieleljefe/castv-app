@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1077
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1078
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1077):** NOCHE-15 subió en verde (🧪). **GESTOS-16 🧪 (`GESTOS-16.patch`; `VideoPlayerActivity.kt`, `SettingsActivity.kt`)**: punto 16. Casi todo ya existía; se añade Ajustes › Video › «Gestos del reproductor» (interruptor general, encendido por defecto; clave `g_all`, viaja en el respaldo). **Límites:** solo el reproductor de video. **Siguiente:** punto 17 (modo invitado): plan y «Dale». Detalle y pruebas: `CHANGELOG` v1077.
+- **▶ AL RETOMAR (v1078):** GESTOS-16 subió en verde (🧪). **INVITADO-17 🧪 (`INVITADO-17.patch`; `Guest.kt` NUEVO, `MainActivity.kt`, `MoreSheet.kt`, `HomeScreen.kt`, `SearchAll.kt`, `CamerasActivity.kt`, `DevicesActivity.kt`)**: punto 17. Más › «Invitado» › «Modo invitado» (apagado por defecto): esconde y bloquea listas, favoritos, historial, «Continuar», envíos a la TV, cámaras, equipos, podcasts, radios y fotos; activarlo pide tener PIN, salir lo pide siempre; el incógnito queda encendido mientras dure. **Límites:** el Navegador no se toca (17b ⬜ solo con «Dale»: pedir `BrowserActivity.kt`); Canales, DLNA y mando web igual. **Siguiente:** punto 18 (comandos de voz completos): plan y «Dale». Detalle y pruebas: `CHANGELOG` v1078.
+- **AL RETOMAR (v1077):** NOCHE-15 subió en verde (🧪). **GESTOS-16 🧪 (`GESTOS-16.patch`; `VideoPlayerActivity.kt`, `SettingsActivity.kt`)**: punto 16. Casi todo ya existía; se añade Ajustes › Video › «Gestos del reproductor» (interruptor general, encendido por defecto; clave `g_all`, viaja en el respaldo). **Límites:** solo el reproductor de video. **Siguiente:** punto 17 (modo invitado): plan y «Dale». Detalle y pruebas: `CHANGELOG` v1077.
 - **AL RETOMAR (v1076):** **NOCHE-15 🧪 (`NOCHE-15.patch`; `Automations.kt` y `CastvUtils.kt`)**: punto 15. Ajustes › Red › Automatizaciones › «Modo noche» (apagado por defecto): hora de inicio, hora de fin y Suave/Medio/Fuerte; pone un velo sobre las pantallas de CASTV, sin tocar el brillo del teléfono ni el reproductor de video. El volumen de la TV a una hora ya existía (AUTOMAT-28) y no cambia. **Límites:** los diálogos y menús emergentes no se oscurecen; el cambio de hora se aplica con hasta 30 s de demora. **Siguiente:** punto 16. Detalle y pruebas: `CHANGELOG` v1076.
 - **AL RETOMAR (v1075):** **PERFILES-14 🧪** (punto 14; tres parches en orden): `PERFILES-14a.patch` (`Store.kt`: favoritos, historial y «Continuar» por perfil; el principal sigue en los archivos de siempre, no se mueve ningún dato), `PERFILES-14b.patch` (`HomeScreen.kt`, `MainActivity.kt`: ficha «● Principal» en Inicio para crear, cambiar, editar y borrar; no deja cambiar con algo sonando) y `PERFILES-14c.patch` (`Backup.kt`: los perfiles viajan en el respaldo). **Límites:** listas, «Ver más tarde», canales ocultos, ajustes y «Últimos envíos a la TV» son de todos; sin contraseñas. **Siguiente:** punto 15. Detalle y pruebas: `CHANGELOG` v1075.
 - **AL RETOMAR (v1074):** **ENVIAR-TV-13c 🧪 (`ENVIAR-TV-13c.patch`; `HomeScreen.kt`, `MainActivity.kt`, `M3uActivity.kt`)**: mantener pulsada una tarjeta de Inicio (video, música o canal) ofrece «Enviar al TV»; en Canales, las filas «Continuar» y «Más vistos» abren el menú completo del canal (con «Ocultar…») en vez de ir directo a ocultar. **Punto 13 entregado entero.** **Siguiente:** punto 14 (perfiles de la casa): plan primero y «Dale» (R2); pedir `Store.kt` y `Backup.kt`.
@@ -144,7 +145,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 16 🧪 · puntos 17 en adelante ⬜.
+**Estado:** puntos 1 a 17 🧪 · puntos 18 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
@@ -192,7 +193,7 @@ Ariel autoriza un cambio de forma radical si hace falta: lo que quiere es que la
 
 Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repetir lo que ya existe: ecualizador, temporizador de apagado, duplicados, Tu resumen, widgets, descargas, respaldo automático, capítulos, búsqueda por voz, letra sincronizada en el teléfono, gestos del reproductor, PIN parental, grabación programada, subtítulos Whisper, EPG, alarma de canal y editor de video). Orden sugerido tras los puntos 1 a 16, un tema entero cada vez:
 
-17. **Modo invitado:** esconder listas, historial y cámaras cuando se presta el teléfono o la TV; se entra y se sale con el PIN existente.
+17. 🧪 **ENTREGADO (v1078; 17b Navegador ⬜ sin «Dale»).** **Modo invitado:** esconder listas, historial y cámaras cuando se presta el teléfono o la TV; se entra y se sale con el PIN existente.
 18. **Comandos de voz completos:** pausa, siguiente, «envía esto a la TV», «pon el canal X», además de la búsqueda por voz que ya existe.
 19. **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
 20. **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
