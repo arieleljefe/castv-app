@@ -18,6 +18,11 @@ internal object SemaforoAviso {
         return filtrar(ctx, Semaforo.revisar(url) { c, u -> NavHeaders.apply(c, u) })
     }
 
+    /** [DESCARGA-30] Igual que [revisar] pero con las cabeceras de la página dada, sin cambiar las de una TV que esté sonando. */
+    fun revisarPara(ctx: Context, url: String, pageUrl: String?, ua: String?): Semaforo.Aviso? {
+        return filtrar(ctx, Semaforo.revisar(url) { c, u -> NavHeaders.applyFor(c, u, url, pageUrl, ua) })
+    }
+
     /** [SEMAFORO-2] Lo mismo para un video del teléfono (fuera del hilo principal). Si no se puede leer, no avisa. */
     fun revisarLocal(ctx: Context, uri: Uri): Semaforo.Aviso? {
         val ex = MediaExtractor()

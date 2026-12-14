@@ -57,6 +57,7 @@ object NavDownloads {
         @Volatile var uri: Uri? = null
         @Volatile var gen = 0
         @Volatile var conn: HttpURLConnection? = null
+        @Volatile var origin = ""   // [DESCARGA-30] Origin que mandó el navegador (solo al mismo sitio)
     }
 
     private val items = CopyOnWriteArrayList<Item>()
@@ -109,7 +110,7 @@ object NavDownloads {
     }
 
     /** Pone a bajar [url]. Devuelve null si empezó, o el motivo por el que no. */
-    fun encolar(ctx: Context, url: String, referer: String, agent: String, name: String, mime: String, size: Long): String? {
+    fun encolar(ctx: Context, url: String, referer: String, agent: String, name: String, mime: String, size: Long, origin: String = ""): String? {
         val app = ctx.applicationContext
         if (!NavStore.isWeb(url)) return "Solo se pueden bajar direcciones http y https"
         if (items.any { it.url == url && (it.state == ST_BAJANDO || it.state == ST_PAUSADA) }) return "Ese archivo ya se está bajando"
@@ -120,6 +121,7 @@ object NavDownloads {
         val id = nextId.getAndIncrement()
         val it = Item(id, url, referer, agent, name, mime, File(dir, id.toString() + "_" + System.currentTimeMillis() + ".part"))
         if (size > 0) it.total = size
+        it.origin = origin   // [DESCARGA-30]
         items.add(it)
         asegurarServicio(app)
         empezarHilo(app, it)
@@ -214,6 +216,7 @@ object NavDownloads {
         c.setRequestProperty("User-Agent", if (it.agent.isNotEmpty()) it.agent else "Mozilla/5.0")
         c.setRequestProperty("Accept-Encoding", "identity")
         if (NavStore.isWeb(it.referer)) c.setRequestProperty("Referer", it.referer)
+        if (it.origin.isNotEmpty() && NavHeaders.site(u) == NavHeaders.site(it.url)) c.setRequestProperty("Origin", it.origin)   // [DESCARGA-30]
         val ck = try { CookieManager.getInstance().getCookie(u) } catch (e: Exception) { null }
         if (!ck.isNullOrEmpty()) c.setRequestProperty("Cookie", ck)
         if (have > 0) c.setRequestProperty("Range", "bytes=$have-")

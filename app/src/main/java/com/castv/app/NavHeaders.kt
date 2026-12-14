@@ -37,6 +37,25 @@ object NavHeaders {
         active = Active(sites, referer, origin, ua?.takeIf { it.isNotBlank() })
     }
 
+    /** [DESCARGA-30] Referer y Origin que el navegador mostró al pedir [url] (null si no los anotó). Solo lectura. */
+    fun refererFor(url: String): String? = synchronized(seen) { seen[url]?.referer }?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    fun originFor(url: String): String? = synchronized(seen) { seen[url]?.origin }?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+
+    /** [DESCARGA-30] Como [apply], pero con las cabeceras dadas y SIN tocar las de la TV que esté sonando (no usa ni cambia `active`).
+     *  Solo para pedidos al mismo sitio que el video o que la página. */
+    fun applyFor(c: HttpURLConnection, url: String?, videoUrl: String, pageUrl: String?, ua: String?) {
+        if (url == null) return
+        try {
+            val s = site(url) ?: return
+            if (s != site(videoUrl) && s != site(pageUrl)) return
+            (refererFor(videoUrl) ?: pageUrl)?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { c.setRequestProperty("Referer", it) }
+            originFor(videoUrl)?.let { c.setRequestProperty("Origin", it) }
+            ua?.takeIf { it.isNotBlank() }?.let { c.setRequestProperty("User-Agent", it) }
+            val ck = CookieManager.getInstance().getCookie(url)
+            if (!ck.isNullOrEmpty()) c.setRequestProperty("Cookie", ck)
+        } catch (e: Exception) { }
+    }
+
     /** Agrega a [c] (un pedido a [url]) lo que mandó el navegador, solo si [url] es del mismo sitio. Siempre después de las cabeceras de siempre. */
     fun apply(c: HttpURLConnection, url: String?) {   // [NAV-TV-2b] url puede ser null (el relay lo recibe como String?)
         if (url == null) return

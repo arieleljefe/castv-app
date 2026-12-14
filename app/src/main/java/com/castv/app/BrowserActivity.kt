@@ -807,6 +807,7 @@ class BrowserActivity : CastvActivity() {
         groups.add("Guardado" to saved)
         groups.add("Esta página" to listOf(
             Op(17, "Enviar al TV", "", R.drawable.ic_tv),   // [NAV-6]
+            Op(21, "Descargar video", "", R.drawable.ic_mn_download),   // [DESCARGA-30]
             Op(13, "Buscar en la página", "", R.drawable.ic_search),   // [NAV-4]
             Op(14, "Sitio de escritorio", if (t.desktop) "Sí" else "No", R.drawable.ic_vp_aspect),
             Op(15, "Tamaño del texto", zoomNow().toString() + " %", R.drawable.ic_vp_subs),
@@ -854,6 +855,7 @@ class BrowserActivity : CastvActivity() {
                 18 -> guardarParaLeer(t)   // [LEER-28]
                 19 -> showLater()
                 20 -> modoLectura(t)   // [LECTURA-29]
+                21 -> descargarVideo(t)   // [DESCARGA-30]
             }
         }
 
@@ -1943,6 +1945,93 @@ class BrowserActivity : CastvActivity() {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ [DESCARGA-30] Descargar el video de la página
+
+    /**
+     * ⋮ › «Descargar video»: busca los videos de la página como «Enviar al TV» (mismo escáner y misma limpieza), deja fuera las listas
+     * por partes (HLS/DASH: no son un archivo), revisa con el semáforo si la TV lo aceptará y lo baja con [NavDownloads] (avance, pausa y
+     * reanudación en ⋮ › Descargas, Descargas/CASTV). No sale en pestañas privadas. Nada de la dirección ni del nombre va al /log (R9).
+     */
+    private fun descargarVideo(t: Tab) {
+        if (t.priv) { toast("En pestañas privadas no se descargan videos"); return }
+        if (t.pending != null) { toast("Abre una página para buscar su video"); return }
+        toast("Buscando el video…")
+        scanVideos(t) { found ->
+            if (isFinishing || isDestroyed) return@scanVideos
+            val all = LinkedHashSet<String>()
+            for (u in found) if (NavStore.isWeb(u)) all.add(u)
+            synchronized(t.media) {
+                for (u in t.media.reversed()) if (mediaLike(u)) all.add(u)
+                for (u in t.media.reversed()) all.add(u)
+            }
+            if (NavStore.isWeb(t.url) && mediaLike(t.url)) all.add(t.url)
+            val cleaned = all.filter { !isPiece(it) && !adLike(it) }
+            val files = cleaned.filter { !isHls(it) }.sortedBy { rank(it) }.take(10)
+            when {
+                files.isEmpty() && cleaned.isNotEmpty() -> {
+                    DebugLog.add("DESCARGA-30: solo hay listas por partes")
+                    AlertDialog.Builder(this)
+                        .setTitle("Este video va por partes")
+                        .setMessage("La página lo reparte en pedacitos (HLS o DASH), no es un archivo que se pueda bajar con un toque. Sí se puede mandar a la TV.")
+                        .setNegativeButton("Cerrar", null)
+                        .setPositiveButton("Enviar al TV") { _, _ -> enviarAlTv() }
+                        .show()
+                }
+                files.isEmpty() -> {
+                    DebugLog.add("DESCARGA-30: no se encontró video")
+                    AlertDialog.Builder(this)
+                        .setTitle("No encontré un video para descargar")
+                        .setMessage("La página no está cargando ningún video. Si aún no empezó, ponlo a reproducir y vuelve a intentarlo.")
+                        .setPositiveButton("Entendido", null)
+                        .show()
+                }
+                files.size == 1 -> prepararDescarga(t, files[0])
+                else -> {
+                    val labels = Array(files.size) { i ->
+                        val u = files[i]
+                        hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40)
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("¿Cuál video descargar?")
+                        .setItems(labels) { _, w -> prepararDescarga(t, files[w]) }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** Revisa el video con el semáforo (en un hilo) y pregunta antes de bajarlo, con el aviso de compatibilidad a la vista. */
+    private fun prepararDescarga(t: Tab, url: String) {
+        // lo del WebView se lee aquí, en el hilo principal
+        val pageUrl = t.url
+        val ua = try { t.web.settings.userAgentString } catch (e: Exception) { null }
+        val referer = NavHeaders.refererFor(url) ?: pageUrl
+        val origin = NavHeaders.originFor(url) ?: ""
+        val name = NavDownloads.limpiarNombre(URLUtil.guessFileName(url, null, "video/mp4"))
+        toast("Revisando el video…")
+        Thread {
+            val aviso = try { SemaforoAviso.revisarPara(this, url, pageUrl, ua) } catch (e: Exception) { DebugLog.err("DESCARGA-30", e); null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val sb = StringBuilder(name).append("\n\n").append(hostOf(url))
+                sb.append("\n\nSe guarda en Descargas/CASTV.\n\n")
+                if (aviso != null) sb.append("🟡 Puede que tu TV no lo reproduzca:\n").append(aviso.texto)
+                else sb.append("Sin avisos de compatibilidad para tu TV.")
+                AlertDialog.Builder(this)
+                    .setTitle("¿Descargar este video?")
+                    .setMessage(sb.toString())
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Descargar") { _, _ ->
+                        val err = NavDownloads.encolar(this, url, referer ?: "", ua ?: "", name, "video/mp4", 0L, origin)
+                        DebugLog.add("DESCARGA-30: " + (err ?: "empezó") + (if (aviso != null) " (con aviso)" else ""))
+                        toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
+                    }
+                    .show()
+            }
+        }.start()
     }
 
     /** Pregunta la TV (TvElegir) y manda el video por /relay (mp4) o /live (HLS), igual que los enlaces de la pantalla principal. */
