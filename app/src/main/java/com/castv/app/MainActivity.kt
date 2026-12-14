@@ -7093,17 +7093,42 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = ArrayList<CharSequence>()
         for (n in names) labels.add(CastvIcons.item(icPl2, R.drawable.ic_mn_queue_music, "$n (${Store.listSize(n)})"))
         labels.add(CastvIcons.item(icPl2, R.drawable.ic_vp_add, "Nueva lista…"))
+        labels.add(CastvIcons.item(icPl2, R.drawable.ic_mn_queue_music, "✨ Listas inteligentes"))   // [LISTASMART-22]
         bldPl2
             .setTitle("Mis listas de reproducción")   // [LISTA-NOMBRE-1]
             .setItems(labels.toTypedArray()) { _, which ->
                 if (which == names.size) {
                     promptNewList(back?.let { b -> { showPlaylists(b) } }) { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
+                } else if (which > names.size) {
+                    showSmartLists(back?.let { b -> { showPlaylists(b) } })   // [LISTASMART-22]
                 } else {
                     openPlaylistMenu(names[which], back?.let { b -> { showPlaylists(b) } })   // [MAS-VOLVER-3]
                 }
             }
             .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
             .show()
+    }
+
+    /** [LISTASMART-22] Las listas inteligentes usan toda la música del teléfono, estés en la pestaña que estés. */
+    private fun showSmartLists(onBack: (() -> Unit)?) {
+        val hide = hiddenFolderSet()
+        SmartLists.show(this, SmartLists.Actions(
+            library = { MediaScanner.scanMusic(applicationContext).filter { it.folder !in hide }.distinctBy { Store.key(it) } },
+            title = { prettyTitle(it) },
+            play = { playSmart(it) },
+            queue = { items ->
+                queue.addAll(items)
+                updateQueueBadge()
+                toast("➕ " + countText(items.size, "añadida", "añadidas") + " a la cola")
+            }), onBack)
+    }
+
+    private fun playSmart(items: List<MediaItem>) {
+        val first = items.firstOrNull() ?: return
+        playlist = ArrayList(items)
+        playIndex = 0
+        playingFromQueue = false
+        if (outPhone) startPlayback(first) else TvElegir.antesDeEnviar(this) { startPlayback(first, 0, true) }
     }
 
     private fun openPlaylistMenu(name: String, onBack: (() -> Unit)? = null) {
