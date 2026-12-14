@@ -231,7 +231,7 @@ class RecAlarmReceiver : BroadcastReceiver() {
 class RecService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun goForeground(name: String) {
+    private fun goForeground(name: String, title: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel("castv_rec_svc", "Grabaciones programadas", NotificationManager.IMPORTANCE_LOW))
@@ -242,7 +242,7 @@ class RecService : Service() {
         )
         val n: Notification = NotificationCompat.Builder(this, "castv_rec_svc")
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("Grabación programada")
+            .setContentTitle(title)
             .setContentText(name)
             .setOngoing(true)
             .setContentIntent(open)
@@ -255,7 +255,8 @@ class RecService : Service() {
         val url = intent?.getStringExtra("url")
         val name = intent?.getStringExtra("name") ?: "Canal"
         val mins = intent?.getIntExtra("min", 30) ?: 30
-        try { goForeground(name) } catch (e: Exception) { DebugLog.err("REC-4 primer plano", e) }
+        try { goForeground(name, if (intent?.getBooleanExtra("now", false) == true) "Grabando" else "Grabación programada") }   // [RADIOGRAB-21]
+        catch (e: Exception) { DebugLog.err("REC-4 primer plano", e) }
         if (url == null) {
             stopSelf()
             return START_NOT_STICKY

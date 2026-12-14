@@ -31,7 +31,7 @@ import kotlin.concurrent.thread
 object Recordings {
     class Rec(val uri: Uri, val name: String, val bytes: Long, val ms: Long)
 
-    private val nameRe = Regex("^(.*) \\(grabación (.*)\\)\\.ts$")
+    private val nameRe = Regex("^(.*) \\(grabación (.*)\\)\\.(ts|mp3|aac|ogg)$")
     private val reserved = Regex("[\\\\/:*?\"<>|\\r\\n]+")
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("castv_rec", Context.MODE_PRIVATE)
@@ -53,8 +53,8 @@ object Recordings {
             val files = MediaStore.Files.getContentUri("external")
             val cols = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED)
             ctx.contentResolver.query(files, cols,
-                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
-                arrayOf("%(grabación %", "%.ts"), MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use { c ->
+                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",   // [RADIOGRAB-21] la extensión la filtra nameRe
+                arrayOf("%(grabación %"), MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use { c ->
                 while (c.moveToNext() && out.size < 200) {
                     val n = c.getString(1) ?: continue
                     if (!nameRe.matches(n)) continue
@@ -68,6 +68,15 @@ object Recordings {
     private fun title(n: String): String = nameRe.find(n)?.groupValues?.get(1) ?: n
 
     private fun stamp(n: String): String = nameRe.find(n)?.groupValues?.get(2)?.replace('.', ':') ?: ""
+
+    private fun ext(n: String): String = n.substringAfterLast('.').lowercase(java.util.Locale.ROOT)
+
+    private fun mime(n: String): String = when (ext(n)) {
+        "mp3" -> "audio/mpeg"
+        "aac" -> "audio/aac"
+        "ogg" -> "audio/ogg"
+        else -> "video/mp2t"
+    }
 
     private fun size(b: Long): String = String.format(java.util.Locale.forLanguageTag("es"),
         if (b >= 1_000_000_000L) "%.1f GB" else "%.0f MB", if (b >= 1_000_000_000L) b / 1_000_000_000.0 else b / 1_000_000.0)
@@ -141,7 +150,7 @@ object Recordings {
                             s.text = "Toca aquí para parar y guardar"
                         } else {
                             t.text = "Aún no hay grabaciones"
-                            s.text = "Mantén pulsado un canal › Grabar este canal…"
+                            s.text = "Mantén pulsado un canal o una radio para grabar"
                         }
                     } else {
                         t.text = title(r.name)
@@ -270,21 +279,25 @@ object Recordings {
     private fun actions(act: Activity, r: Rec) {
         val b = AlertDialog.Builder(act)
         val ic = b.context
+        val items = arrayListOf<CharSequence>(
+            CastvIcons.item(ic, R.drawable.ic_tl_video, if (ext(r.name) == "ts") "Ver" else "Escuchar"),
+            CastvIcons.item(ic, R.drawable.ic_tl_convert, "Convertir a MP4"),
+            CastvIcons.item(ic, R.drawable.ic_mn_share, "Compartir"),
+            CastvIcons.item(ic, R.drawable.ic_mn_edit, "Cambiar nombre"),
+            CastvIcons.item(ic, R.drawable.ic_vp_delete, "Borrar"))
+        val codes = arrayListOf(0, 1, 2, 3, 4)
+        if (ext(r.name) != "ts") { items.removeAt(1); codes.removeAt(1) }   // [RADIOGRAB-21] el audio no se convierte a MP4
         b.setTitle(title(r.name))
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(ic, R.drawable.ic_tl_video, "Ver"),
-                CastvIcons.item(ic, R.drawable.ic_tl_convert, "Convertir a MP4"),
-                CastvIcons.item(ic, R.drawable.ic_mn_share, "Compartir"),
-                CastvIcons.item(ic, R.drawable.ic_mn_edit, "Cambiar nombre"),
-                CastvIcons.item(ic, R.drawable.ic_vp_delete, "Borrar"))) { _, which ->
+            .setItems(items.toTypedArray()) { _, pos ->
+                val which = codes[pos]
                 when (which) {
                     0, 2 -> {
-                        val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(r.uri, "video/mp2t")
-                                else Intent(Intent.ACTION_SEND).setType("video/mp2t").putExtra(Intent.EXTRA_STREAM, r.uri)
+                        val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(r.uri, mime(r.name))
+                                else Intent(Intent.ACTION_SEND).setType(mime(r.name)).putExtra(Intent.EXTRA_STREAM, r.uri)
                         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         try { act.startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir")) }
                         catch (e: Exception) {
-                            Toast.makeText(act, if (which == 0) "No hay una app que abra .ts: conviértela a MP4" else "No se pudo compartir", Toast.LENGTH_LONG).show()
+                            Toast.makeText(act, if (which != 0) "No se pudo compartir" else if (ext(r.name) == "ts") "No hay una app que abra .ts: conviértela a MP4" else "No hay una app que abra este audio", Toast.LENGTH_LONG).show()
                         }
                     }
                     1 -> RecConvert.show(act, r.uri, r.name)
@@ -300,6 +313,7 @@ object Recordings {
         val m = nameRe.find(r.name) ?: return
         val oldBase = m.groupValues[1]
         val st = m.groupValues[2]
+        val e = m.groupValues[3]
         val builder = AlertDialog.Builder(act)
         val ctx = builder.context
         val side = (20 * act.resources.displayMetrics.density).toInt()
@@ -313,13 +327,13 @@ object Recordings {
         box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val dlg = builder
             .setTitle("Cambiar el nombre")
-            .setMessage("Se guardará como «nombre (grabación $st).ts».")
+            .setMessage("Se guardará como «nombre (grabación $st).$e».")
             .setView(box)
             .setPositiveButton("Cambiar") { _, _ ->
                 val nb = et.text.toString().replace(reserved, "_").trim().trimEnd('.', ' ').take(100).trim()
                 if (nb.isEmpty()) { Toast.makeText(act, "Escribe un nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
                 if (nb == oldBase) { Toast.makeText(act, "Es el mismo nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                val full = "$nb (grabación $st).ts"
+                val full = "$nb (grabación $st).$e"
                 thread {
                     val err: String? = try {
                         val taken = act.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID),

@@ -243,6 +243,7 @@ object Radio {
                     .setTitle(name)
                     .setMessage(if (t != null) "🎵 $t" else "Esta emisora no informa qué canción suena (o no respondió).")
                     .setPositiveButton("Cerrar", null)
+                    .setNegativeButton("⏺ Grabar…") { _, _ -> recordMenu(a, name, url) }   // [RADIOGRAB-21]
                     .apply {
                         if (t != null) setNeutralButton("☆ Guardar canción") { _, _ ->
                             Podcasts.toast(a, if (SongStore.add(a, t, name)) "★ Guardada en Canciones guardadas" else "Ya la tenías guardada")
@@ -251,6 +252,56 @@ object Radio {
                     .show()
             }
         }
+    }
+
+    /** [RADIOGRAB-21] Grabar una emisora ahora o a una hora (mismo servicio que las grabaciones de canales). */
+    private fun recordMenu(a: Activity, name: String, url: String) {
+        AlertDialog.Builder(a)
+            .setTitle("Grabar $name")
+            .setItems(arrayOf("Grabar ahora", "Grabar a una hora…")) { _, i -> pickMinutes(a, name, url, later = i == 1) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun pickMinutes(a: Activity, name: String, url: String, later: Boolean) {
+        val labels = if (later) arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas")
+            else arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas", "Hasta que yo pare")
+        val mins = intArrayOf(15, 30, 60, 120, 0)
+        AlertDialog.Builder(a)
+            .setTitle("¿Cuánto tiempo?")
+            .setItems(labels) { _, i -> if (later) pickTime(a, name, url, mins[i]) else recordNow(a, name, url, mins[i]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun recordNow(a: Activity, name: String, url: String, minutes: Int) {
+        if (LiveRecorder.running) { Podcasts.toast(a, "Ya hay una grabación en curso (${LiveRecorder.name})"); return }
+        LiveRecorder.markRadio(a, url)
+        val svc = android.content.Intent(a, RecService::class.java)
+            .putExtra("url", url).putExtra("name", name).putExtra("min", minutes).putExtra("now", true)
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(a, svc)
+            Podcasts.toast(a, "Grabando. Para parar: notificación o Mis grabaciones")
+        } catch (e: Exception) {
+            DebugLog.err("RADIOGRAB servicio", e)
+            Podcasts.toast(a, "No se pudo empezar a grabar")
+        }
+    }
+
+    private fun pickTime(a: Activity, name: String, url: String, minutes: Int) {
+        val now = java.util.Calendar.getInstance()
+        android.app.TimePickerDialog(a, { _, h, m ->
+            val c = java.util.Calendar.getInstance()
+            c.set(java.util.Calendar.HOUR_OF_DAY, h)
+            c.set(java.util.Calendar.MINUTE, m)
+            c.set(java.util.Calendar.SECOND, 0)
+            val tomorrow = c.timeInMillis <= System.currentTimeMillis()
+            if (tomorrow) c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            LiveRecorder.markRadio(a, url)
+            val ok = RecSchedule.schedule(a, url, name, c.timeInMillis, minutes)
+            Podcasts.toast(a, if (ok) "Se grabará " + (if (tomorrow) "mañana" else "hoy") + " a las " + String.format(Locale.ROOT, "%02d:%02d", h, m)
+                else "No se pudo programar (máximo 10 grabaciones)")
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true).show()
     }
 
     private fun pickList(a: Activity, title: String, items: Array<Pair<String, String>>, onPick: (Pair<String, String>) -> Unit) {
