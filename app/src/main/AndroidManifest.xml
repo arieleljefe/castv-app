@@ -170,6 +170,11 @@
             android:name=".PanelCasaActivity"
             android:exported="false" />
 
+        <!-- [ENVIAR-QR-32] Más › Enviar archivos por QR -->
+        <activity
+            android:name=".EnviarQrActivity"
+            android:exported="false" />
+
         <!-- [NAV-1] Barra inferior › Navegador: navegador propio (WebView); girar no debe cerrar las pestañas -->
         <activity
             android:name=".BrowserActivity"

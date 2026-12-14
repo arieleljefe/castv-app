@@ -319,6 +319,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri == "/send" || session.uri.startsWith("/send/")) return serveSend(session)
         // [JUNTOS-25] puerta de «Ver juntos»: solo /juntos, /juntos/api/... y el video que se comparte, y solo con «Ver juntos» encendido (si no, 404 sin pistas). Antes del registro: ni la clave ni el token quedan en el /log
         if (session.uri == "/juntos" || session.uri.startsWith("/juntos/")) return serveJuntos(session)
+        // [ENVIAR-QR-32] antes del registro y de NetGuard: la clave no queda en el /log; sin clave vigente, 404
+        if (session.uri.startsWith("/archivos/")) return EnviarQr.serve(context, session)
         // [MANDO-WEB-1] puerta del mando web: solo /mando y /mando/api/..., y solo con el mando encendido (si no, 404 sin pistas). Va antes del registro y de NetGuard; el resto de rutas sigue protegido
         if (session.uri == "/mando" || session.uri.startsWith("/mando/")) return serveMando(session)
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
