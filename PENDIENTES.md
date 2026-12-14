@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 11 dic 2026 · v1056
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1057
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1056):** **MEZCLA-1 🧪 (`MEZCLA-1.patch`, va después de INFINITA-3)**: ⋮ de una canción › «Mezcla con esta canción» (suena esa y le siguen hasta 30 parecidas, al frente de la cola). INFINITA-3 subió en verde (🧪). Propuesta: etiqueta `v3.99` (R12). Todo lo demás sigue 🧪.
+- **▶ AL RETOMAR (v1057):** **SECCIONES-1 🧪 (`SECCIONES-1.patch`)**: punto 1 de §1a (Navegador en la barra inferior). **Siguiente:** punto 2, tras el build en verde. Sin saltar puntos.
+- **AL RETOMAR (v1056):** **MEZCLA-1 🧪 (`MEZCLA-1.patch`, va después de INFINITA-3)**: ⋮ de una canción › «Mezcla con esta canción» (suena esa y le siguen hasta 30 parecidas, al frente de la cola). INFINITA-3 subió en verde (🧪). Propuesta: etiqueta `v3.99` (R12). Todo lo demás sigue 🧪.
 - **AL RETOMAR (v1055):** **INFINITA-3 🧪 (`INFINITA-3.patch`, va después de INFINITA-2)**: icono ∞ en el botón de repetir, `SimilarMixTest` (6 casos) y respaldo comprobado (la clave `infinite` ya viaja). **INFINITA-1 a 3 cierran el tema.** Propuesta: etiqueta `v3.99` tras el verde (R12) con 27d, 27e e INFINITA-1 a 3. Todo lo demás sigue 🧪.
 - **AL RETOMAR (v1054):** **INFINITA-2 🧪 (`INFINITA-2.patch`, va después de INFINITA-1)**: «Seguir con música parecida» también con la salida en la TV (solo mp3) y atajo: mantener pulsado el botón de repetir. **⬜ INFINITA-3 (Dale de Ariel, esperan archivos):** icono ∞ propio en el botón, prueba automática de `SimilarMix.pick` y revisar el respaldo de la clave `infinite`. Todo lo demás sigue 🧪.
 - **AL RETOMAR (v1053):** **INFINITA-1 🧪 (`INFINITA-1.patch`, va después de FIESTA-27e)**: Ajustes › Reproducción › «Seguir con música parecida» (apagado por defecto): con «Repetir toda la lista», al llegar a la última pista la lista se amplía con 10 temas parecidos (artista, álbum, carpeta, favoritas, más escuchadas). Solo música del teléfono. **⬜ Ideas de ampliación (sin «Dale» propio):** salida a la TV (por `TvController`, R15), botón rápido ∞ en el reproductor, prueba automática de `SimilarMix.pick`, comprobar el respaldo de la clave `infinite`. Todo lo demás sigue 🧪.
@@ -120,6 +121,88 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 - **VINCULADOS-1 🧪 (6 dic, `VINCULADOS-1.patch`):** Desarrollo › Red y TVs separa «Sin vincular» de «Dispositivos vinculados» (TVs guardadas y equipos de Mis equipos); Mis equipos con «⋮» visible y confirmación al quitar. **Probar:** barrer la red y ver que lo ya guardado sale abajo; «⋮» › Editar y Quitar. Si `TvMemoria` guarda cosas que no son TV, pedir `TvMemoria.kt`.
 
 - **CARPETAS-1 🧪 (7 dic, `CARPETAS-1.patch`):** subcarpetas por función dentro de Descargas/CASTV. REC-CARPETA-1 🧪 (`REC-CARPETA-1.patch`): grabaciones `.ts` en `Grabaciones`. Carpetas: nada más por entregar.
+
+## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
+
+**Estado:** punto 1 🧪 (SECCIONES-1) · puntos 2 a 44 ⬜.
+
+**Notas de la IA, comprobadas en el código (R13):**
+- **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
+- **Punto 4:** ya existe el botón flotante «Enviar al TV» cuando la página carga un video (NAV-TV-4); revisar por qué en el video solo se vio en el menú.
+- **Punto 12:** parte ya existe (BUSCAR-UNICO-1, «Buscar en todo»). **Punto 16:** el reproductor de video ya tiene brillo, volumen y doble toque ±10 s; falta el interruptor y ver qué más.
+- **Puntos 36, 41, 42 y 43:** amplían cosas que ya existen («Tu resumen», atajos del icono, registro de cierres y `/log`, Respaldo).
+
+**Instrucción fija de Ariel:** añade esta actualización a PENDIENTES y sigue el orden escrito sin romperlo, continuando por donde se quedó. Cada punto se completa bien y se perfecciona hasta que funcione y no se pueda perfeccionar más, y solo entonces se pasa al siguiente, sin saltar pasos. Al cerrar cada punto, actualiza CHANGELOG, HISTORIAL y PENDIENTES con el mismo número. Todo queda 🧪 hasta el «ya funciona» de Ariel.
+
+Lo que pidió Ariel, confirmado con su recorrido en video de la app (13 dic): mejorar el Navegador y que Navegador y Canales sean secciones principales alternables, sin salir del todo ni perder estado, y con el Navegador fuera de «Más». Hoy, según el video: la barra inferior es Video · Audio · Canales · Cola · Más; el Navegador solo se abre desde «Más» (y «Navegación privada» va como entrada aparte); Canales abre una pantalla separada sin barra inferior; el Navegador abre otra pantalla con su propia barra (atrás, adelante, recargar, casa, pestañas, menú) y sin la barra de CASTV, así que para ir a otra sección hay que salir primero.
+
+### Orden de trabajo
+
+1. **Navegador en la barra inferior.** Añade «Navegador» como sección principal de la barra inferior, con su icono propio, junto a Video, Audio, Canales, Cola y Más. Si seis entradas aprietan, usa solo iconos con etiqueta corta y comprueba que ninguna se corte; no quites ninguna sección existente sin preguntar a Ariel. Quita «Navegador» y «Navegación privada» de «Más» (la privada se abre desde dentro del Navegador, como ya hace su menú). Aceptación: desde cualquier sección se llega al Navegador en un toque, sin pasar por «Más».
+2. **Barra inferior visible dentro de Navegador y Canales.** Al entrar en cualquiera de las dos, la barra de CASTV sigue visible y permite saltar a otra sección con un toque, sin retroceder ni cerrar nada. En el Navegador, su barra propia (atrás, adelante, recargar, casa, pestañas, menú) se queda, pero sin duplicar la casa de NAV-SALIR-1 si la barra ya cubre la salida: déjala solo si no estorba, y anota en el changelog qué decidiste. En Canales, la cabecera actual (grupo, favoritos, buscar, guía, revisar) se queda como está.
+3. **Alternar sin perder estado.** Al cambiar de sección y volver, el Navegador conserva sus pestañas y la página cargada tal como quedó (sin recargar), y Canales conserva lista, grupo, búsqueda, scroll y canal sonando. No romper NAV-2: pestañas normales guardadas, privadas no; al salir de una sesión privada se sigue avisando que se cerraron. Aceptación: Navegador → Canales → Audio → Navegador deja la página exactamente donde estaba.
+4. **Nada se corta al alternar.** El mini reproductor, lo que suena en el teléfono y lo que se está enviando a la TV siguen intactos al cambiar de sección. El botón «Enviar al TV» sigue visible en el Navegador al detectar un video, no escondido solo dentro del menú (en el video solo se ve dentro del menú de tres puntos).
+5. **Transiciones sin solapes.** En el video se ven pantallas a medio abrir con el texto de la anterior transparentándose y mezclándose (al abrir «Más», Ajustes y Canales). Corrige la animación de entrada para que la pantalla nueva no deje leer la de detrás mientras entra, sin tocar la transparencia de paneles ya asentada (es el estilo de Ariel): velo o sombra durante la transición, no fondos sólidos.
+6. **Legibilidad sobre fondo ilustrado.** En Ajustes e Interfaz, con un fondo claro o muy dibujado, las descripciones secundarias se pierden. Refuerza sombra de texto y velo detrás de las filas (sin subir la opacidad de los paneles) y comprueba con el fondo más claro de «Mis fondos».
+7. **Canales: filas que se cortan.** Las tarjetas de «Continuar», «Favoritos» y «Más vistos» y los chips de ambiente se cortan por la derecha sin indicar que deslizan. Añade el indicador de que hay más (desvanecido o flecha) y que ningún chip quede a medias sin poder tocarse.
+8. **«Más» más corto tras sacar el Navegador.** Es una lista muy larga con grupos que se repiten con otras secciones (favoritos, recientes, nunca reproducidas, lo más visto, resumen) y entradas hermanas (Radio y Mis radios). Sin quitar funciones: deja en «Más» solo lo que no tiene sección propia y agrupa lo demás en una sola entrada que lleve a su sitio. Si una entrada se quita de «Más», anótalo en el changelog para que Ariel lo confirme en su prueba.
+9. **Menú de Audio sin reabrir.** Cambiar «Volumen extra» obliga a reabrir el menú de Audio en cada toque para seguir ciclando niveles. Que el menú se quede abierto al cambiar esa opción (y las demás opciones de ciclo del mismo menú), cerrándose solo con «Cerrar» o tocando fuera.
+10. **Detalles vistos en el video.** En «Cortar audio», la línea de duración se solapa con el título del diálogo: sepáralas. En la cuadrícula de cámaras, mientras conectan queda media pantalla negra vacía: centra el estado «Conectando…» de cada celda y que la cuadrícula aproveche el alto disponible.
+
+### Cuidados
+
+- Memoria y calor: mantener el WebView vivo al alternar cuesta RAM; vigila que no se dupliquen WebViews al entrar y salir muchas veces, y que el guardián de batería y calor siga viendo el consumo.
+- Transparencia de paneles intocable. Nada de idioma, Chromecast/AirPlay, multi-TV ni despertador.
+- Si un punto choca con una regla de Ariel o exige quitar una sección de la barra, para y pregúntale antes de seguir.
+
+### Ampliación de Ariel (13 dic, noche): coherencia radical y transparencia en todo
+
+Ariel autoriza un cambio de forma radical si hace falta: lo que quiere es que la app tenga sentido y coherencia y se vea full profesional. La transparencia es su identidad y debe aplicarse en todas las partes: hoy en «Más» no está y desentona con el tema. Revisa pantalla por pantalla (Más, Ajustes, Canales, Navegador, Cámaras, Mis equipos, Radio, Podcasts, Taller, Desarrollo y diálogos) y unifica: misma transparencia de paneles, misma tarjeta, misma tipografía, mismos iconos vectoriales, mismos estados vacío/cargando/error y mismas transiciones. Ninguna pantalla con fondo sólido que rompa el tema, salvo donde el contenido lo exija (video y cámaras). Legibilidad siempre con sombra de texto y velo detrás, nunca subiendo la opacidad.
+
+### Potencia extra aprobada para añadir, en este orden, tras el punto 10
+
+11. **Inicio («Para ti»):** primera sección al abrir, con continuar viendo/escuchando, favoritos, recientes, lo más visto y acceso rápido a Navegador, Canales y enviar a la TV. Todo con datos que la app ya guarda; sin cuentas ni servicios externos.
+12. **Buscar en todo desde la barra:** lupa fija que busca en videos, música, canales, radios, podcasts y equipos, con resultados agrupados y un toque para reproducir o enviar a la TV.
+13. **Enviar a la TV desde cualquier sitio:** mantener pulsado cualquier video, canción o canal ofrece «Enviar al TV» con el semáforo de compatibilidad antes de enviar.
+14. **Perfiles de la casa:** perfiles simples (nombre y color) que separan favoritos, historial y continuar viendo; sin contraseñas.
+15. **Modo noche de verdad:** bajar brillo de la interfaz y volumen de la TV a una hora elegida, reutilizando las automatizaciones existentes, apagado por defecto.
+16. **Atajos con gestos:** deslizar en el reproductor para volumen y brillo, doble toque para adelantar/retroceder, con interruptor para apagarlos.
+
+### Ideas aprobadas por Ariel (13 dic, noche): anotar todo
+
+Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repetir lo que ya existe: ecualizador, temporizador de apagado, duplicados, Tu resumen, widgets, descargas, respaldo automático, capítulos, búsqueda por voz, letra sincronizada en el teléfono, gestos del reproductor, PIN parental, grabación programada, subtítulos Whisper, EPG, alarma de canal y editor de video). Orden sugerido tras los puntos 1 a 16, un tema entero cada vez:
+
+17. **Modo invitado:** esconder listas, historial y cámaras cuando se presta el teléfono o la TV; se entra y se sale con el PIN existente.
+18. **Comandos de voz completos:** pausa, siguiente, «envía esto a la TV», «pon el canal X», además de la búsqueda por voz que ya existe.
+19. **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
+20. **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
+21. **Grabar la radio** con temporizador, como ya se graban canales.
+22. **Listas inteligentes** con reglas de Ariel («sin escuchar hace 30 días», «mis 5 estrellas») que se llenan solas.
+23. **Crossfade entre canciones** con fundido configurable y apagado por defecto.
+24. **Marcadores con nombre en videos** y salto a ellos también al enviar a la TV.
+25. **Ver juntos en la casa:** sincronizar pausa y reproducción de un video con otro teléfono de la red local.
+26. **Aviso de favorito en vivo** usando la guía EPG existente.
+27. **Calidad automática que aprende** del medidor de red y de la hora.
+28. **Marcadores, historial y «leer después»** en el Navegador, con guardado sin conexión.
+29. **Modo lectura** en el Navegador: texto grande sin anuncios, enviable a la TV.
+30. **Descargar con un toque** el video detectado en el Navegador, con el semáforo diciendo si la TV lo aceptará.
+31. **Panel de la casa:** cámaras, equipos y TV en una pantalla de estado, con aviso si algo se desconecta.
+32. **Enviar archivos entre equipos** de la casa con QR, sin cables.
+33. **Respaldo automático programado a la PC** por SMB, reutilizando Mis equipos.
+34. **Temas completos en paquete:** fondo, acento, iconos y tipografía juntos, compartibles como archivo.
+35. **Bienvenida guiada** de 3 pasos para la primera instalación.
+36. **Gráficas en «Tu resumen»:** semana de escucha, canales y envíos a la TV.
+
+### Ideas extra del inspector, también anotadas
+
+37. **Accesibilidad seria:** textos escalables sin romperse, contraste comprobado sobre cada fondo, y navegación completa con lector de pantalla en las secciones principales.
+38. **Ahorro de datos por red:** si el Wi-Fi es de otro (zona Wi-Fi del teléfono), avisar antes de enviar video pesado a la TV y ofrecer calidad menor.
+39. **Reparación de biblioteca:** detectar archivos movidos o renombrados y reenlazar favoritos e historial sin perderlos.
+40. **Modo coche sencillo:** botones enormes de reproducir, siguiente y favoritos, sin distracciones; sin Android Auto.
+41. **Atajos de icono ampliados:** mantener pulsado el icono ofrece Navegador, Canales, Fiesta y Enviar a la TV.
+42. **Registro de salud de la app:** pantalla en Desarrollo con cierres, memoria, calor y red en una sola vista, para diagnosticar sin /log.
+43. **Exportar e importar todo en un archivo:** listas, favoritos, ajustes, temas y perfiles, para cambiar de teléfono sin perder nada.
+44. **Avisos locales útiles:** «la TV volvió a la red», «la grabación terminó», «respaldo hecho», sin notificaciones de mercadeo jamás.
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **NAV-SALIR-1 🧪 (PRIORIDAD SUBIDA, Ariel 12 dic «sí, por favor»: va justo después de cerrar NAV-TV, antes del punto 22; botón «Salir a CASTV» con icono de casa en la barra de abajo que hace `finish()` sin cerrar pestañas; mantener pulsado Atrás para salir es opcional si encaja sin romper nada) (12 dic, pedido de Ariel: «quiero poder entrar y salir del navegador sin tener que retroceder… no veo una manera para salir del modo navegador sin tener que retroceder todo hasta cerrarlo»; se hace cuando termine el módulo actual, R18):** hoy Atrás recorre el historial, luego cierra las pestañas una por una y solo al final sale (`BrowserActivity.atras()`). **Ya existe (R13):** ⋮ › «Cerrar navegador» (`Op(8)`) y que las pestañas normales se guardan y vuelven al abrir (NAV-2). **Falta:** una salida a la vista. **Plan a proponer:** botón «Salir a CASTV» (icono de casa) en la barra de abajo que haga `finish()` sin cerrar pestañas; opcional: mantener pulsado Atrás para salir. Las privadas no se guardan (como hoy). **Archivo:** `BrowserActivity.kt`. **Probar:** salir con el botón, volver a abrir el Navegador desde Más y ver las mismas pestañas y páginas.
