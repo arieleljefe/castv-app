@@ -801,6 +801,8 @@ class BrowserActivity : CastvActivity() {
         saved.add(Op(10, if (isFav) "Quitar de favoritos" else "Agregar a favoritos", "",
             if (isFav) R.drawable.ic_vp_star else R.drawable.ic_vp_star_border))
         if (!t.priv) saved.add(Op(11, "Historial", "", R.drawable.ic_mn_history))
+        if (!t.priv) saved.add(Op(18, "Guardar para leer después", "", R.drawable.ic_mn_download))   // [LEER-28]
+        NavStore.later(this).size.let { n -> saved.add(Op(19, "Leer después", if (n > 0) "$n guardadas" else "", R.drawable.ic_vp_subs)) }   // [LEER-28]
         saved.add(Op(12, "Descargas", if (bajando > 0) bajando.toString() + " en curso" else "", R.drawable.ic_mn_download))   // [NAV-3]
         groups.add("Guardado" to saved)
         groups.add("Esta página" to listOf(
@@ -848,6 +850,8 @@ class BrowserActivity : CastvActivity() {
                 15 -> elegirZoom()
                 16 -> showSitePerms()
                 17 -> enviarAlTv()
+                18 -> guardarParaLeer(t)   // [LEER-28]
+                19 -> showLater()
             }
         }
 
@@ -935,6 +939,100 @@ class BrowserActivity : CastvActivity() {
     private fun showFavs() = showEntries("Favoritos", { NavStore.favs(this) }, false,
         { NavStore.removeFav(this, it.url) }, null)
 
+    // ------------------------------------------------------------------ [LEER-28] Leer después
+
+    /** ⋮ › «Guardar para leer después»: guarda lo que el WebView ya cargó en un solo archivo (.mht) dentro de CASTV. */
+    private fun guardarParaLeer(t: Tab) {
+        val link = t.url
+        if (t.priv) { toast("En pestañas privadas no se guarda nada"); return }
+        if (!NavStore.isWeb(link) || t.pending != null) { toast("Abre una página para guardarla"); return }
+        if (t.loading) { toast("Espera a que la página termine de cargar"); return }
+        val id = System.currentTimeMillis()
+        val dir = NavStore.laterDir(this)
+        dir.mkdirs()
+        val f = java.io.File(dir, "$id.mht")
+        val title = nameOf(t)
+        toast("Guardando…")
+        try {
+            t.web.saveWebArchive(f.path, false) { saved ->
+                if (saved == null || !f.exists() || f.length() < 200L) {
+                    f.delete()
+                    DebugLog.add("LEER-28: no se pudo guardar la página")
+                    if (!isFinishing) toast("No se pudo guardar esta página")
+                } else {
+                    val quitadas = NavStore.addLater(this, title, link, id)
+                    DebugLog.add("LEER-28: página guardada (" + (f.length() / 1024) + " KB)" + (if (quitadas > 0) ", se quitaron $quitadas viejas" else ""))
+                    if (!isFinishing) toast("📖 Guardada para leer sin conexión" + (if (quitadas > 0) " (se quitó la más vieja: tope de " + NavStore.MAX_LATER + " páginas o 100 MB)" else ""))
+                }
+            }
+        } catch (e: Exception) {
+            f.delete()
+            DebugLog.err("LEER-28 guardar", e)
+            toast("No se pudo guardar esta página")
+        }
+    }
+
+    private fun showLater() = showEntries("Leer después", { NavStore.later(this) }, true,
+        { NavStore.removeLater(this, it) }, { openLater(it) }) {
+        AlertDialog.Builder(this)
+            .setTitle("¿Borrar todo lo guardado?")
+            .setMessage("Se borran las páginas guardadas de este teléfono. No se puede deshacer.")
+            .setPositiveButton("Borrar") { _, _ -> NavStore.clearLater(this); toast("Lo guardado se borró") }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** Abre una página guardada en un lector aparte: sin JavaScript y sin red (solo lo que quedó en el archivo). Es una
+     *  pantalla propia porque los WebView del Navegador no pueden leer archivos del teléfono (`allowFileAccess = false`). */
+    private fun openLater(e: NavStore.Entry) {
+        val f = NavStore.laterFile(this, e)
+        if (!f.exists()) { NavStore.removeLater(this, e); toast("Esa página ya no está guardada"); return }
+        val wv = WebView(this)
+        val ws = wv.settings
+        ws.javaScriptEnabled = false
+        ws.allowFileAccess = true
+        ws.allowContentAccess = false
+        ws.blockNetworkLoads = true
+        ws.setSupportMultipleWindows(false)
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true   // no se sale de la página guardada
+        }
+        val dlg = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val bar = LinearLayout(this)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(16), dp(8), dp(4), dp(8))
+        bar.setBackgroundColor(Themes.color(this, R.attr.castvSheetBg))
+        val col2 = LinearLayout(this)
+        col2.orientation = LinearLayout.VERTICAL
+        col2.addView(TextView(this).apply {
+            text = e.title.ifEmpty { hostOf(e.url) }
+            textSize = Tipo.FILA
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(txt)
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        col2.addView(TextView(this).apply {
+            text = "📖 Guardada sin conexión · " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.time))
+            textSize = Tipo.METADATO
+            setTextColor(muted)
+            isSingleLine = true
+        })
+        bar.addView(col2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(iconBtn(R.drawable.ic_web_close, "Cerrar") { dlg.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(wv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        dlg.setContentView(col)
+        dlg.setOnDismissListener {
+            try { wv.stopLoading(); (wv.parent as? ViewGroup)?.removeView(wv); wv.destroy() } catch (_: Exception) { }
+        }
+        wv.loadUrl("file://" + f.path)
+        dlg.show()
+        dlg.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    }
+
     private fun showHistory() = showEntries("Historial", { NavStore.history(this) }, true,
         { NavStore.removeHistory(this, it.url, it.time) }) {
         AlertDialog.Builder(this)
@@ -951,7 +1049,8 @@ class BrowserActivity : CastvActivity() {
         load: () -> List<NavStore.Entry>,
         showTime: Boolean,
         onRemove: (NavStore.Entry) -> Unit,
-        clearAll: (() -> Unit)?
+        onOpen: ((NavStore.Entry) -> Unit)? = null,   // [LEER-28] otra forma de abrir al tocar (por defecto, cargar en la pestaña)
+        clearAll: (() -> Unit)? = null
     ) {
         hideKeyboard()
         val outer = LinearLayout(this)
@@ -1016,6 +1115,7 @@ class BrowserActivity : CastvActivity() {
                 row.addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
                 row.setOnClickListener {
                     dlg?.dismiss()
+                    if (onOpen != null) { onOpen(e); return@setOnClickListener }   // [LEER-28]
                     val cw = tabs.getOrNull(cur)
                     if (cw != null) { cw.errSkips = 0; cw.web.loadUrl(e.url) } else newTab(e.url, false)
                 }

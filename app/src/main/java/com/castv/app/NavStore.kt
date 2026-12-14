@@ -13,6 +13,7 @@ import java.io.File
  * - Historial (`hist`): solo de pestañas normales, nunca de las privadas; máximo [MAX_HIST]; una dirección repetida seguida solo sube.
  * - Pestañas (`tabs`): solo las normales; las privadas jamás se guardan.
  * Solo se guardan direcciones http y https.
+ * [LEER-28] «Leer después» (`later`): páginas guardadas sin conexión en `filesDir/nav_offline`; solo de pestañas normales; NO viajan en el respaldo (la lista sin sus archivos no serviría).
  * [NAV-5] Permisos de sitio (`site_perms`): qué sitios https tienen «Siempre» cámara, micrófono o ubicación. No viajan en el respaldo.
  */
 object NavStore {
@@ -158,6 +159,49 @@ object NavStore {
 
     fun clearHistory(ctx: Context) {
         sp(ctx).edit().remove("hist").apply()
+    }
+
+    // ------------------------------------------------------------------ [LEER-28] Leer después (páginas guardadas sin conexión)
+
+    const val MAX_LATER = 30
+    const val MAX_LATER_BYTES = 100L * 1024 * 1024
+
+    /** Carpeta interna (no se ve en Descargas ni viaja en el respaldo) con un archivo `<id>.mht` por página. */
+    fun laterDir(ctx: Context) = File(ctx.filesDir, "nav_offline")
+
+    /** El `time` de la entrada es su número: da el nombre del archivo. */
+    fun laterFile(ctx: Context, e: Entry) = File(laterDir(ctx), e.time.toString() + ".mht")
+
+    /** Páginas guardadas, la más nueva primero; solo las que todavía tienen su archivo. */
+    fun later(ctx: Context): List<Entry> = read(ctx, "later").filter { laterFile(ctx, it).exists() }
+
+    fun laterBytes(ctx: Context): Long = later(ctx).sumOf { laterFile(ctx, it).length() }
+
+    /** Anota una página ya guardada en `<id>.mht`. Una copia más vieja de la misma dirección se reemplaza; si se pasa de
+     *  [MAX_LATER] páginas o [MAX_LATER_BYTES], se quitan las más viejas. Devuelve cuántas se quitaron por el tope. */
+    fun addLater(ctx: Context, title: String, url: String, id: Long): Int {
+        if (!isWeb(url)) return 0
+        val all = read(ctx, "later")
+        for (o in all) if (o.url == url) laterFile(ctx, o).delete()
+        var list = listOf(Entry(title.trim().take(200), url, id)) + all.filter { it.url != url && laterFile(ctx, it).exists() }
+        var removed = 0
+        while (list.size > 1 && (list.size > MAX_LATER || list.sumOf { laterFile(ctx, it).length() } > MAX_LATER_BYTES)) {
+            laterFile(ctx, list.last()).delete()
+            list = list.dropLast(1)
+            removed++
+        }
+        write(ctx, "later", list)
+        return removed
+    }
+
+    fun removeLater(ctx: Context, e: Entry) {
+        laterFile(ctx, e).delete()
+        write(ctx, "later", read(ctx, "later").filter { it.time != e.time })
+    }
+
+    fun clearLater(ctx: Context) {
+        for (o in read(ctx, "later")) laterFile(ctx, o).delete()
+        sp(ctx).edit().remove("later").apply()
     }
 
     // ------------------------------------------------------------------ Pestañas abiertas (solo normales)
