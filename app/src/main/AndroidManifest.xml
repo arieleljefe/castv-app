@@ -165,6 +165,11 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
 
+        <!-- [PANEL-CASA-31] Más › Panel de la casa: TV, cámaras y equipos con 🟢/🔴 -->
+        <activity
+            android:name=".PanelCasaActivity"
+            android:exported="false" />
+
         <!-- [NAV-1] Barra inferior › Navegador: navegador propio (WebView); girar no debe cerrar las pestañas -->
         <activity
             android:name=".BrowserActivity"
