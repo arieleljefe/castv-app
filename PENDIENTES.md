@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1090
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1091
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **▶ AL RETOMAR (v1091, 14 dic):** **LISTASMART-22 🧪 (`LISTASMART-22.patch`; `SmartLists.kt` NUEVO, `MainActivity.kt`, `Backup.kt`; va después de RADIOGRAB-21):** punto 22. Mis listas › «✨ Listas inteligentes» › nueva: reglas que se suman (sin escuchar hace 30 o 90 días, nunca, favoritas, añadidas en 30 días, 50 más escuchadas) y nombre; reproducir, mezclar, cola, ver canciones, cambiar o quitar. Usa la música del teléfono y el perfil activo; `castv_smart` va en el respaldo. Sin compilar aquí (R4). **Probar:** cada regla; dos juntas; desde la pestaña Video; en la TV; respaldo. **Límites:** solo música; «sin escuchar» incluye las nunca escuchadas; sin estrellas (se usan favoritas). **Siguiente:** punto 23 (fundido entre canciones): plan y «Dale».
 - **▶ AL RETOMAR (v1090, 14 dic):** **RADIOGRAB-21 subió en verde (🧪, «Sigamos», R21).** **Plan del punto 22, LISTASMART-22 ⬜ (espera «Dale»):** Mis listas › «✨ Lista inteligente»: reglas combinables (sin escuchar hace 30 o 90 días, nunca escuchadas, favoritas, más escuchadas, añadidas hace poco); se llena sola al abrirla; reproducir, mezclar y añadir a la cola; incluida en el respaldo. Las estrellas no existen en la app: se usan las favoritas. **Riesgo:** «hace 30 días» depende del historial que la app tenga guardado. **Archivos pedidos:** `MainActivity.kt`, `Store.kt`, `Backup.kt`.
 - **▶ AL RETOMAR (v1089, 14 dic):** **RADIOGRAB-21 🧪 (`RADIOGRAB-21.patch`; `LiveRecorder.kt`, `Radio.kt`, `RecSchedule.kt`, `Recordings.kt`; va después de CANCION-20b):** punto 21. Mantener pulsada una emisora › «⏺ Grabar…» › ahora (15 min a hasta parar) o a una hora (15 min a 2 h). MP3, AAC u OGG en Descargas; «Mis grabaciones» los lista (Escuchar, compartir, renombrar, borrar). Sin manifest. Sin compilar aquí (R4). **Probar:** grabar ahora y parar desde la notificación y desde Mis grabaciones; programar a 2 minutos con la app cerrada; escuchar y renombrar; grabar un canal como antes; una emisora .m3u8. **Límites:** una grabación a la vez; emisoras con listas sin .m3u8 en el enlace u otros formatos no se graban; repetir se elige en «Programadas»; el ahorro de batería puede afectar la programada. **Siguiente:** punto 22 (listas inteligentes): plan y «Dale».
 - **▶ AL RETOMAR (v1088, 14 dic):** **CANCION-20b subió en verde (🧪, «Sigamos», R21).** **Plan del punto 21, RADIOGRAB-21 ⬜ (espera «Dale»):** mantener pulsada una emisora ofrece «Grabar ahora» (15 min a hasta parar) y «Grabar a una hora…», reutilizando `LiveRecorder` y `RecService` (REC-1, REC-4); el audio se guarda en Descargas y sale en «Mis grabaciones». **Riesgos:** el grabador actual es para HLS y las radios suelen ser un flujo continuo MP3/AAC (hace falta ese modo sin romper el de canales); una grabación a la vez; el ahorro de batería puede afectar la programada. **Archivos pedidos:** `LiveRecorder.kt`, `RecSchedule.kt`, `Recordings.kt`, `Radio.kt`, `AndroidManifest.xml`.
@@ -156,7 +157,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 21 🧪 · puntos 22 en adelante ⬜.
+**Estado:** puntos 1 a 22 🧪 · puntos 23 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
@@ -209,7 +210,7 @@ Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repet
 19. 🧪 **ENTREGADO EN EL TELÉFONO (KARAOKE-19, v1085; falta la fiesta).** **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
 20. 🧪 **ENTREGADO (CANCION-20 y 20b, v1087).** **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
 21. 🧪 **ENTREGADO (RADIOGRAB-21, v1089).** **Grabar la radio** con temporizador, como ya se graban canales.
-22. **Listas inteligentes** con reglas de Ariel («sin escuchar hace 30 días», «mis 5 estrellas») que se llenan solas.
+22. 🧪 **ENTREGADO (LISTASMART-22, v1091).** **Listas inteligentes** con reglas de Ariel («sin escuchar hace 30 días», «mis 5 estrellas») que se llenan solas.
 23. **Crossfade entre canciones** con fundido configurable y apagado por defecto.
 24. **Marcadores con nombre en videos** y salto a ellos también al enviar a la TV.
 25. **Ver juntos en la casa:** sincronizar pausa y reproducción de un video con otro teléfono de la red local.
