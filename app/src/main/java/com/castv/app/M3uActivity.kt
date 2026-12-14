@@ -501,7 +501,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         recBar.setOnClickListener { Recordings.show(this) }
         root.addView(recBar)
         root.addView(nowBar)
-        setContentView(root)
+        // [SECCIONES-2] la barra de CASTV va fuera del margen de la pantalla, a todo el ancho
+        val outer = LinearLayout(this)
+        outer.orientation = LinearLayout.VERTICAL
+        outer.setBackgroundColor(Themes.color(this, R.attr.castvRootBg))
+        outer.addView(root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val sections = SectionBar.create(this, SectionBar.CHANNELS)
+        outer.addView(sections)
+        sectionBar = sections
+        setContentView(outer)
         selBack = object : OnBackPressedCallback(false) {   // [MULTI-FAV-1] «atrás» sale de la selección antes de cerrar Canales
             override fun handleOnBackPressed() { endSelect() }
         }
@@ -1842,8 +1850,17 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         CastvFavsWidget.refresh(this)
     }
 
+    private var sectionBar: LinearLayout? = null   // [SECCIONES-2]
+
+    /** [SECCIONES-2] Canales ya abierto: si llega una búsqueda desde la pantalla principal, se escribe aquí. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("q")?.takeIf { it.isNotBlank() }?.let { if (::searchBox.isInitialized) searchBox.setText(it) }
+    }
+
     override fun onResume() {
         super.onResume()
+        sectionBar?.let { SectionBar.refresh(this, it) }
         favs = Store.chFavs()   // [FAV-REPRO-1] la ★ pudo cambiar en el reproductor
         notes = Store.chNotes()   // [NOTA-CANAL-1]
         failed = Store.failedChannels()   // [FUENTES-1] el reproductor pudo anotar fallos o aciertos

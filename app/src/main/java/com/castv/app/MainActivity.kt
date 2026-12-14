@@ -525,7 +525,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navAudio.setOnClickListener { showMusic() }
         navFolders.setOnClickListener { runMenuAction(16) }   // [UI-5] Canales
         // [SECCIONES-1] Navegador como sección de la barra. SINGLE_TOP: dos toques seguidos no abren dos (dos WebView).
-        navBrowser.setOnClickListener { startActivity(Intent(this, BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        navBrowser.setOnClickListener { SectionBar.open(this, SectionBar.BROWSER) }   // [SECCIONES-2]
+        window.decorView.post { handleSection(intent) }   // [SECCIONES-2] llegó desde la barra de otra pantalla
         navQueue.setOnClickListener { showQueue() }
         navMore.setOnClickListener { showMoreSheet() }   // [UI-1]
         tabAll.setOnClickListener { groupReturn = null; viewMode = ViewMode.ALL; applyFilters() }
@@ -820,6 +821,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         handleReminderTap(intent)   // [AVISO-TV-1]
         handleShareIn(intent)   // [SHARE-IN-1]
         handleMirrorTile(intent)   // [ESPEJO-1d]
+        window.decorView.post { handleSection(intent) }   // [SECCIONES-2]
+    }
+
+    /** [SECCIONES-2] Se llegó por la barra inferior: con la pantalla encima de otras, «Atrás» no debe cerrarla. */
+    private var cameFromBar = false
+
+    private fun handleSection(i: Intent?) {
+        val sec = i?.getStringExtra(SectionBar.EXTRA) ?: return
+        i.removeExtra(SectionBar.EXTRA)
+        cameFromBar = true
+        when (sec) {
+            SectionBar.VIDEO -> if (showingMusic) showMovies()
+            SectionBar.AUDIO -> if (!showingMusic) showMusic()
+            SectionBar.QUEUE -> showQueue()
+            SectionBar.MORE -> showMoreSheet()
+        }
     }
 
     /** [ESPEJO-1d] El mosaico «Duplicar pantalla» abre la app con esta acción: se arranca la duplicación (si ya está activa no hace nada). */
@@ -909,6 +926,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvMotion.isOpen(playerExpanded) -> setPlayerExpanded(false)   // [ANIM-1b]
             hasActiveFilter() -> clearFilters()
             localActive -> moveTaskToBack(true)
+            cameFromBar && !isTaskRoot -> moveTaskToBack(true)   // [SECCIONES-2] el Navegador y Canales siguen debajo
             else -> super.onBackPressed()
         }
     }
@@ -1225,8 +1243,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [BUSCA-1] Abre Canales con lo que se escribió en el buscador (respeta el PIN de Canales). */
     private fun openChannelsSearch() {
         val q = query
-        val open = { startActivityForResult(Intent(this, M3uActivity::class.java).putExtra("q", q), reqM3u) }
-        if (ParentalPin.guardsChannels(this)) ParentalPin.ask(this, "PIN para abrir Canales") { open() } else open()
+        SectionBar.open(this, SectionBar.CHANNELS, q)   // [SECCIONES-2]
     }
 
     /** [BUSCA-UNIF-1] Pasa a la otra biblioteca (Música / Videos) conservando lo escrito en el buscador. */
@@ -2109,14 +2126,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             14 -> toggleTrash()
             15 -> askLinkAndPlay()
             25 -> askLinkToMp3()   // [VIDEO-MP3-1b]
-            16 -> {
-                val open = { startActivityForResult(Intent(this, M3uActivity::class.java), reqM3u) }
-                if (ParentalPin.guardsChannels(this)) {   // [PARENTAL-2]
-                    ParentalPin.ask(this, "PIN para abrir Canales") { open() }
-                } else {
-                    open()
-                }
-            }
+            16 -> SectionBar.open(this, SectionBar.CHANNELS)   // [SECCIONES-2] con su PIN de siempre
             17 -> showBackupMenu()
             18 -> pickFolder()   // [UI-5]
             19 -> {   // [INCOG-1]
@@ -4678,6 +4688,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun updateQueueBadge() {
+        SectionBar.queueCount = queue.size   // [SECCIONES-2]
         navQueue.text = queueLabel()   // [INTERFAZ-2]
         val c = if (queue.isEmpty()) col(R.color.vlc_muted) else accentColor()
         navQueue.setTextColor(c)

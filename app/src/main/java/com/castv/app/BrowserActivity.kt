@@ -327,13 +327,14 @@ class BrowserActivity : CastvActivity() {
         applyRipple(tabBtn)
         tabBtn.setOnClickListener { showTabs() }
         val btnMore = iconBtn(R.drawable.ic_web_more, "Menú") { showMenu(it) }
-        // [NAV-SALIR-1] salir a CASTV de un toque (o manteniendo pulsado «Atrás»), sin cerrar las pestañas
-        val btnHome = iconBtn(R.drawable.ic_web_home, "Salir a CASTV") { salir() }
+        // [SECCIONES-2] la casa de NAV-SALIR-1 se quitó: la barra de secciones ya sale a CASTV. Se mantiene «Atrás» largo.
         btnBack.setOnLongClickListener { salir(); true }
-        for (v in listOf<View>(btnBack, btnFwd, btnReload, btnHome, tabBtn, btnMore)) {
+        for (v in listOf<View>(btnBack, btnFwd, btnReload, tabBtn, btnMore)) {
             bar.addView(v, LinearLayout.LayoutParams(0, dp(52), 1f))
         }
         root.addView(bar)
+        sectionBar = SectionBar.create(this, SectionBar.BROWSER)   // [SECCIONES-2]
+        root.addView(sectionBar)
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -2096,8 +2097,11 @@ class BrowserActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ Ciclo de vida
 
+    private var sectionBar: LinearLayout? = null   // [SECCIONES-2]
+
     override fun onResume() {
         super.onResume()
+        sectionBar?.let { SectionBar.refresh(this, it) }
         tabs.getOrNull(cur)?.web?.onResume()
     }
 
