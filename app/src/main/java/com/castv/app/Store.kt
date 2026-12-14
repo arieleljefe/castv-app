@@ -21,6 +21,9 @@ data class VideoMark(val sec: Int, val name: String)
 /** Lista M3U guardada (canales de TV por internet). */
 data class M3uList(val name: String, val url: String)
 
+/** [PERFILES-14a] Perfil de la casa. El 0 es el principal y usa los archivos de siempre. */
+data class Profile(val id: Int, val name: String, val color: Int)
+
 object Store {
     private lateinit var prefs: SharedPreferences
     private lateinit var resumePrefs: SharedPreferences
@@ -29,18 +32,20 @@ object Store {
     private lateinit var topPrefs: SharedPreferences   // [TOP-CANALES-1] veces que se abrió cada canal (fuera de respaldos)
     private lateinit var loudPrefs: SharedPreferences  // [VOLUMEN-2] nivel medido de cada pista (fuera de respaldos: se puede volver a medir)
     private var favs: MutableSet<String> = HashSet()
+    private lateinit var appCtx: Context
+    private lateinit var userPrefs: SharedPreferences   // [PERFILES-14a] favoritos e historial del perfil activo
+    private lateinit var profPrefs: SharedPreferences   // [PERFILES-14a] lista de perfiles
     private var lists: LinkedHashMap<String, MutableList<String>> = LinkedHashMap()
 
     fun init(ctx: Context) {
         if (::prefs.isInitialized) return
         val app = ctx.applicationContext
+        appCtx = app
         prefs = app.getSharedPreferences("castv_lib", Context.MODE_PRIVATE)
-        resumePrefs = app.getSharedPreferences("castv_resume", Context.MODE_PRIVATE)
-        statsPrefs = app.getSharedPreferences("castv_stats", Context.MODE_PRIVATE)
+        profPrefs = app.getSharedPreferences("castv_profiles", Context.MODE_PRIVATE)
         badPrefs = app.getSharedPreferences("castv_bad", Context.MODE_PRIVATE)
-        topPrefs = app.getSharedPreferences("castv_top", Context.MODE_PRIVATE)
         loudPrefs = app.getSharedPreferences("castv_loud", Context.MODE_PRIVATE)
-        favs = HashSet(prefs.getStringSet("fav", emptySet()) ?: emptySet())
+        openProfile(activeProfile())
         loadLists()
     }
 
@@ -48,9 +53,97 @@ object Store {
     @Synchronized
     fun reload() {
         if (!::prefs.isInitialized) return
-        favs = HashSet(prefs.getStringSet("fav", emptySet()) ?: emptySet())
+        openProfile(activeProfile())
         tagCache = null   // [EDITAR-TAG-1]
         loadLists()
+    }
+
+    // ------------------------------------------------- [PERFILES-14a] Perfiles de la casa
+    // Por perfil: favoritos (archivos y canales), historial y «Continuar». Lo demás (listas, ajustes, ocultos…) es de todos.
+    // El principal (0) sigue en los archivos de siempre: no se mueve ningún dato.
+
+    private fun sfx(id: Int): String = if (id == 0) "" else "_p$id"
+
+    /** Archivo con los favoritos y el historial del perfil [id]. */
+    fun userFile(id: Int): String = if (id == 0) "castv_lib" else "castv_p$id"
+
+    private fun open(name: String): SharedPreferences = appCtx.getSharedPreferences(name, Context.MODE_PRIVATE)
+
+    private fun openProfile(id: Int) {
+        userPrefs = open(userFile(id))
+        resumePrefs = open("castv_resume" + sfx(id))
+        statsPrefs = open("castv_stats" + sfx(id))
+        topPrefs = open("castv_top" + sfx(id))
+        favs = HashSet(userPrefs.getStringSet("fav", emptySet()) ?: emptySet())
+        mpCache = null
+    }
+
+    fun profiles(): List<Profile> {
+        val out = ArrayList<Profile>()
+        try {
+            val a = JSONArray(profPrefs.getString("list", "[]") ?: "[]")
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                out.add(Profile(o.getInt("id"), o.optString("n", ""), o.optInt("c", 0)))
+            }
+        } catch (e: Exception) { rescue("perfiles", profPrefs.getString("list", null), e) }
+        if (out.none { it.id == 0 }) out.add(0, Profile(0, "Principal", 0))
+        return out
+    }
+
+    fun activeProfile(): Int {
+        val cur = profPrefs.getInt("cur", 0)
+        return if (profiles().any { it.id == cur }) cur else 0
+    }
+
+    private fun writeProfiles(l: List<Profile>) {
+        val a = JSONArray()
+        for (p in l) a.put(JSONObject().put("id", p.id).put("n", p.name).put("c", p.color))
+        profPrefs.edit().putString("list", a.toString()).apply()
+    }
+
+    @Synchronized
+    fun switchProfile(id: Int) {
+        if (profiles().none { it.id == id }) return
+        profPrefs.edit().putInt("cur", id).apply()
+        openProfile(id)
+    }
+
+    private fun wipeProfile(id: Int) {
+        if (id == 0) return
+        for (n in arrayOf(userFile(id), "castv_resume" + sfx(id), "castv_stats" + sfx(id), "castv_top" + sfx(id))) open(n).edit().clear().apply()
+    }
+
+    /** Crea un perfil vacío y devuelve su número. */
+    @Synchronized
+    fun addProfile(name: String, color: Int): Int {
+        val l = profiles()
+        val id = maxOf(profPrefs.getInt("next", 1), l.maxOf { it.id } + 1)
+        wipeProfile(id)
+        writeProfiles(l + Profile(id, name.trim().take(20), color))
+        profPrefs.edit().putInt("next", id + 1).apply()
+        return id
+    }
+
+    @Synchronized
+    fun editProfile(id: Int, name: String, color: Int) {
+        writeProfiles(profiles().map { if (it.id == id) Profile(id, name.trim().take(20), color) else it })
+    }
+
+    /** Borra un perfil y sus datos (el principal no se puede borrar). */
+    @Synchronized
+    fun deleteProfile(id: Int) {
+        if (id == 0) return
+        if (activeProfile() == id) switchProfile(0)
+        writeProfiles(profiles().filter { it.id != id })
+        wipeProfile(id)
+    }
+
+    /** Hace [block] en cada perfil y deja el activo como estaba (para archivos borrados o renombrados). */
+    private fun forEachProfile(block: () -> Unit) {
+        val cur = activeProfile()
+        for (p in profiles()) { openProfile(p.id); block() }
+        openProfile(cur)
     }
 
     fun key(item: MediaItem): String =
@@ -81,7 +174,7 @@ object Store {
     fun toggleFav(item: MediaItem): Boolean {
         val k = key(item)
         val now = if (favs.contains(k)) { favs.remove(k); false } else { favs.add(k); true }
-        prefs.edit().putStringSet("fav", HashSet(favs)).apply()
+        userPrefs.edit().putStringSet("fav", HashSet(favs)).apply()
         return now
     }
 
@@ -199,9 +292,11 @@ object Store {
 
     /** Borra todo rastro de un archivo eliminado: favoritos, listas, punto guardado y estadísticas. */
     @Synchronized
-    fun forget(item: MediaItem) {
+    fun forget(item: MediaItem) = forEachProfile { forgetHere(item) }
+
+    private fun forgetHere(item: MediaItem) {
         val k = key(item)
-        if (favs.remove(k)) prefs.edit().putStringSet("fav", HashSet(favs)).apply()
+        if (favs.remove(k)) userPrefs.edit().putStringSet("fav", HashSet(favs)).apply()
         var changed = false
         for (l in lists.values) if (l.remove(k)) changed = true
         if (changed) saveLists()
@@ -223,8 +318,11 @@ object Store {
      */
     @Synchronized
     fun renameKey(oldK: String, newK: String) {
-        if (oldK == newK) return
-        if (favs.remove(oldK)) { favs.add(newK); prefs.edit().putStringSet("fav", HashSet(favs)).apply() }
+        if (oldK != newK) forEachProfile { renameKeyHere(oldK, newK) }
+    }
+
+    private fun renameKeyHere(oldK: String, newK: String) {
+        if (favs.remove(oldK)) { favs.add(newK); userPrefs.edit().putStringSet("fav", HashSet(favs)).apply() }
         var changed = false
         for (l in lists.values) {
             val i = l.indexOf(oldK)
@@ -466,7 +564,7 @@ object Store {
 
     private fun readLinks(): MutableList<SavedLink> {
         val out = ArrayList<SavedLink>()
-        val raw = prefs.getString("links", null) ?: return out
+        val raw = userPrefs.getString("links", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
@@ -481,7 +579,7 @@ object Store {
         try {
             val arr = JSONArray()
             for (x in l) arr.put(JSONObject().put("u", x.url).put("n", x.title).put("f", x.fav).put("t", x.t))
-            prefs.edit().putString("links", arr.toString()).apply()
+            userPrefs.edit().putString("links", arr.toString()).apply()
         } catch (e: Exception) { DebugLog.err("STORE enlaces", e) }
     }
 
@@ -645,7 +743,7 @@ object Store {
     /** Enlaces de los canales marcados con ★ en Listas M3U. */
     fun chFavs(): Set<String> {
         val out = HashSet<String>()
-        val raw = prefs.getString("chfav", null) ?: return out
+        val raw = userPrefs.getString("chfav", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) out.add(arr.getString(i))
@@ -661,7 +759,7 @@ object Store {
         try {
             val arr = JSONArray()
             for (x in s) arr.put(x)
-            prefs.edit().putString("chfav", arr.toString()).apply()
+            userPrefs.edit().putString("chfav", arr.toString()).apply()
         } catch (e: Exception) { DebugLog.err("STORE fav-canal", e) }
         return now
     }
@@ -671,7 +769,7 @@ object Store {
 
     private fun readChFavMeta(): MutableList<M3uChannel> {
         val out = ArrayList<M3uChannel>()
-        val raw = prefs.getString("chfavmeta", null) ?: return out
+        val raw = userPrefs.getString("chfavmeta", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
@@ -693,7 +791,7 @@ object Store {
                 if (d != null && d > 0L) o.put("d", d)
                 arr.put(o)
             }
-            prefs.edit().putString("chfavmeta", arr.toString()).apply()
+            userPrefs.edit().putString("chfavmeta", arr.toString()).apply()
         } catch (e: Exception) { DebugLog.err("STORE fav-meta", e) }
     }
 
@@ -745,7 +843,7 @@ object Store {
         try {
             val arr = JSONArray()
             for (x in urls) arr.put(x)
-            prefs.edit().putString("chfav", arr.toString()).apply()
+            userPrefs.edit().putString("chfav", arr.toString()).apply()
         } catch (e: Exception) { return 0 }
         writeChFavMeta(meta, groups, dates)
         return added
@@ -757,7 +855,7 @@ object Store {
 
     private fun readChFavDates(): MutableMap<String, Long> {
         val out = LinkedHashMap<String, Long>()
-        val raw = prefs.getString("chfavmeta", null) ?: return out
+        val raw = userPrefs.getString("chfavmeta", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
@@ -785,13 +883,13 @@ object Store {
     @Synchronized
     fun snapshotChFavs(): Map<String, String?> {
         val m = LinkedHashMap<String, String?>()
-        for (k in FAV_SNAP_KEYS) m[k] = prefs.getString(k, null)
+        for (k in FAV_SNAP_KEYS) m[k] = userPrefs.getString(k, null)
         return m
     }
 
     @Synchronized
     fun restoreChFavs(snap: Map<String, String?>) {
-        val e = prefs.edit()
+        val e = userPrefs.edit()
         for (k in FAV_SNAP_KEYS) {
             val v = snap[k]
             if (v == null) e.remove(k) else e.putString(k, v)
@@ -839,7 +937,7 @@ object Store {
 
     private fun readChFavGroups(): MutableMap<String, String> {
         val out = LinkedHashMap<String, String>()
-        val raw = prefs.getString("chfavmeta", null) ?: return out
+        val raw = userPrefs.getString("chfavmeta", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
@@ -900,7 +998,7 @@ object Store {
     // [GRUPOS-ORDEN-1] Orden de los chips de grupos: clave nueva "chfavgrporder" (lista de nombres) en castv_lib, así que el respaldo completo la incluye sola.
 
     private fun readChFavGroupOrder(): List<String> {
-        val raw = prefs.getString("chfavgrporder", null) ?: return emptyList()
+        val raw = userPrefs.getString("chfavgrporder", null) ?: return emptyList()
         return try {
             val a = JSONArray(raw)
             (0 until a.length()).map { a.getString(it) }
@@ -911,7 +1009,7 @@ object Store {
         try {
             val a = JSONArray()
             for (x in l) a.put(x)
-            prefs.edit().putString("chfavgrporder", a.toString()).apply()
+            userPrefs.edit().putString("chfavgrporder", a.toString()).apply()
         } catch (e: Exception) { DebugLog.err("STORE orden-grupos-fav", e) }
     }
 
@@ -941,7 +1039,7 @@ object Store {
 
     fun chNotes(): Map<String, String> {
         val out = HashMap<String, String>()
-        val raw = prefs.getString("chnotes", null) ?: return out
+        val raw = userPrefs.getString("chnotes", null) ?: return out
         try {
             val o = JSONObject(raw)
             val ks = o.keys()
@@ -964,7 +1062,7 @@ object Store {
         try {
             val o = JSONObject()
             for ((k, v) in m) o.put(k, v)
-            prefs.edit().putString("chnotes", o.toString()).apply()
+            userPrefs.edit().putString("chnotes", o.toString()).apply()
         } catch (e: Exception) { return false }
         return true
     }
@@ -992,7 +1090,7 @@ object Store {
         try {
             val arr = JSONArray()
             for (x in urls) arr.put(x)
-            prefs.edit().putString("chfav", arr.toString()).apply()
+            userPrefs.edit().putString("chfav", arr.toString()).apply()
         } catch (e: Exception) { return false }
         val note = chNotes()[oldUrl]
         if (!note.isNullOrEmpty()) { setChNote(alt.url, note); setChNote(oldUrl, "") }
@@ -1013,7 +1111,7 @@ object Store {
 
     private fun readAlts(): MutableMap<String, MutableList<M3uChannel>> {
         val out = LinkedHashMap<String, MutableList<M3uChannel>>()
-        val raw = prefs.getString("chalts", null) ?: return out
+        val raw = userPrefs.getString("chalts", null) ?: return out
         try {
             val o = JSONObject(raw)
             val ks = o.keys()
@@ -1042,7 +1140,7 @@ object Store {
                 for (c in l) arr.put(JSONObject().put("n", c.name).put("u", c.url).put("g", c.group).put("l", c.logo))
                 o.put(k, arr)
             }
-            prefs.edit().putString("chalts", o.toString()).apply()
+            userPrefs.edit().putString("chalts", o.toString()).apply()
             true
         } catch (e: Exception) { false }
     }
@@ -1097,7 +1195,7 @@ object Store {
     /** Últimos canales reproducidos, el más reciente primero. */
     fun recentChannels(): List<M3uChannel> {
         val out = ArrayList<M3uChannel>()
-        val raw = prefs.getString("chrecent", null) ?: return out
+        val raw = userPrefs.getString("chrecent", null) ?: return out
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
@@ -1118,7 +1216,7 @@ object Store {
         try {
             val arr = JSONArray()
             for (x in l.take(MAX_RECENT_CH)) arr.put(JSONObject().put("u", x.url).put("n", x.name).put("g", x.group).put("l", x.logo))
-            prefs.edit().putString("chrecent", arr.toString()).apply()
+            userPrefs.edit().putString("chrecent", arr.toString()).apply()
         } catch (e: Exception) { DebugLog.err("STORE canales-recientes", e) }
     }
 
