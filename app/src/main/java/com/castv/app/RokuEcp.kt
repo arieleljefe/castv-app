@@ -1,0 +1,122 @@
+package com.castv.app
+
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * [ROKU-34a] Habla con un Roku (o Roku TV) por ECP, el control externo de Roku: HTTP en el puerto 8060, sin clave ni emparejamiento.
+ * Por ahora solo sirve para LEER la ficha y las apps del Roku, hacer la prueba de «¿qué deja hacer este modelo?» y mandar teclas
+ * del mando (encender, inicio, volumen). Roku NO es un receptor DLNA: enviar un video exige otro camino (ROKU-34b), que se decide
+ * con lo que diga esta prueba. Nada de lo de aquí toca a [TvController] ni a la TV elegida.
+ */
+object RokuEcp {
+
+    const val PORT = 8060
+    /** «Play on Roku»: la ruta no documentada que usan otras apps para mandar un enlace mp4/hls. En Roku OS nuevos puede no existir. */
+    const val APP_PLAY_ON_ROKU = "15985"
+    /** Roku Media Player (canal gratis de Roku): ve los servidores DLNA de la casa. */
+    const val APP_MEDIA_PLAYER = "2213"
+
+    class Res(val code: Int, val body: String)   // code -1 = sin conexión
+
+    class Info(val nombre: String, val modelo: String, val version: String, val energia: String, val ecp: String, val esTv: Boolean)
+
+    class App(val id: String, val nombre: String)
+
+    private fun call(ip: String, method: String, path: String, timeoutMs: Int = 3000): Res {
+        return try {
+            val c = URL("http://$ip:$PORT$path").openConnection() as HttpURLConnection
+            c.requestMethod = method
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            if (method == "POST") { c.doOutput = true; c.outputStream.close() }
+            val code = c.responseCode
+            val body = try {
+                (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (e: Exception) { "" }
+            c.disconnect()
+            Res(code, body.take(300_000))
+        } catch (e: Exception) {
+            Res(-1, "")
+        }
+    }
+
+    private fun unesc(s: String): String =
+        s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+
+    private fun tag(xml: String, name: String): String =
+        Regex("<" + Regex.escape(name) + ">([^<]*)</" + Regex.escape(name) + ">").find(xml)?.groupValues?.get(1)?.trim()?.let { unesc(it) } ?: ""
+
+    fun info(ip: String): Info? {
+        val r = call(ip, "GET", "/query/device-info")
+        if (r.code != 200 || !r.body.contains("<device-info")) return null
+        val nombre = tag(r.body, "user-device-name").ifEmpty { tag(r.body, "friendly-device-name") }.ifEmpty { tag(r.body, "model-name") }
+        return Info(nombre, tag(r.body, "model-name"), tag(r.body, "software-version"), tag(r.body, "power-mode"),
+            tag(r.body, "ecp-setting-mode"), tag(r.body, "is-tv") == "true")
+    }
+
+    /** Apps instaladas (id y nombre), o null si el Roku no contestó. */
+    fun apps(ip: String): List<App>? {
+        val r = call(ip, "GET", "/query/apps")
+        if (r.code != 200) return null
+        return Regex("<app id=\"([^\"]+)\"[^>]*>([^<]*)</app>").findAll(r.body)
+            .map { App(it.groupValues[1], unesc(it.groupValues[2]).trim()) }.toList()
+    }
+
+    /** Estado del reproductor del Roku («play», «pause», «close»…), o null. */
+    fun estadoReproductor(ip: String): String? {
+        val r = call(ip, "GET", "/query/media-player")
+        if (r.code != 200) return null
+        return Regex("<player[^>]*state=\"([^\"]*)\"").find(r.body)?.groupValues?.get(1) ?: "?"
+    }
+
+    /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
+    fun tecla(ip: String, key: String): Res {
+        if (!Regex("[A-Za-z_]{1,20}").matches(key)) return Res(-2, "")
+        return call(ip, "POST", "/keypress/$key")
+    }
+
+    /** Texto corto para decir por qué no funcionó una orden. */
+    fun motivo(r: Res): String = when (r.code) {
+        -1 -> "el Roku no contesta (¿apagado o en otra Wi-Fi?)"
+        401, 403 -> "el Roku no deja el control desde el teléfono (Ajustes › Sistema › Ajustes avanzados › Control por red: pon «Permisivo»)"
+        404 -> "esta orden no existe en este Roku"
+        else -> "código " + r.code
+    }
+
+    /**
+     * Prueba del Roku: ficha, apps y reproductor. No cambia nada en la TV. Cada paso sale por [emit] y queda en el /log
+     * (solo modelo y versión, nunca la IP ni nombres de apps de la persona). Devuelve el texto final.
+     */
+    fun prueba(nombre: String, ip: String, emit: (String) -> Unit = {}): String {
+        val sb = StringBuilder()
+        fun paso(l: String) { sb.append(l).append('\n'); emit(sb.toString()) }
+        val i = info(ip)
+        if (i == null) {
+            paso("❌ Ficha del Roku: no contestó en el puerto 8060 (¿apagado, en espera o en otra red?)")
+            DebugLog.add("ROKU-34: sin ficha")
+            return sb.toString().trimEnd()
+        }
+        paso("✅ Ficha: " + i.nombre + " · modelo " + i.modelo + " · software " + i.version)
+        paso("ℹ️ Energía: " + i.energia.ifEmpty { "?" } + " · control por red: " + i.ecp.ifEmpty { "no lo dice" } + (if (i.esTv) " · es TV" else ""))
+        val l = apps(ip)
+        var tieneRmp = false
+        var tienePor = false
+        if (l == null) {
+            paso("❌ Apps: no se pudo leer la lista")
+        } else {
+            tieneRmp = l.any { it.id == APP_MEDIA_PLAYER }
+            tienePor = l.any { it.id == APP_PLAY_ON_ROKU }
+            paso("✅ Apps: " + l.size + " instaladas")
+            paso((if (tieneRmp) "✅" else "ℹ️") + " Roku Media Player (2213): " + (if (tieneRmp) "instalado" else "no está; se instala gratis desde la tienda de canales"))
+            paso((if (tienePor) "✅" else "ℹ️") + " Play on Roku (15985): " + (if (tienePor) "aparece" else "no aparece en la lista (puede existir oculto; se prueba al enviar)"))
+        }
+        val est = estadoReproductor(ip)
+        paso(if (est != null) "✅ Reproductor: $est" else "❌ Reproductor: sin respuesta")
+        paso("Resultado: el mando por red " + (if (est != null || l != null) "contesta" else "no contesta") +
+            ". Para mandar video falta ROKU-34b; pásame este texto (Copiar).")
+        DebugLog.add("ROKU-34: modelo=" + i.modelo + " sw=" + i.version + " ecp=" + i.ecp.ifEmpty { "?" } + " apps=" + (l?.size ?: -1) +
+            " rmp=" + tieneRmp + " por=" + tienePor + " reproductor=" + (est ?: "-"))
+        return sb.toString().trimEnd()
+    }
+}

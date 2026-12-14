@@ -513,6 +513,61 @@ class NetScanActivity : CastvActivity() {
                 }
                 box.addView(out)
             }
+
+            // [ROKU-34a] ficha, prueba y mini mando de un Roku (ECP, puerto 8060)
+            if (d.type.startsWith("Roku")) {
+                val out = TextView(this)
+                out.textSize = Tipo.METADATO
+                out.typeface = Typeface.MONOSPACE
+                out.setTextColor(txtColor)
+                out.setTextIsSelectable(true)
+                out.setPadding(dp(2), dp(8), dp(2), 0)
+                out.visibility = View.GONE
+                val nmR = d.name.ifEmpty { d.ip }
+
+                val rowP = LinearLayout(this)
+                rowP.orientation = LinearLayout.HORIZONTAL
+                rowP.setPadding(0, dp(6), 0, 0)
+                val probarR = pill("Probar este Roku", true) {
+                    if (testing) { toast("Ya hay una prueba en marcha") } else {
+                        testing = true
+                        showOut(out, d.ip, "Probando $nmR…")
+                        Thread {
+                            val fin = try {
+                                RokuEcp.prueba(nmR, d.ip) { t -> runOnUiThread { if (!isFinishing && !isDestroyed) showOut(out, d.ip, "Probando $nmR…\n$t") } }
+                            } catch (e: Exception) {
+                                DebugLog.err("ROKU-34 prueba", e)
+                                "La prueba se interrumpió"
+                            }
+                            runOnUiThread {
+                                testing = false
+                                if (!isFinishing && !isDestroyed) showOut(out, d.ip, fin)
+                            }
+                        }.start()
+                    }
+                }
+                probarR.textSize = Tipo.SECUNDARIO
+                rowP.addView(probarR, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                box.addView(rowP)
+
+                val rowM = LinearLayout(this)
+                rowM.orientation = LinearLayout.HORIZONTAL
+                rowM.setPadding(0, dp(6), 0, 0)
+                for ((rot, key) in listOf("⏻" to "Power", "🏠" to "Home", "↩" to "Back", "🔉" to "VolumeDown", "🔊" to "VolumeUp", "🔇" to "VolumeMute")) {
+                    val b = pill(rot, false) {
+                        Thread {
+                            val r = RokuEcp.tecla(d.ip, key)
+                            runOnUiThread { if (!isFinishing && !isDestroyed && r.code !in 200..299) toast("No se pudo: " + RokuEcp.motivo(r)) }
+                        }.start()
+                    }
+                    b.textSize = Tipo.SECUNDARIO
+                    val blp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    if (key != "Power") blp.marginStart = dp(4)
+                    rowM.addView(b, blp)
+                }
+                box.addView(rowM)
+                box.addView(out)
+            }
         }
 
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
