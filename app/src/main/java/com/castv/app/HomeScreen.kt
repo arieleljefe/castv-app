@@ -60,6 +60,8 @@ object HomeScreen {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(12), dp(6), dp(20), dp(6))
         }
+        val me = Store.profiles().firstOrNull { it.id == Store.activeProfile() }   // [PERFILES-14b]
+        quick.addView(chip("● " + (me?.name ?: "Principal")) { a.showProfiles() }.apply { if (me != null && me.color != 0) setTextColor(me.color) })
         quick.addView(chip("🌐 Navegador") { SectionBar.open(a, SectionBar.BROWSER) })
         quick.addView(chip("📡 Canales") { SectionBar.open(a, SectionBar.CHANNELS) })
         quick.addView(chip("📺 Enviar al TV") { a.runMenuAction(10) })

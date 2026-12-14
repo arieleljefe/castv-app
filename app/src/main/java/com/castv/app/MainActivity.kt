@@ -1230,6 +1230,65 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setNegativeButton("Cancelar", null).show()
     }
 
+    // ------------------------------------------- [PERFILES-14b] Perfiles de la casa
+
+    internal fun showProfiles() {
+        val all = Store.profiles()
+        val cur = Store.activeProfile()
+        val me = all.first { it.id == cur }
+        val labels = ArrayList<CharSequence>()
+        val acts = ArrayList<() -> Unit>()
+        for (p in all) {
+            labels.add(tinted("● " + p.name + if (p.id == cur) "  ✓" else "", p.color))
+            acts.add { if (p.id != cur) changeProfile { Store.switchProfile(p.id) } }
+        }
+        labels.add("Nuevo perfil…")
+        acts.add { askProfile(null) { n, c -> changeProfile { Store.switchProfile(Store.addProfile(n, c)) } } }
+        labels.add("Editar «${me.name}»…")
+        acts.add { askProfile(me) { n, c -> Store.editProfile(me.id, n, c); refreshHome() } }
+        if (cur != 0) {
+            labels.add("Borrar «${me.name}»…")
+            acts.add {
+                AlertDialog.Builder(this).setTitle("¿Borrar «${me.name}»?")
+                    .setMessage("Se borran sus favoritos, historial y «Continuar». Tus archivos no se tocan.")
+                    .setPositiveButton("Borrar") { _, _ -> changeProfile { Store.deleteProfile(me.id) } }
+                    .setNegativeButton("Cancelar", null).show()
+            }
+        }
+        AlertDialog.Builder(this).setTitle("Perfiles")
+            .setItems(labels.toTypedArray()) { _, w -> acts.getOrNull(w)?.invoke() }
+            .setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun tinted(text: String, color: Int): CharSequence = android.text.SpannableString(text).apply {
+        if (color != 0) setSpan(android.text.style.ForegroundColorSpan(color), 0, length, 0)
+    }
+
+    /** No se cambia de perfil con algo sonando: el punto se guardaría en el perfil equivocado. */
+    private fun changeProfile(change: () -> Unit) {
+        if (localActive || playingItem != null || linkOnTv) { toast("Detén lo que está sonando para cambiar de perfil"); return }
+        change()
+        applyFilters()
+        refreshHome()
+        toast("Perfil: " + Store.profiles().first { it.id == Store.activeProfile() }.name)
+    }
+
+    private fun askProfile(old: Profile?, done: (String, Int) -> Unit) {
+        val input = android.widget.EditText(this).apply { setText(old?.name ?: ""); hint = "Nombre"; setSingleLine() }
+        AlertDialog.Builder(this).setTitle(if (old == null) "Nuevo perfil" else "Nombre del perfil")
+            .setView(input)
+            .setPositiveButton("Siguiente") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isEmpty()) { toast("Escribe un nombre"); return@setPositiveButton }
+                val names = arrayOf("Color de la app", "Rojo", "Naranja", "Verde", "Azul", "Morado", "Rosa")
+                val colors = intArrayOf(0, 0xFFE53935.toInt(), 0xFFFB8C00.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt(), 0xFFD81B60.toInt())
+                AlertDialog.Builder(this).setTitle("Color")
+                    .setItems(Array<CharSequence>(names.size) { tinted("● " + names[it], colors[it]) }) { _, i -> done(name, colors[i]) }
+                    .show()
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
     // ------------------------------------------- Buscar, ordenar, carpetas
 
     // [Etapa 14-A] la lógica vive en CastvUtils.kt
