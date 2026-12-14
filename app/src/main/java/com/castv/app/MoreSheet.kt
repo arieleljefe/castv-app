@@ -75,8 +75,8 @@ internal fun MainActivity.showMoreSheet() {
     // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
-    groups.add("Internet y equipos" to listOf(34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
-    groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
+    groups.add("Internet y equipos" to listOf(34, 37, 36, 1002, 43))   // [SECCIONES-8] 1002 = Radio (45 y 46 dentro)   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
+    groups.add("Ver" to listOf(1001))   // [SECCIONES-8] 1001 = Mi biblioteca (22, 23, 32, 33, 21 y 26 dentro)   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
     groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
     // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
     groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
@@ -84,7 +84,13 @@ internal fun MainActivity.showMoreSheet() {
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
-    val known = groups.flatMap { it.second }.toSet()
+    // [SECCIONES-8] Entradas que repiten lo que ya tiene su sitio (favoritos, recientes, lo más visto…) o son hermanas (Radio y Mis radios)
+    // se agrupan en UNA fila que abre su lista; ninguna función se quita y la búsqueda de Más sigue encontrando cada una.
+    val subMenus = linkedMapOf(1001 to listOf(22, 23, 32, 33, 21, 26), 1002 to listOf(45, 46))
+    val subNames = mapOf(1001 to "Mi biblioteca", 1002 to "Radio")
+    val subStates = mapOf(1001 to "Favoritos, continuar, recientes, lo más visto y resumen", 1002 to "Emisoras y Mis radios")
+    for ((vid, mem) in subMenus) if (mem.any { titles.containsKey(it) }) titles[vid] = subNames[vid] + ": " + subStates[vid]
+    val known = groups.flatMap { it.second }.toSet() + subMenus.values.flatten()
     val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28, 35, 44)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
     val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
     if (extra.isNotEmpty()) groups.add("Más" to extra)
@@ -105,13 +111,106 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
     val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-    val newIds = setOf(34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
+    val newIds = setOf(34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
     val opens = sp.getInt("opens", 0)
     if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
     val showNew = opens < 3
     val content = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
     fun norm(t: String): String =
         java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+    fun iconFor(id: Int): Int = when (id) {
+        1001 -> R.drawable.ic_mas_list   // [SECCIONES-8]
+        1002 -> R.drawable.ic_mas_eq   // [SECCIONES-8]
+        1 -> R.drawable.ic_mas_sort
+        2 -> R.drawable.ic_mas_copy
+        3 -> if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv
+        4 -> R.drawable.ic_mas_list
+        5 -> R.drawable.ic_mas_person
+        6 -> R.drawable.ic_mas_album
+        7 -> R.drawable.ic_mas_timer
+        8 -> R.drawable.ic_mas_speed
+        9 -> R.drawable.ic_mas_eq
+        10 -> R.drawable.ic_tv
+        40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
+        41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
+        48 -> R.drawable.ic_tv   // [ESPEJO-LLENAR-1]
+        42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
+        47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
+        49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
+        50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
+        15 -> R.drawable.ic_mas_link
+        25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
+        18 -> R.drawable.ic_mas_folder
+        19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
+        20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
+        21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
+        32 -> R.drawable.ic_mas_timer   // [LISTAS-INT-1]
+        33 -> R.drawable.ic_mn_visibility   // [LISTAS-INT-1]
+        28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
+        29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
+        31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
+        34 -> R.drawable.ic_mas_camera    // [CAMARAS-1]
+        35 -> R.drawable.ic_mas_cam_add   // [CAMARAS-1]
+        36 -> R.drawable.ic_mas_folder   // [FTP-1]
+        37 -> R.drawable.ic_phone   // [FTP-3]
+        43 -> R.drawable.ic_vol_on   // [PODCASTS-1a]
+        44 -> R.drawable.ic_mas_link   // [PODCASTS-1a]
+        45 -> R.drawable.ic_mas_eq   // [RADIO-1a]
+        46 -> R.drawable.ic_mas_list   // [RADIO-1b]
+        26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
+        22 -> R.drawable.ic_vp_star   // [TABS-1]
+        23 -> R.drawable.ic_vp_play   // [TABS-1]
+        else -> R.drawable.ic_nav_more
+    }
+
+    // [SECCIONES-8] Lista de una entrada agrupada: elegir una hace lo mismo que antes; cancelar vuelve a Más.
+    fun showSub(vid: Int) {
+        val ids = (subMenus[vid] ?: emptyList()).filter { titles.containsKey(it) }
+        var picked = false
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val dlg = AlertDialog.Builder(this).setTitle(subNames[vid]).setView(box)
+            .setOnCancelListener { if (!picked) showMoreSheet() }.create()
+        for (sid in ids) {
+            val full = (titles[sid] ?: "").removePrefix("📁 ")
+            val cut = full.indexOf(": ")
+            val label = if (cut > 0) full.substring(0, cut) else full
+            val state = if (cut > 0) full.substring(cut + 2) else ""
+            val rw = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(52)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                setBackgroundResource(sel.resourceId)
+                setOnClickListener {
+                    picked = true
+                    dlg.dismiss()
+                    fromMore = true
+                    try { runMenuAction(sid) } finally { fromMore = false }
+                }
+            }
+            rw.addView(android.widget.ImageView(this).apply {
+                setImageResource(iconFor(sid))
+                setColorFilter(col(R.color.vlc_muted))
+                layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
+            })
+            val tx = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+            }
+            tx.addView(TextView(this).apply { text = label; textSize = Tipo.FILA; setTextColor(col(R.color.vlc_text)) })
+            if (state.isNotEmpty()) tx.addView(TextView(this).apply {
+                text = state; textSize = Tipo.METADATO; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(col(R.color.vlc_muted))
+            })
+            rw.addView(tx)
+            box.addView(rw, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dlg.show()
+    }
 
     var render: (String) -> Unit = { _ -> }
     render = { query: String ->
@@ -120,7 +219,8 @@ internal fun MainActivity.showMoreSheet() {
         val filtering = q.isNotEmpty()
         var any = false
         for ((name, ids) in groups) {
-            val shown = ids.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
+            val expanded = if (filtering) ids.flatMap { subMenus[it] ?: listOf(it) } else ids   // [SECCIONES-8] al buscar salen las opciones sueltas
+            val shown = expanded.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
             if (shown.isEmpty()) continue
             any = true
             val isOpen = sp.getBoolean("open_" + name, name != "Organizar")
@@ -170,48 +270,7 @@ internal fun MainActivity.showMoreSheet() {
                     val cut = full.indexOf(": ")
                     val label = if (cut > 0) full.substring(0, cut) else full
                     val state = if (cut > 0) full.substring(cut + 2) else ""
-            val iconRes = when (id) {
-                1 -> R.drawable.ic_mas_sort
-                2 -> R.drawable.ic_mas_copy
-                3 -> if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv
-                4 -> R.drawable.ic_mas_list
-                5 -> R.drawable.ic_mas_person
-                6 -> R.drawable.ic_mas_album
-                7 -> R.drawable.ic_mas_timer
-                8 -> R.drawable.ic_mas_speed
-                9 -> R.drawable.ic_mas_eq
-                10 -> R.drawable.ic_tv
-                40 -> R.drawable.ic_mas_mirror   // [ESPEJO-1]
-                41 -> R.drawable.ic_mas_eq   // [ESPEJO-1]
-                48 -> R.drawable.ic_tv   // [ESPEJO-LLENAR-1]
-                42 -> R.drawable.ic_mas_album   // [FOTOS-TV-1a]
-                47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
-                49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
-                50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
-                15 -> R.drawable.ic_mas_link
-                25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
-                18 -> R.drawable.ic_mas_folder
-                19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
-                20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
-                21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
-                32 -> R.drawable.ic_mas_timer   // [LISTAS-INT-1]
-                33 -> R.drawable.ic_mn_visibility   // [LISTAS-INT-1]
-                28 -> R.drawable.ic_vol_on   // [VOLUMEN-1]
-                29 -> R.drawable.ic_mas_album   // [VIDEO-GRID-1]
-                31 -> R.drawable.ic_mas_refresh   // [ORG-1] Re-escanear biblioteca
-                34 -> R.drawable.ic_mas_camera    // [CAMARAS-1]
-                35 -> R.drawable.ic_mas_cam_add   // [CAMARAS-1]
-                36 -> R.drawable.ic_mas_folder   // [FTP-1]
-                37 -> R.drawable.ic_phone   // [FTP-3]
-                43 -> R.drawable.ic_vol_on   // [PODCASTS-1a]
-                44 -> R.drawable.ic_mas_link   // [PODCASTS-1a]
-                45 -> R.drawable.ic_mas_eq   // [RADIO-1a]
-                46 -> R.drawable.ic_mas_list   // [RADIO-1b]
-                26 -> R.drawable.ic_mas_chart   // [RESUMEN-1] [ICONOS-MAS-1]
-                22 -> R.drawable.ic_vp_star   // [TABS-1]
-                23 -> R.drawable.ic_vp_play   // [TABS-1]
-                else -> R.drawable.ic_nav_more
-            }
+            val iconRes = iconFor(id)
                     val row = android.widget.LinearLayout(this).apply {
                         orientation = android.widget.LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
@@ -219,6 +278,7 @@ internal fun MainActivity.showMoreSheet() {
                         setPadding(dp(16), dp(8), dp(14), dp(8))   // [MENUS-2] [MAS-CLAUDE-1]
                         setBackgroundResource(sel.resourceId)
                         setOnClickListener {
+                            if (id in subMenus) { sheet.dismiss(); showSub(id); return@setOnClickListener }   // [SECCIONES-8]
                             if (id in 34..39) MainActivity.moreReturn = true   // [MAS-VOLVER-1] pantallas que se abren desde Más
                             sheet.dismiss()
                             fromMore = true   // [MAS-VOLVER-2]
