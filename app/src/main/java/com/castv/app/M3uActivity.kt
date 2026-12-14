@@ -236,7 +236,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         back.gravity = Gravity.CENTER
         back.contentDescription = "Atrás"
         back.setPadding(dp(8), dp(4), dp(16), dp(4))
-        back.setOnClickListener { finish() }
+        back.setOnClickListener { leave() }
         header.addView(back)
         // [CANALES-1] el botón de la lista actual va en la misma fila que la flecha (antes: fila «Canales» + fila de lista)
 
@@ -513,7 +513,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         selBack = object : OnBackPressedCallback(false) {   // [MULTI-FAV-1] «atrás» sale de la selección antes de cerrar Canales
             override fun handleOnBackPressed() { endSelect() }
         }
+        // [SECCIONES-3] va antes que la de selección: la última añadida tiene preferencia
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { leave() }
+        })
         onBackPressedDispatcher.addCallback(this, selBack)
+        lookAtStart = lookNow()
         nowRecv = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
                 nowDismissed = null
@@ -1851,6 +1856,16 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private var sectionBar: LinearLayout? = null   // [SECCIONES-2]
+    private var lookAtStart: List<Any?>? = null   // [SECCIONES-3]
+
+    /** [SECCIONES-3] Lo que, si cambia en Ajustes, obliga a redibujar Canales (ahora se queda abierto). */
+    private fun lookNow(): List<Any?> = listOf(Themes.savedBg(this), Themes.styleKey(this),
+        Themes.accentNow(this), CastvTextSize.saved(this), CastvCompact.on(this))
+
+    /** [SECCIONES-3] «Atrás» vuelve a la principal y Canales conserva lista, grupo, búsqueda y posición. */
+    private fun leave() {
+        if (isTaskRoot) finish() else SectionBar.open(this, SectionBar.BACK)
+    }
 
     /** [SECCIONES-2] Canales ya abierto: si llega una búsqueda desde la pantalla principal, se escribe aquí. */
     override fun onNewIntent(intent: Intent) {
@@ -1860,6 +1875,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     override fun onResume() {
         super.onResume()
+        if (lookAtStart != null && lookAtStart != lookNow()) { recreate(); return }
         sectionBar?.let { SectionBar.refresh(this, it) }
         favs = Store.chFavs()   // [FAV-REPRO-1] la ★ pudo cambiar en el reproductor
         notes = Store.chNotes()   // [NOTA-CANAL-1]
@@ -1911,6 +1927,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun refreshSections() {
         if (!::sections.isInitialized) return
+        // [SECCIONES-3] las filas se rehacen: se recuerda hasta dónde estaba deslizada cada una
+        val scrolls = sectionScrolls().map { it.scrollX }
         sections.removeAllViews()
         val plain = !favOnly && groupFilter == null && moodFilter < 0 && searchBox.text.isNullOrEmpty()   // [ESTILO-3]
         if (!plain) { lastSectionsKey = ""; return }
@@ -1928,7 +1946,14 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         addSection("★ Favoritos", favList, big = true)   // [VISTA-4] misma estrella (color de acento) que la lista; [CARTELERA-1] tarjetas grandes
         val top = topList
         addSection("🔥 Más vistos", top.map { it.first }, top.associate { it.first.url to it.second }) { confirmResetTop() }
+        if (!sectionsFade) sectionScrolls().forEachIndexed { i, v ->
+            val x = scrolls.getOrNull(i) ?: 0
+            if (x > 0) v.post { v.scrollTo(x, 0) }
+        }
     }
+
+    private fun sectionScrolls(): List<HorizontalScrollView> =
+        (0 until sections.childCount).mapNotNull { sections.getChildAt(it) as? HorizontalScrollView }
 
     /** [TOP-CANALES-1] Mantener pulsado el título «Más vistos» ofrece reiniciar solo el contador. */
     private fun confirmResetTop() {

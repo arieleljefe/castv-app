@@ -566,7 +566,8 @@ class BrowserActivity : CastvActivity() {
         val t = tabs.getOrNull(cur)
         if (t != null && t.web.canGoBack()) { t.web.goBack(); return }
         if (tabs.size > 1) { closeTab(cur, false); return }
-        finish()
+        // [SECCIONES-3] salir con «Atrás» vuelve a CASTV sin destruir la página (cerrar de verdad: ⋮ o «Atrás» largo)
+        if (isTaskRoot) finish() else SectionBar.open(this, SectionBar.BACK)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

@@ -824,13 +824,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         window.decorView.post { handleSection(intent) }   // [SECCIONES-2]
     }
 
-    /** [SECCIONES-2] Se llegó por la barra inferior: con la pantalla encima de otras, «Atrás» no debe cerrarla. */
-    private var cameFromBar = false
-
     private fun handleSection(i: Intent?) {
         val sec = i?.getStringExtra(SectionBar.EXTRA) ?: return
         i.removeExtra(SectionBar.EXTRA)
-        cameFromBar = true
         when (sec) {
             SectionBar.VIDEO -> if (showingMusic) showMovies()
             SectionBar.AUDIO -> if (!showingMusic) showMusic()
@@ -926,7 +922,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvMotion.isOpen(playerExpanded) -> setPlayerExpanded(false)   // [ANIM-1b]
             hasActiveFilter() -> clearFilters()
             localActive -> moveTaskToBack(true)
-            cameFromBar && !isTaskRoot -> moveTaskToBack(true)   // [SECCIONES-2] el Navegador y Canales siguen debajo
+            SectionBar.used && !isTaskRoot -> moveTaskToBack(true)   // [SECCIONES-2] el Navegador y Canales siguen debajo
             else -> super.onBackPressed()
         }
     }
@@ -4168,7 +4164,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),   // [SECCIONES-3] sin cerrar Navegador ni Canales
             flags
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -4221,7 +4217,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),   // [SECCIONES-3] sin cerrar Navegador ni Canales
             flags
         )
         val nb = NotificationCompat.Builder(this, CHANNEL_ID)

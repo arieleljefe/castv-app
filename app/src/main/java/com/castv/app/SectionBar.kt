@@ -23,6 +23,11 @@ object SectionBar {
     const val BROWSER = "browser"
     const val QUEUE = "queue"
     const val MORE = "more"
+    /** [SECCIONES-3] Volver a la principal tal como estaba (sin cambiar de Video a Audio). */
+    const val BACK = "back"
+
+    /** [SECCIONES-3] Ya hubo pantallas traídas al frente: «Atrás» en la principal no debe cerrarla si tiene otras debajo. */
+    var used = false
 
     /** Cuántas pistas hay en la cola (lo anota la pantalla principal). */
     var queueCount = 0
@@ -80,6 +85,7 @@ object SectionBar {
     /** Va a la sección [id] sin cerrar la pantalla actual. Canales respeta su PIN. */
     fun open(a: AppCompatActivity, id: String, query: String? = null) {
         val go = {
+            used = true
             val cls = when (id) {
                 CHANNELS -> M3uActivity::class.java
                 BROWSER -> BrowserActivity::class.java
