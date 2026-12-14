@@ -68,7 +68,7 @@ object Reminders {
         load(ctx).any { it.optString("url") == url && it.optLong("start", 0L) == start }
 
     /** Programa el aviso para la hora de inicio del programa. false = Android no dejó programarlo. */
-    fun add(ctx: Context, ch: String, url: String, title: String, start: Long): Boolean {
+    fun add(ctx: Context, ch: String, url: String, title: String, start: Long, autoWord: String? = null): Boolean {
         val at = maxOf(start, System.currentTimeMillis() + 5_000L)
         try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -78,10 +78,19 @@ object Reminders {
         } catch (_: Exception) { return false }
         val l = load(ctx)
         l.removeAll { it.optString("url") == url && it.optLong("start", 0L) == start }
-        l.add(JSONObject().put("url", url).put("start", start).put("ch", ch).put("title", title))
+        val o = JSONObject().put("url", url).put("start", start).put("ch", ch).put("title", title)
+        if (autoWord != null) o.put("w", autoWord)   // [SEGUIR-26] lo puso «Seguir programas», no Ariel a mano
+        l.add(o)
         save(ctx, l)
         return true
     }
+
+    /** [SEGUIR-26] Avisos que puso «Seguir programas» (llevan la palabra que los provocó en `w`). */
+    fun autos(ctx: Context): List<JSONObject> = load(ctx).filter { it.optString("w").isNotEmpty() }
+
+    /** [SEGUIR-26] El aviso lo puso «Seguir programas» (false si no existe o lo puso Ariel a mano). */
+    fun isAuto(ctx: Context, url: String, start: Long): Boolean =
+        load(ctx).any { it.optString("url") == url && it.optLong("start", 0L) == start && it.optString("w").isNotEmpty() }
 
     /** [ARRANQUE-1] Vuelve a poner en Android los avisos que todavía no llegan a su hora. */
     fun rearm(ctx: Context) {
@@ -98,7 +107,9 @@ object Reminders {
         }
     }
 
-    fun remove(ctx: Context, url: String, start: Long) {
+    /** Quita un aviso. [byUser] = lo quitó Ariel: si era de «Seguir programas», no se vuelve a poner solo ([Follow.dismiss]). */
+    fun remove(ctx: Context, url: String, start: Long, byUser: Boolean = true) {
+        if (byUser && isAuto(ctx, url, start)) Follow.dismiss(ctx, url, start)   // [SEGUIR-26]
         try {
             (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(ctx, url, start, "", ""))
         } catch (_: Exception) {}

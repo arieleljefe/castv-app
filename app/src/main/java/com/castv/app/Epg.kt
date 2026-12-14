@@ -357,6 +357,18 @@ object Epg {
         return s.replace(nonAlnum, "")
     }
 
+    /** [SEGUIR-26] Texto comparable para buscar palabras: minúsculas y sin tildes (los espacios se conservan). */
+    fun fold(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(diacritics, "").lowercase().trim()
+
+    /** [SEGUIR-26] ¿La guía cargada trae programación para este canal? (así se sabe que se pudo revisar). */
+    fun covers(c: M3uChannel): Boolean {
+        val g = guide ?: return false
+        val tid = c.tvgId.lowercase()
+        val id = (if (tid.isNotEmpty() && g.progs.containsKey(tid)) tid else g.names[key(c.name)]) ?: return false
+        return g.progs.containsKey(id)
+    }
+
     /** Programa de ahora y el siguiente de un canal; null si no hay guía para él. */
     fun nowNext(c: M3uChannel): Pair<Prog?, Prog?>? {
         val g = guide ?: return null

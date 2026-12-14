@@ -697,12 +697,14 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (on) "✓ Canales abre en ★ Favs · tocar para quitarlo" else "Abrir Canales siempre en ★ Favs",
                 "🆕 Días para «nuevo»: ${Store.favNewDays}…",   // [NUEVOS-DIAS-1]
                 "🔗 Unir repetidos (${dupFavGroups().size})…",   // [FAV-UNIR-1]
-                "📥 Importar .m3u como grupo…"   // [IMPORTAR-GRUPO-1]
+                "📥 Importar .m3u como grupo…",   // [IMPORTAR-GRUPO-1]
+                "⏰ Seguir programas: " + (if (Follow.enabled(this)) "encendido" else "apagado") + "…"   // [SEGUIR-26]
             ))) { _, i ->
                 when (i) {
                     1 -> favNewDaysMenu()
                     2 -> mergeDupFavs()
                     3 -> pickImportFile()   // [IMPORTAR-GRUPO-1]
+                    4 -> followMenu()   // [SEGUIR-26]
                     else -> {
                         Store.favStart = !on
                         toast(if (!on) "Canales abrirá en ★ Favs" else "Canales abrirá en la lista completa")
@@ -774,6 +776,91 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    /**
+     * [SEGUIR-26] Mantener pulsado «Favs» › «Seguir programas»: palabras que la app busca en la guía de tus canales favoritos
+     * (próximas 24 h) para dejar puestos los avisos «⏰» sola. Los avisos puestos a mano no se tocan.
+     */
+    private fun followMenu() {
+        val on = Follow.enabled(this)
+        val ws = Follow.words(this)
+        val labels = ArrayList<String>()
+        labels.add(if (on) "✓ Encendido · tocar para apagar" else "Apagado · tocar para encender")
+        labels.add("➕ Añadir palabra…")
+        for (w in ws) labels.add("✕ $w")
+        labels.add("🔄 Revisar ahora")
+        labels.add("ℹ Cómo funciona")
+        AlertDialog.Builder(this)
+            .setTitle("⏰ Seguir programas")
+            .setItems(labels.toTypedArray()) { _, i ->
+                when {
+                    i == 0 -> followToggle(!on)
+                    i == 1 -> followAddWord()
+                    i in 2 until 2 + ws.size -> {
+                        val w = ws[i - 2]
+                        Follow.removeWord(this, w)
+                        toast("Quitada «$w» y sus avisos")
+                        followMenu()
+                    }
+                    i == 2 + ws.size -> followNow()
+                    else -> AlertDialog.Builder(this)
+                        .setTitle("⏰ Seguir programas")
+                        .setMessage("Escribe palabras (por ejemplo «Champions» o «noticias»). Cuando la guía de tus canales ★ favoritos " +
+                            "traiga un programa con esa palabra en las próximas 24 horas, CASTV deja puesto el aviso ⏰ sola.\n\n" +
+                            "• Se revisa cada vez que se carga o actualiza la guía en Canales (con datos móviles, solo con «Actualizar ya» en 📅).\n" +
+                            "• Si quitas una palabra o lo apagas, se quitan los avisos que puso. Los que pusiste tú a mano no se tocan.\n" +
+                            "• Si quitas un aviso, no vuelve a ponerse.\n" +
+                            "• Los avisos pueden llegar con unos minutos de retraso si el teléfono ahorra batería. Máximo ${Follow.MAX_AUTO} avisos.")
+                        .setPositiveButton("Entendido") { _, _ -> followMenu() }
+                        .show()
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun followToggle(on: Boolean) {
+        if (on && !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
+            }
+            toast("Activa las notificaciones de CASTV y vuelve a encender «Seguir programas»")
+            return
+        }
+        Follow.setEnabled(this, on)
+        if (!on) { toast("Seguir programas apagado: se quitaron sus avisos"); return }
+        if (Follow.words(this).isEmpty()) { followAddWord(); return }
+        followNow()
+    }
+
+    private fun followAddWord() {
+        val inp = EditText(this)
+        inp.hint = "Palabra o programa (por ejemplo: Champions)"
+        inp.setSingleLine(true)
+        inp.inputType = InputType.TYPE_CLASS_TEXT
+        val box = LinearLayout(this)
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(inp, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        AlertDialog.Builder(this)
+            .setTitle("➕ Palabra a seguir")
+            .setView(box)
+            .setPositiveButton("Añadir") { _, _ ->
+                val err = Follow.addWord(this, inp.text.toString())
+                if (err != null) { toast(err); followMenu(); return@setPositiveButton }
+                if (!Follow.enabled(this)) Follow.setEnabled(this, true)
+                followNow()
+            }
+            .setNegativeButton("Cancelar") { _, _ -> followMenu() }
+            .show()
+    }
+
+    /** [SEGUIR-26] Revisa la guía ya cargada y dice qué dejó puesto. */
+    private fun followNow() {
+        thread {
+            val res = followSync()
+            runOnUiThread { if (!isFinishing) { toast(res); followMenu() } }
+        }
     }
 
     /** [NUEVOS-DIAS-1] Cuántos días cuenta un favorito como «nuevo» (mantener pulsado «Favs» o el chip «🆕 Nuevos»). */
@@ -873,6 +960,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (list.isEmpty()) return "sin canales"
         val urls = Epg.sources(this, l.url, body)
         val res = Epg.load(this, l.url, urls, list, force, force || !onMobileData()) { gen == loadGen && !isFinishing }
+        if (gen == loadGen) followSync()   // [SEGUIR-26] con la guía al día, se ponen los avisos de las palabras seguidas
         runOnUiThread {
             if (!isFinishing && gen == loadGen) {
                 chAdapter.notifyDataSetChanged()
@@ -881,6 +969,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         return res
     }
+
+    /** [SEGUIR-26] Pone al día los avisos de «Seguir programas» con la guía cargada. Llamar desde un hilo aparte. */
+    private fun followSync(): String =
+        try { Follow.sync(this, Store.chFavChannels()) } catch (e: Exception) { DebugLog.err("SEGUIR-26", e); "No se pudo revisar la guía" }
 
     /** [EPG-1] Recuadro 📅: de dónde sale la guía, pegar una URL XMLTV propia y actualizar ya. */
     private fun guideDialog() {
@@ -953,6 +1045,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } else {
             Epg.load(this, "region:" + name, urls, list, force, force || !onMobileData()) { gen == loadGen && !isFinishing }
         }
+        if (gen == loadGen && urls.isNotEmpty()) followSync()   // [SEGUIR-26]
         runOnUiThread {
             if (!isFinishing && gen == loadGen) {
                 chAdapter.notifyDataSetChanged()
@@ -1238,6 +1331,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (list.isNotEmpty() && Epg.enabled(this)) {
                 // la guía solo de su copia guardada (allowNet = false): así se puede buscar también por programa
                 Epg.load(this, "region:" + name, Epg.regionSources(heads), list, false, false) { gen == loadGen && !isFinishing }
+                if (gen == loadGen) followSync()   // [SEGUIR-26]
                 runOnUiThread {
                     if (!isFinishing && gen == loadGen) applyFilter()
                 }
