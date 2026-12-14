@@ -839,6 +839,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         handleShareIn(intent)   // [SHARE-IN-1]
         handleMirrorTile(intent)   // [ESPEJO-1d]
         window.decorView.post { handleSection(intent) }   // [SECCIONES-2]
+        if (intent.getBooleanExtra(PanelCasaActivity.EXTRA_ELEGIR_TV, false)) {   // [PANEL-CASA-31] «Elegir TV» desde el panel
+            intent.removeExtra(PanelCasaActivity.EXTRA_ELEGIR_TV)
+            window.decorView.post { if (!isFinishing && !isDestroyed) pickTv() }
+        }
     }
 
     private fun handleSection(i: Intent?) {
@@ -2340,6 +2344,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 34, 11, if (nCams > 0) "Cámaras: $nCams" else "Cámaras")   // [CAMARAS-1]
         menu.add(0, 35, 11, "Añadir cámara")   // [CAMARAS-1]
         menu.add(0, 37, 11, "Mis equipos")   // [FTP-3]
+        menu.add(0, 53, 11, "Panel de la casa")   // [PANEL-CASA-31]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2434,6 +2439,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             35 -> startActivity(Intent(this, CamerasActivity::class.java).putExtra("add", true))   // [CAMARAS-1]
             36 -> startActivity(Intent(this, FtpActivity::class.java))   // [FTP-1]
             37 -> startActivity(Intent(this, DevicesActivity::class.java))   // [FTP-3]
+            53 -> startActivity(Intent(this, PanelCasaActivity::class.java))   // [PANEL-CASA-31]
             43 -> Podcasts.show(this, false, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
             44 -> Podcasts.show(this, true, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
             45 -> Radio.show(this, false, onBack = moreBack()) { u, t -> radioPlay(u, t) }   // [RADIO-1a] [MAS-VOLVER-2]

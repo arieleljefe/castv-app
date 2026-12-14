@@ -21,7 +21,8 @@ object Guest {
         34, 35, 36, 37,          // cámaras, añadir cámara, compartir con PC, mis equipos
         42, 47,                  // fotos a la TV y ver fotos
         43, 44, 45, 46,          // podcasts y radio
-        49                       // últimos envíos a la TV
+        49,                      // últimos envíos a la TV
+        53                       // panel de la casa (TV, cámaras y equipos)
     )
 
     fun blocks(c: Context, id: Int): Boolean = id in HIDDEN && isOn(c)
