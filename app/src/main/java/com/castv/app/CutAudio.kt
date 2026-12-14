@@ -188,10 +188,18 @@ object CutAudio {
 
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(20), dp(8), dp(20), dp(4))
+        box.setPadding(dp(20), dp(16), dp(20), dp(4))   // [SECCIONES-10a] más aire arriba: la primera línea ya no toca el título del diálogo
+
+        // [SECCIONES-10a] la duración va en su propia línea, separada de las instrucciones
+        val durLine = TextView(act)
+        durLine.text = "Duración total: " + fmt(durationMs)
+        durLine.textSize = Tipo.FILA
+        durLine.setTypeface(null, android.graphics.Typeface.BOLD)
+        durLine.setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())
+        box.addView(durLine, LinearLayout.LayoutParams(match, wrap).apply { bottomMargin = dp(6) })
 
         val info = TextView(act)
-        info.text = "Duración total: " + fmt(durationMs) + "\nToca o arrastra la onda, mueve las barras, escribe los tiempos como m:ss o toca «Aquí» para usar donde va ahora." +
+        info.text = "Toca o arrastra la onda, mueve las barras, escribe los tiempos como m:ss o toca «Aquí» para usar donde va ahora." +
             (if (video) "\nSin recodificar: el inicio puede adelantarse hasta el fotograma clave anterior." else "")
         info.textSize = Tipo.SECUNDARIO
         box.addView(info, LinearLayout.LayoutParams(match, wrap))
