@@ -430,8 +430,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [GESTO-1] Segundos que salta el doble toque lateral (Ajustes › Vídeo); por defecto 10. */
     private fun dtapSec(): Int = getSharedPreferences("castv", MODE_PRIVATE).getInt("dtap_sec", 10).let { if (it in 5..30) it else 10 }
 
-    /** [GESTOS-AJ-1] Gesto activado en Ajustes › Vídeo (todos vienen activados). */
-    private fun gOn(key: String): Boolean = getSharedPreferences("castv", MODE_PRIVATE).getBoolean(key, true)
+    /** [GESTOS-AJ-1] Gesto activado en Ajustes › Vídeo (todos vienen activados). [GESTOS-16] El interruptor general `g_all` apaga todos a la vez. */
+    private fun gOn(key: String): Boolean {
+        val sp = getSharedPreferences("castv", MODE_PRIVATE)
+        return sp.getBoolean("g_all", true) && sp.getBoolean(key, true)
+    }
 
     /** [GESTOS-AJ-1] Salto de los botones −N / +N; sin elegir, igual que el doble toque. */
     private fun btnSec(): Int =

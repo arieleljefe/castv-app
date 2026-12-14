@@ -360,6 +360,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [AUTOMAT-28] reglas «cuando pase esto, haz esto»: apagadas por defecto
         l.add(Entry("Red", "Automatizaciones", Automations.summary(this), { Automations.dialog(this) { render() } }))
 
+        // [GESTOS-16] interruptor general de los gestos del reproductor de video
+        l.add(Entry("Video", "Gestos del reproductor",
+            if (gAllOn()) "Activados (cada uno se puede apagar abajo)" else "Apagados: solo un toque muestra u oculta los controles",
+            { toggleGAll() }))
         // [GESTO-1] Vídeo
         l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
         // [GESTOS-AJ-1] cada gesto se puede activar o desactivar; velocidad, controles y botones
@@ -2315,7 +2319,18 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val btnOptions = intArrayOf(0, 5, 10, 15, 30)   // 0 = igual que el doble toque
 
     private fun gOn(key: String): Boolean = prefs().getBoolean(key, true)
-    private fun gState(key: String): String = if (gOn(key)) "Activado" else "Desactivado"
+    private fun gState(key: String): String =
+        if (!gAllOn()) "Desactivado (interruptor general apagado)" else if (gOn(key)) "Activado" else "Desactivado"   // [GESTOS-16]
+
+    // [GESTOS-16] interruptor general: encendido por defecto; viaja en el respaldo con el resto de `castv`
+    private fun gAllOn(): Boolean = prefs().getBoolean("g_all", true)
+
+    private fun toggleGAll() {
+        val now = !gAllOn()
+        prefs().edit().putBoolean("g_all", now).apply()
+        toast(if (now) "✅ Gestos del reproductor: activados" else "🚫 Gestos del reproductor: apagados")
+        render()
+    }
 
     // [EPG-1] [EPG-DEFECTO-1] la guía viene encendida por defecto; si Ariel ya eligió, se respeta su valor
     private fun epgState(): String = if (prefs().getBoolean("epg_on", true)) "Activado" else "Desactivado"
