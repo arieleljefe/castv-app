@@ -17,6 +17,8 @@ import androidx.core.widget.TextViewCompat
  */
 object SectionBar {
     const val EXTRA = "castv_sec"
+    /** [INICIO-1] Inicio («Para ti»), primera de la barra. */
+    const val HOME = "home"
     const val VIDEO = "video"
     const val AUDIO = "audio"
     const val CHANNELS = "channels"
@@ -35,6 +37,7 @@ object SectionBar {
     private class Entry(val id: String, val label: String, val icon: Int)
 
     private val entries = listOf(
+        Entry(HOME, "Inicio", R.drawable.ic_nav_home),   // [INICIO-1]
         Entry(VIDEO, "Video", R.drawable.ic_nav_video),
         Entry(AUDIO, "Audio", R.drawable.ic_nav_audio),
         Entry(CHANNELS, "Canales", R.drawable.ic_nav_channels),

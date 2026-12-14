@@ -84,6 +84,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var navAudio: TextView
     private lateinit var navFolders: TextView
     private lateinit var navBrowser: TextView   // [SECCIONES-1]
+    private lateinit var navHome: TextView   // [INICIO-1]
+    private lateinit var tabsRow: View   // [INICIO-1] la fila de pestañas se esconde con Inicio
+    private lateinit var homeScroll: android.widget.ScrollView   // [INICIO-1]
+    private lateinit var homeHost: android.widget.LinearLayout   // [INICIO-1]
+    internal var homeActive = false   // [INICIO-1] Inicio («Para ti») está a la vista
+    private var homeData: HomeScreen.Data? = null   // [INICIO-1] videos y música leídos para Inicio
+    private var homeLoadedAt = 0L
+    private var homeLoading = false
     private lateinit var navQueue: TextView
     internal lateinit var navMore: TextView   // [UI-1]
     private lateinit var btnQuick: ImageButton
@@ -164,6 +172,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         const val SC_CHANNELS = "com.castv.app.SC_CHANNELS"
         const val SC_CAMERAS = "com.castv.app.SC_CAMERAS"   // [ATAJOS-2]
         const val CHANNEL_ID = "castv_channel"
+        /** [INICIO-1] Ya se decidió con qué pantalla arranca esta vez (al recrear la pantalla se conserva la que estaba). */
+        var homeStartDone = false
         const val FB_URL = "https://www.facebook.com/share/19x6GMsWUM/"
         const val IG_URL = "https://www.instagram.com/arieldejesusbuen"
         const val TT_URL = "https://www.tiktok.com/@arieldejesusbueno0"
@@ -463,6 +473,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navAudio = findViewById(R.id.navAudio)
         navFolders = findViewById(R.id.navFolders)
         navBrowser = findViewById(R.id.navBrowser)   // [SECCIONES-1]
+        navHome = findViewById(R.id.navHome)   // [INICIO-1]
+        tabsRow = findViewById(R.id.tabsRow)   // [INICIO-1]
+        homeScroll = findViewById(R.id.homeScroll)   // [INICIO-1]
+        homeHost = findViewById(R.id.homeHost)   // [INICIO-1]
         navQueue = findViewById(R.id.navQueue)
         navMore = findViewById(R.id.navMore)   // [UI-1]
         applyNavStyle()   // [INTERFAZ-2]
@@ -521,6 +535,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         adapter = FileAdapter()
         listFiles.adapter = adapter
 
+        navHome.setOnClickListener { showHome() }   // [INICIO-1]
         navVideo.setOnClickListener { showMovies() }
         navAudio.setOnClickListener { showMusic() }
         navFolders.setOnClickListener { runMenuAction(16) }   // [UI-5] Canales
@@ -828,8 +843,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val sec = i?.getStringExtra(SectionBar.EXTRA) ?: return
         i.removeExtra(SectionBar.EXTRA)
         when (sec) {
-            SectionBar.VIDEO -> if (showingMusic) showMovies()
-            SectionBar.AUDIO -> if (!showingMusic) showMusic()
+            SectionBar.HOME -> showHome()   // [INICIO-1]
+            SectionBar.VIDEO -> if (showingMusic || homeActive) showMovies()
+            SectionBar.AUDIO -> if (!showingMusic || homeActive) showMusic()
             SectionBar.QUEUE -> showQueue()
             SectionBar.MORE -> showMoreSheet()
         }
@@ -1033,8 +1049,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } else {
             startService(intent)
         }
-        if (getSharedPreferences("castv", MODE_PRIVATE).getBoolean("lastMusic", false)) showMusic()
-        else showMovies()
+        val startPrefs = getSharedPreferences("castv", MODE_PRIVATE)
+        if (startPrefs.getBoolean("lastMusic", false)) loadMedia(true) else loadMedia(false)   // [INICIO-1] la lista se lee igual aunque Inicio quede encima
+        // [INICIO-1] con la app recién abierta: Inicio o la última lista (Ajustes › Interfaz › Al abrir la app); al recrear la pantalla se queda donde estaba
+        val openHome = if (!homeStartDone) startPrefs.getBoolean("start_home", true) else startPrefs.getBoolean("home_open", false)
+        homeStartDone = true
+        if (openHome) showHome()
         adoptHeadless()   // [SERVICIO-1b] si la música seguía sin pantalla, se recoge aquí
         monitoring = true
         applyPendingShortcut()   // [ATAJOS-1]
@@ -1120,9 +1140,77 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun hiddenFolderSet(): Set<String> =
         getSharedPreferences("castv", MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
 
-    internal fun showMovies() = loadMedia(false)
+    internal fun showMovies() { leaveHome(); loadMedia(false) }
 
-    internal fun showMusic() = loadMedia(true)
+    internal fun showMusic() { leaveHome(); loadMedia(true) }
+
+    // ------------------------------------------- [INICIO-1] Inicio («Para ti»)
+
+    /** [INICIO-1] Muestra Inicio sobre la lista (sin cerrar nada): primera sección de la barra. Quita filtros y búsqueda para que al salir la lista quede limpia. */
+    internal fun showHome() {
+        actionMode?.finish()
+        if (searchBar.visibility == View.VISIBLE) toggleSearch()
+        resetFilters()
+        workTool = null
+        groupReturn = null
+        viewMode = ViewMode.ALL
+        homeActive = true
+        applyHomeState()
+        applyFilters()
+        updateTabs()
+        refreshHome()
+    }
+
+    /** [INICIO-1] Quita Inicio de la vista (otra sección o un filtro toman su lugar). No toca la lista. */
+    internal fun leaveHome() {
+        if (!homeActive) return
+        homeActive = false
+        applyHomeState()
+    }
+
+    /** [INICIO-1] Pone a la vista Inicio o la lista con sus pestañas, y anota cuál para cuando se recree la pantalla. */
+    private fun applyHomeState() {
+        if (!::homeScroll.isInitialized) return
+        homeScroll.visibility = if (homeActive) View.VISIBLE else View.GONE
+        tabsRow.visibility = if (homeActive) View.GONE else View.VISIBLE
+        if (homeActive) findViewById<View>(R.id.resumeStripBox)?.visibility = View.GONE
+        getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("home_open", homeActive).apply()
+    }
+
+    /** [INICIO-1] Dibuja Inicio con lo que ya se leyó y, si hace falta (más de un minuto), vuelve a leer videos y música en segundo plano. */
+    internal fun refreshHome(force: Boolean = false) {
+        if (!::homeHost.isInitialized) return
+        HomeScreen.build(this, homeHost, homeData)
+        val stale = homeData == null || System.currentTimeMillis() - homeLoadedAt > 60_000L
+        if (!(force || stale) || homeLoading) return
+        homeLoading = true
+        thread {
+            val hide = hiddenFolderSet()
+            val v = try { MediaScanner.scanVideos(this) } catch (e: Exception) { emptyList() }
+            val m = try { MediaScanner.scanMusic(this) } catch (e: Exception) { emptyList() }
+            val data = HomeScreen.Data(
+                v.filter { it.folder !in hide }.map { Store.applyTag(it) },
+                m.filter { it.folder !in hide }.map { Store.applyTag(it) })
+            runOnUiThread {
+                homeLoading = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                homeData = data
+                homeLoadedAt = System.currentTimeMillis()
+                if (homeActive) HomeScreen.build(this, homeHost, data)
+            }
+        }
+    }
+
+    /** [INICIO-1] Reproduce un elemento de una fila de Inicio: la fila pasa a ser la lista que sigue; retoma donde se quedó si estaba a medias. */
+    internal fun playFromHome(list: List<MediaItem>, idx: Int) {
+        val item = list.getOrNull(idx) ?: return
+        val saved = Store.resumeAt(item)
+        val startAt = if (saved >= 10 && item.durationSec > 0 && saved < item.durationSec - 5) saved else 0
+        playlist = ArrayList(list)
+        playIndex = idx
+        playingFromQueue = false
+        if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt, true) }
+    }
 
     // ------------------------------------------- Buscar, ordenar, carpetas
 
@@ -1163,6 +1251,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun naturalCompare(a: String, b: String): Int = CastvText.naturalCompare(a, b)
 
     internal fun applyFilters() {
+        if (homeActive && (query.isNotEmpty() || hasActiveFilter())) leaveHome()   // [INICIO-1] buscar o filtrar saca de Inicio
         if (viewMode == ViewMode.WORKSHOP) {   // [TALLER-1]
             // [FILTRO-TALLER-1] un filtro de la biblioteca (artista, álbum, carpeta, lista, no vistos) no se aplica al Taller: sale al listado con el filtro puesto
             if (selectedFolder != null || selectedArtist != null || selectedAlbum != null || selectedPlaylist != null || onlyUnseen) {
@@ -1784,7 +1873,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun updateResumeStrip() {
         val box = findViewById<View>(R.id.resumeStripBox) ?: return
         val strip = findViewById<android.widget.LinearLayout>(R.id.resumeStrip) ?: return
-        val clean = !showingMusic && viewMode == ViewMode.ALL && query.isEmpty() && selectedFolder == null && selectedArtist == null &&
+        val clean = !homeActive && !showingMusic && viewMode == ViewMode.ALL && query.isEmpty() && selectedFolder == null && selectedArtist == null &&
             selectedAlbum == null && selectedPlaylist == null && !onlyUnseen && !groupsShown && workTool == null && !selecting
         val items = if (!clean) emptyList() else allItems
             .filter { Store.resumeAt(it) >= 10 && it.durationSec > 0 && (!Store.hideDups || it.id !in dupIds) }
@@ -1839,8 +1928,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t.setTextColor(c)
             t.compoundDrawableTintList = ColorStateList.valueOf(c)
         }
-        nav(navVideo, !showingMusic)
-        nav(navAudio, showingMusic)
+        applyHomeState()   // [INICIO-1]
+        nav(navHome, homeActive)   // [INICIO-1]
+        nav(navVideo, !homeActive && !showingMusic)
+        nav(navAudio, !homeActive && showingMusic)
         nav(navFolders, false)   // [UI-5] ahora es "Canales"; el filtro de carpeta lo avisa tvFilter
         nav(navBrowser, false)   // [SECCIONES-1]
         // [INTERFAZ-d] las pestañas inactivas se perdían sobre las flores claras del fondo: un gris menos apagado y una sombra suave
@@ -3211,7 +3302,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
 
     /** [ENVIOS-TV-1] Más › «Últimos envíos a la TV»: tocar uno lo vuelve a mandar a la TV. */
-    private fun showSendHistory() {
+    internal fun showSendHistory() {   // [INICIO-1] Inicio también lo abre
         val back = moreBack()   // [MAS-VOLVER-2]
         val all = SendHistory.list(applicationContext)
         if (all.isEmpty()) {
@@ -3620,6 +3711,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (::btnAuto.isInitialized) updateRepeatButton()   // [INFINITA-3] «Seguir con música parecida» cambiado en Ajustes
         applySofa()   // [SOFA-1] «Botones grandes» cambiado en Ajustes
         applyNavStyle()   // [INTERFAZ-2] estilo de la barra inferior cambiado en Ajustes
+        if (homeActive) refreshHome()   // [INICIO-1] al volver del reproductor, Continuar y Recientes se ponen al día
         if (::adapter.isInitialized) {   // refresca "Continuar" (y "No vistos") al volver del reproductor
             if (onlyUnseen && !showingMusic) applyFilters() else adapter.notifyDataSetChanged()
         }
@@ -4674,6 +4766,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 t, 9, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
+        one(navHome, "Inicio", R.drawable.ic_nav_home)   // [INICIO-1]
         one(navVideo, "Video", R.drawable.ic_nav_video)
         one(navAudio, "Audio", R.drawable.ic_nav_audio)
         one(navFolders, "Canales", R.drawable.ic_nav_channels)
@@ -4688,8 +4781,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t.setTextColor(c)
             t.compoundDrawableTintList = ColorStateList.valueOf(c)
         }
-        tint(navVideo, !showingMusic)
-        tint(navAudio, showingMusic)
+        tint(navHome, homeActive)   // [INICIO-1]
+        tint(navVideo, !homeActive && !showingMusic)
+        tint(navAudio, !homeActive && showingMusic)
         tint(navFolders, false)
         tint(navBrowser, false)   // [SECCIONES-1]
         tint(navMore, false)

@@ -118,8 +118,12 @@ object CastvIconStyle {
 /** [INTERFAZ-2] Estilo de la barra inferior: 0 = iconos y texto (como siempre), 1 = solo iconos, 2 = solo texto. Se guarda en `castv` › `nav_style`. */
 object CastvNavStyle {
     val names = arrayOf("Iconos y texto (como ahora)", "Solo iconos", "Solo texto")
-    fun saved(ctx: Context): Int =
-        ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("nav_style", 0).let { if (it in 0..2) it else 0 }
+    fun saved(ctx: Context): Int {
+        val p = ctx.getSharedPreferences("castv", Context.MODE_PRIVATE)
+        // [INICIO-1] con 7 entradas en la barra, una sola vez pasa a «Solo iconos» (se puede volver a cambiar en Ajustes)
+        if (!p.getBoolean("nav7", false)) p.edit().putInt("nav_style", 1).putBoolean("nav7", true).apply()
+        return p.getInt("nav_style", 1).let { if (it in 0..2) it else 1 }
+    }
 }
 
 object CastvIcons {
