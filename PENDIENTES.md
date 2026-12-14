@@ -1,10 +1,11 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1084
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1085
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
+- **▶ AL RETOMAR (v1085, 14 dic):** **KARAOKE-19 subió en verde (🧪, «Sigamos», R21).** **Plan del punto 20, CANCION-20 ⬜ (espera «Dale»):** guardar la canción que suena en la radio con los datos ICY que manda la emisora (ya existe «🎵 qué suena ahora», RADIO-1c): botón «☆ Guardar canción», lista «Canciones guardadas» en Radio, incluida en el respaldo. **Límites:** sin cuentas ni servicios externos no se reconoce por el sonido; las emisoras sin ICY y casi todos los canales de TV no dan el nombre. **Archivos pedidos:** `Radio.kt`, `FullPlayer.kt`, `MainActivity.kt`, `Backup.kt`.
 - **▶ AL RETOMAR (v1084):** «Dale» al punto 19. **KARAOKE-19 🧪 (`KARAOKE-19.patch`; `Karaoke.kt` nuevo, `FullPlayer.kt`, `MainActivity.kt`; va después de VOZ-18):** en «Reproduciendo», con música en el teléfono y letra `.lrc`, botón «🎤 Cantar»: pide el micrófono la primera vez, avisa si no hay audífonos, muestra la nota parcial y da la final al tocar «Terminar», al cambiar de canción o al salir de la app. Cerrar la pantalla suelta el micrófono sin nota. No graba ni guarda audio. Sin compilar aquí (R4). **Probar:** con audífonos cantar bien, callarse y hacer ruido entre líneas y comparar notas; pausar; cambiar de canción; negar el permiso. **Límites:** no juzga la melodía; umbral de voz fijo (se ajusta con la prueba); con Bluetooth el retraso puede bajar la nota; no en la fiesta todavía.
 - **▶ AL RETOMAR (v1083):** **VOZ-18 subió en verde (🧪, «Sigamos», R21).** **Plan del punto 19, KARAOKE-19 ⬜ (espera «Dale»):** en «Reproduciendo», con letra `.lrc`, botón «Cantar»: el micrófono escucha y puntúa si cantas cuando toca cada línea y lo estable del tono; nota final al acabar. Con audífonos (sin ellos el micrófono oye la canción). **No puede saber si la melodía es la correcta** (no hay pista de voz de referencia; sin servicios externos). Nada se graba ni se guarda. Primera versión solo en el teléfono; en la fiesta, después. Archivos: `Karaoke.kt` nuevo, `FullPlayer.kt`, `Lrc.kt`, `AndroidManifest.xml`.
 - **▶ AL RETOMAR (v1082):** «Dale» al punto 18. **VOZ-18 🧪 (`VOZ-18.patch`; `VoiceCommands.kt` e `ic_mas_voice.xml` nuevos, `MainActivity.kt`, `MoreSheet.kt`; va después de INICIO-3):** punto 18. Más › «Reproducir y TV» › «Orden por voz»: pausa, sigue, siguiente, anterior, «envía esto a la TV», «pon el canal X» (también «… en la tele»); con varios canales parecidos deja elegir; con PIN de Canales lo pide; lo que no sea una orden abre «Buscar en todo». Dictado de Android, sin permiso de micrófono propio. Sin compilar aquí (R4). **Probar:** cada orden con música en el teléfono y en la TV; un canal con nombre exacto y otro ambiguo; una palabra cualquiera. **Límites:** solo desde la pantalla principal (no dentro del reproductor de video); solo canales de listas ya guardadas.
@@ -150,7 +151,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 17 🧪 · puntos 18 en adelante ⬜.
+**Estado:** puntos 1 a 19 🧪 · puntos 20 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
@@ -199,8 +200,8 @@ Ariel autoriza un cambio de forma radical si hace falta: lo que quiere es que la
 Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repetir lo que ya existe: ecualizador, temporizador de apagado, duplicados, Tu resumen, widgets, descargas, respaldo automático, capítulos, búsqueda por voz, letra sincronizada en el teléfono, gestos del reproductor, PIN parental, grabación programada, subtítulos Whisper, EPG, alarma de canal y editor de video). Orden sugerido tras los puntos 1 a 16, un tema entero cada vez:
 
 17. 🧪 **ENTREGADO (v1078; 17b Navegador ⬜ sin «Dale»).** **Modo invitado:** esconder listas, historial y cámaras cuando se presta el teléfono o la TV; se entra y se sale con el PIN existente.
-18. **Comandos de voz completos:** pausa, siguiente, «envía esto a la TV», «pon el canal X», además de la búsqueda por voz que ya existe.
-19. **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
+18. 🧪 **ENTREGADO (VOZ-18).** **Comandos de voz completos:** pausa, siguiente, «envía esto a la TV», «pon el canal X», además de la búsqueda por voz que ya existe.
+19. 🧪 **ENTREGADO EN EL TELÉFONO (KARAOKE-19, v1085; falta la fiesta).** **Karaoke con puntuación:** cantar sobre la letra sincronizada con el micrófono y puntuar; solo en el teléfono y en la fiesta, sin servicios externos.
 20. **Reconocer qué canción suena** en radio o TV y guardarla en favoritos, con lo que el teléfono pueda hacer sin cuentas.
 21. **Grabar la radio** con temporizador, como ya se graban canales.
 22. **Listas inteligentes** con reglas de Ariel («sin escuchar hace 30 días», «mis 5 estrellas») que se llenan solas.
