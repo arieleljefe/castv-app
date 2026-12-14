@@ -430,7 +430,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [AJUSTES-2b] Emisión al TV (solo informativo)
         val tvIp = TvController.tvIp
         l.add(Entry("Emisión al TV", "Salida al abrir la app", outStartNames[outStartIdx()], { pickOutStart() }))   // [SALIDA-INI-1]
-        l.add(Entry("Emisión al TV", "Calidad en TV", tvQualityNames[tvQualityIdx()], { pickTvQuality() }))   // [CALIDAD-1]
+        l.add(Entry("Emisión al TV", "Calidad en TV", tvQualityNames[tvQualityIdx()] + (if (tvQualityIdx() == 3 && NetLearn.lastNote.isNotEmpty()) "\nÚltima vez, " + NetLearn.lastNote else ""), { pickTvQuality() }))   // [CALIDAD-1] [APRENDE-27]
         l.add(Entry("Emisión al TV", "Preguntar a qué TV enviar",   // [TV-ELEGIR-1]
             if (TvElegir.preguntar(this)) "Sí: cada vez que eliges algo para enviar" else "No: se usa la TV elegida",
             { TvElegir.cambiarPreguntar(this); render() }))
@@ -2583,12 +2583,14 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun tvQualityIdx(): Int = prefs().getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }
 
     private fun pickTvQuality() {
-        AlertDialog.Builder(this)
-            .setTitle("Calidad en TV")
+        val n = NetLearn.count(this)   // [APRENDE-27]
+        val b = AlertDialog.Builder(this)
+        if (n > 0) b.setNeutralButton("Borrar lo aprendido ($n)") { _, _ -> NetLearn.reset(this); toast("Lo aprendido se borró"); render() }
+        b.setTitle("Calidad en TV")
             .setSingleChoiceItems(tvQualityNames, tvQualityIdx()) { d, which ->
                 prefs().edit().putInt("tv_quality", which).apply()
                 d.dismiss()
-                toast(if (which == 3) "Mide la red de casa al abrir el próximo canal; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV")
+                toast(if (which == 3) "Mide la red de casa y aprende de cómo le va a tu TV a cada hora; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV")
                 render()
             }
             .show()

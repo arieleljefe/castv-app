@@ -1011,6 +1011,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private var keyLogged = false
         private var total = 0L            // [LIVE-1e] bytes entregados al TV
         private var segFirst = false      // [LIVE-1e] falta mirar el primer byte del fragmento actual
+        @Volatile var qUsed = -1          // [APRENDE-27] calidad (0 a 2) con que se eligió la variante
         private var curBw = 0L            // [LIVE-VELOCIDAD-1] BANDWIDTH declarado de la variante elegida (0 = no se sabe)
         private var segBytes = 0L         // [LIVE-VELOCIDAD-1] bytes bajados del fragmento actual
         private var segReadNs = 0L        // [LIVE-VELOCIDAD-1] tiempo dentro de la lectura de red (sin esperar al TV)
@@ -1070,7 +1071,11 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val auto = NetMeter.autoQuality()
                 q = auto.first
                 DebugLog.add("  LIVE calidad automática " + auto.second)
+                val learned = NetLearn.adjust(q)   // [APRENDE-27] baja un escalón si a esta hora esta TV se atascó antes
+                if (learned.first != q) DebugLog.add("  LIVE calidad automática " + learned.second + " → " + learned.first)
+                q = learned.first
             }
+            qUsed = q.coerceIn(0, 2)   // [APRENDE-27]
             return when (q) {
                 2 -> known.last()
                 1 -> known[(known.size - 1) / 2]
@@ -2171,6 +2176,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     private fun openLiveStream(target: String): LiveHlsStream {
         liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }   // [CALIDAD-1] 3 = automática [CALIDAD-2]
         if (liveQuality == 3) NetMeter.measureIfStale(context)   // [CALIDAD-2]
+        NetLearn.init(context)   // [APRENDE-27]
         var stream = LiveHlsStream(target)
         try {
             stream.prepare()
@@ -2222,6 +2228,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             h = if (prof.quickStart) {
                 liveQuality = context.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..3) it else 0 }   // [CALIDAD-1] 3 = automática [CALIDAD-2]
                 if (liveQuality == 3) NetMeter.measureIfStale(context)   // [CALIDAD-2]
+        NetLearn.init(context)   // [APRENDE-27]
                 LiveHub(LiveHlsStream(target), true, prof.fillAfterMs) { openLiveStream(target) }
             } else {
                 LiveHub(openLiveStream(target), false, prof.fillAfterMs) { openLiveStream(target) }   // [RECUP-1] el 2.º es para reabrir
@@ -2265,6 +2272,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         // [HUECOS-TS-1] si el origen no da datos, se rellena con paquetes TS nulos para que la TV no cierre la conexión
         // [COMPAT-TV-1b] fillAfterMs ya no es fijo: viene del perfil de la TV (clásico 5 s, rápido 1 s)
         private val firstStallMs = 30_000L  // [COMPAT-TV-1b] perfil rápido: el primer dato puede tardar (lista + primer fragmento); no se reabre antes
+        @Volatile private var stalls = 0     // [APRENDE-27] veces que hubo que reabrir el origen
+        @Volatile private var recorded = false
         @Volatile private var preparing = false
         @Volatile private var gotData = false
         private val born = System.currentTimeMillis()   // [COMPAT-TV-1c]
@@ -2371,6 +2380,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
          *  false = no se pudo o se cerró: el flujo termina como antes. */
         private fun reconnect(): Boolean {
             reconnecting = true
+            stalls++   // [APRENDE-27]
             MediaServer.lastLiveStallMs = System.currentTimeMillis()   // [AUTO-REENVIO-1]
             try {
                 while (!closed && attempts < maxRetry) {
@@ -2567,6 +2577,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         fun close() {
             if (closed) return
             closed = true
+            if (!recorded && gotData) {   // [APRENDE-27] cómo le fue a esta calidad en esta hora
+                recorded = true
+                try { NetLearn.record(src.qUsed, stalls, System.currentTimeMillis() - born) } catch (e: Exception) { DebugLog.err("APRENDE-27", e) }
+            }
             lock.lock()
             try { cond.signalAll() } finally { lock.unlock() }
             src.close()
