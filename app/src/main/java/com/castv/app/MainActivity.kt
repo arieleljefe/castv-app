@@ -1439,6 +1439,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** «Enviar al TV» desde los resultados. Con la salida en Teléfono, la pasa a TV (igual que el botón de salida) y envía. */
     internal fun searchSendItemToTv(item: MediaItem) {
+        switchOutputToTv()
+        playlist = ArrayList(listOf(item))
+        playIndex = 0
+        playingFromQueue = false
+        TvElegir.antesDeEnviar(this) { startPlayback(item, 0, true) }
+    }
+
+    /** [ENVIAR-TV-13a] «Enviar al TV» del menú ⋮: igual que tocar el archivo con la salida en TV (lista, «Continuar desde» y semáforo). */
+    private fun menuSendItemToTv(item: MediaItem) {
+        val idx = currentList.indexOf(item)
+        if (idx < 0) { searchSendItemToTv(item); return }
+        switchOutputToTv()
+        playFromList(idx)
+    }
+
+    private fun switchOutputToTv() {
         if (outPhone) {
             outPhone = false
             getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
@@ -1450,10 +1466,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             setStatus("📺 La música y los videos irán al TV")
         }
-        playlist = ArrayList(listOf(item))
-        playIndex = 0
-        playingFromQueue = false
-        TvElegir.antesDeEnviar(this) { startPlayback(item, 0, true) }
     }
 
     /** Un canal o una radio de los resultados: suena según la Salida (teléfono, o TV por el mismo camino que «Reproducir enlace»). */
@@ -6172,6 +6184,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val icIt = bldIt.context
         val labels = ArrayList<CharSequence>()
         val actions = ArrayList<() -> Unit>()
+        labels.add(CastvIcons.item(icIt, R.drawable.ic_vp_tv, "Enviar al TV"))   // [ENVIAR-TV-13a]
+        actions.add { menuSendItemToTv(item) }
         labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_queue_add, "Añadir a la cola"))
         actions.add {
             queue.add(item); updateQueueBadge(); toast("➕ En cola: ${prettyTitle(item)}")
