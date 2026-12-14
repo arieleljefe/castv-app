@@ -491,6 +491,69 @@ internal fun MainActivity.showFullPlayer() {
     art.setOnClickListener { if (lyrDoc != null) showLyrics(true) }
     lyrScroll.setOnClickListener { showLyrics(false) }
 
+    // [KARAOKE-19] «Cantar»: solo con música en el teléfono y letra sincronizada
+    var sing: KaraokeSession? = null
+    val singBtn = TextView(this).apply {
+        text = "🎤 Cantar"
+        gravity = android.view.Gravity.CENTER
+        textSize = Tipo.FILA
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(col(R.color.vlc_text))
+        setBackgroundResource(R.drawable.bg_chip)
+        setPadding(dp(20), 0, dp(20), 0)
+        visibility = View.GONE
+    }
+    root.addView(singBtn, android.widget.LinearLayout.LayoutParams(wrap, dp(44)).apply {
+        gravity = android.view.Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(8)
+    })
+
+    fun endSing(showScore: Boolean) {
+        val s = sing ?: return
+        sing = null
+        s.stop()
+        singBtn.text = "🎤 Cantar"
+        if (!showScore || isFinishing) return
+        val r = s.result()
+        AlertDialog.Builder(this)
+            .setTitle(if (r == null) "Sin nota" else "Tu nota: ${r.score} / 100")
+            .setMessage(if (r == null) "Hay que cantar al menos 3 líneas para puntuar."
+                else "Entraste a tiempo en ${r.sung} de ${r.total} líneas.\nLa nota mide cuándo cantas y lo estable del tono, no la melodía.")
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
+    fun beginSing() {
+        val item = playingItem ?: return
+        val doc = lyrDoc ?: return
+        val s = KaraokeSession(Store.key(item), doc.lines)
+        if (!s.start()) { toast("No pude abrir el micrófono"); return }
+        sing = s
+        singBtn.text = "■ Terminar"
+        showLyrics(true)
+    }
+
+    fun onSingTap() {
+        if (sing != null) { endSing(true); return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), reqKaraoke)
+            return
+        }
+        val phones = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            val t = it.type
+            t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+        if (phones) beginSing()
+        else AlertDialog.Builder(this)
+            .setTitle("Ponte audífonos")
+            .setMessage("Sin audífonos el micrófono oye la canción y la nota no sirve.")
+            .setPositiveButton("Cantar igual") { _, _ -> beginSing() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+    singBtn.setOnClickListener { haptic(it); onSingTap() }
+
     // Refleja el panel cada medio segundo mientras la ventana está abierta
     var shownKey: Any? = null
     val sync = object : Runnable {
@@ -526,6 +589,18 @@ internal fun MainActivity.showFullPlayer() {
             lyrBtn.visibility = if (lk != null) View.VISIBLE else View.GONE
             cutBtn.visibility = if (curLy != null) View.VISIBLE else View.GONE   // [CORTAR-1a]
             paintAb()   // [AB-MUSICA-1]
+            // [KARAOKE-19] avisa a la sesión dónde va la canción; termina si cambia, vuelve a empezar o la app deja de verse
+            sing?.let { s ->
+                if (lk != s.songKey || !localActive || dlg.window?.decorView?.windowVisibility != View.VISIBLE) endSing(true)
+                else {
+                    var pos = 0
+                    var on = false
+                    withLocal { pos = it.currentPosition; on = it.isPlaying }
+                    if (s.tick(pos, on)) endSing(true)
+                    else s.result()?.let { r -> singBtn.text = "■ Terminar · ${r.score}" }
+                }
+            }
+            singBtn.visibility = if (sing != null || (lyrDoc != null && localActive)) View.VISIBLE else View.GONE
             if (lyrDoc != null && lyrScroll.visibility == View.VISIBLE) {
                 var posMs = seekBar.progress * 1000
                 withLocal { posMs = it.currentPosition }
@@ -552,6 +627,7 @@ internal fun MainActivity.showFullPlayer() {
     dlg.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     dlg.setOnDismissListener {
         fullHandler.removeCallbacks(sync)
+        endSing(false)   // [KARAOKE-19] suelta el micrófono
         if (fullDialog === dlg) fullDialog = null
     }
     fullDialog = dlg

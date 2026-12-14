@@ -982,6 +982,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == reqKaraoke) {   // [KARAOKE-19]
+            toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Listo: toca «Cantar» otra vez" else "Sin permiso de micrófono no puedo puntuar")
+            return
+        }
         if (requestCode == reqMirrorAudio) { askMirrorCapture(); return }   // [ESPEJO-1b] el resultado (sí o no) solo decide si habrá sonido
         startEverything()
     }
@@ -5131,6 +5135,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal val reqLogo = 4724        // [IMG-7] elegir el logo de la marca de agua
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     internal val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
+    internal val reqKaraoke = 4732    // [KARAOKE-19] permiso de micrófono para cantar
     internal val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
     internal val reqFotosTv = 4728     // [FOTOS-TV-1a] elegir las fotos para mandarlas a la TV
     internal val reqFotosVer = 4729    // [FOTOS-APP-1] elegir las fotos para verlas en el teléfono
