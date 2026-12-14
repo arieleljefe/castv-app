@@ -554,6 +554,28 @@ internal fun MainActivity.showFullPlayer() {
     }
     singBtn.setOnClickListener { haptic(it); onSingTap() }
 
+    // [CANCION-20] «Guardar canción»: solo con una radio sonando en la TV
+    var songUrl: String? = null
+    var songSeen: String? = null
+    val songBtn = TextView(this).apply {
+        text = "☆ Guardar canción"
+        gravity = android.view.Gravity.CENTER
+        textSize = Tipo.FILA
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(col(R.color.vlc_text))
+        setBackgroundResource(R.drawable.bg_chip)
+        setPadding(dp(20), 0, dp(20), 0)
+        visibility = View.GONE
+    }
+    root.addView(songBtn, android.widget.LinearLayout.LayoutParams(wrap, dp(44)).apply {
+        gravity = android.view.Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(8)
+    })
+    songBtn.setOnClickListener {
+        haptic(it)
+        songUrl?.let { u -> Radio.whatsPlaying(this, linkTitleNow ?: "Radio", u) }
+    }
+
     // Refleja el panel cada medio segundo mientras la ventana está abierta
     var shownKey: Any? = null
     val sync = object : Runnable {
@@ -589,6 +611,13 @@ internal fun MainActivity.showFullPlayer() {
             lyrBtn.visibility = if (lk != null) View.VISIBLE else View.GONE
             cutBtn.visibility = if (curLy != null) View.VISIBLE else View.GONE   // [CORTAR-1a]
             paintAb()   // [AB-MUSICA-1]
+            // [CANCION-20] se vuelve a mirar solo cuando cambia lo que suena en la TV
+            val now = if (linkOnTv && !localActive) "$linkUrlNow|$linkTitleNow" else null
+            if (now != songSeen) {
+                songSeen = now
+                songUrl = if (now != null) Radio.stationUrl(this@showFullPlayer, linkUrlNow, linkTitleNow) else null
+                songBtn.visibility = if (songUrl != null) View.VISIBLE else View.GONE
+            }
             // [KARAOKE-19] avisa a la sesión dónde va la canción; termina si cambia, vuelve a empezar o la app deja de verse
             sing?.let { s ->
                 if (lk != s.songKey || !localActive || dlg.window?.decorView?.windowVisibility != View.VISIBLE) endSing(true)

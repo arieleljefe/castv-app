@@ -163,6 +163,45 @@ object RadioStore {
     }
 }
 
+/** [CANCION-20] Canciones guardadas desde la radio (`castv_radio`, clave `songs`; viajan en el respaldo). Las más nuevas primero. */
+object SongStore {
+    const val MAX = 200
+    class Song(val title: String, val station: String, val time: Long)
+
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("castv_radio", Context.MODE_PRIVATE)
+
+    fun list(ctx: Context): List<Song> {
+        val raw = sp(ctx).getString("songs", null) ?: return emptyList()
+        return try {
+            val a = JSONArray(raw)
+            val out = ArrayList<Song>()
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val t = o.optString("t")
+                if (t.isNotEmpty()) out.add(Song(t, o.optString("s"), o.optLong("d")))
+            }
+            out
+        } catch (e: Exception) { DebugLog.err("CANCION leer", e); emptyList() }
+    }
+
+    private fun write(ctx: Context, list: List<Song>) {
+        val a = JSONArray()
+        for (s in list) a.put(JSONObject().put("t", s.title).put("s", s.station).put("d", s.time))
+        sp(ctx).edit().putString("songs", a.toString()).apply()
+    }
+
+    /** false = ya estaba guardada. Si se llena, sale la más antigua. */
+    fun add(ctx: Context, title: String, station: String): Boolean {
+        val t = title.take(200)
+        val cur = list(ctx)
+        if (cur.any { it.title.equals(t, ignoreCase = true) }) return false
+        write(ctx, (listOf(Song(t, station.take(120), System.currentTimeMillis())) + cur).take(MAX))
+        return true
+    }
+
+    fun remove(ctx: Context, title: String) = write(ctx, list(ctx).filter { it.title != title })
+}
+
 /**
  * [RADIO-1a] Más › Radio: las más escuchadas de tu país (o del mundo) y «Buscar una radio»; [RADIO-1b] ☆ para guardar favoritas y
  * Más › Mis radios para volver a ellas. Todo son hojas y cuadros sobre `MainActivity` (sin pantalla nueva ni manifest).
@@ -182,8 +221,19 @@ object Radio {
         "Cristiana" to "christian", "Country" to "country", "Blues" to "blues", "Reggae" to "reggae", "Relajación" to "chillout",
         "Años 80" to "80s", "Años 90" to "90s", "Infantil" to "kids")
 
-    /** [RADIO-1c] Mantener pulsada una emisora: qué canción suena ahora. */
-    private fun whatsPlaying(a: Activity, name: String, url: String) {
+    /** [CANCION-20] La última radio que se puso desde Radio (para «Guardar canción» en el reproductor). */
+    private var lastName: String? = null
+    private var lastUrl: String? = null
+
+    /** [CANCION-20] Enlace de la radio que corresponde a lo que suena; null si no es una radio conocida. */
+    internal fun stationUrl(a: Activity, url: String?, name: String?): String? = when {
+        url != null && (url == lastUrl || RadioStore.isFav(a, url)) -> url
+        name != null && name == lastName -> lastUrl
+        else -> null
+    }
+
+    /** [RADIO-1c] Mantener pulsada una emisora: qué canción suena ahora. [CANCION-20] Si se sabe, se puede guardar. */
+    internal fun whatsPlaying(a: Activity, name: String, url: String) {
         Podcasts.toast(a, "Consultando qué suena en $name…")
         thread {
             val t = try { RadioApi.nowPlaying(url) } catch (e: Exception) { DebugLog.err("RADIO suena", e); null }
@@ -193,6 +243,11 @@ object Radio {
                     .setTitle(name)
                     .setMessage(if (t != null) "🎵 $t" else "Esta emisora no informa qué canción suena (o no respondió).")
                     .setPositiveButton("Cerrar", null)
+                    .apply {
+                        if (t != null) setNeutralButton("☆ Guardar canción") { _, _ ->
+                            Podcasts.toast(a, if (SongStore.add(a, t, name)) "★ Guardada en Canciones guardadas" else "Ya la tenías guardada")
+                        }
+                    }
                     .show()
             }
         }
@@ -210,7 +265,7 @@ object Radio {
      *  [onBack] (MAS-VOLVER-2) se llama si se sale con Atrás sin elegir nada. */
     fun show(a: Activity, favsOnly: Boolean, onBack: (() -> Unit)? = null, play0: (String, String) -> Unit) {
         Podcasts.back = onBack
-        val play: (String, String) -> Unit = { u, n -> Podcasts.back = null; play0(u, n) }
+        val play: (String, String) -> Unit = { u, n -> Podcasts.back = null; lastUrl = u; lastName = n; play0(u, n) }
         if (favsOnly) showFavs(a, play) else showTop(a, Locale.getDefault().country, play)
     }
 
@@ -235,6 +290,7 @@ object Radio {
             root.addView(Podcasts.iconAction(a, R.drawable.ic_mas_chart, "Más escuchadas del mundo", "En lugar de las de ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}") { sheet.dismiss(); showTop(a, "", play) })
         }
         root.addView(Podcasts.action(a, "★ Mis radios", "Las que guardaste") { sheet.dismiss(); showFavs(a, play) })
+        root.addView(Podcasts.action(a, "🎵 Canciones guardadas", "Para guardar una, mantén pulsada una emisora") { sheet.dismiss(); showSongs(a) })   // [CANCION-20]
         val cab = Podcasts.note(a, if (hasCountry) "★ Las más escuchadas en ${COUNTRIES.firstOrNull { it.second == country }?.first ?: country}" else "★ Las más escuchadas del mundo")
         cab.setTypeface(null, android.graphics.Typeface.BOLD)   // [RADIO-2] cabecera de la lista que viene debajo
         cab.setPadding(cab.paddingLeft, Podcasts.dp(a, 16), cab.paddingRight, cab.paddingBottom)
@@ -324,6 +380,34 @@ object Radio {
                 a.runOnUiThread { if (!a.isFinishing && sheet.isShowing) { holder.removeAllViews(); holder.addView(Estados.error(a, e.message ?: "Sin conexión") { sheet.dismiss(); showResults(a, q, play, byTag, label) }) } }
             }
         }
+    }
+
+    /** [CANCION-20] Tocar copia el nombre; ✕ la quita. */
+    private fun showSongs(a: Activity) {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(a)
+        sheet.setOnCancelListener { Podcasts.volver() }
+        val root = Podcasts.sheetRoot(a)
+        root.addView(Podcasts.title(a, "Canciones guardadas"))
+        val songs = SongStore.list(a)
+        if (songs.isEmpty()) {
+            root.addView(Estados.bloque(a, R.drawable.ic_nav_audio, "Aún no guardaste ninguna", "Mantén pulsada una emisora y toca ☆ Guardar canción."))
+        } else {
+            root.addView(Podcasts.note(a, "Toca una para copiar su nombre."))
+            val day = java.text.SimpleDateFormat("d MMM", Locale("es"))
+            for (s in songs) {
+                root.addView(Podcasts.action(a, s.title, s.station + " · " + day.format(java.util.Date(s.time)), extra = {
+                    SongStore.remove(a, s.title)
+                    sheet.dismiss(); showSongs(a)
+                }, extraText = "✕") {
+                    val cm = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Canción", s.title))
+                    Podcasts.toast(a, "Nombre copiado")
+                })
+            }
+        }
+        val sv = ScrollView(a); sv.addView(root)
+        sheet.setContentView(sv)
+        sheet.show()
     }
 
     private fun showFavs(a: Activity, play: (String, String) -> Unit) {
