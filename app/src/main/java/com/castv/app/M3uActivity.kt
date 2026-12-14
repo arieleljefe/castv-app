@@ -189,6 +189,14 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))   // [VISUAL-2]
     }
 
+    /** [SECCIONES-7] Fila que se desliza: borde difuminado en el lado donde hay más y un hueco al final, para que lo último se vea entero al llegar. */
+    private fun slideHint(sv: HorizontalScrollView) {
+        sv.isHorizontalFadingEdgeEnabled = true
+        sv.setFadingEdgeLength(dp(36))
+        sv.clipToPadding = false
+        sv.setPadding(sv.paddingLeft, sv.paddingTop, dp(28), sv.paddingBottom)
+    }
+
     private fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextColor(txtColor)
@@ -344,8 +352,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         moodScroll.isHorizontalScrollBarEnabled = false
         moodScroll.setPadding(0, dp(8), 0, 0)
         moodScroll.visibility = View.GONE
-        moodScroll.isHorizontalFadingEdgeEnabled = true   // [VISTA-4] el borde se difumina: se ve que sigue hacia el lado
-        moodScroll.setFadingEdgeLength(dp(24))
+        slideHint(moodScroll)   // [VISTA-4] [SECCIONES-7] el borde se difumina más y queda hueco al final
         moodScroll.addView(moodRow)
         val moodHolder = LinearLayout(this)   // [CANALES-1] los ánimos van dentro de la lista: se van al bajar y dejan más sitio a los canales
         moodHolder.orientation = LinearLayout.VERTICAL
@@ -404,6 +411,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val btnScroll = HorizontalScrollView(this)
         btnScroll.isHorizontalScrollBarEnabled = false
         btnScroll.isFillViewport = true
+        slideHint(btnScroll)   // [SECCIONES-7]
         btnScroll.addView(statusRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         statusBox.addView(btnScroll)
         root.addView(statusBox)
@@ -1991,6 +1999,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val scroll = HorizontalScrollView(this)
         scroll.isHorizontalScrollBarEnabled = false
+        slideHint(scroll)   // [SECCIONES-7] Continuar, Favoritos y Más vistos: se nota que siguen hacia el lado
         scroll.addView(row)
         sections.addView(scroll)
     }
