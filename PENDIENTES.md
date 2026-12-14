@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1066
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1067
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1066):** **SECCIONES-10a 🧪 (`SECCIONES-10a.patch`, va después de SECCIONES-9)**: «Cortar audio» con la duración en su línea. **Siguiente:** 10b (cuadrícula de cámaras; pedir `CameraGridActivity.kt`), tras el verde.
+- **▶ AL RETOMAR (v1067):** **SECCIONES-10b 🧪 (`SECCIONES-10b.patch`, va después de SECCIONES-10a)**: cuadrícula de cámaras que aprovecha el alto. **Punto 10 entregado entero.** **Siguiente:** punto 11 (Inicio «Para ti»): plan primero y esperar «Dale» (R2), tras el verde.
+- **AL RETOMAR (v1066):** **SECCIONES-10a 🧪 (`SECCIONES-10a.patch`, va después de SECCIONES-9)**: «Cortar audio» con la duración en su línea. **Siguiente:** 10b (cuadrícula de cámaras; pedir `CameraGridActivity.kt`), tras el verde.
 - **AL RETOMAR (v1065):** **SECCIONES-9 🧪 (`SECCIONES-9.patch`, va después de SECCIONES-8)**: el menú de Audio no se cierra al ciclar «Volumen extra». **Siguiente:** punto 10 («Cortar audio» y cuadrícula de cámaras; pedir `CutAudio.kt` y `CamerasActivity.kt`), tras el verde.
 - **AL RETOMAR (v1064):** **SECCIONES-8 🧪 (`SECCIONES-8.patch`, va después de SECCIONES-7)**: «Mi biblioteca» y «Radio» agrupan 8 filas de Más. **Siguiente:** punto 9 (menú de Audio sin reabrir; pedir `MainActivity.kt`), tras el verde.
 - **AL RETOMAR (v1063):** **SECCIONES-7 🧪 (`SECCIONES-7.patch`, va después de SECCIONES-6)**: filas de Canales con borde difuminado y hueco al final. **Siguiente:** punto 8 («Más» más corto; pedir `MoreSheet.kt` y `MainActivity.kt`), tras el verde.
@@ -133,7 +134,7 @@ Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ desc
 
 ## 1a. SECCIONES (⬜ tema activo, 13 dic; documento de Ariel, copiado entero). Va ANTES de §1b y de cualquier otra cola
 
-**Estado:** puntos 1 a 9 🧪 (SECCIONES-1 a 9) · punto 10: 10a 🧪, 10b ⬜ · puntos 11 en adelante ⬜.
+**Estado:** puntos 1 a 9 🧪 (SECCIONES-1 a 9) · punto 10: 10a y 10b 🧪 (entregado entero) · puntos 11 en adelante ⬜.
 
 **Notas de la IA, comprobadas en el código (R13):**
 - **Punto 2 (plan):** Navegador y Canales siguen siendo pantallas propias; se les pone la misma barra y se traen al frente sin recrearlas, para que el punto 3 no recargue la página.
