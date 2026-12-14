@@ -488,7 +488,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tvEmpty = findViewById(R.id.tvEmpty)
         tvEmptyAction = findViewById(R.id.tvEmptyAction)   // [VACIO-1]
         tvSearchChannels = findViewById(R.id.tvSearchChannels)   // [BUSCA-1]
-        tvSearchChannels.setOnClickListener { searchAll() }   // [BUSCA-UNIF-1] antes abría Canales directo
+        tvSearchChannels.setOnClickListener { SearchAll.show(this, query) }   // [BUSCAR-TODO-1] antes: diálogo de conteos (searchAll); [BUSCA-UNIF-1]
         btnPlay = findViewById(R.id.btnPlay)
         fab = findViewById(R.id.fabShuffle)
         window.decorView.postDelayed({ maybeWelcome() }, 900)   // [BIENVENIDA-1]
@@ -1423,6 +1423,53 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     .show()
             }
         }
+    }
+
+    // ------------------------------------------- [BUSCAR-TODO-1] Ayudas para la pantalla «Buscar en todo» (SearchAll.kt)
+
+    /** Un video o una pista de los resultados: la lista de resultados pasa a ser la lista que sigue; retoma donde se quedó. */
+    internal fun searchPlayItem(list: List<MediaItem>, idx: Int) = playFromHome(list, idx)
+
+    /** «Reproducir a continuación» ([next]) o «Añadir a la cola» desde los resultados. */
+    internal fun searchQueueAdd(item: MediaItem, next: Boolean) {
+        if (next) queue.add(0, item) else queue.add(item)
+        updateQueueBadge()
+        toast(if (next) "⏭ Sonará después de este" else "➕ En cola: ${prettyTitle(item)}")
+    }
+
+    /** «Enviar al TV» desde los resultados. Con la salida en Teléfono, la pasa a TV (igual que el botón de salida) y envía. */
+    internal fun searchSendItemToTv(item: MediaItem) {
+        if (outPhone) {
+            outPhone = false
+            getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
+            updateOutputButton()
+            if (localActive) {
+                stopLocal()
+                adapter.playingLocal = false
+                adapter.notifyDataSetChanged()
+            }
+            setStatus("📺 La música y los videos irán al TV")
+        }
+        playlist = ArrayList(listOf(item))
+        playIndex = 0
+        playingFromQueue = false
+        TvElegir.antesDeEnviar(this) { startPlayback(item, 0, true) }
+    }
+
+    /** Un canal o una radio de los resultados: suena según la Salida (teléfono, o TV por el mismo camino que «Reproducir enlace»). */
+    internal fun searchPlayLink(url: String, title: String) = radioPlay(url, title)
+
+    internal fun searchLinkToTv(url: String, title: String) {
+        TvElegir.antesDeEnviar(this) { playLink(url, true, title) }
+    }
+
+    internal fun searchLinkToPhone(url: String, title: String) {
+        playLink(url, false, title)
+    }
+
+    /** Un podcast suscrito de los resultados: abre sus episodios. */
+    internal fun searchOpenPodcast(url: String) {
+        Podcasts.open(this, url) { u, t -> podcastPlay(u, t) }
     }
 
     /** [BUSCA-OTRA-1] Sin resultados: ofrece seguir la búsqueda en Canales o en la otra biblioteca (Música / Videos), conservando lo escrito. */

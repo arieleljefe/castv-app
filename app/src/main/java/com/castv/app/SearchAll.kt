@@ -1,0 +1,280 @@
+package com.castv.app
+
+import android.app.AlertDialog
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import kotlin.concurrent.thread
+
+/**
+ * [BUSCAR-TODO-1] Pantalla «Buscar en todo»: un solo campo que busca a la vez en Videos, Música, Canales, Radios y Podcasts,
+ * con los resultados agrupados. Un toque reproduce según la Salida (teléfono o TV); mantener pulsado ofrece enviar al TV,
+ * poner en la cola o elegir destino. Solo mira lo que ya hay guardado en el teléfono: no usa la red ni descarga nada.
+ * Canales sale de las copias ya guardadas de mis listas, sin los ocultos; con PIN de Canales pide el PIN antes de mirarlos.
+ */
+object SearchAll {
+    private const val FIRST = 5     // filas que se ven de cada grupo
+    private const val MORE = 30     // tope al pulsar «Ver todos»
+
+    fun show(a: MainActivity, initial: String) {
+        val d = a.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val textC = ContextCompat.getColor(a, R.color.vlc_text)
+        val mutedC = ContextCompat.getColor(a, R.color.vlc_muted)
+        val accent = Themes.accentNow(a)
+        val h = Handler(Looper.getMainLooper())
+        var dlg: AlertDialog? = null
+
+        // ---- datos (se cargan una vez al abrir; la búsqueda en sí es en memoria)
+        var loaded = false
+        var vids: List<MediaItem> = emptyList(); var vHay: List<String> = emptyList()
+        var music: List<MediaItem> = emptyList(); var mHay: List<String> = emptyList()
+        var chans: List<M3uChannel> = emptyList(); var cHay: List<String> = emptyList()
+        var radios: List<RadioStore.Fav> = emptyList()
+        var pods: List<PodStore.Sub> = emptyList()
+        val guard = ParentalPin.guardsChannels(a)
+        var unlocked = !guard
+        val limits = HashMap<String, Int>()
+
+        fun norm(s: String) = CastvText.norm(s)
+
+        fun loadChannels() {
+            val hiddenCh = Store.hiddenUrls()
+            val lists = Store.m3uLists()
+            val cache = a.cacheDir
+            thread {
+                val out = ArrayList<M3uChannel>()
+                val hay = ArrayList<String>()
+                val seen = HashSet<String>()
+                for (l in lists) {
+                    val f = java.io.File(cache, "m3u_" + l.url.hashCode() + ".txt")
+                    if (!f.exists()) continue
+                    val parsed = try { M3uParser.parse(f.readText()) } catch (e: Exception) { continue }
+                    for (c in parsed) {
+                        if (out.size >= 40000) break
+                        if (c.url in hiddenCh || !seen.add(c.url)) continue
+                        out.add(c); hay.add(norm(c.name))
+                    }
+                }
+                a.runOnUiThread { chans = out; cHay = hay; renderLater(h, 0L) }
+            }
+        }
+
+        // ---- interfaz
+        val root = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(4))
+            minimumHeight = (a.resources.displayMetrics.heightPixels * 0.78f).toInt()
+        }
+        val input = EditText(a).apply {
+            setBackgroundResource(R.drawable.bg_search)
+            hint = "Buscar en videos, música, canales, radios y podcasts"
+            setHintTextColor(mutedC); setTextColor(textC)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            maxLines = 1
+            setPadding(dp(16), 0, dp(16), 0)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, Tipo.FILA.toFloat())
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+        val results = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(a).apply { addView(results); isFillViewport = false }
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
+
+        fun tv(text: CharSequence, sp: Float, color: Int, bold: Boolean = false) = TextView(a).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            setTextColor(color)
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+        fun row(title: String, sub: String?, onTap: () -> Unit, onLong: (() -> Unit)?): View {
+            val r = LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                minimumHeight = dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                val tb = android.util.TypedValue()
+                if (a.theme.resolveAttribute(android.R.attr.selectableItemBackground, tb, true)) setBackgroundResource(tb.resourceId)
+                isClickable = true
+                setOnClickListener { onTap() }
+                if (onLong != null) setOnLongClickListener { onLong(); true }
+            }
+            r.addView(tv(title, Tipo.FILA.toFloat(), textC).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+            if (!sub.isNullOrBlank()) r.addView(tv(sub, Tipo.METADATO.toFloat(), mutedC).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            return r
+        }
+
+        fun note(msg: String) {
+            results.addView(tv(msg, Tipo.SECUNDARIO.toFloat(), mutedC).apply { setPadding(dp(8), dp(14), dp(8), dp(6)) })
+        }
+
+        fun finish(q: String, go: () -> Unit) {
+            Store.addRecentSearch(q)
+            dlg?.dismiss()
+            go()
+        }
+
+        fun dur(s: Int): String = when {
+            s <= 0 -> ""
+            s >= 3600 -> "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+            else -> "%d:%02d".format(s / 60, s % 60)
+        }
+
+        /** Un grupo: encabezado con cuenta, las primeras filas y «Ver todos». */
+        fun <T> group(key: String, title: String, hits: List<T>, build: (T, Int) -> View) {
+            if (hits.isEmpty()) return
+            results.addView(tv(CastvIcons.emoji(a, "$title · ${hits.size}", accent), Tipo.SECUNDARIO.toFloat(), accent, true)
+                .apply { setPadding(dp(8), dp(14), dp(8), dp(2)) })
+            val shown = minOf(hits.size, limits[key] ?: FIRST)
+            for (i in 0 until shown) results.addView(build(hits[i], i))
+            if (hits.size > shown) {
+                val next = minOf(hits.size, MORE)
+                if (shown < next) {
+                    results.addView(row("Ver ${if (hits.size > MORE) "los primeros $MORE" else "todos"} ›", null, {
+                        limits[key] = MORE; renderLater(h, 0L)
+                    }, null))
+                } else {
+                    note("Hay ${hits.size - shown} más: escribe algo más para afinar.")
+                }
+            }
+        }
+
+        fun linkMenu(url: String, name: String) {
+            val labels = arrayOf<CharSequence>("Al TV", "En el teléfono")
+            AlertDialog.Builder(a).setTitle(name).setItems(labels) { _, w ->
+                dlg?.dismiss()
+                if (w == 0) a.searchLinkToTv(url, name) else a.searchLinkToPhone(url, name)
+            }.setNegativeButton("Cancelar", null).show()
+        }
+
+        fun itemMenu(item: MediaItem, hits: List<MediaItem>, idx: Int, q: String) {
+            val labels = ArrayList<CharSequence>()
+            val acts = ArrayList<() -> Unit>()
+            labels.add("Reproducir"); acts.add { finish(q) { a.searchPlayItem(hits, idx) } }
+            labels.add(if (a.outPhone) "Cambiar la salida a TV y enviar" else "Enviar al TV")
+            acts.add { finish(q) { a.searchSendItemToTv(item) } }
+            if (item.isMusic) {
+                labels.add("Reproducir a continuación"); acts.add { a.searchQueueAdd(item, true) }
+                labels.add("Añadir a la cola"); acts.add { a.searchQueueAdd(item, false) }
+            }
+            AlertDialog.Builder(a).setTitle(a.prettyTitle(item))
+                .setItems(labels.toTypedArray()) { _, w -> acts.getOrNull(w)?.invoke() }
+                .setNegativeButton("Cancelar", null).show()
+        }
+
+        fun render() {
+            results.removeAllViews()
+            val q = input.text.toString().trim()
+            val toks = norm(q).split(' ').filter { it.isNotEmpty() }
+            if (toks.isEmpty()) {
+                val rec = Store.recentSearches()
+                if (rec.isEmpty()) { note("Escribe para buscar en todo a la vez."); return }
+                results.addView(tv("Búsquedas recientes", Tipo.SECUNDARIO.toFloat(), accent, true).apply { setPadding(dp(8), dp(14), dp(8), dp(2)) })
+                for (s in rec) results.addView(row(s, null, { input.setText(s); input.setSelection(input.text.length) }, null))
+                results.addView(row("Borrar historial de búsquedas", null, { Store.clearRecentSearches(); renderLater(h, 0L) }, null))
+                return
+            }
+            if (!loaded) { note("Buscando…"); return }
+            fun idxs(hay: List<String>) = hay.indices.filter { i -> toks.all { hay[i].contains(it) } }
+
+            val vHits = idxs(vHay).map { vids[it] }
+            val mHits = idxs(mHay).map { music[it] }
+            group("v", "🎬 Videos", vHits) { m, i ->
+                row(a.prettyTitle(m), listOf(dur(m.durationSec), m.folder).filter { it.isNotBlank() }.joinToString(" · "),
+                    { finish(q) { a.searchPlayItem(vHits, i) } }, { itemMenu(m, vHits, i, q) })
+            }
+            group("m", "🎵 Música", mHits) { m, i ->
+                row(a.prettyTitle(m), listOf(m.artist, m.album).filter { it.isNotBlank() && it != "?" }.joinToString(" · "),
+                    { finish(q) { a.searchPlayItem(mHits, i) } }, { itemMenu(m, mHits, i, q) })
+            }
+            if (!unlocked) {
+                results.addView(tv(CastvIcons.emoji(a, "📡 Canales", accent), Tipo.SECUNDARIO.toFloat(), accent, true).apply { setPadding(dp(8), dp(14), dp(8), dp(2)) })
+                results.addView(row("Canales pide el PIN · tocar para desbloquear ›", null, {
+                    ParentalPin.ask(a, "PIN para buscar en Canales") { unlocked = true; loadChannels() }
+                }, null))
+            } else {
+                val cHits = idxs(cHay).map { chans[it] }
+                group("c", "📡 Canales", cHits) { c, _ ->
+                    row(c.name, c.group, { finish(q) { a.searchPlayLink(c.url, c.name) } }, { linkMenu(c.url, c.name) })
+                }
+            }
+            val rHits = radios.filter { f -> val hh = norm(f.name + " " + f.info); toks.all { hh.contains(it) } }
+            group("r", "📻 Radios", rHits) { f, _ ->
+                row(f.name, f.info, { finish(q) { a.searchPlayLink(f.url, f.name) } }, { linkMenu(f.url, f.name) })
+            }
+            val pHits = pods.filter { s -> val hh = norm(s.title); toks.all { hh.contains(it) } }
+            group("p", "🎙 Podcasts", pHits) { s, _ ->
+                row(s.title, "Ver episodios ›", { finish(q) { a.searchOpenPodcast(s.url) } }, null)
+            }
+            if (results.childCount == 0) note("Sin resultados para «$q» en lo que hay guardado.")
+        }
+        renderHook = ::render
+
+        // ---- carga de datos en segundo plano
+        val app = a.applicationContext
+        thread {
+            val hidden = app.getSharedPreferences("castv", Context.MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
+            val v = try { MediaScanner.scanVideos(app).filter { it.folder !in hidden } } catch (e: Exception) { emptyList() }
+            val m = try { MediaScanner.scanMusic(app).filter { it.folder !in hidden }.map { Store.applyTag(it) } } catch (e: Exception) { emptyList() }
+            val vh = v.map { norm(it.name + " " + a.prettyTitle(it)) }
+            val mh = m.map { norm(it.name + " " + a.prettyTitle(it) + " " + it.artist + " " + it.album) }
+            val rd = try { RadioStore.favs(app) } catch (e: Exception) { emptyList() }
+            val pd = try { PodStore.subs(app) } catch (e: Exception) { emptyList() }
+            a.runOnUiThread {
+                if (a.isFinishing) return@runOnUiThread
+                vids = v; vHay = vh; music = m; mHay = mh; radios = rd; pods = pd
+                loaded = true
+                render()
+            }
+        }
+        if (unlocked) loadChannels()
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { limits.clear(); renderLater(h, 220L) }
+        })
+        input.setOnEditorActionListener { _, id, _ ->
+            if (id == EditorInfo.IME_ACTION_SEARCH) {
+                Store.addRecentSearch(input.text.toString())
+                (a.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(input.windowToken, 0)
+                true
+            } else false
+        }
+        input.setText(initial)
+        input.setSelection(input.text.length)
+
+        val dialog = AlertDialog.Builder(a)
+            .setView(root)
+            .setNegativeButton("Cerrar", null)
+            .create()
+        dlg = dialog
+        dialog.setOnDismissListener { h.removeCallbacksAndMessages(null); renderHook = null }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        render()
+    }
+
+    /** Pinta otra vez (con un pequeño retraso al escribir, para no repintar en cada letra). */
+    private var renderHook: (() -> Unit)? = null
+    private fun renderLater(h: Handler, delayMs: Long) {
+        h.removeCallbacksAndMessages(null)
+        h.postDelayed({ renderHook?.invoke() }, delayMs)
+    }
+}
