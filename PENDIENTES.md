@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 13 dic 2026 · v1068
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 14 dic 2026 · v1069
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1068):** el build subió en VERDE con SECCIONES-5 a 10b (todo 🧪, sin parche nuevo). **Siguiente:** punto 11 (Inicio «Para ti»): proponer el plan y esperar el «Dale» de Ariel (R2); pedir de nuevo los archivos que haga falta (plantilla A).
+- **▶ AL RETOMAR (v1069):** **INICIO-1 🧪 (`INICIO-1.patch`) e INICIO-2 🧪 (`INICIO-2.patch`, va después de INICIO-1)**: punto 11 entregado entero. Inicio («Para ti») es la 1.ª de 7 entradas de la barra (solo iconos); arranca en Inicio y Ajustes › Interfaz › «Al abrir la app» deja elegir Video o Audio. **Siguiente:** punto 12 («Buscar en todo desde la barra»): proponer el plan y esperar el «Dale» de Ariel (R2); pedir los archivos que hagan falta (plantilla A). Todo sigue 🧪 hasta el «ya funciona» (R3, R21). Detalle y pasos de prueba: `CHANGELOG` v1069.
+- **AL RETOMAR (v1068):** el build subió en VERDE con SECCIONES-5 a 10b (todo 🧪, sin parche nuevo). **Siguiente:** punto 11 (Inicio «Para ti»): proponer el plan y esperar el «Dale» de Ariel (R2); pedir de nuevo los archivos que haga falta (plantilla A).
 - **AL RETOMAR (v1067):** **SECCIONES-10b 🧪 (`SECCIONES-10b.patch`, va después de SECCIONES-10a)**: cuadrícula de cámaras que aprovecha el alto. **Punto 10 entregado entero.** **Siguiente:** punto 11 (Inicio «Para ti»): plan primero y esperar «Dale» (R2), tras el verde.
 - **AL RETOMAR (v1066):** **SECCIONES-10a 🧪 (`SECCIONES-10a.patch`, va después de SECCIONES-9)**: «Cortar audio» con la duración en su línea. **Siguiente:** 10b (cuadrícula de cámaras; pedir `CameraGridActivity.kt`), tras el verde.
 - **AL RETOMAR (v1065):** **SECCIONES-9 🧪 (`SECCIONES-9.patch`, va después de SECCIONES-8)**: el menú de Audio no se cierra al ciclar «Volumen extra». **Siguiente:** punto 10 («Cortar audio» y cuadrícula de cámaras; pedir `CutAudio.kt` y `CamerasActivity.kt`), tras el verde.
@@ -172,7 +173,7 @@ Ariel autoriza un cambio de forma radical si hace falta: lo que quiere es que la
 
 ### Potencia extra aprobada para añadir, en este orden, tras el punto 10
 
-11. **Inicio («Para ti»):** primera sección al abrir, con continuar viendo/escuchando, favoritos, recientes, lo más visto y acceso rápido a Navegador, Canales y enviar a la TV. Todo con datos que la app ya guarda; sin cuentas ni servicios externos.
+11. 🧪 **ENTREGADO (INICIO-1 e INICIO-2, v1069).** **Inicio («Para ti»):** primera sección al abrir, con continuar viendo/escuchando, favoritos, recientes, lo más visto y acceso rápido a Navegador, Canales y enviar a la TV. Todo con datos que la app ya guarda; sin cuentas ni servicios externos.
 12. **Buscar en todo desde la barra:** lupa fija que busca en videos, música, canales, radios, podcasts y equipos, con resultados agrupados y un toque para reproducir o enviar a la TV.
 13. **Enviar a la TV desde cualquier sitio:** mantener pulsado cualquier video, canción o canal ofrece «Enviar al TV» con el semáforo de compatibilidad antes de enviar.
 14. **Perfiles de la casa:** perfiles simples (nombre y color) que separan favoritos, historial y continuar viendo; sin contraseñas.
