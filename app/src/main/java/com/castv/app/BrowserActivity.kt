@@ -811,6 +811,7 @@ class BrowserActivity : CastvActivity() {
             Op(14, "Sitio de escritorio", if (t.desktop) "Sí" else "No", R.drawable.ic_vp_aspect),
             Op(15, "Tamaño del texto", zoomNow().toString() + " %", R.drawable.ic_vp_subs),
             Op(16, "Permisos del sitio", "", R.drawable.ic_vp_lock),   // [NAV-5]
+            Op(20, "Modo lectura", "", R.drawable.ic_vp_subs),   // [LECTURA-29]
             Op(7, "Buscador", NavUrl.engineNames[NavUrl.engine(this)].toString(), R.drawable.ic_vp_build)))
         groups.add("Compartir" to listOf(
             Op(4, "Compartir enlace", "", R.drawable.ic_mn_share),
@@ -852,6 +853,7 @@ class BrowserActivity : CastvActivity() {
                 17 -> enviarAlTv()
                 18 -> guardarParaLeer(t)   // [LEER-28]
                 19 -> showLater()
+                20 -> modoLectura(t)   // [LECTURA-29]
             }
         }
 
@@ -970,6 +972,177 @@ class BrowserActivity : CastvActivity() {
             DebugLog.err("LEER-28 guardar", e)
             toast("No se pudo guardar esta página")
         }
+    }
+
+    // ------------------------------------------------------------------ [LECTURA-29] Modo lectura
+
+    /** Lo que se saca de la página: título y bloques (true = encabezado, false = párrafo). */
+    private class ReaderDoc(val title: String, val blocks: List<Pair<Boolean, String>>)
+
+    /**
+     * Busca el bloque de la página con más texto en párrafos (o un `<article>`) y devuelve título y texto plano, sin menús,
+     * anuncios, formularios ni imágenes. Devuelve un JSON como texto: {ok, title, b:[{h|p}]}. Solo lee; no cambia la página.
+     */
+    private val readerJs = """
+(function(){
+ try{
+  function tx(n){return (n.innerText||n.textContent||'').replace(/\s+/g,' ').trim();}
+  var bad=/(^|[^a-z])(nav|menu|footer|header|aside|sidebar|comment|comments|share|social|advert|ads?|cookie|banner|related|promo|newsletter|popup|modal|subscribe)([^a-z]|$)/i;
+  var tags=/^(SCRIPT|STYLE|NOSCRIPT|NAV|ASIDE|FOOTER|FORM|BUTTON|IFRAME|SVG|FIGURE|SELECT|TEXTAREA|INPUT)$/;
+  function skip(n){
+    if(!n||n.nodeType!==1) return false;
+    if(tags.test(n.tagName)) return true;
+    var c=(typeof n.className==='string'?n.className:'')+' '+(n.id||'');
+    return bad.test(c);
+  }
+  var cands=document.querySelectorAll('article,main,[role=main],section,div');
+  var best=null,bs=0;
+  for(var i=0;i<cands.length&&i<2500;i++){
+    var c=cands[i]; if(skip(c)) continue;
+    var ps=c.querySelectorAll(':scope > p, :scope > * > p'); var s=0;
+    for(var j=0;j<ps.length;j++){var L=tx(ps[j]).length; if(L>=60) s+=L;}
+    if(c.tagName==='ARTICLE') s=s*1.5;
+    if(s>bs){bs=s;best=c;}
+  }
+  if(!best||bs<300) return JSON.stringify({ok:false});
+  var out=[],total=0,els=best.querySelectorAll('h1,h2,h3,p,li,blockquote');
+  for(var k=0;k<els.length&&out.length<400&&total<80000;k++){
+    var e=els[k],p=e,no=false;
+    while(p&&p!==best){ if(skip(p)){no=true;break;} p=p.parentNode; }
+    if(no) continue;
+    var t=tx(e); if(!t) continue;
+    var g=e.tagName;
+    if(/^H/.test(g)){ if(t.length<=160){ out.push({h:t}); total+=t.length; } }
+    else if(t.length>=40||(g==='LI'&&t.length>=20)){ out.push({p:(g==='LI'?'\u2022 ':'')+t}); total+=t.length; }
+  }
+  if(out.length<2) return JSON.stringify({ok:false});
+  return JSON.stringify({ok:true,title:(document.title||'').trim(),b:out});
+ }catch(e){ return JSON.stringify({ok:false}); }
+})()
+"""
+
+    private fun parseReader(raw: String?): ReaderDoc? {
+        if (raw == null || raw == "null") return null
+        try {
+            val txt = org.json.JSONTokener(raw).nextValue() as? String ?: return null
+            val o = org.json.JSONObject(txt)
+            if (!o.optBoolean("ok")) return null
+            val arr = o.optJSONArray("b") ?: return null
+            val out = ArrayList<Pair<Boolean, String>>()
+            for (i in 0 until arr.length()) {
+                val b = arr.optJSONObject(i) ?: continue
+                val h = b.optString("h")
+                val p = b.optString("p")
+                if (h.isNotEmpty()) out.add(Pair(true, h)) else if (p.isNotEmpty()) out.add(Pair(false, p))
+            }
+            return if (out.size < 2) null else ReaderDoc(o.optString("title"), out)
+        } catch (e: Exception) { DebugLog.err("LECTURA-29", e); return null }
+    }
+
+    /** ⋮ › «Modo lectura»: saca el texto de la página abierta y lo muestra grande y limpio. */
+    private fun modoLectura(t: Tab) {
+        if (t.priv) { toast("En pestañas privadas no hay modo lectura"); return }
+        if (!NavStore.isWeb(t.url) || t.pending != null) { toast("Abre una página para leerla"); return }
+        toast("Preparando la lectura…")
+        t.web.evaluateJavascript(readerJs) { raw ->
+            if (isFinishing) return@evaluateJavascript
+            val doc = parseReader(raw)
+            if (doc == null) {
+                DebugLog.add("LECTURA-29: no se encontró un texto para leer")
+                toast("No encontré un texto para leer en esta página")
+            } else {
+                DebugLog.add("LECTURA-29: " + doc.blocks.size + " bloques, " + doc.blocks.sumOf { it.second.length } + " caracteres")
+                showReader(doc.title.ifEmpty { nameOf(t) }, hostOf(t.url).removePrefix("www."), doc)
+            }
+        }
+    }
+
+    /** Pantalla de lectura: solo texto plano (nunca HTML) con A− / A+, compartir y ayuda para verlo en la TV. */
+    private fun showReader(title: String, site: String, doc: ReaderDoc) {
+        val dark = androidx.core.graphics.ColorUtils.calculateLuminance(txt) > 0.5
+        val bg = if (dark) Color.BLACK else Color.WHITE
+        val fg = if (dark) 0xFFF2F2F2.toInt() else 0xFF111111.toInt()
+        val dlg = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setBackgroundColor(bg)
+        var size = NavStore.readerSize(this)
+        val bodies = ArrayList<Pair<TextView, Boolean>>()
+        fun applySize() { for ((tv, isH) in bodies) tv.textSize = if (isH) size * 1.25f else size.toFloat() }
+        fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = Tipo.FILA
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { onClick() }
+        }
+        val bar = LinearLayout(this)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(12), dp(4), dp(4), dp(4))
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.VERTICAL
+        head.addView(TextView(this).apply {
+            text = "📖 Modo lectura"
+            textSize = Tipo.SECUNDARIO
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(fg)
+        })
+        head.addView(TextView(this).apply {
+            text = site
+            textSize = Tipo.METADATO
+            setTextColor(if (dark) 0xFFB0B0B0.toInt() else 0xFF666666.toInt())
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        bar.addView(head, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(chip("A−") { size = (size - 2).coerceAtLeast(NavStore.READER_MIN); NavStore.setReaderSize(this, size); applySize() })
+        bar.addView(chip("A+") { size = (size + 2).coerceAtMost(NavStore.READER_MAX); NavStore.setReaderSize(this, size); applySize() })
+        bar.addView(chip("📺") {
+            AlertDialog.Builder(this)
+                .setTitle("Verlo en la TV")
+                .setMessage((if (ScreenMirror.active) "📺 Ya estás duplicando la pantalla: la TV muestra este lector.\n\n" else
+                    "Activa «Duplicar pantalla» (el mosaico de ajustes rápidos de Android o el menú de la pantalla principal de CASTV) y vuelve a este lector: la TV muestra lo mismo que el teléfono.\n\n") +
+                    "Usa A+ para que el texto se lea bien desde lejos. Lo que se ve en el lector está en esta pantalla; al cerrarlo, la TV vuelve a mostrar lo que haya.")
+                .setPositiveButton("Entendido", null)
+                .show()
+        })
+        bar.addView(chip("↗") {
+            val full = title + "\n" + site + "\n\n" + doc.blocks.joinToString("\n\n") { it.second }
+            try {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, full.take(200_000)), "Compartir texto"))
+            } catch (e: Exception) { toast("No se pudo compartir") }
+        })
+        bar.addView(iconBtn(R.drawable.ic_web_close, "Cerrar") { dlg.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val body = LinearLayout(this)
+        body.orientation = LinearLayout.VERTICAL
+        body.setPadding(dp(20), dp(8), dp(20), dp(40))
+        fun add(text: String, isHead: Boolean) {
+            val tv = TextView(this)
+            tv.text = text   // texto plano: lo sacado de la página no se interpreta como HTML
+            tv.setTextColor(fg)
+            tv.setLineSpacing(0f, 1.3f)
+            if (isHead) tv.setTypeface(null, Typeface.BOLD)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(if (isHead) 18 else 10)
+            body.addView(tv, lp)
+            bodies.add(Pair(tv, isHead))
+        }
+        add(title, true)
+        for ((h, tx) in doc.blocks) add(tx, h)
+        applySize()
+        val sv = ScrollView(this)
+        sv.addView(body)
+        col.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        dlg.setContentView(col)
+        dlg.show()
+        dlg.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        dlg.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // no se apaga mientras se lee o se duplica
     }
 
     private fun showLater() = showEntries("Leer después", { NavStore.later(this) }, true,

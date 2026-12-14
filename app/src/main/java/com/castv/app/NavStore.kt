@@ -13,6 +13,7 @@ import java.io.File
  * - Historial (`hist`): solo de pestañas normales, nunca de las privadas; máximo [MAX_HIST]; una dirección repetida seguida solo sube.
  * - Pestañas (`tabs`): solo las normales; las privadas jamás se guardan.
  * Solo se guardan direcciones http y https.
+ * [LECTURA-29] `reader_sp`: tamaño del texto del modo lectura (no viaja en el respaldo).
  * [LEER-28] «Leer después» (`later`): páginas guardadas sin conexión en `filesDir/nav_offline`; solo de pestañas normales; NO viajan en el respaldo (la lista sin sus archivos no serviría).
  * [NAV-5] Permisos de sitio (`site_perms`): qué sitios https tienen «Siempre» cámara, micrófono o ubicación. No viajan en el respaldo.
  */
@@ -203,6 +204,16 @@ object NavStore {
         for (o in read(ctx, "later")) laterFile(ctx, o).delete()
         sp(ctx).edit().remove("later").apply()
     }
+
+    // ------------------------------------------------------------------ [LECTURA-29] Modo lectura
+
+    const val READER_MIN = 14
+    const val READER_MAX = 44
+
+    /** Tamaño del texto del lector en sp (propio, no es el «Tamaño del texto» de las páginas; no viaja en el respaldo). */
+    fun readerSize(ctx: Context): Int = sp(ctx).getInt("reader_sp", 24).coerceIn(READER_MIN, READER_MAX)
+
+    fun setReaderSize(ctx: Context, v: Int) { sp(ctx).edit().putInt("reader_sp", v.coerceIn(READER_MIN, READER_MAX)).apply() }
 
     // ------------------------------------------------------------------ Pestañas abiertas (solo normales)
 
