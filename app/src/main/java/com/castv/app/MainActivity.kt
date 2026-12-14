@@ -615,7 +615,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         })
         etSearch.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                Store.addRecentSearch(query)   // [BUSQ-RECIENTES-1]
+                if (!Guest.isOn(this@MainActivity)) Store.addRecentSearch(query)   // [BUSQ-RECIENTES-1] [INVITADO-17]
                 (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
                     .hideSoftInputFromWindow(v.windowToken, 0)
                 v.clearFocus()
@@ -767,6 +767,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             handleShareIn(intent)   // [SHARE-IN-1]
             handleMirrorTile(intent)   // [ESPEJO-1d]
         }
+        if (Guest.isOn(this)) Store.incognito = true   // [INVITADO-17] por si el incógnito no sobrevivió al reinicio
         registerShortcuts()   // [ATAJOS-1]
         checkPermissionsAndStart()
     }
@@ -803,7 +804,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val a = pendingShortcut ?: return
         pendingShortcut = null
         when (a) {
-            SC_RESUME -> { viewMode = ViewMode.RESUME; showMovies() }
+            SC_RESUME -> { viewMode = if (Guest.isOn(this)) ViewMode.ALL else ViewMode.RESUME; showMovies() }   // [INVITADO-17]
             SC_MUSIC -> { viewMode = ViewMode.ALL; showMusic() }
             SC_CHANNELS -> runMenuAction(16)
             SC_CAMERAS -> runMenuAction(34)   // [ATAJOS-2]
@@ -1158,6 +1159,43 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         applyHomeState()
         applyFilters()
         updateTabs()
+        refreshHome()
+    }
+
+    /** [INVITADO-17] Activa o desactiva el modo invitado. Activar pide tener PIN; salir lo pide siempre. */
+    private fun toggleGuest() {
+        if (Guest.isOn(this)) {
+            ParentalPin.ask(this, "Salir del modo invitado") {
+                Guest.leave(this)
+                toast("🔓 Modo invitado: desactivado")
+                applyGuestChange()
+            }
+            return
+        }
+        if (!ParentalPin.isSet(this)) {
+            toast("Primero crea un PIN en Ajustes › Control parental: así solo tú puedes salir del modo invitado")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("🔒 Modo invitado")
+            .setMessage("Se esconden tus listas, favoritos, historial, «Continuar», envíos a la TV, cámaras, equipos, podcasts, radios y fotos. " +
+                "Lo que vea el invitado no se anota. Para salir hará falta tu PIN.")
+            .setPositiveButton("Activar") { _, _ ->
+                Guest.enter(this)
+                toast("🔒 Modo invitado: activado")
+                applyGuestChange()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** [INVITADO-17] Repinta pestañas, lista e Inicio tras entrar o salir del modo invitado. */
+    internal fun applyGuestChange() {
+        if (viewMode == ViewMode.LISTS || viewMode == ViewMode.FAVS || viewMode == ViewMode.RESUME) viewMode = ViewMode.ALL
+        groupReturn = null
+        applyFilters()
+        updateTabs()
+        updateIncogBadge()
         refreshHome()
     }
 
@@ -2011,7 +2049,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val strip = findViewById<android.widget.LinearLayout>(R.id.resumeStrip) ?: return
         val clean = !homeActive && !showingMusic && viewMode == ViewMode.ALL && query.isEmpty() && selectedFolder == null && selectedArtist == null &&
             selectedAlbum == null && selectedPlaylist == null && !onlyUnseen && !groupsShown && workTool == null && !selecting
-        val items = if (!clean) emptyList() else allItems
+        val items = if (!clean || Guest.isOn(this)) emptyList() else allItems   // [INVITADO-17]
             .filter { Store.resumeAt(it) >= 10 && it.durationSec > 0 && (!Store.hideDups || it.id !in dupIds) }
             .sortedByDescending { Store.lastPlayed(it) }.take(8)
         strip.removeAllViews()
@@ -2084,6 +2122,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tabResume.text = "LISTAS"                                     // [TABS-1] antes CONTINUAR
         tab(tabFavs, viewMode == ViewMode.GROUPS)
         tab(tabResume, viewMode == ViewMode.LISTS)
+        tabResume.visibility = if (Guest.isOn(this)) View.GONE else View.VISIBLE   // [INVITADO-17]
         tabWork.text = "TALLER"   // [TALLER-1]
         tab(tabWork, viewMode == ViewMode.WORKSHOP)
         updateWorkChips()   // [TALLER-FILTRO-1] se oculta fuera del Taller
@@ -2094,6 +2133,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [BUSQ-RECIENTES-1] Lista flotante bajo el buscador con las últimas búsquedas y «Borrar historial». */
     private fun showRecentSearches() {
         if (searchBar.visibility != View.VISIBLE || etSearch.text.isNotEmpty()) return
+        if (Guest.isOn(this)) return   // [INVITADO-17] el historial de búsquedas no se enseña
         val list = Store.recentSearches()
         if (list.isEmpty()) return
         recentPop?.dismiss()
@@ -2120,7 +2160,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun toggleSearch() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         if (searchBar.visibility == View.VISIBLE) {
-            Store.addRecentSearch(etSearch.text.toString())   // [BUSQ-RECIENTES-1]
+            if (!Guest.isOn(this)) Store.addRecentSearch(etSearch.text.toString())   // [BUSQ-RECIENTES-1] [INVITADO-17]
             recentPop?.dismiss()
             etSearch.setText("")
             searchBar.visibility = View.GONE
@@ -2288,6 +2328,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
         menu.add(0, 45, 11, "Radio")   // [RADIO-1a]
         menu.add(0, 46, 11, "Mis radios")   // [RADIO-1b]
+        menu.add(0, 51, 11, "Modo invitado: " + (if (Guest.isOn(this)) "Activado · tocar para salir con el PIN" else "Desactivado"))   // [INVITADO-17]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2316,6 +2357,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     internal fun runMenuAction(id: Int) {
+        if (Guest.blocks(this, id)) { toast("🔒 Modo invitado: no disponible. Para salir: Más › Modo invitado"); return }   // [INVITADO-17] también cubre atajos y automatizaciones
         when (id) {
             1 -> pickSort()
             2 -> if (dupIds.isNotEmpty()) {
@@ -2347,6 +2389,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
             50 -> showParty()   // [FIESTA-27a]
+            51 -> toggleGuest()   // [INVITADO-17]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()

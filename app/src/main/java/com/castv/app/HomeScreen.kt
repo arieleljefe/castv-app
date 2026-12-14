@@ -32,7 +32,8 @@ object HomeScreen {
         val cText = a.col(R.color.vlc_text)
         val cMuted = a.col(R.color.vlc_muted)
         val cAcc = a.accentColor()
-        val incog = Store.incognito
+        val guest = Guest.isOn(a)   // [INVITADO-17] sin favoritos, actividad, envíos ni perfiles
+        val incog = Store.incognito || guest
         var shown = 0
 
         host.addView(TextView(a).apply {
@@ -61,7 +62,7 @@ object HomeScreen {
             setPadding(dp(12), dp(6), dp(20), dp(6))
         }
         val me = Store.profiles().firstOrNull { it.id == Store.activeProfile() }   // [PERFILES-14b]
-        quick.addView(chip("● " + (me?.name ?: "Principal")) { a.showProfiles() }.apply { if (me != null && me.color != 0) setTextColor(me.color) })
+        if (!guest) quick.addView(chip("● " + (me?.name ?: "Principal")) { a.showProfiles() }.apply { if (me != null && me.color != 0) setTextColor(me.color) })
         quick.addView(chip("🌐 Navegador") { SectionBar.open(a, SectionBar.BROWSER) })
         quick.addView(chip("📡 Canales") { SectionBar.open(a, SectionBar.CHANNELS) })
         quick.addView(chip("📺 Enviar al TV") { a.runMenuAction(10) })
@@ -175,8 +176,8 @@ object HomeScreen {
             if (cont.isNotEmpty()) itemsRow("⏩ Continuar", cont) { "⏩ ${a.fmt(Store.resumeAt(it))} / ${a.fmt(it.durationSec)}" }
         }
 
-        val favs = all.filter { Store.isFav(it) }.sortedBy { a.prettyTitle(it).lowercase() }.take(MAX_FAVS)
-        val chFavs = if (ParentalPin.guardsChannels(a)) emptyList() else Store.chFavChannels().take(MAX_ROW)
+        val favs = if (guest) emptyList<MediaItem>() else all.filter { Store.isFav(it) }.sortedBy { a.prettyTitle(it).lowercase() }.take(MAX_FAVS)
+        val chFavs = if (guest || ParentalPin.guardsChannels(a)) emptyList() else Store.chFavChannels().take(MAX_ROW)
         if (favs.isNotEmpty() || chFavs.isNotEmpty()) {
             label("⭐ Favoritos")
             val row = rowBox()
@@ -233,13 +234,13 @@ object HomeScreen {
         }
 
         if (incog) host.addView(TextView(a).apply {
-            text = CastvIcons.emoji(a, "🕵️ Incógnito: aquí no se muestra tu actividad (continuar, recientes, lo más visto y envíos).")
+            text = CastvIcons.emoji(a, if (guest) "🔒 Modo invitado: tus listas, favoritos, historial, cámaras y equipos están ocultos." else "🕵️ Incógnito: aquí no se muestra tu actividad (continuar, recientes, lo más visto y envíos).")
             setTextColor(cMuted)
             textSize = Tipo.METADATO
             setPadding(dp(16), dp(16), dp(16), dp(4))
         })
 
-        if (shown == 0 && data != null) host.addView(TextView(a).apply {
+        if (shown == 0 && data != null && !guest) host.addView(TextView(a).apply {
             text = "Aquí aparecerán lo que veas y escuches, tus favoritos y lo que envíes a la TV."
             setTextColor(cMuted)
             textSize = Tipo.METADATO

@@ -79,11 +79,13 @@ internal fun MainActivity.showMoreSheet() {
     groups.add("Ver" to listOf(1001))   // [SECCIONES-8] 1001 = Mi biblioteca (22, 23, 32, 33, 21 y 26 dentro)   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
     groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
     // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
+    groups.add("Invitado" to listOf(51))   // [INVITADO-17] una sola fila; abierto por defecto para que la salida se vea
     groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
     // [MAS-10] sin nada que mostrar, la entrada no sale (el id sigue en su grupo y vuelve solo)
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
+    if (Guest.isOn(this)) for (gid in Guest.HIDDEN) titles.remove(gid)   // [INVITADO-17]
     // [SECCIONES-8] Entradas que repiten lo que ya tiene su sitio (favoritos, recientes, lo más visto…) o son hermanas (Radio y Mis radios)
     // se agrupan en UNA fila que abre su lista; ninguna función se quita y la búsqueda de Más sigue encontrando cada una.
     val subMenus = linkedMapOf(1001 to listOf(22, 23, 32, 33, 21, 26), 1002 to listOf(45, 46))
@@ -143,6 +145,7 @@ internal fun MainActivity.showMoreSheet() {
         25 -> R.drawable.ic_vp_mp3   // [VIDEO-MP3-1b]
         18 -> R.drawable.ic_mas_folder
         19 -> R.drawable.ic_mas_incognito   // [ICONOS-MAS-1]
+        51 -> R.drawable.ic_mas_incognito   // [INVITADO-17]
         20 -> R.drawable.ic_mn_visibility   // [ICONOS-MAS-1] No vistos
         21 -> R.drawable.ic_mas_trending   // [TOP-1] [ICONOS-MAS-1]
         32 -> R.drawable.ic_mas_timer   // [LISTAS-INT-1]

@@ -131,7 +131,7 @@ object SearchAll {
         }
 
         fun finish(q: String, go: () -> Unit) {
-            Store.addRecentSearch(q)
+            if (!Guest.isOn(a)) Store.addRecentSearch(q)   // [INVITADO-17]
             dlg?.dismiss()
             go()
         }
@@ -249,15 +249,16 @@ object SearchAll {
             val m = try { MediaScanner.scanMusic(app).filter { it.folder !in hidden }.map { Store.applyTag(it) } } catch (e: Exception) { emptyList() }
             val vh = v.map { norm(it.name + " " + a.prettyTitle(it)) }
             val mh = m.map { norm(it.name + " " + a.prettyTitle(it) + " " + it.artist + " " + it.album) }
-            val rd = try { RadioStore.favs(app) } catch (e: Exception) { emptyList() }
-            val pd = try { PodStore.subs(app) } catch (e: Exception) { emptyList() }
-            val eq = try {   // [BUSCAR-TODO-2] solo nombre, dirección y tipo; la clave no se lee
+            val guestOn = Guest.isOn(app)   // [INVITADO-17] radios, podcasts, equipos y cámaras no salen
+            val rd = if (guestOn) emptyList<RadioStore.Fav>() else try { RadioStore.favs(app) } catch (e: Exception) { emptyList() }
+            val pd = if (guestOn) emptyList<PodStore.Sub>() else try { PodStore.subs(app) } catch (e: Exception) { emptyList() }
+            val eq = if (guestOn) emptyList<EqHit>() else try {   // [BUSCAR-TODO-2] solo nombre, dirección y tipo; la clave no se lee
                 val arr = org.json.JSONArray(app.getSharedPreferences("castv_devices", Context.MODE_PRIVATE).getString("list", "[]") ?: "[]")
                 (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
                     EqHit(o.optString("name"), (if (o.optString("tipo", "ftp") == "smb") "Windows · " else "") + o.optString("host") + ":" + o.optInt("port", 2121))
                 }
             } catch (e: Exception) { emptyList() }
-            val cm = try { Cameras.all(app) } catch (e: Exception) { emptyList() }
+            val cm = if (guestOn) emptyList<Cameras.Cam>() else try { Cameras.all(app) } catch (e: Exception) { emptyList() }
             a.runOnUiThread {
                 if (a.isFinishing) return@runOnUiThread
                 vids = v; vHay = vh; music = m; mHay = mh; radios = rd; pods = pd; eqs = eq; cams = cm
@@ -274,7 +275,7 @@ object SearchAll {
         })
         input.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH) {
-                Store.addRecentSearch(input.text.toString())
+                if (!Guest.isOn(a)) Store.addRecentSearch(input.text.toString())   // [INVITADO-17]
                 (a.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                     .hideSoftInputFromWindow(input.windowToken, 0)
                 true

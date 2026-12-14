@@ -83,6 +83,11 @@ class DevicesActivity : CastvActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Guest.isOn(this)) {   // [INVITADO-17] ni desde un atajo, la búsqueda ni otra pantalla
+            android.widget.Toast.makeText(this, "🔒 Modo invitado: no disponible", android.widget.Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         Store.init(this)
         Themes.apply(this)
         val night = (resources.configuration.uiMode and
