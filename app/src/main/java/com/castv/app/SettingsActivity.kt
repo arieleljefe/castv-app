@@ -481,6 +481,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Con QR, por el Wi-Fi: sin cables ni correo", { confirmBackupQr() }))
         l.add(Entry("Respaldo", "Respaldo de mis fondos",   // [TEMAS-10]
             "Mi imagen y Mis fondos en un .zip aparte", { showFondosBackup() }))
+        l.add(Entry("Respaldo", "Respaldo automático a la PC",   // [RESPALDOPC-33]
+            RespaldoPc.resumen(this), { showRespaldoPc() }))
 
         l.add(Entry("Acerca de", "Acerca de CASTV", "Versión, redes y contacto, librerías y licencia",
             { startActivity(Intent(this, AboutActivity::class.java)) }))   // [ACERCA-1]
@@ -1033,6 +1035,37 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         bImport.setOnClickListener { dlg.dismiss(); fondosImport.launch(arrayOf("*/*")) }
         dlg.show()
+    }
+
+    /** [RESPALDOPC-33] Estado del respaldo automático a un equipo de Mis equipos: subir ahora o dejar de enviar. */
+    private fun showRespaldoPc() {
+        val d = RespaldoPc.destino(this)
+        val b = AlertDialog.Builder(this).setTitle("Respaldo automático a la PC")
+        if (d == null) {
+            b.setMessage("Una vez al día, con Wi-Fi sin límite de datos, CASTV sube solo una copia de tus favoritos, listas y ajustes a un equipo de Mis equipos.\n\n" +
+                "Para activarlo: Más › Mis equipos › entra a una carpeta › «💾 Guardar mi respaldo aquí».")
+                .setNegativeButton("Cerrar", null)
+        } else {
+            b.setMessage(RespaldoPc.resumen(this) + "\n\nSe sube una copia por día (castv_AAAA-MM-DD.json). Nunca reemplaza una que ya esté y no lleva claves. " +
+                "Las copias viejas del equipo no se borran.")
+                .setPositiveButton("Subir ahora") { _, _ ->
+                    toast("Subiendo el respaldo…")
+                    val app = applicationContext
+                    Thread {
+                        val r = try { RespaldoPc.correr(app, true) } catch (e: Exception) {
+                            DebugLog.err("RESPALDO-PC ahora", e)
+                            RespaldoPc.Resultado(false, "No se pudo subir el respaldo")
+                        }
+                        runOnUiThread { if (!isFinishing && !isDestroyed) toast(r.texto) }
+                    }.start()
+                }
+                .setNeutralButton("Dejar de enviar") { _, _ ->
+                    RespaldoPc.quitar(this)
+                    toast("El respaldo ya no se envía a la PC")
+                }
+                .setNegativeButton("Cerrar", null)
+        }
+        b.show()
     }
 
     // [FONDOS-1] Mis fondos: galería de varias imágenes

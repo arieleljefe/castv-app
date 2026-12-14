@@ -605,6 +605,7 @@ class DevicesActivity : CastvActivity() {
             }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
+            if (!(e.tipo == "smb" && path == "/")) boton(barra, "💾 Guardar mi respaldo aquí") { destinoRespaldo(e, path) }   // [RESPALDOPC-33]
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
@@ -850,6 +851,28 @@ class DevicesActivity : CastvActivity() {
                 if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
             }
             .show()
+    }
+
+    /** [RESPALDOPC-33] Elige esta carpeta para el respaldo automático diario (una copia al día, con Wi-Fi sin límite de datos). */
+    private fun destinoRespaldo(e: Equipo, path: String) {
+        val hay = RespaldoPc.destino(this)
+        val ahora = if (hay != null) "\n\nAhora va a: " + hay.nombre + " · " + hay.carpeta else ""
+        val b = AlertDialog.Builder(this)
+            .setTitle("Respaldo a este equipo")
+            .setMessage("Una vez al día, con Wi-Fi sin límite de datos, se sube sola una copia de tus favoritos, listas y ajustes a " + e.name + " · " + path +
+                " (castv_AAAA-MM-DD.json). Nunca reemplaza un archivo que ya esté allí y no lleva claves. No borra las copias viejas del equipo." + ahora)
+            .setPositiveButton("Activar") { _, _ ->
+                RespaldoPc.guardar(this, RespaldoPc.Destino(e.name, e.tipo, e.host, e.port, e.user, e.pass, path))
+                aviso("El respaldo diario irá a " + e.name + " · " + path)
+                val app = applicationContext
+                Thread { try { RespaldoPc.correr(app, false) } catch (x: Exception) { DebugLog.err("RESPALDO-PC activar", x) } }.start()
+            }
+            .setNegativeButton("Cancelar", null)
+        if (hay != null) b.setNeutralButton("Dejar de enviar") { _, _ ->
+            RespaldoPc.quitar(this)
+            aviso("El respaldo ya no se envía")
+        }
+        b.show()
     }
 
     // ------------------------------------------------------------------ [SYNC-1] Sincronizar carpetas
