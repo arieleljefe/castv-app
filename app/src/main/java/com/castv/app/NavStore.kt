@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * [NAV-2] Datos del navegador (Más › Navegador): favoritos, historial y pestañas abiertas. Todo en `castv_nav`.
+ * [NAV-2] Datos del navegador (Navegador): favoritos, historial y pestañas abiertas. Todo en `castv_nav`.
  * - Favoritos (`favs`): son también los sitios de «Mis sitios» ([WEB-ANCLAS-1]); viajan en el respaldo (Backup). El historial y las pestañas NO viajan: son de este teléfono.
  * - Historial (`hist`): solo de pestañas normales, nunca de las privadas; máximo [MAX_HIST]; una dirección repetida seguida solo sube.
  * - Pestañas (`tabs`): solo las normales; las privadas jamás se guardan.

@@ -75,7 +75,7 @@ internal fun MainActivity.showMoreSheet() {
     // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
-    groups.add("Internet y equipos" to listOf(38, 39, 34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
+    groups.add("Internet y equipos" to listOf(34, 37, 36, 45, 46, 43))   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
     groups.add("Ver" to listOf(22, 23, 32, 33, 21, 26))   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
     groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
     // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
@@ -105,7 +105,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
     val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-    val newIds = setOf(34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos, Navegador, Navegación privada
+    val newIds = setOf(34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
     val opens = sp.getInt("opens", 0)
     if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
     val showNew = opens < 3
@@ -203,8 +203,6 @@ internal fun MainActivity.showMoreSheet() {
                 35 -> R.drawable.ic_mas_cam_add   // [CAMARAS-1]
                 36 -> R.drawable.ic_mas_folder   // [FTP-1]
                 37 -> R.drawable.ic_phone   // [FTP-3]
-                38 -> R.drawable.ic_mas_globe   // [NAV-1]
-                39 -> R.drawable.ic_mas_incognito   // [NAV-1]
                 43 -> R.drawable.ic_vol_on   // [PODCASTS-1a]
                 44 -> R.drawable.ic_mas_link   // [PODCASTS-1a]
                 45 -> R.drawable.ic_mas_eq   // [RADIO-1a]

@@ -83,6 +83,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private lateinit var navVideo: TextView
     private lateinit var navAudio: TextView
     private lateinit var navFolders: TextView
+    private lateinit var navBrowser: TextView   // [SECCIONES-1]
     private lateinit var navQueue: TextView
     internal lateinit var navMore: TextView   // [UI-1]
     private lateinit var btnQuick: ImageButton
@@ -461,6 +462,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navVideo = findViewById(R.id.navVideo)
         navAudio = findViewById(R.id.navAudio)
         navFolders = findViewById(R.id.navFolders)
+        navBrowser = findViewById(R.id.navBrowser)   // [SECCIONES-1]
         navQueue = findViewById(R.id.navQueue)
         navMore = findViewById(R.id.navMore)   // [UI-1]
         applyNavStyle()   // [INTERFAZ-2]
@@ -522,6 +524,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         navVideo.setOnClickListener { showMovies() }
         navAudio.setOnClickListener { showMusic() }
         navFolders.setOnClickListener { runMenuAction(16) }   // [UI-5] Canales
+        // [SECCIONES-1] Navegador como sección de la barra. SINGLE_TOP: dos toques seguidos no abren dos (dos WebView).
+        navBrowser.setOnClickListener { startActivity(Intent(this, BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
         navQueue.setOnClickListener { showQueue() }
         navMore.setOnClickListener { showMoreSheet() }   // [UI-1]
         tabAll.setOnClickListener { groupReturn = null; viewMode = ViewMode.ALL; applyFilters() }
@@ -1825,6 +1829,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nav(navVideo, !showingMusic)
         nav(navAudio, showingMusic)
         nav(navFolders, false)   // [UI-5] ahora es "Canales"; el filtro de carpeta lo avisa tvFilter
+        nav(navBrowser, false)   // [SECCIONES-1]
         // [INTERFAZ-d] las pestañas inactivas se perdían sobre las flores claras del fondo: un gris menos apagado y una sombra suave
         // solo en el TEXTO (la transparencia de los paneles no se toca, R14)
         val tabOff = androidx.core.graphics.ColorUtils.blendARGB(off, col(R.color.vlc_text), 0.4f)
@@ -2035,8 +2040,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 35, 11, "Añadir cámara")   // [CAMARAS-1]
         menu.add(0, 37, 11, "Mis equipos")   // [FTP-3]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
-        menu.add(0, 38, 11, "Navegador")   // [NAV-1]
-        menu.add(0, 39, 11, "Navegación privada")   // [NAV-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
         menu.add(0, 45, 11, "Radio")   // [RADIO-1a]
@@ -2133,8 +2136,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             35 -> startActivity(Intent(this, CamerasActivity::class.java).putExtra("add", true))   // [CAMARAS-1]
             36 -> startActivity(Intent(this, FtpActivity::class.java))   // [FTP-1]
             37 -> startActivity(Intent(this, DevicesActivity::class.java))   // [FTP-3]
-            38 -> startActivity(Intent(this, BrowserActivity::class.java))   // [NAV-1]
-            39 -> startActivity(Intent(this, BrowserActivity::class.java).putExtra("private", true))   // [NAV-1]
             43 -> Podcasts.show(this, false, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
             44 -> Podcasts.show(this, true, onBack = moreBack()) { u, t -> podcastPlay(u, t) }   // [PODCASTS-1a] [MAS-VOLVER-2]
             45 -> Radio.show(this, false, onBack = moreBack()) { u, t -> radioPlay(u, t) }   // [RADIO-1a] [MAS-VOLVER-2]
@@ -4649,11 +4650,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             t.contentDescription = label
             t.text = if (style == 1) "" else label
             t.setCompoundDrawablesWithIntrinsicBounds(0, if (style == 2) 0 else icon, 0, 0)
-            t.textSize = if (style == 2) Tipo.SECUNDARIO else Tipo.METADATO
+            // [SECCIONES-1] con seis entradas, la etiqueta se encoge (hasta 9 sp) antes que cortarse
+            val max = (if (style == 2) Tipo.SECUNDARIO else Tipo.METADATO).toInt()
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                t, 9, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         one(navVideo, "Video", R.drawable.ic_nav_video)
         one(navAudio, "Audio", R.drawable.ic_nav_audio)
         one(navFolders, "Canales", R.drawable.ic_nav_channels)
+        one(navBrowser, "Navegador", R.drawable.ic_nav_browser)   // [SECCIONES-1]
         one(navQueue, "Cola", R.drawable.ic_nav_queue)
         one(navMore, "Más", R.drawable.ic_nav_more)
         // vuelve a teñir iconos y texto con los colores de «activo» / «apagado» (sin tocar el resto de pestañas)
@@ -4667,6 +4672,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tint(navVideo, !showingMusic)
         tint(navAudio, showingMusic)
         tint(navFolders, false)
+        tint(navBrowser, false)   // [SECCIONES-1]
         tint(navMore, false)
         updateQueueBadge()   // «Cola» pone su propio color
     }

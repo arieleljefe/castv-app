@@ -38,7 +38,7 @@ Creado por **Ariel De Jesus Bueno**.
 - **Grabar** un canal, en el momento o a una hora, y convertir las grabaciones a MP4 («Mis grabaciones»).
 
 ### Navegador y envíos a la TV
-- **Navegador propio** (Más › Navegador, y *Navegación privada* aparte, que no deja nada en los historiales).
+- **Navegador propio** (en la barra de abajo; ⋮ › *Nueva pestaña privada* no deja nada en los historiales).
 - **Enviar al TV desde el navegador** (⋮ › «Enviar al TV»): detecta el video de la página (archivos `.mp4`, listas HLS y pedidos de video sin extensión) y lo manda a la TV con el teléfono libre. Ignora las piezas sueltas y la publicidad, y repite al servidor del video las cabeceras del navegador (`Referer`, `User-Agent` y cookies del mismo sitio). *En prueba: la detección más amplia y las cabeceras (NAV-TV-2 y NAV-TV-3a).* **Límite:** no se puede enviar lo que va cifrado o con DRM (Mega, YouTube, Netflix…).
 - **HLS en trozos fMP4** (por ejemplo Voe en monoschinos.st): el teléfono los convierte al vuelo a MPEG-TS, que es lo que acepta la TV. Solo video **H.264 con audio AAC**; sin DRM. *En prueba (NAV-TV-3b).*
 - **Diagnóstico del MP4:** al enviar un MP4 por enlace, el registro (`/log`) anota el códec real del video y del audio, para saber por qué una TV lo rechaza. *En prueba (NAV-TV-3c).*

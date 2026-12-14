@@ -165,7 +165,7 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
 
-        <!-- [NAV-1] Más › Navegador: navegador propio (WebView); girar no debe cerrar las pestañas -->
+        <!-- [NAV-1] Barra inferior › Navegador: navegador propio (WebView); girar no debe cerrar las pestañas -->
         <activity
             android:name=".BrowserActivity"
             android:exported="false"

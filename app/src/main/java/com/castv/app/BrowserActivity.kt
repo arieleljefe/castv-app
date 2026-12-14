@@ -61,7 +61,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * [NAV-1] Más › Navegador: navegador propio con WebView. Barra de dirección con búsqueda, atrás, adelante, recargar,
+ * [NAV-1] Barra inferior › Navegador ([SECCIONES-1]): navegador propio con WebView. Barra de dirección con búsqueda, atrás, adelante, recargar,
  * barra de progreso, pestañas (normales y privadas), enlaces con mantener pulsado, subir archivos y pantalla completa de video.
  *
  * Pestaña privada: no guarda caché ni datos de formularios, se cierra limpiando la caché y la ventana no sale en las
