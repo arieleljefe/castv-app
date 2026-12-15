@@ -643,24 +643,40 @@ $innerXml
             } catch (e: Exception) { DebugLog.err("TV soltar-live", e) }
         }
         val ok = RokuEcp.reproducir(ip, mediaUrl, title, mime, isMusic)
-        if (!ok && RokuEcp.ultimoCodigo == 404) rokuBiblioteca(ip, true)   // [ROKU-34f] «Play on Roku» no existe en este Roku: se ofrece la biblioteca
-        return ok
-    }
-
-    /** [ROKU-34f] Abre Roku Media Player en el Roku y, si [avisar], dice en pantalla qué hacer. Solo anota el resultado en el /log. */
-    fun rokuBiblioteca(ip: String, avisar: Boolean): Boolean {
-        val r = RokuEcp.abrirBiblioteca(ip)
-        val ok = r.code in 200..299
-        DebugLog.add("ROKU-34f: abrir Roku Media Player -> código ${r.code}")
-        if (avisar) {
+        if (!ok && RokuEcp.ultimoCodigo == 404) {   // [ROKU-34f] «Play on Roku» no existe en este Roku: se abre la biblioteca
+            val res = rokuBiblioteca(ip)
             val mc = MediaServer.appContext()
-            val msg = if (ok) "Este Roku no recibe enlaces. Se abrió Roku Media Player: elige «CASTV» en la lista de servidores."
-                else "Este Roku no recibe enlaces y no se pudo abrir Roku Media Player: " + RokuEcp.motivo(r)
+            val msg = "Este Roku no recibe enlaces. " + res.second
             if (mc != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
                 try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
             }
         }
         return ok
+    }
+
+    /** [ROKU-34f] Abre Roku Media Player en el Roku y, si se abrió, enciende el servidor DLNA de CASTV si estaba apagado
+     *  (apagado, CASTV no sale en la lista de servidores; se apaga solo a las 4 horas, como en Ajustes).
+     *  Devuelve (¿se abrió?, texto para decirle a la persona). Solo anota el resultado en el /log. */
+    fun rokuBiblioteca(ip: String): Pair<Boolean, String> {
+        val r = RokuEcp.abrirBiblioteca(ip)
+        val ok = r.code in 200..299
+        DebugLog.add("ROKU-34f: abrir Roku Media Player -> código ${r.code}")
+        if (!ok) return Pair(false, "No se pudo abrir Roku Media Player: " + RokuEcp.motivo(r) + ".")
+        var dlna = ""
+        try {
+            val mc = MediaServer.appContext()
+            if (mc != null) {
+                val estabaOn = DlnaServer.isOn(mc)
+                if (!estabaOn) {
+                    DlnaServer.turnOn(mc)
+                    DebugLog.add("ROKU-34f: servidor DLNA encendido para el Roku (se apaga solo a las 4 horas)")
+                }
+                val hasta = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(DlnaServer.untilMs(mc)))
+                dlna = if (estabaOn) "El servidor DLNA de CASTV ya estaba encendido (hasta las $hasta)."
+                    else "Quedó encendido el servidor DLNA de CASTV: se apaga solo a las 4 horas (hasta las $hasta)."
+            }
+        } catch (e: Exception) { DebugLog.err("ROKU-34f DLNA", e) }
+        return Pair(true, ("Se abrió Roku Media Player: elige «CASTV» en la lista de servidores. " + dlna).trim())
     }
 
     private fun sendOnce(mediaUrl: String, title: String, mimeIn: String, isMusic: Boolean, r: TvReceta.Receta?): Boolean {

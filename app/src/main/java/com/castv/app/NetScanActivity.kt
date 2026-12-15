@@ -565,12 +565,12 @@ class NetScanActivity : CastvActivity() {
                 rowB.orientation = LinearLayout.HORIZONTAL
                 rowB.setPadding(0, dp(6), 0, 0)
                 val biblio = pill("Abrir biblioteca en el Roku", false) {
-                    Thread {
-                        val ok = TvController.rokuBiblioteca(d.ip, false)
+                    if (!TvController.esRoku || TvController.tvIp != d.ip) {   // la biblioteca solo se muestra a la TV elegida (RED-1)
+                        toast("Primero toca «Usar como TV» en este Roku: la biblioteca solo se muestra a la TV elegida")
+                    } else Thread {
+                        val res = TvController.rokuBiblioteca(d.ip)
                         runOnUiThread {
-                            if (!isFinishing && !isDestroyed) toast(
-                                if (ok) "Roku Media Player abierto: elige «CASTV» y usa las flechas de abajo"
-                                else "No se pudo abrir Roku Media Player")
+                            if (!isFinishing && !isDestroyed) Toast.makeText(this, res.second + (if (res.first) " Usa las flechas de abajo." else ""), Toast.LENGTH_LONG).show()
                         }
                     }.start()
                 }
