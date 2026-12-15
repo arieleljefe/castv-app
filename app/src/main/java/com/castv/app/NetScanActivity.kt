@@ -560,6 +560,24 @@ class NetScanActivity : CastvActivity() {
                 rowP.addView(probarR, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 box.addView(rowP)
 
+                // [ROKU-34f] «Play on Roku» ya no existe en los Roku nuevos: se abre Roku Media Player (ve la biblioteca DLNA de CASTV)
+                val rowB = LinearLayout(this)
+                rowB.orientation = LinearLayout.HORIZONTAL
+                rowB.setPadding(0, dp(6), 0, 0)
+                val biblio = pill("Abrir biblioteca en el Roku", false) {
+                    Thread {
+                        val ok = TvController.rokuBiblioteca(d.ip, false)
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) toast(
+                                if (ok) "Roku Media Player abierto: elige «CASTV» y usa las flechas de abajo"
+                                else "No se pudo abrir Roku Media Player")
+                        }
+                    }.start()
+                }
+                biblio.textSize = Tipo.SECUNDARIO
+                rowB.addView(biblio, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                box.addView(rowB)
+
                 val rowM = LinearLayout(this)
                 rowM.orientation = LinearLayout.HORIZONTAL
                 rowM.setPadding(0, dp(6), 0, 0)
@@ -576,6 +594,24 @@ class NetScanActivity : CastvActivity() {
                     rowM.addView(b, blp)
                 }
                 box.addView(rowM)
+
+                // [ROKU-34f] flechas y OK para moverse por Roku Media Player sin el mando físico
+                val rowF = LinearLayout(this)
+                rowF.orientation = LinearLayout.HORIZONTAL
+                rowF.setPadding(0, dp(6), 0, 0)
+                for ((rot, key) in listOf("◀" to "Left", "▲" to "Up", "▼" to "Down", "▶" to "Right", "OK" to "Select")) {
+                    val b = pill(rot, false) {
+                        Thread {
+                            val r = RokuEcp.tecla(d.ip, key)
+                            runOnUiThread { if (!isFinishing && !isDestroyed && r.code !in 200..299) toast("No se pudo: " + RokuEcp.motivo(r)) }
+                        }.start()
+                    }
+                    b.textSize = Tipo.SECUNDARIO
+                    val flp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    if (key != "Left") flp.marginStart = dp(4)
+                    rowF.addView(b, flp)
+                }
+                box.addView(rowF)
                 box.addView(out)
             }
         }

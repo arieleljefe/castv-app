@@ -642,7 +642,25 @@ $innerXml
                 MediaServer.dropLive(real)
             } catch (e: Exception) { DebugLog.err("TV soltar-live", e) }
         }
-        return RokuEcp.reproducir(ip, mediaUrl, title, mime, isMusic)
+        val ok = RokuEcp.reproducir(ip, mediaUrl, title, mime, isMusic)
+        if (!ok && RokuEcp.ultimoCodigo == 404) rokuBiblioteca(ip, true)   // [ROKU-34f] «Play on Roku» no existe en este Roku: se ofrece la biblioteca
+        return ok
+    }
+
+    /** [ROKU-34f] Abre Roku Media Player en el Roku y, si [avisar], dice en pantalla qué hacer. Solo anota el resultado en el /log. */
+    fun rokuBiblioteca(ip: String, avisar: Boolean): Boolean {
+        val r = RokuEcp.abrirBiblioteca(ip)
+        val ok = r.code in 200..299
+        DebugLog.add("ROKU-34f: abrir Roku Media Player -> código ${r.code}")
+        if (avisar) {
+            val mc = MediaServer.appContext()
+            val msg = if (ok) "Este Roku no recibe enlaces. Se abrió Roku Media Player: elige «CASTV» en la lista de servidores."
+                else "Este Roku no recibe enlaces y no se pudo abrir Roku Media Player: " + RokuEcp.motivo(r)
+            if (mc != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+            }
+        }
+        return ok
     }
 
     private fun sendOnce(mediaUrl: String, title: String, mimeIn: String, isMusic: Boolean, r: TvReceta.Receta?): Boolean {

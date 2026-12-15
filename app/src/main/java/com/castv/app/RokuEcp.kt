@@ -100,6 +100,12 @@ object RokuEcp {
      * [ROKU-34b] Manda [url] a «Play on Roku» (app 15985, ruta no documentada: `POST /input/15985?t=v|a|p&u=<url>…`) y espera hasta 8 s
      * a que el reproductor arranque de verdad. Devuelve true si arrancó (las fotos, `t=p`, no se pueden comprobar: true si el Roku aceptó).
      */
+    /** [ROKU-34f] Código HTTP que contestó el Roku a la última orden «Play on Roku» (404 = ese canal ya no existe, Roku OS 11.5 o más nuevo). */
+    @Volatile var ultimoCodigo: Int = 0
+
+    /** [ROKU-34f] Abre Roku Media Player (2213), el canal que ve los servidores DLNA de la casa (entre ellos CASTV). */
+    fun abrirBiblioteca(ip: String): Res = call(ip, "POST", "/launch/$APP_MEDIA_PLAYER")
+
     fun reproducir(ip: String, url: String, titulo: String, mime: String, esMusica: Boolean): Boolean {
         val tipo = if (mime.startsWith("image/")) "p" else if (esMusica || mime.startsWith("audio/")) "a" else "v"
         val fmt = formatoDe(url, mime)
@@ -108,6 +114,7 @@ object RokuEcp {
         if (tipo != "p") path += "&videoName=" + enc(titulo.take(80)) + "&videoFormat=" + fmt
         val r = call(ip, "POST", path, 4000)
         DebugLog.add("ROKU-34: envío t=$tipo formato=$fmt -> código ${r.code}")
+        ultimoCodigo = r.code   // [ROKU-34f]
         if (r.code !in 200..299) return false
         if (tipo == "p") return true
         var ultimo = "?"
