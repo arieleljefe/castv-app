@@ -85,8 +85,8 @@ class DevLogActivity : CastvActivity() {
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
         accent = Themes.accentNow(this)
-        surface = Themes.color(this, R.attr.castvSurface)
-        line = Themes.color(this, R.attr.castvStroke)
+        surface = Tarjeta.rellenoColor(this)   // [DESARROLLO-TRANSP-2] receta única de tarjeta (la de Ajustes)
+        line = Tarjeta.bordeColor(this)   // [DESARROLLO-TRANSP-2]
 
         val night = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -169,6 +169,7 @@ class DevLogActivity : CastvActivity() {
         countRow.orientation = LinearLayout.HORIZONTAL
         countRow.gravity = Gravity.CENTER_VERTICAL
         countRow.setPadding(dp(16), 0, dp(8), 0)
+        countRow.setBackgroundColor(Themes.color(this, R.attr.castvRowBg))   // [DESARROLLO-TRANSP-2] el contador y A−/A+/Marca se leen sobre la imagen
         countView = TextView(this)
         countView.textSize = Tipo.METADATO
         countView.setTextColor(mutedColor)

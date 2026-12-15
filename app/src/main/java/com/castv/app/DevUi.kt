@@ -70,7 +70,7 @@ object DevUi {
     }
 
     /**
-     * [DESARROLLO-TRANSP-1] Color de panel del tema: con imagen de fondo es el translúcido que eligió Ariel
+     * [DESARROLLO-TRANSP-1] Color de panel del tema para barras: con imagen de fondo es el translúcido que eligió Ariel
      * (Ajustes › Interfaz › Transparencia de paneles); sin imagen es la superficie de siempre.
      */
     fun panel(ctx: Context): Int = Themes.color(ctx, R.attr.castvPanelBg)
@@ -84,15 +84,8 @@ object DevUi {
         return t
     }
 
-    /** Tarjeta con el panel y el borde del tema. */
-    fun card(ctx: Context): GradientDrawable {
-        val d = ctx.resources.displayMetrics.density
-        val g = GradientDrawable()
-        g.cornerRadius = 18 * d
-        g.setColor(panel(ctx))
-        g.setStroke(d.toInt().coerceAtLeast(1), Themes.color(ctx, R.attr.castvStroke))
-        return g
-    }
+    /** [DESARROLLO-TRANSP-2] Tarjeta de la receta única de la app ([Tarjeta], la misma de Ajustes): relleno translúcido, nunca sólido (R14). */
+    fun card(ctx: Context): GradientDrawable = Tarjeta.fondo(ctx)
 
     /** [TALLER-EDITOR-4] Botón redondeado con la superficie y el borde del tema, en vez del gris de Android. */
     fun pill(b: Button) {

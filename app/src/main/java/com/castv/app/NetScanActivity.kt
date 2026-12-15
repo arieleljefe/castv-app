@@ -64,8 +64,8 @@ class NetScanActivity : CastvActivity() {
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
         accent = Themes.accentNow(this)
-        surface = DevUi.panel(this)   // [DESARROLLO-TRANSP-1] panel translúcido del tema
-        line = Themes.color(this, R.attr.castvStroke)
+        surface = Tarjeta.rellenoColor(this)   // [DESARROLLO-TRANSP-2] receta única de tarjeta (la de Ajustes)
+        line = Tarjeta.bordeColor(this)   // [DESARROLLO-TRANSP-2]
 
         val night = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==

@@ -27,6 +27,12 @@ object Tarjeta {
         }
     }
 
+    /** [DESARROLLO-TRANSP-2] Relleno translúcido de la receta, para vistas que no usan [fondo] (chips, campos): misma fuente, mismo color. */
+    fun rellenoColor(ctx: Context): Int = (ContextCompat.getColor(ctx, R.color.vlc_muted) and 0x00FFFFFF) or RELLENO
+
+    /** [DESARROLLO-TRANSP-2] Borde translúcido de la receta, para vistas que no usan [fondo]. */
+    fun bordeColor(ctx: Context): Int = (ContextCompat.getColor(ctx, R.color.vlc_muted) and 0x00FFFFFF) or BORDE
+
     /** La misma tarjeta, pulsable: ondulación con el color de acento. */
     fun pulsable(ctx: Context): RippleDrawable {
         val acc = Themes.accentNow(ctx)
