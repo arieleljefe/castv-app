@@ -407,6 +407,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Biblioteca", "Canales ocultos",
             if (hidden == 0) "Ninguno" else "$hidden ocultos (tocar para mostrarlos todos)", onHidden))
 
+        l.add(Entry("Biblioteca", "Reparar biblioteca",   // [REPARAR-41]
+            "Recupera favoritos, listas e historial de archivos renombrados",
+            { LibraryRepair.open(this) { toast(it) } }))
+
         // [AUDIO-1] Audio
         l.add(Entry("Reproducción", "Sin pausa entre canciones",   // [GAPLESS-1]
             if (gaplessOn()) "Sí: la siguiente canción empieza sin silencio (música del teléfono: lista, cola y repetir todo)"

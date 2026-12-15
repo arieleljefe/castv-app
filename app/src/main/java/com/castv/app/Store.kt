@@ -155,6 +155,22 @@ object Store {
         openProfile(cur)
     }
 
+    /** [REPARAR-41] Claves de archivo (tipo|nombre|duración) con algo guardado, en todos los perfiles y en las listas. */
+    @Synchronized
+    fun savedKeys(): Set<String> {
+        val out = HashSet<String>()
+        fun add(k: String) { if ((k.startsWith("a|") || k.startsWith("v|")) && k.lastIndexOf('|') > 1) out.add(k) }
+        forEachProfile {
+            favs.forEach { add(it) }
+            resumePrefs.all.keys.forEach { add(it) }
+            for (k in statsPrefs.all.keys) if (k.length > 2 && k[1] == '|' && k[0] in "ctvw") add(k.substring(2))
+            monthData().values.forEach { m -> m.keys.forEach { add(it) } }
+        }
+        lists.values.forEach { l -> l.forEach { add(it) } }
+        for (k in prefs.all.keys) for (pre in arrayOf("bm|", "tag|", "spd|")) if (k.startsWith(pre)) add(k.substring(pre.length))
+        return out
+    }
+
     fun key(item: MediaItem): String =
         (if (item.isMusic) "a" else "v") + "|" + item.name.lowercase() + "|" + item.durationSec
 
@@ -361,6 +377,20 @@ object Store {
             }
         }
         se.apply()
+        // [REPARAR-41] el título editado y la velocidad también siguen al archivo
+        val tag = prefs.getString("tag|$oldK", null)
+        if (tag != null) {
+            val e = prefs.edit().remove("tag|$oldK")
+            if (!prefs.contains("tag|$newK")) e.putString("tag|$newK", tag)
+            e.apply()
+            tagCache = null
+        }
+        if (prefs.contains("spd|$oldK")) {
+            val v = prefs.getFloat("spd|$oldK", 0f)
+            val e = prefs.edit().remove("spd|$oldK")
+            if (!prefs.contains("spd|$newK")) e.putFloat("spd|$newK", v)
+            e.apply()
+        }
         val bm = prefs.getString("bm|$oldK", null)
         if (bm != null) {
             val e = prefs.edit().remove("bm|$oldK")
