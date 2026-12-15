@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1128
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1129
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -552,16 +552,3 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - ROKU-RECEPTOR-1 · 14 dic · canal receptor propio en el Roku (música, video, foto; cambio sin cerrar; solo red local) · `roku-receptor/`.
 - ROKU-RECEPTOR-3 (parte) · 14 dic · música y videos del teléfono se envían al Roku por el receptor CASTV (Ariel, 15 dic: «envía video bien y música») · `RokuEcp.kt`, `TvController.kt`.
 - ROKU-RECEPTOR-5 y 5b · 15 dic · duplicar pantalla al Roku como lista HLS en vivo (Ariel, 15 dic: «duplica … bien») · `MirrorHls.kt`, `MediaServer.kt`, `MirrorService.kt`, `TvController.kt`, `RokuEcp.kt`.
-
-### v1129 · 15 dic · TV-UNIVERSAL-1 · lista única de TV con protocolo
-
-Qué se hizo: arranca el punto 35. «Elegir TV» deja de ser solo DLNA/Roku y pasa a una lista única con el camino de cada TV. Se leyeron TvController, TvElegir, TvMemoria, TvFicha, NetScan y TvDialogs antes de tocar nada.
-
-Decisiones:
-- Archivo nuevo en vez de ampliar `TvMemoria`, para no cambiar su formato guardado ni arriesgar las TV ya recordadas.
-- Una TV que ya sale por DLNA o Roku nunca cambia de camino por salir también por otro; el otro solo se anota.
-- Una TV sin envío todavía no se puede elegir: se explica por qué. El envío por Cast va en el paso 2 (SDK oficial de Google Cast), LG y Samsung en el 3, AirPlay y Fire TV en el 5.
-- Samsung solo cuenta si el puerto 8001 contesta como Samsung (api/v2); LG pide los puertos 3000 y 3001 abiertos, para no confundirse con otros servicios.
-- IP cortas (x.x.x.N) en el /log y en el informe copiable.
-
-Pendiente de este paso (1b): que los botones del reproductor (volumen, saltar, vivo) y el semáforo previo al envío lean las capacidades anotadas. Hoy las capacidades se anotan y se muestran, pero no recortan botones.
