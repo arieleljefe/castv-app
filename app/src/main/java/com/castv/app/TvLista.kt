@@ -340,18 +340,22 @@ object TvLista {
     }
 
     /** Nombre de un Chromecast o Google TV por su puerto 8008 (eureka_info). */
-    private fun nombreCast(ip: String): String? = try {
-        val t = leer("http://$ip:8008/setup/eureka_info?params=name") ?: return null
-        JSONObject(t).optString("name", "").takeIf { it.isNotBlank() }
-    } catch (e: Exception) { null }
+    private fun nombreCast(ip: String): String? {
+        return try {
+            val t = leer("http://$ip:8008/setup/eureka_info?params=name") ?: return null
+            JSONObject(t).optString("name", "").takeIf { it.isNotBlank() }
+        } catch (e: Exception) { null }
+    }
 
     /** Nombre de una Samsung Smart TV por su puerto 8001 (api/v2); null si ese puerto no es una Samsung. */
-    private fun nombreSamsung(ip: String): String? = try {
-        val t = leer("http://$ip:8001/api/v2/") ?: return null
-        val dev = JSONObject(t).optJSONObject("device")
-        val n = dev?.optString("name", "") ?: ""
-        if (dev == null) null else n.ifBlank { "Samsung Smart TV" }.replace("[TV] ", "")
-    } catch (e: Exception) { null }
+    private fun nombreSamsung(ip: String): String? {
+        return try {
+            val t = leer("http://$ip:8001/api/v2/") ?: return null
+            val dev = JSONObject(t).optJSONObject("device")
+            val n = dev?.optString("name", "") ?: ""
+            if (dev == null) null else n.ifBlank { "Samsung Smart TV" }.replace("[TV] ", "")
+        } catch (e: Exception) { null }
+    }
 
     /** mDNS: servicios _googlecast._tcp y _airplay._tcp durante [ms] milisegundos. IP → (camino, nombre). */
     private fun mdns(ctx: Context, ms: Int): Map<String, Pair<Via, String>> {
