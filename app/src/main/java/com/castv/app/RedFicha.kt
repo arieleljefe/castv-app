@@ -12,6 +12,16 @@ object RedFicha {
     fun esRouter(d: NetScan.Device, gateway: String?): Boolean =
         if (gateway != null) d.ip == gateway else d.type.startsWith("Router")
 
+    /**
+     * [ROUTER-PANEL-1] Dirección del panel del router según el puerto web que abrió, y si va por http (sin cifrar).
+     * Prefiere https; sin puerto 80 ni 443 no hay dirección (puede usar otro puerto).
+     */
+    fun panelUrl(d: NetScan.Device): Pair<String, Boolean>? = when {
+        443 in d.ports -> Pair("https://" + d.ip, false)
+        80 in d.ports -> Pair("http://" + d.ip, true)
+        else -> null
+    }
+
     fun de(d: NetScan.Device, gateway: String?): Ficha {
         val p = d.ports
         val t = d.type
@@ -64,11 +74,20 @@ object RedFicha {
                 listOf("Añadirla como cámara y verla en CASTV y en la TV"),
                 listOf("Verla desde fuera de tu casa", "Cambiar sus ajustes ni saber su clave"),
                 listOf("Usar como cámara", ip))
-            esRouter(d, gateway) -> Ficha(
-                if (gateway != null) "Router (el que da la IP a tu teléfono)" else "Router (probable)",
-                listOf("Medir su respuesta con el «Medidor de red»"),
-                listOf("Cambiar sus ajustes", "Saber ni guardar su usuario o su clave"),
-                listOf("Medidor de red (arriba)", ip))
+            esRouter(d, gateway) -> {
+                val panel = panelUrl(d)
+                Ficha(
+                    if (gateway != null) "Router (el que da la IP a tu teléfono)" else "Router (probable)",
+                    listOfNotNull("Medir su respuesta con el «Medidor de red»",
+                        if (panel != null) "Abrir su panel en el navegador del teléfono; CASTV no guarda ni pide usuario ni clave" else null),
+                    listOfNotNull("Cambiar sus ajustes", "Saber ni guardar su usuario o su clave",
+                        when {
+                            panel == null -> "Abrir su panel desde aquí: no abrió puerto web (80 o 443); puede usar otro puerto"
+                            panel.second -> "Cifrar la conexión: este router solo ofrece http y lo que escribas viaja sin cifrar por tu Wi-Fi"
+                            else -> null
+                        }),
+                    listOfNotNull("Medidor de red (arriba)", if (panel != null) "Abrir panel del router" else null, ip))
+            }
             5555 in p -> Ficha(
                 "Android con ADB abierto (puerto 5555)",
                 listOf("Mostrarlo en el barrido"),

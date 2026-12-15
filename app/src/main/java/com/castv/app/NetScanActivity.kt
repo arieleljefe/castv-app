@@ -530,6 +530,13 @@ class NetScanActivity : CastvActivity() {
                 if (d.dlna) cblp.marginStart = dp(8)
                 row.addView(camBtn, cblp)
             }
+            // [ROUTER-PANEL-1] el router: su panel se abre en el navegador del teléfono (CASTV no guarda ni pide usuario ni clave)
+            val esRouterCard = RedFicha.esRouter(d, gatewayIp) && RedFicha.panelUrl(d) != null
+            if (esRouterCard) {
+                val panelBtn = pill("Abrir panel del router", true) { abrirPanelRouter(d) }
+                panelBtn.textSize = Tipo.SECUNDARIO
+                row.addView(panelBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
             val copy = pill("Copiar IP", false) {
                 try {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -539,7 +546,7 @@ class NetScanActivity : CastvActivity() {
             }
             copy.textSize = Tipo.SECUNDARIO
             val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            if (d.dlna || hasCam || esRokuCard) clp.marginStart = dp(8)   // [CAMARAS-1] [ROKU-34e]
+            if (d.dlna || hasCam || esRokuCard || esRouterCard) clp.marginStart = dp(8)   // [CAMARAS-1] [ROKU-34e] [ROUTER-PANEL-1]
             row.addView(copy, clp)
             box.addView(row)
 
@@ -718,6 +725,32 @@ class NetScanActivity : CastvActivity() {
         lp.bottomMargin = dp(8)
         box.layoutParams = lp
         return box
+    }
+
+    /**
+     * [ROUTER-PANEL-1] Abre el panel del router en el navegador del teléfono, sin guardar ni pedir usuario ni clave.
+     * Si solo ofrece http, avisa antes: lo que se escriba viaja sin cifrar por el Wi-Fi.
+     */
+    private fun abrirPanelRouter(d: NetScan.Device) {
+        val par = RedFicha.panelUrl(d) ?: run { toast("Este equipo no abrió un puerto web"); return }
+        val url = par.first
+        val http = par.second
+        fun abrir() {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                DebugLog.add("PANEL ROUTER: abierto por " + (if (http) "http" else "https"))
+            } catch (e: Exception) {
+                toast("No hay navegador para abrirlo")
+                DebugLog.err("PANEL ROUTER", e)
+            }
+        }
+        if (!http) { abrir(); return }
+        AlertDialog.Builder(this)
+            .setTitle("El panel va por http")
+            .setMessage("Este router solo ofrece http: el usuario y la clave que escribas viajan sin cifrar por tu Wi-Fi. Ábrelo solo en tu casa. CASTV no guarda ni pide usuario ni clave.")
+            .setPositiveButton("Abrir igual") { _, _ -> abrir() }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun sectionTitle(text: String): TextView {
