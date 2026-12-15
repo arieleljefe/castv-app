@@ -2905,7 +2905,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun autoBackupNow() {
         try {
+            val before = LocalNotices.newestCopy(this)   // [AVISOS-46]
             AutoBackup.runIfNeeded(applicationContext)?.let { DebugLog.add(it) }
+            LocalNotices.backupDone(applicationContext, before)
         } catch (e: Exception) {
             DebugLog.add("RESPALDO-AUTO: error: ${e.javaClass.simpleName}: ${e.message}")
         }
@@ -4341,6 +4343,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 updateMiniCompact()   // [PULIDO-2b]
                 checkSleep()
                 runOnUiThread { autoTvConnected() }   // [AUTOMAT-28]
+                LocalNotices.tvState(this, TvController.tvIp != null && tvOnline,   // [AVISOS-46]
+                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
             } catch (e: Exception) { DebugLog.err("MAIN poll", e) }
             tick++
             try { Thread.sleep(1000) } catch (e: InterruptedException) { return }

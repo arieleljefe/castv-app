@@ -366,6 +366,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             { toggleGuardian() }))
         // [AUTOMAT-28] reglas «cuando pase esto, haz esto»: apagadas por defecto
         l.add(Entry("Red", "Automatizaciones", Automations.summary(this), { Automations.dialog(this) { render() } }))
+        l.add(Entry("Red", "Avisos locales", LocalNotices.summary(this), { LocalNotices.dialog(this) { render() } }))   // [AVISOS-46]
 
         // [GESTOS-16] interruptor general de los gestos del reproductor de video
         l.add(Entry("Video", "Gestos del reproductor",
@@ -713,7 +714,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
             "al abrir la app" to R.drawable.ic_nav_home, "atajos del icono" to R.drawable.ic_nav_home, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
-            "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
+            "tema automatico" to R.drawable.ic_event, "avisos locales" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
             "mis fondos" to R.drawable.ic_mas_folder, "filas compactas" to R.drawable.ic_mas_list,
