@@ -705,6 +705,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         })
 
+        TvLista.cambio = capsHook   // [TV-UNIVERSAL-1b] al anotarse lo que puede hacer la TV elegida se repintan los botones
         val fbUrl = "https://www.facebook.com/share/19x6GMsWUM/"
         val igUrl = "https://www.instagram.com/arieldejesusbuen"
         val ttUrl = "https://www.tiktok.com/@arieldejesusbueno0"
@@ -895,6 +896,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onDestroy() {
+        if (TvLista.cambio === capsHook) TvLista.cambio = null   // [TV-UNIVERSAL-1b]
         if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
         if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
         if (Party.onAdded === partyAdded) Party.onAdded = null   // [FIESTA-27a]
@@ -4074,9 +4076,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         // [SEMAFORO-2] video elegido a mano para el TV: se revisa antes de tocar lo que suena. El avance solo no pregunta
         val extTv = MediaScanner.extFor(item.name, item.isMusic)
-        if (avisar && !item.isMusic && TvController.tvIp != null && (extTv == "mp4" || extTv == "m4v")) {
+        val rareCast = TvController.esCast && Semaforo.esRaroCast(extTv)   // [TV-UNIVERSAL-2b] .mkv, .avi… hacia un Chromecast: se avisa y se ofrece convertir
+        if (avisar && !item.isMusic && TvController.tvIp != null && (extTv == "mp4" || extTv == "m4v" || rareCast)) {
             thread {
-                val aviso = SemaforoAviso.revisarLocal(this, Uri.parse(item.uriString))
+                // [TV-UNIVERSAL-1b] primero lo que la propia TV declara; después el formato del archivo
+                var av = SemaforoAviso.filtrar(this, Semaforo.porCapacidades("video", TvController.caps()))
+                if (av == null && rareCast) av = SemaforoAviso.filtrar(this, Semaforo.contenedorCast(extTv))
+                if (av == null && !rareCast) av = SemaforoAviso.revisarLocal(this, Uri.parse(item.uriString))
+                val aviso = av
                 runOnUiThread {
                     if (isFinishing) return@runOnUiThread
                     if (aviso == null) startPlayback(item, resumeAt)
@@ -4089,7 +4096,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             }
                         }
                         // [ROKU-RECEPTOR-3] si el aviso es por fotogramas, convertir no lo arregla: no se ofrece
-                        SemaforoAviso.mostrar(this, aviso, if (aviso.clave.split("+").contains("fps")) null else convertir) { startPlayback(item, resumeAt) }
+                        // [TV-UNIVERSAL-1b] si la TV ni declara video, convertir no lo arregla
+                        val sinConvertir = aviso.clave.split("+").contains("fps") || aviso.clave.startsWith("cap-")
+                        SemaforoAviso.mostrar(this, aviso, if (sinConvertir) null else convertir) { startPlayback(item, resumeAt) }
                     }
                 }
             }
@@ -4118,7 +4127,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         // El TV solo lee mp3 y mp4: los demás formatos (.opus, .m4a, .mkv...) se saltan
         val tvExt = MediaScanner.extFor(item.name, item.isMusic)
-        if (tvExt != "mp3" && tvExt != "mp4" && tvExt != "m4v") {
+        if (copia == 0 && tvExt != "mp3" && tvExt != "mp4" && tvExt != "m4v") {   // [TV-UNIVERSAL-2b] la copia convertida siempre es MP4
             if (unsupportedSkips < 10) {
                 unsupportedSkips++
                 step(1)
@@ -4704,6 +4713,26 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (::tvIncog.isInitialized) tvIncog.visibility = if (Store.incognito) View.VISIBLE else View.GONE
     }
 
+    private var capsApagado = false   // [TV-UNIVERSAL-1b] ¿los botones de saltar y volumen están atenuados por la TV elegida?
+    private val capsHook: () -> Unit = { runOnUiThread { applyTvCaps() } }   // [TV-UNIVERSAL-1b]
+
+    /** [TV-UNIVERSAL-1b] Con la salida en una TV que no puede saltar a un punto o fijar el volumen (p. ej. un Roku), esos controles se atenúan
+     *  y no responden. Solo cuando la TV lo dice de verdad: sin datos, o con la salida en el teléfono, todo queda como siempre. */
+    internal fun applyTvCaps() {
+        val c = if (outPhone || TvController.tvIp == null) null else TvController.caps()
+        val salto = c?.salto ?: true
+        val vol = c?.volumen ?: true
+        val off = !salto || !vol
+        if (!off && !capsApagado) return
+        fun set(v: View?, on: Boolean) { if (v == null) return; v.isEnabled = on; v.alpha = if (on) 1f else 0.35f }
+        set(findViewById(R.id.btnBack10), salto)
+        set(findViewById(R.id.btnFwd10), salto)
+        set(seekBar, salto)
+        set(volSeek, vol)
+        set(btnMute, vol)
+        capsApagado = off
+    }
+
     internal fun updateOutputButton() {
         btnOutput.setImageResource(if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv)
         // cian = teléfono · blanco = TV conectado · ámbar = buscando / sin conexión con el TV
@@ -4715,6 +4744,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         btnOutput.imageTintList = ColorStateList.valueOf(outTint)
         tvOutputLabel?.text = if (outPhone) "Teléfono" else "TV"   // [SALIDA-ETIQUETA-1] nombre corto de la salida, del mismo color que el icono
         tvOutputLabel?.setTextColor(outTint)
+        applyTvCaps()   // [TV-UNIVERSAL-1b]
     }
 
     internal fun withLocal(block: (MediaPlayer) -> Unit) {

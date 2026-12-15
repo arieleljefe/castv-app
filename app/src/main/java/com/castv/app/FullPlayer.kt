@@ -281,9 +281,13 @@ internal fun MainActivity.showFullPlayer() {
         }
     })
 
+    // [TV-UNIVERSAL-1b] la barra de posición del grande sigue lo que la TV elegida puede hacer (el mini ya lo hace en applyTvCaps)
+    seek.isEnabled = seekBar.isEnabled
+    seek.alpha = seekBar.alpha
+
     // Fila 1: −10, anterior, ▶/⏸, siguiente, +10
     val row1 = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-    row1.addView(txtBtn("−10") { findViewById<View>(R.id.btnBack10).performClick() })
+    row1.addView(txtBtn("−10") { findViewById<View>(R.id.btnBack10).let { b -> if (b.isEnabled) b.performClick() } })   // [TV-UNIVERSAL-1b]
     row1.addView(imgBtn(R.drawable.ic_prev, "Anterior", 52) { findViewById<View>(R.id.btnPrev).performClick() })
     val play = ImageButton(this).apply {
         Themes.setBg(this, R.drawable.ctrl_play)   // [TEMAS-8j]
@@ -295,7 +299,7 @@ internal fun MainActivity.showFullPlayer() {
     }
     row1.addView(play)
     row1.addView(imgBtn(R.drawable.ic_next, "Siguiente", 52) { findViewById<View>(R.id.btnNext).performClick() })
-    row1.addView(txtBtn("+10") { findViewById<View>(R.id.btnFwd10).performClick() })
+    row1.addView(txtBtn("+10") { findViewById<View>(R.id.btnFwd10).let { b -> if (b.isEnabled) b.performClick() } })   // [TV-UNIVERSAL-1b]
     root.addView(row1, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(8) })
 
     // Fila 2: mezclar, detener, ★, repetir
@@ -367,6 +371,10 @@ internal fun MainActivity.showFullPlayer() {
             }
         }
     })
+    volFull.isEnabled = volSeek.isEnabled   // [TV-UNIVERSAL-1b]
+    volFull.alpha = volSeek.alpha
+    muteBtn.isEnabled = btnMute.isEnabled
+    muteBtn.alpha = btnMute.alpha
     row3.addView(volFull)
     root.addView(row3, android.widget.LinearLayout.LayoutParams(lin, wrap).apply { topMargin = dp(8) })
 

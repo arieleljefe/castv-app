@@ -380,7 +380,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             // [FOTOS-TV-1a] /foto/<n>.jpg: la foto que se mostró último en «Fotos a la TV»
             if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
             // [TV-SUBS-1] /sub/<n>.srt: el subtítulo del video que se mandó a la TV
-            if (parts.size == 2 && parts[0] == "sub") return serveSub(session, parts[1].substringBeforeLast('.').toIntOrNull())
+            if (parts.size == 2 && parts[0] == "sub") return serveSub(session, parts[1].substringBeforeLast('.').toIntOrNull(), parts[1].endsWith(".vtt"))
             // [SEMAFORO-3] /conv/<n>.mp4: la copia convertida para la TV
             if (parts.size == 2 && parts[0] == "conv") return serveConv(session, parts[1].substringBeforeLast('.').toIntOrNull())
             if (parts.size == 2) {
@@ -2781,20 +2781,21 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     }
 
     /** [TV-SUBS-1] El subtítulo en memoria (SRT, ver [TvSubs]) con Content-Length y HEAD. Solo el actual; si ya no es, 404. */
-    private fun serveSub(session: IHTTPSession, n: Int?): Response {
-        val data = if (n != null) TvSubs.bytesFor(n) else null
+    private fun serveSub(session: IHTTPSession, n: Int?, vtt: Boolean = false): Response {
+        val data = if (n != null) (if (vtt) TvSubs.vttFor(n) else TvSubs.bytesFor(n)) else null   // [TV-UNIVERSAL-2b] WebVTT para Chromecast
+        val tipo = if (vtt) "text/vtt" else "text/srt"
         if (data == null) {
             DebugLog.add("404 subtítulo (ya no es el actual)")
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
         }
-        DebugLog.add("  -> SUBS 200 text/srt " + data.size + " bytes")
+        DebugLog.add("  -> SUBS 200 " + tipo + " " + data.size + " bytes")
         if (n != null) TvSubs.markFetched(n)
         val response: Response
         if (session.method == Method.HEAD) {
-            response = newFixedLengthResponse(Response.Status.OK, "text/srt", "")
+            response = newFixedLengthResponse(Response.Status.OK, tipo, "")
             response.addHeader("Content-Length", data.size.toString())
         } else {
-            response = newFixedLengthResponse(Response.Status.OK, "text/srt", ByteArrayInputStream(data), data.size.toLong())
+            response = newFixedLengthResponse(Response.Status.OK, tipo, ByteArrayInputStream(data), data.size.toLong())
         }
         response.addHeader("Cache-Control", "no-store")
         response.addHeader("transferMode.dlna.org", "Interactive")

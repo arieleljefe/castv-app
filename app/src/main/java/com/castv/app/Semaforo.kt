@@ -54,6 +54,28 @@ internal object Semaforo {
         return if (claves.isEmpty()) null else Aviso(claves.joinToString("+"), textos.joinToString("\n\n"))
     }
 
+    /** [TV-UNIVERSAL-1b] Avisa si la TV elegida declara que no puede con este tipo de contenido («video», «foto», «vivo»). Sin datos (null) no avisa. */
+    fun porCapacidades(tipo: String, caps: TvLista.Caps?): Aviso? {
+        val c = caps ?: return null
+        return when (tipo) {
+            "video" -> if (!c.video) Aviso("cap-video", "Esta TV no declara que reproduzca video por el camino que usa CASTV. Puede que no se vea nada.") else null
+            "foto" -> if (!c.foto) Aviso("cap-foto", "Esta TV no declara que muestre fotos por el camino que usa CASTV.") else null
+            "vivo" -> if (!c.vivo) Aviso("cap-vivo", "Esta TV no declara que reproduzca canales en vivo por el camino que usa CASTV.") else null
+            else -> null
+        }
+    }
+
+    /** [TV-UNIVERSAL-2b] Contenedores que el receptor de Google no siempre acepta (el MP4 H.264 sí). Null si [ext] es de los normales. */
+    fun contenedorCast(ext: String): Aviso? {
+        val e = ext.lowercase()
+        return if (e in CAST_RAROS) Aviso("cast-" + e, "Es un archivo .$e: el Chromecast asegura MP4 y WebM, y estos formatos solo los acepta según el modelo. Convertirlo a MP4 lo arregla.") else null
+    }
+
+    private val CAST_RAROS = setOf("mkv", "avi", "mov", "wmv", "flv", "ts", "m2ts", "mpg", "mpeg")
+
+    /** Los contenedores que [contenedorCast] avisa; los usa quien decide si ofrecer la conversión. */
+    fun esRaroCast(ext: String): Boolean = ext.lowercase() in CAST_RAROS
+
     /** [SEMAFORO-2] Pista de un archivo del teléfono, a partir de lo que da Android (tipo MIME, tamaño y el primer
      *  bloque de configuración del video). Null si no es video ni audio. */
     fun pistaDe(mime: String, w: Int, h: Int, csd: ByteArray?, fps: Int = 0): Mp4Diag.Track? {

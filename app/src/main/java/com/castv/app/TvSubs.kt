@@ -125,6 +125,23 @@ object TvSubs {
         return if (p.key == key) p.cues else null
     }
 
+    private fun stampVtt(v: Int): String {
+        val t = if (v < 0) 0 else v
+        return String.format("%02d:%02d:%02d.%03d", t / 3_600_000, (t / 60_000) % 60, (t / 1000) % 60, t % 1000)
+    }
+
+    /** [TV-UNIVERSAL-2b] El mismo subtítulo en WebVTT (lo pide el receptor de Chromecast), con el retraso ya aplicado. */
+    fun vttFor(n: Int): ByteArray? {
+        val p = live() ?: return null
+        if (p.n != n) return null
+        val sb = StringBuilder("WEBVTT\n\n")
+        for (c in p.cues) {
+            if (c.end <= 0) continue
+            sb.append(stampVtt(c.start)).append(" --> ").append(stampVtt(c.end)).append('\n').append(c.text).append("\n\n")
+        }
+        return sb.toString().toByteArray(Charsets.UTF_8)
+    }
+
     fun bytesFor(n: Int): ByteArray? {
         val p = live() ?: return null
         return if (p.n == n) p.srt else null

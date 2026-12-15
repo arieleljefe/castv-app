@@ -68,6 +68,9 @@ object TvLista {
             .put("pausa", pausa).put("salto", salto).put("vol", volumen).put("fmt", formatos)
     }
 
+    /** [TV-UNIVERSAL-1b] Aviso para la pantalla principal: las capacidades de la TV elegida cambiaron y hay que repintar los botones. */
+    @Volatile var cambio: (() -> Unit)? = null
+
     class Extra(val ip: String, val port: Int, val name: String, val via: Via, val last: Long)
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
@@ -184,6 +187,12 @@ object TvLista {
         return sb.toString()
     }
 
+    /** [TV-UNIVERSAL-1b] Lo anotado de esta TV, o null si todavía no se sabe o si no hay envío por su camino (entonces no se recorta nada). */
+    fun caps(ctx: Context, tv: TvController.Tv): Caps? {
+        if (!envia(ctx, via(ctx, tv))) return null
+        return capsGuardadas(ctx, tv.ip)
+    }
+
     fun capacidades(ctx: Context, tv: TvController.Tv): String {
         val v = via(ctx, tv)
         if (!envia(ctx, v)) return "Envío directo: llega en los siguientes pasos de TV universal"
@@ -223,6 +232,7 @@ object TvLista {
                     if (f.leida && f.tieneAvt) caps = capsDeFicha(f)
                 }
                 guardarCaps(ctx, tv.ip, via, caps)
+                try { cambio?.invoke() } catch (e: Exception) { DebugLog.err("TV LISTA cambio", e) }   // [TV-UNIVERSAL-1b]
                 DebugLog.add("TV LISTA: camino=" + via.etiqueta + " (" + corta(tv.ip) + ") puede: " + caps.texto())
             } catch (e: Exception) { DebugLog.err("TV LISTA alElegir", e) }
         }.apply { isDaemon = true }.start()

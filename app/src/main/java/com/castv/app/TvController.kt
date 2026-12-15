@@ -23,6 +23,13 @@ object TvController {
     /** [TV-UNIVERSAL-2] La TV elegida es un Chromecast o Google TV (puerto 8009): se maneja con [CastTv], sin AVTransport. */
     val esCast: Boolean get() = tvIp != null && tvPort == CastTv.PORT
 
+    /** [TV-UNIVERSAL-1b] Lo que puede hacer la TV elegida (anotado al elegirla), o null si no se sabe: entonces nada se recorta. */
+    fun caps(): TvLista.Caps? {
+        val ip = tvIp ?: return null
+        val ctx = MediaServer.appContext() ?: return null
+        return try { TvLista.caps(ctx, Tv(tvName, ip, tvPort, controlPath)) } catch (e: Exception) { null }
+    }
+
     // [COMPAT-TV-1] diagnóstico de la TV (solo escribe en el /log; no cambia nada de lo que se envía)
     var connPath: String? = null             // controlURL de ConnectionManager (para GetProtocolInfo)
     private var diagIp: String? = null       // TV de la que ya se anotó el diagnóstico
@@ -619,7 +626,7 @@ $innerXml
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
-        if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic)   // [TV-UNIVERSAL-2]
+        if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic, TvSubs.urlFor(mediaUrl)?.replace(".srt", ".vtt"))   // [TV-UNIVERSAL-2] [TV-UNIVERSAL-2b] con subtítulo, si el video lo trae
         if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
         val ip = tvIp
         val ctx = MediaServer.appContext()

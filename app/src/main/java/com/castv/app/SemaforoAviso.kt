@@ -51,7 +51,7 @@ internal object SemaforoAviso {
         }
     }
 
-    private fun filtrar(ctx: Context, aviso: Semaforo.Aviso?): Semaforo.Aviso? {
+    internal fun filtrar(ctx: Context, aviso: Semaforo.Aviso?): Semaforo.Aviso? {   // [TV-UNIVERSAL-1b] también lo usan los avisos por capacidades y por contenedor
         val a = aviso ?: return null
         DebugLog.add("SEMAFORO: " + a.clave)
         return if (prefs(ctx).getBoolean("${TvController.tvIp}|${a.clave}", false)) null else a

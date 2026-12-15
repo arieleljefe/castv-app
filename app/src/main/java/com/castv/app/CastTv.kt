@@ -11,6 +11,7 @@ import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
 import com.google.android.gms.cast.MediaSeekOptions
 import com.google.android.gms.cast.MediaStatus
+import com.google.android.gms.cast.MediaTrack
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
@@ -182,7 +183,7 @@ object CastTv {
     }
 
     /** Manda [urlIn] al Chromecast. Los canales en vivo y la pantalla duplicada van como lista HLS (igual que al receptor del Roku). */
-    fun enviar(nombre: String, urlIn: String, titulo: String, mimeIn: String, musica: Boolean): Boolean {
+    fun enviar(nombre: String, urlIn: String, titulo: String, mimeIn: String, musica: Boolean, subVtt: String? = null): Boolean {
         var url = urlIn
         var mime = mimeIn
         var vivo = false
@@ -221,12 +222,27 @@ object CastTv {
         val meta = MediaMetadata(tipoMeta)
         meta.putString(MediaMetadata.KEY_TITLE, titulo)
         val flujo = if (foto) MediaInfo.STREAM_TYPE_NONE else if (vivo) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED
-        val info = MediaInfo.Builder(url)
+        // [TV-UNIVERSAL-2b] el subtítulo va como pista de texto WebVTT (el receptor de Google no lee SRT); solo en video con archivo, no en directos
+        val conSub = subVtt != null && !foto && !vivo && !musica && !mime.startsWith("audio/")
+        val ib = MediaInfo.Builder(url)
             .setStreamType(flujo)
             .setContentType(mime)
             .setMetadata(meta)
-            .build()
-        val req = MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build()
+        if (conSub) {
+            val pista = MediaTrack.Builder(1L, MediaTrack.TYPE_TEXT)
+                .setContentId(subVtt)
+                .setContentType("text/vtt")
+                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
+                .setName("Subtítulos")
+                .setLanguage("es")
+                .build()
+            ib.setMediaTracks(listOf(pista))
+            DebugLog.add("CAST: se anuncia el subtítulo junto al video")
+        }
+        val info = ib.build()
+        val rb = MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true)
+        if (conSub) rb.setActiveTrackIds(longArrayOf(1L))
+        val req = rb.build()
 
         val res = AtomicReference<String>("")
         val espera = CountDownLatch(1)
