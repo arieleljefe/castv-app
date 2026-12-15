@@ -9,6 +9,7 @@ import org.json.JSONObject
  * Guarda hasta 10 enlaces (canales, radios, podcasts, videos del Navegador) y 5 archivos del teléfono (video o música).
  * Vive en sus propias preferencias (`castv_sends`), FUERA de los respaldos a propósito: los enlaces pueden llevar
  * usuario y clave (R9). No guarda nada en modo incógnito. Nunca escribe enlaces en el /log.
+ * [GRAFICAS-38b] El conteo de envíos de «Tu resumen» ya NO sale de aquí (la lista es corta y no anota todo): se suma en TvController.setUriAndPlay.
  */
 object SendHistory {
     const val KIND_LINK = "link"
@@ -56,7 +57,6 @@ object SendHistory {
     fun add(ctx: Context, s: Sent) {
         if (Store.incognito) return
         if (s.kind == KIND_LINK && s.url.isBlank()) return
-        Store.countSend()   // [GRAFICAS-38]
         val all = read(ctx).filter { it.key != s.key }.toMutableList()
         all.add(0, s.copy(t = System.currentTimeMillis()))
         val links = all.filter { it.kind == KIND_LINK }.take(MAX_LINKS)

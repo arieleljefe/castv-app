@@ -30,6 +30,7 @@ object Store {
     private lateinit var statsPrefs: SharedPreferences
     private lateinit var badPrefs: SharedPreferences   // [ATOMIC-1] copias de texto ilegible
     private lateinit var topPrefs: SharedPreferences   // [TOP-CANALES-1] veces que se abrió cada canal (fuera de respaldos)
+    private lateinit var dailyPrefs: SharedPreferences   // [GRAFICAS-38b] conteos por día (solo día y número; viajan en el respaldo con filtro)
     private lateinit var loudPrefs: SharedPreferences  // [VOLUMEN-2] nivel medido de cada pista (fuera de respaldos: se puede volver a medir)
     private var favs: MutableSet<String> = HashSet()
     private lateinit var appCtx: Context
@@ -45,8 +46,10 @@ object Store {
         profPrefs = app.getSharedPreferences("castv_profiles", Context.MODE_PRIVATE)
         badPrefs = app.getSharedPreferences("castv_bad", Context.MODE_PRIVATE)
         loudPrefs = app.getSharedPreferences("castv_loud", Context.MODE_PRIVATE)
+        dailyPrefs = app.getSharedPreferences("castv_daily", Context.MODE_PRIVATE)   // [GRAFICAS-38b]
         openProfile(activeProfile())
         loadLists()
+        migrateDaily()   // [GRAFICAS-38b]
     }
 
     /** Vuelve a leer favoritos y listas desde las preferencias (se usa tras importar un respaldo). */
@@ -112,7 +115,12 @@ object Store {
     private fun wipeProfile(id: Int) {
         if (id == 0) return
         for (n in arrayOf(userFile(id), "castv_resume" + sfx(id), "castv_stats" + sfx(id), "castv_top" + sfx(id))) open(n).edit().clear().apply()
-        prefs.edit().remove("dplay" + sfx(id)).remove("dsend" + sfx(id)).apply()   // [GRAFICAS-38]
+        prefs.edit().remove("dplay" + sfx(id)).remove("dsend" + sfx(id)).apply()   // [GRAFICAS-38] (por si quedó algo sin pasar a castv_daily)
+        try {   // [GRAFICAS-38b]
+            val ed = dailyPrefs.edit()
+            for (k in dailyPrefs.all.keys) if (k.startsWith("p$id|") || k.startsWith("s$id|")) ed.remove(k)
+            ed.apply()
+        } catch (e: Exception) { DebugLog.err("STORE conteos", e) }
     }
 
     /** Crea un perfil vacío y devuelve su número. */
@@ -461,7 +469,7 @@ object Store {
             .apply()
         touchDay()   // [RESUMEN-1]
         bumpMonth(k)   // [MES-1]
-        bumpDay("dplay")   // [GRAFICAS-38]
+        bumpDay('p')   // [GRAFICAS-38b]
     }
 
     // ------------------------------------------------- [MES-1] Reproducciones por mes
@@ -559,33 +567,75 @@ object Store {
         return n
     }
 
-    // ------------------------------------------------- [GRAFICAS-38] Conteos por día
-    // En castv_lib, así que viajan en el respaldo: "dplay" y "dsend" (+ perfil), «día:veces» de los últimos 35 días.
+    // ------------------------------------------------- [GRAFICAS-38b] Conteos por día
+    // Archivo propio «castv_daily»: SOLO día y número, nunca enlaces ni nombres. Clave «p<perfil>|<día>» (reproducciones) o
+    // «s<perfil>|<día>» (envíos a la TV); valor = veces (Int); <día> es el número de `today()`. Se guardan los últimos 35 días.
+    // Viaja en el respaldo con filtro (Backup.keep solo deja pasar claves con esa forma); castv_top y castv_sends siguen fuera.
+    // Los envíos se suman en el momento de enviar (TvController.setUriAndPlay), no salen de la lista de «Últimos envíos». En incógnito no se cuenta.
 
-    private fun dayCounts(name: String): HashMap<Long, Int> {
+    private const val DAILY_KEEP_DAYS = 35L
+
+    private fun dayCounts(kind: Char): HashMap<Long, Int> {
         val out = HashMap<Long, Int>()
-        for (part in (prefs.getString(name + sfx(activeProfile()), "") ?: "").split(',')) {
-            val day = part.substringBefore(':').toLongOrNull() ?: continue
-            out[day] = part.substringAfter(':').toIntOrNull() ?: continue
+        if (!::dailyPrefs.isInitialized) return out
+        val pre = "$kind${activeProfile()}|"
+        for ((k, v) in dailyPrefs.all) {
+            if (!k.startsWith(pre)) continue
+            val day = k.substring(pre.length).toLongOrNull() ?: continue
+            out[day] = (v as? Int) ?: continue
         }
         return out
     }
 
     @Synchronized
-    private fun bumpDay(name: String) {
-        if (incognito || !::prefs.isInitialized) return
-        val data = dayCounts(name)
-        val t = today()
-        data[t] = (data[t] ?: 0) + 1
-        val text = data.keys.sortedDescending().take(35).joinToString(",") { "$it:${data[it]}" }
-        prefs.edit().putString(name + sfx(activeProfile()), text).apply()
+    private fun bumpDay(kind: Char) {
+        if (!::dailyPrefs.isInitialized || !::prefs.isInitialized || incognito) return
+        try {
+            val t = today()
+            val pre = "$kind${activeProfile()}|"
+            val all = dailyPrefs.all
+            val key = pre + t
+            val ed = dailyPrefs.edit().putInt(key, ((all[key] as? Int) ?: 0) + 1)
+            for (k in all.keys) {   // se borran los días de hace más de 35
+                if (!k.startsWith(pre)) continue
+                val day = k.substring(pre.length).toLongOrNull() ?: continue
+                if (day < t - DAILY_KEEP_DAYS) ed.remove(k)
+            }
+            ed.apply()
+        } catch (e: Exception) { DebugLog.err("STORE conteos", e) }
     }
 
-    fun countSend() = bumpDay("dsend")
+    /** Un envío a la TV que la TV aceptó. Lo llama TvController.setUriAndPlay; en incógnito no hace nada. */
+    fun countSend() = bumpDay('s')
+
+    /** Pasa a castv_daily lo que GRAFICAS-38 guardó en castv_lib («dplay» y «dsend» + perfil, texto «día:veces») y lo borra de allí. */
+    private fun migrateDaily() {
+        try {
+            val old = prefs.all.keys.filter { it.startsWith("dplay") || it.startsWith("dsend") }
+            if (old.isEmpty()) return
+            val ed = dailyPrefs.edit()
+            val cur = dailyPrefs.all
+            for (name in old) {
+                val kind = if (name.startsWith("dplay")) 'p' else 's'
+                val rest = name.substring(5)
+                val prof = if (rest.isEmpty()) 0 else (rest.removePrefix("_p").toIntOrNull() ?: continue)
+                for (part in (prefs.getString(name, "") ?: "").split(',')) {
+                    val day = part.substringBefore(':').toLongOrNull() ?: continue
+                    val n = part.substringAfter(':').toIntOrNull() ?: continue
+                    val key = "$kind$prof|$day"
+                    ed.putInt(key, ((cur[key] as? Int) ?: 0) + n)
+                }
+            }
+            ed.apply()
+            val rm = prefs.edit()
+            for (name in old) rm.remove(name)
+            rm.apply()
+        } catch (e: Exception) { DebugLog.err("STORE conteos", e) }
+    }
 
     /** Los últimos 7 días (el de hoy al final): nombre del día y veces. [sends]: envíos a la TV en vez de reproducciones. */
     fun lastWeek(sends: Boolean): List<Pair<String, Int>> {
-        val data = dayCounts(if (sends) "dsend" else "dplay")
+        val data = dayCounts(if (sends) 's' else 'p')
         val fmt = java.text.SimpleDateFormat("EEE d", java.util.Locale("es"))
         val now = System.currentTimeMillis()
         return (6 downTo 0).map { back ->

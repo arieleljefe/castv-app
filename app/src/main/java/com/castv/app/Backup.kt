@@ -17,6 +17,8 @@ import java.io.InputStream
  *
  * [RESPALDO-EQUIPOS-1] Mis equipos (`castv_devices`) y las cámaras (`castv_cams`) viajan SIN clave: la clave va cifrada con la llave de\n * cada teléfono y en otro no se podría abrir. Al restaurar, lo que ya hay aquí se conserva (con su clave) y se une con lo del respaldo.\n *\n * [RESPALDO-TODO-1] Fuera a propósito: `castv_resume` (puntos de reanudación de archivos del teléfono), `castv_netscan` (barridos de la red de cada lugar) y
  * `castv_rec` (grabaciones programadas: sus alarmas no se recrean al importar).
+ * [GRAFICAS-38b] Los conteos diarios de «Tu resumen» (`castv_daily`) viajan con filtro: solo claves «p<perfil>|<día>» y «s<perfil>|<día>» con su número,
+ * sin enlaces ni nombres. Los de la versión anterior (`dplay`/`dsend` dentro de `castv_lib`) ya no viajan por esa vía (Store los pasa a `castv_daily`).
  * [RESPALDO-TODO-2] También fuera: `castv_top` (veces que viste cada canal: las claves son los enlaces, con el usuario y la clave de Xtream;
  * además lleva las últimas búsquedas, que el modo incógnito no guarda) y `castv_bad` (copia de seguridad interna del original antes de una escritura).
  *
@@ -31,7 +33,7 @@ object Backup {
     private const val VERSION = 1         // los respaldos completos siguen siendo v1 (cualquier CASTV los lee)
     private const val MAX_READABLE = 2    // [AUTORESPALDO-1] v2 = parcial; una versión vieja de CASTV lo rechaza
     private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams",
-        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs", "castv_profiles", "castv_smart")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
+        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs", "castv_profiles", "castv_smart", "castv_daily")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
     private val SKIP = setOf("tvIp", "pin_hash")   // [BACKUP-1] propios de cada teléfono/red: no se respaldan ni se tocan al importar
 
     /** [BACKUP-2] Qué claves de cada archivo se respaldan: en castv_stats solo las marcas "visto" (v|...). */
@@ -44,7 +46,11 @@ object Backup {
         (0 until a.length()).map { a.getJSONObject(it).getInt("id") }.filter { it > 0 }.flatMap { listOf("castv_p$it", "castv_stats_p$it") }
     } catch (e: Exception) { emptyList() }
 
+    private val DAILY_KEY = Regex("[ps]\\d+\\|\\d+")   // [GRAFICAS-38b] «p0|20437» (reproducciones) o «s0|20437» (envíos): perfil y día
+
     internal fun keep(name: String, k: String): Boolean = if (name.startsWith("castv_stats_p")) k.startsWith("v|") else when (name) {
+        "castv_daily" -> DAILY_KEY.matches(k)   // [GRAFICAS-38b] solo día y número
+        "castv_lib" -> !(k.startsWith("dplay") || k.startsWith("dsend"))   // [GRAFICAS-38b] esos conteos ahora viven en castv_daily
         "castv_profiles" -> k == "list" || k == "next"   // [PERFILES-14c] el perfil activo es de cada teléfono
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")

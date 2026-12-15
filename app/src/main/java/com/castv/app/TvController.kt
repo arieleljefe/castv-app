@@ -651,6 +651,14 @@ $innerXml
      *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
+        val ok = enviarAlTv(mediaUrl, title, mime, isMusic, receta)
+        // [GRAFICAS-38b] «Envíos a la TV» de Tu resumen: se suma aquí, en el momento de enviar (todo envío pasa por esta función, R15).
+        // No cuenta las pruebas de receta (Doctor de TV) ni las fotos (una presentación mandaría decenas); en incógnito Store no suma.
+        if (ok && receta == null && !mime.startsWith("image/")) Store.countSend()
+        return ok
+    }
+
+    private fun enviarAlTv(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta?): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
         if (esWeb) return WebPlayer.enviar(mediaUrl, title, mime, isMusic)   // [TV-UNIVERSAL-4]
         if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic, TvSubs.urlFor(mediaUrl)?.replace(".srt", ".vtt"), CastArt.urlFor(mediaUrl))   // [TV-UNIVERSAL-2] [TV-UNIVERSAL-2c] [TV-UNIVERSAL-2b] con subtítulo, si el video lo trae
