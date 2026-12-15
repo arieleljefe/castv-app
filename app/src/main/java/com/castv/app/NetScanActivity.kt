@@ -42,6 +42,7 @@ class NetScanActivity : CastvActivity() {
     private var running = false
     private var report = ""
     private var testing = false   // [TV-DIAG-1b] una sola prueba de TV a la vez
+    private var gatewayIp: String? = null   // [FICHA-RED-1] el router: el que dice el DHCP (NetMeter.gateway)
     private val extras = LinkedHashMap<String, String>()   // [TV-DIAG-1] ficha y prueba que se ven en pantalla, por IP (van en Copiar/Compartir)
 
     private var txtColor = Color.BLACK
@@ -178,6 +179,7 @@ class NetScanActivity : CastvActivity() {
     }
 
     private fun showResult(res: NetScan.Result) {
+        gatewayIp = try { NetMeter.gateway(this, res.phoneIp) } catch (e: Exception) { null }   // [FICHA-RED-1]
         val tvsVinculadas = tvIpsVinculadas()   // [VINCULADOS-1] antes de guardar este barrido: una TV recién vista sale como nueva
         val eqIps = equiposGuardados().map { it.host }.toSet()
         val before = NetScan.lastKnown(this)
@@ -540,6 +542,27 @@ class NetScanActivity : CastvActivity() {
             if (d.dlna || hasCam || esRokuCard) clp.marginStart = dp(8)   // [CAMARAS-1] [ROKU-34e]
             row.addView(copy, clp)
             box.addView(row)
+
+            // [FICHA-RED-1] ficha de cualquier equipo: qué es, qué puede y qué no puede hacer CASTV con él, y con qué botón
+            val fichaRedOut = TextView(this)
+            fichaRedOut.textSize = Tipo.METADATO
+            fichaRedOut.typeface = Typeface.MONOSPACE
+            fichaRedOut.setTextColor(txtColor)
+            fichaRedOut.setTextIsSelectable(true)
+            fichaRedOut.setPadding(dp(2), dp(8), dp(2), 0)
+            fichaRedOut.text = RedFicha.texto(d, gatewayIp)
+            fichaRedOut.visibility = View.GONE
+            val fichaRedBtn = pill("▸ Ficha completa", false) { }
+            fichaRedBtn.textSize = Tipo.SECUNDARIO
+            fichaRedBtn.setOnClickListener {
+                val ver = fichaRedOut.visibility != View.VISIBLE
+                fichaRedOut.visibility = if (ver) View.VISIBLE else View.GONE
+                fichaRedBtn.text = if (ver) "▾ Ocultar ficha" else "▸ Ficha completa"
+            }
+            val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            flp.topMargin = dp(6)
+            box.addView(fichaRedBtn, flp)
+            box.addView(fichaRedOut)
 
             // [TV-DIAG-1] ficha y prueba de las TVs DLNA
             if (d.dlna) {
