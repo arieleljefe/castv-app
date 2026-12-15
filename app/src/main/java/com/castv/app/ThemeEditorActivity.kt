@@ -94,6 +94,23 @@ class ThemeEditorActivity : AppCompatActivity() {
         }
     }
 
+    // [TEMAS-PAQUETE-1] Importar un tema completo desde un archivo .castvtema
+    private val pickPack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            Toast.makeText(this, "Leyendo el tema…", Toast.LENGTH_SHORT).show()
+            val app = applicationContext
+            Thread {
+                val res = try {
+                    contentResolver.openInputStream(uri)?.use { ThemePack.read(app, it) }
+                        ?: ThemePack.Result(null, null, 0, 0, "No pude abrir el archivo.")
+                } catch (e: Exception) { ThemePack.Result(null, null, 0, 0, "No pude leer el archivo.") }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) { res.imagen?.delete() } else paqueteLeido(res)
+                }
+            }.start()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         applyNightMode(Themes.savedMode(this))
         super.onCreate(savedInstanceState)
@@ -311,6 +328,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                 val tools = LinearLayout(this)   // [TEMAS-8c]
                 tools.orientation = LinearLayout.HORIZONTAL
                 tools.addView(chip("Importar tema…", null, false) { importTheme() })
+                tools.addView(chip("Importar archivo…", null, false) { pickPack.launch(arrayOf("*/*")) })   // [TEMAS-PAQUETE-1]
                 content.addView(hscroll("tools", tools))
             }
             1 -> {
@@ -599,7 +617,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun myMenu(t: Themes.MyTheme) {
         AlertDialog.Builder(this)
             .setTitle(t.name)
-            .setItems(arrayOf("Compartir", "Renombrar", "Borrar", "Cancelar")) { _, w ->
+            .setItems(arrayOf("Compartir (código)", "Compartir completo (archivo)", "Renombrar", "Borrar", "Cancelar")) { _, w ->   // [TEMAS-PAQUETE-1]
                 when (w) {
                     0 -> {   // [TEMAS-8c]
                         val i = android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -607,7 +625,8 @@ class ThemeEditorActivity : AppCompatActivity() {
                         i.putExtra(android.content.Intent.EXTRA_TEXT, Themes.shareText(t))
                         startActivity(android.content.Intent.createChooser(i, "Compartir tema"))
                     }
-                    1 -> Themes.askName(this, "Nuevo nombre", t.name) { n ->
+                    1 -> compartirPaquete(t)   // [TEMAS-PAQUETE-1]
+                    2 -> Themes.askName(this, "Nuevo nombre", t.name) { n ->
                         val cur = Themes.myThemes(this)
                         val j = cur.indexOfFirst { it.name == t.name }
                         if (n.isEmpty() || j < 0) return@askName
@@ -620,7 +639,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                         if (origin == t.name) origin = n
                         render()
                     }
-                    2 -> AlertDialog.Builder(this)
+                    3 -> AlertDialog.Builder(this)
                         .setTitle("¿Borrar «" + t.name + "»?")
                         .setPositiveButton("Borrar") { _, _ ->
                             val cur = Themes.myThemes(this)
@@ -692,6 +711,105 @@ class ThemeEditorActivity : AppCompatActivity() {
             }
         }
         dlg.show()
+    }
+
+    /** [TEMAS-PAQUETE-1] Compartir un tema como archivo; si el tema no usa un arte ilustrado y hay una imagen de fondo propia, se ofrece llevarla dentro. */
+    private fun compartirPaquete(t: Themes.MyTheme) {
+        if (t.art != 0 || !BgImage.hasFile(this)) { enviarPaquete(t, false); return }
+        AlertDialog.Builder(this)
+            .setTitle("Compartir «" + t.name + "»")
+            .setMessage("¿Incluyo tu imagen de fondo actual? Quien importe el archivo podrá añadirla a sus fondos.")
+            .setPositiveButton("Con la imagen") { _, _ -> enviarPaquete(t, true) }
+            .setNeutralButton("Solo el tema") { _, _ -> enviarPaquete(t, false) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun enviarPaquete(t: Themes.MyTheme, conImagen: Boolean) {
+        Toast.makeText(this, "Preparando el archivo…", Toast.LENGTH_SHORT).show()
+        val app = applicationContext
+        Thread {
+            var f: java.io.File? = null
+            var r = -1
+            try {
+                val dir = java.io.File(app.cacheDir, "share")
+                dir.mkdirs()
+                val dest = java.io.File(dir, ThemePack.fileName(t))
+                r = dest.outputStream().use { ThemePack.write(app, t, conImagen, it) }
+                f = dest
+            } catch (e: Exception) { DebugLog.err("TEMA PAQUETE preparar", e) }
+            val ff = f
+            val rr = r
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (ff == null || rr < 0) {
+                    Toast.makeText(this, "No pude preparar el archivo", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, packageName + ".shareprovider", ff)
+                    val i = Intent(Intent.ACTION_SEND)
+                    i.type = "application/octet-stream"
+                    i.putExtra(Intent.EXTRA_STREAM, uri)
+                    i.putExtra(Intent.EXTRA_TEXT, "Mi tema de CASTV «" + t.name + "». Para usarlo: CASTV › Ajustes › Interfaz › Tema › Editor › «Importar archivo…».")
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(i, "Compartir tema"))
+                } catch (e: Exception) {
+                    DebugLog.err("TEMA PAQUETE compartir", e)
+                    Toast.makeText(this, "No se pudo compartir el archivo", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    /** [TEMAS-PAQUETE-1] Resultado de leer un archivo de tema: si trae imagen, se pregunta antes de tocar nada. */
+    private fun paqueteLeido(res: ThemePack.Result) {
+        val t = res.tema
+        if (t == null) {
+            Toast.makeText(this, res.msg, Toast.LENGTH_LONG).show()
+            return
+        }
+        val img = res.imagen
+        if (img == null) { terminarImport(res, false); return }
+        AlertDialog.Builder(this)
+            .setTitle("«" + t.name + "» trae una imagen de fondo")
+            .setMessage("Se añade a Mis fondos y se usa con este tema. Tu imagen de fondo actual no se borra: queda en Mis fondos si ya la tenías allí.")
+            .setPositiveButton("Añadirla y usarla") { _, _ -> terminarImport(res, true) }
+            .setNeutralButton("Solo el tema") { _, _ -> img.delete(); terminarImport(res, false) }
+            .setNegativeButton("Cancelar") { _, _ -> img.delete() }
+            .setOnCancelListener { img.delete() }
+            .show()
+    }
+
+    private fun terminarImport(res: ThemePack.Result, usarImagen: Boolean) {
+        val t = res.tema ?: return
+        val app = applicationContext
+        Thread {
+            var ok = !usarImagen
+            val img = res.imagen
+            if (usarImagen && img != null) {
+                try {
+                    if (BgImage.addToGallery(app, android.net.Uri.fromFile(img))) {
+                        val nueva = BgImage.gallery(app).firstOrNull()
+                        if (nueva != null && BgImage.useGallery(app, nueva, false)) {
+                            BgImage.setDim(app, res.dim)
+                            BgImage.setBlur(app, res.blur)
+                            ok = true
+                        }
+                    }
+                } catch (e: Exception) { DebugLog.err("TEMA PAQUETE imagen", e) }
+            }
+            try { img?.delete() } catch (e: Exception) { }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (usarImagen && !ok) Toast.makeText(this, "No pude usar la imagen (¿Mis fondos está lleno?). Se importa solo el tema.", Toast.LENGTH_LONG).show()
+                val n = Themes.uniqueName(this, t.name)
+                if (Themes.addMy(this, t.withName(n), {})) {
+                    if (usarImagen && ok && t.art == 0) src = 8   // el tema usa «mi imagen» (la que acaba de quedar preparada)
+                    loadFrom(t.mode, t.accent, t.bg, t.shape, t.font, t.art, n)
+                }
+            }
+        }.start()
     }
 
     private fun blurMenu() {   // [TEMAS-8b]
