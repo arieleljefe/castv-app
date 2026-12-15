@@ -43,3 +43,15 @@ class RokuReceptorEnvioTest {
         assertNull(Semaforo.juzgar(listOf(Mp4Diag.Track(true, "avc1", 1920, 1080, 100, 41, 0L, 0, 0L))))
     }
 }
+
+/** [ROKU-RECEPTOR-4] De /live/…ts a /relay/…m3u8. */
+class RokuLiveRelayTest {
+    @Test fun canalEnVivoAListaHls() {
+        assertEquals("http://192.168.100.43:8000/relay/aHR0cHM6Ly9qbXAyLnVrL3BsdS02NzU5.m3u8",
+            RokuEcp.liveARelay("http://192.168.100.43:8000/live/aHR0cHM6Ly9qbXAyLnVrL3BsdS02NzU5.ts"))
+        assertEquals("http://10.0.0.2:8001/relay/abc_-9.m3u8", RokuEcp.liveARelay("http://10.0.0.2:8001/live/abc_-9.ts?x=1"))
+        assertNull(RokuEcp.liveARelay("http://10.0.0.2:8001/video/9.mp4"))
+        assertNull(RokuEcp.liveARelay("http://10.0.0.2:8001/live/.ts"))
+        assertNull(RokuEcp.liveARelay("http://10.0.0.2:8001/live/a%2Fb.ts"))
+    }
+}

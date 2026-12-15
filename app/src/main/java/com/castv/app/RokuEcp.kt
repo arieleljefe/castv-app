@@ -157,6 +157,17 @@ object RokuEcp {
         }
     }
 
+    /** [ROKU-RECEPTOR-4] De la dirección de un canal en vivo del teléfono (`/live/<enlace>.ts`, un TS continuo que el Roku no reproduce)
+     *  saca la del mismo canal como lista HLS por el relay (`/relay/<enlace>.m3u8`, con los fragmentos pasando por el teléfono).
+     *  El enlace va codificado igual en las dos, así que solo cambia la ruta. Null si no es una dirección de canal en vivo. */
+    fun liveARelay(url: String): String? {
+        val i = url.indexOf("/live/")
+        if (i < 0) return null
+        val tok = url.substring(i + 6).substringBefore('?').substringBeforeLast('.')
+        if (tok.isEmpty() || !tok.all { it.isLetterOrDigit() || it == '-' || it == '_' }) return null
+        return url.substring(0, i) + "/relay/" + tok + ".m3u8"
+    }
+
     /** [ROKU-RECEPTOR-3] Codifica un valor para la dirección de lanzamiento (los espacios como %20, no como «+»). */
     internal fun encP(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

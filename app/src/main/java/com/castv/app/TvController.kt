@@ -668,16 +668,29 @@ $innerXml
     }
 
     /** [ROKU-RECEPTOR-3] Envío al receptor CASTV instalado en el Roku: música, videos, fotos y enlaces compatibles.
-     *  Canales en vivo y pantalla duplicada son los pasos 4 y 5 del plan, no se mandan todavía. Devuelve true si el
+     *  Los canales en vivo van como lista HLS por el relay (ROKU-RECEPTOR-4); la pantalla duplicada es el paso 5 y no se manda todavía. Devuelve true si el
      *  receptor quedó al frente y el Roku empezó a reproducir (o, tras 10 s, el receptor sigue abierto cargando). */
-    private fun rokuEnviarReceptor(ip: String, mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
-        if (mediaUrl.contains("/live/") || mediaUrl.contains("/mirror/")) {
-            DebugLog.add("ROKU-RECEPTOR-3: canal en vivo o pantalla duplicada: llegan en los pasos 4 y 5, no se envía")
-            avisoRoku("Los canales en vivo y la pantalla duplicada todavía no se pueden mandar al receptor del Roku (vienen en los siguientes pasos).")
+    private fun rokuEnviarReceptor(ip: String, mediaUrlIn: String, title: String, mime: String, isMusic: Boolean): Boolean {
+        if (mediaUrlIn.contains("/mirror/")) {
+            DebugLog.add("ROKU-RECEPTOR-3: pantalla duplicada: llega en el paso 5, no se envía")
+            avisoRoku("La pantalla duplicada todavía no se puede mandar al receptor del Roku (viene en el siguiente paso).")
             return false
         }
-        val tipo = RokuEcp.tipoReceptor(mime, isMusic)
-        val formato = RokuEcp.formatoReceptor(mediaUrl, mime)
+        var mediaUrl = mediaUrlIn
+        var tipo = RokuEcp.tipoReceptor(mime, isMusic)
+        var formato = RokuEcp.formatoReceptor(mediaUrl, mime)
+        if (mediaUrlIn.contains("/live/")) {   // [ROKU-RECEPTOR-4] canal en vivo: el Roku recibe la lista HLS del relay, no el TS continuo
+            val rel = RokuEcp.liveARelay(mediaUrlIn)
+            if (rel == null) {
+                DebugLog.add("ROKU-RECEPTOR-4: dirección de canal en vivo no válida")
+                avisoRoku("No se pudo preparar este canal para el Roku.")
+                return false
+            }
+            mediaUrl = rel
+            tipo = "live"
+            formato = "hls"
+            DebugLog.add("ROKU-RECEPTOR-4: canal en vivo -> lista HLS por el relay del teléfono")
+        }
         DebugLog.add("ENVIANDO al receptor CASTV del Roku -> $mediaUrl ($mime)")
         val r = RokuEcp.lanzarReceptor(ip, mediaUrl, tipo, title, formato)
         DebugLog.add("ROKU-RECEPTOR-3: envío tipo=$tipo formato=${formato.ifEmpty { "?" }} -> código ${r.code}")
