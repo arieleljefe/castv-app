@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 15 dic 2026 · v1133
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 15 dic 2026 · v1134
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1133, 15 dic):** **TV-UNIVERSAL-1b + 2b 🧪 entregado (`TV-UNIVERSAL-1b-2b.patch`).** Botones de saltar y volumen y el semáforo leen lo que la TV declara (Roku: sin saltar ni volumen exacto → controles atenuados); Cast recibe el subtítulo como WebVTT y un .mkv/.avi/.ts hacia Chromecast ofrece «Convertir y enviar». **Falta 2c ⬜:** carátula de la música para Cast (piden `Thumbs.kt` y `DlnaServer.kt`, línea A). Siguen 🧪: TV-UNIVERSAL-1, 2 y 1b+2b (probar antes Hisense Vidaa y Roku), cosas del Roku y DOCS-4. **Siguiente (R18): 2c, luego el paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12) pendiente de Ariel.
+- **▶ AL RETOMAR (v1134, 15 dic):** **TV-UNIVERSAL-2c 🧪 entregado (`TV-UNIVERSAL-2c.patch`; va DESPUÉS de TV-UNIVERSAL-1b-2b).** Con eso **2b queda completo**: la carátula de la canción viaja a Chromecast (`CastArt.kt` NUEVO, `/art/<n>.jpg` con CORS, `CastTv`, `TvController`, `MediaServer`, `MainActivity`). **Anotadas las ideas de potencia de Ariel (§1b-bis, ⬜, detrás de TV-UNIVERSAL y de los puntos 36 a 46; nada borrado).** Siguen 🧪: TV-UNIVERSAL-1, 2, 1b, 2b y 2c (probar antes Hisense Vidaa y Roku), cosas del Roku y DOCS-4. **Siguiente (R18): paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12) pendiente de Ariel.
+- **ESTADO ANTERIOR (v1133, 15 dic):** **TV-UNIVERSAL-1b + 2b 🧪 entregado (`TV-UNIVERSAL-1b-2b.patch`).** Botones de saltar y volumen y el semáforo leen lo que la TV declara (Roku: sin saltar ni volumen exacto → controles atenuados); Cast recibe el subtítulo como WebVTT y un .mkv/.avi/.ts hacia Chromecast ofrece «Convertir y enviar». **Falta 2c ⬜:** carátula de la música para Cast (piden `Thumbs.kt` y `DlnaServer.kt`, línea A). Siguen 🧪: TV-UNIVERSAL-1, 2 y 1b+2b (probar antes Hisense Vidaa y Roku), cosas del Roku y DOCS-4. **Siguiente (R18): 2c, luego el paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12) pendiente de Ariel.
 - **ESTADO ANTERIOR (v1132, 15 dic):** **TV-UNIVERSAL-2 subió en verde (🧪; sin prueba real en Chromecast).** Ariel pausa y sigue más tarde. Sin parche nuevo. Siguen 🧪 para la ronda final: TV-UNIVERSAL-1 y su arreglo, TV-UNIVERSAL-2 (probar antes la Hisense Vidaa y el Roku), cosas del Roku y DOCS-4. **Siguiente (R18): 1b + 2b juntos (línea A al empezar), luego el paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12): se puede proponer con `main` en verde.
 - **ESTADO ANTERIOR (v1131, 15 dic):** **TV-UNIVERSAL-1 y TV-UNIVERSAL-1-fix subieron en verde (🧪 hasta la ronda final, R21). TV-UNIVERSAL-2 🧪 entregado (`TV-UNIVERSAL-2.patch`; `CastTv.kt` y `CastOptionsProvider.kt` NUEVOS, `TvController.kt`, `TvLista.kt`, `MediaServer.kt`, `app/build.gradle`, `AndroidManifest.xml`).** Chromecast y Google TV ya se pueden elegir y reciben música, video, foto, canal en vivo y pantalla por Google Cast (el teléfono sirve por HTTP; CORS solo para el receptor web); pausa, saltar y volumen por la sesión; sin Google Play Services la fila sigue «sin envío directo». Sin prueba real en Chromecast (Ariel solo tiene Hisense Vidaa y Roku): queda 🧪 con «Probar esta TV» listo. Probar siempre Hisense Vidaa y Roku como antes (se tocó `MediaServer.serve` y `TvController`). **Falta 1b + 2b:** botones del reproductor y semáforo leen las capacidades; rescate de formatos para Cast, subtítulos y carátula. **Siguiente (R18): 1b + 2b juntos (línea A al empezar), luego el paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12) pendiente de Ariel.
 - **ESTADO ANTERIOR (v1130, 15 dic):** **El build de TV-UNIVERSAL-1 falló en `TvLista.kt` (líneas 344 y 350: `return` dentro de funciones de expresión). TV-UNIVERSAL-1-fix 🧪 entregado (`TV-UNIVERSAL-1-fix.patch`; solo `TvLista.kt`; va DESPUÉS de TV-UNIVERSAL-1).** Falta el «ya subió en verde» de Ariel. Lo demás igual que v1129: **falta 1b** (botones y semáforo leen las capacidades) y **siguiente TV-UNIVERSAL-2** (Chromecast con Google Cast; hacen falta `app/build.gradle`, `AndroidManifest.xml` y `MediaServer.kt`). Etiqueta (R12) pendiente de Ariel.
@@ -322,7 +323,7 @@ Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repet
 32. 🧪 **ENTREGADO (ENVIAR-QR-32, v1110; subió en verde en v1111).** **Enviar archivos entre equipos** de la casa con QR, sin cables.
 33. 🧪 **ENTREGADO (RESPALDOPC-33, v1112).** **Respaldo automático programado a la PC** por SMB, reutilizando Mis equipos.
 34. ✅ **ROKU-34a a 34f CERRADO (14 dic, v1117; Ariel probó y «funciona»; pasó al `HISTORIAL`).** Quedan fuera por no existir en el Roku: enlaces directos, canales en vivo, salto a un punto y volumen exacto. Idea ⬜ en §4: ROKU-AVISO-LIVE-1.
-35. 🧪 **EN CURSO (pasos 1 y 2 entregados, v1129 y v1131; 3 a 6 ⬜).** **(Va después de ROKU-RECEPTOR-1 a 6, §1a-0.)** **TV-UNIVERSAL (Ariel, 14 dic: «que CASTV conecte cualquier televisor del mundo»; se levanta el descarte de Chromecast y AirPlay).** **Orden fijo, sin saltar pasos (el Roku ya está cerrado ✅, v1117):** ROKU-34f ✅ → TV-UNIVERSAL-1 🧪 (v1129; falta 1b) → 2 🧪 (v1131; falta 2b) → 1b + 2b ⬜ (SIGUIENTE) → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜. **Documento «TV universal» (entregado por Ariel el 15 dic; manda el orden):** **1. Lista única** de TV con el protocolo de cada una (insignia DLNA/Roku/Chromecast/LG/Samsung/navegador; SSDP + mDNS + barrido de puertos sin duplicar por IP; capacidades por TV en la memoria; un adaptador por protocolo detrás de `TvController`; «Probar esta TV» con resultado copiable) 🧪 v1129. **2. Chromecast y Google TV** con el SDK oficial de Google Cast y el receptor por defecto (el teléfono sirve el contenido por HTTP; formatos que Cast no acepta pasan por la cadena de rescate y el semáforo; vivo por HLS; controles por la sesión Cast; sin servicios de Google se desactiva solo) 🧪 v1131 (`CastTv.kt`; entregado: envío de música, video, foto, vivo y pantalla, controles y «Probar esta TV»; **2b 🧪 v1133: rescate de formatos, semáforo y subtítulos; falta 2c, carátula). **3. LG webOS y Samsung Tizen** (primero DLNA; si no basta, emparejamiento oficial: LG SSAP por websocket 3000/3001 con PIN, Samsung por 8001/8002 con autorización; token guardado; abrir el reproductor web) ⬜. **4. Reproductor web universal** (página HTML5 servida por el teléfono, URL corta y QR, órdenes desde el teléfono) ⬜. **5. AirPlay y Fire TV con sus límites dichos claro** (nada de copiar protocolos cerrados) ⬜. **6. Cierre:** README y MAPA con la tabla de compatibilidad y una sección de pruebas por protocolo; sin prueba real en esa marca nada pasa a ✅ ⬜. **1b 🧪 (v1133, entregado con 2b; antes ⬜):** botones del reproductor (volumen, saltar, vivo) y semáforo previo al envío leen las capacidades anotadas por `TvLista`. **Límites que se dicen sin maquillar:** DRM no se envía a ninguna TV; cada TV acepta formatos distintos; todo es red local; Ariel solo tiene Hisense Vidaa y Hisense Roku, así que lo demás queda 🧪 con diagnóstico listo. **Ya existe (R13, comprobar antes de proponer):** barrido SSDP y por IP de DLNA/UPnP (`TvController.scanAll`), memoria de TVs (`TvMemoria`), Doctor de TV, Roku por ECP (34a a 34f); el barrido ya clasifica Chromecast/Google TV como «solo Cast» y Samsung/LG/Roku por sus puertos (`NetScanActivity.category`), pero hoy no puede enviarles nada. **Reglas que siguen:** RED-1 intacto (R9), todo envío por `TvController` (R15), nada de claves ni IP en el /log, un parche por paso con su «ya funciona» (R3). **Si un punto choca con otra regla de Ariel, se para y se le pregunta.**
+35. 🧪 **EN CURSO (pasos 1 y 2 entregados, v1129 y v1131; 3 a 6 ⬜).** **(Va después de ROKU-RECEPTOR-1 a 6, §1a-0.)** **TV-UNIVERSAL (Ariel, 14 dic: «que CASTV conecte cualquier televisor del mundo»; se levanta el descarte de Chromecast y AirPlay).** **Orden fijo, sin saltar pasos (el Roku ya está cerrado ✅, v1117):** ROKU-34f ✅ → TV-UNIVERSAL-1 🧪 (v1129; falta 1b) → 2 🧪 (v1131; falta 2b) → 1b + 2b ⬜ (SIGUIENTE) → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜. **Documento «TV universal» (entregado por Ariel el 15 dic; manda el orden):** **1. Lista única** de TV con el protocolo de cada una (insignia DLNA/Roku/Chromecast/LG/Samsung/navegador; SSDP + mDNS + barrido de puertos sin duplicar por IP; capacidades por TV en la memoria; un adaptador por protocolo detrás de `TvController`; «Probar esta TV» con resultado copiable) 🧪 v1129. **2. Chromecast y Google TV** con el SDK oficial de Google Cast y el receptor por defecto (el teléfono sirve el contenido por HTTP; formatos que Cast no acepta pasan por la cadena de rescate y el semáforo; vivo por HLS; controles por la sesión Cast; sin servicios de Google se desactiva solo) 🧪 v1131 (`CastTv.kt`; entregado: envío de música, video, foto, vivo y pantalla, controles y «Probar esta TV»; **2b 🧪 v1133 y 2c 🧪 v1134: rescate de formatos, semáforo, subtítulos y carátula). **3. LG webOS y Samsung Tizen** (primero DLNA; si no basta, emparejamiento oficial: LG SSAP por websocket 3000/3001 con PIN, Samsung por 8001/8002 con autorización; token guardado; abrir el reproductor web) ⬜. **4. Reproductor web universal** (página HTML5 servida por el teléfono, URL corta y QR, órdenes desde el teléfono) ⬜. **5. AirPlay y Fire TV con sus límites dichos claro** (nada de copiar protocolos cerrados) ⬜. **6. Cierre:** README y MAPA con la tabla de compatibilidad y una sección de pruebas por protocolo; sin prueba real en esa marca nada pasa a ✅ ⬜. **1b 🧪 (v1133, entregado con 2b; antes ⬜):** botones del reproductor (volumen, saltar, vivo) y semáforo previo al envío leen las capacidades anotadas por `TvLista`. **Límites que se dicen sin maquillar:** DRM no se envía a ninguna TV; cada TV acepta formatos distintos; todo es red local; Ariel solo tiene Hisense Vidaa y Hisense Roku, así que lo demás queda 🧪 con diagnóstico listo. **Ya existe (R13, comprobar antes de proponer):** barrido SSDP y por IP de DLNA/UPnP (`TvController.scanAll`), memoria de TVs (`TvMemoria`), Doctor de TV, Roku por ECP (34a a 34f); el barrido ya clasifica Chromecast/Google TV como «solo Cast» y Samsung/LG/Roku por sus puertos (`NetScanActivity.category`), pero hoy no puede enviarles nada. **Reglas que siguen:** RED-1 intacto (R9), todo envío por `TvController` (R15), nada de claves ni IP en el /log, un parche por paso con su «ya funciona» (R3). **Si un punto choca con otra regla de Ariel, se para y se le pregunta.**
 36. **Temas completos en paquete:** fondo, acento, iconos y tipografía juntos, compartibles como archivo.
 37. **Bienvenida guiada** de 3 pasos para la primera instalación.
 38. **Gráficas en «Tu resumen»:** semana de escucha, canales y envíos a la TV.
@@ -337,6 +338,212 @@ Ariel pidió anotar todas las ideas verificadas como nuevas en el repo (no repet
 44. **Registro de salud de la app:** pantalla en Desarrollo con cierres, memoria, calor y red en una sola vista, para diagnosticar sin /log.
 45. **Exportar e importar todo en un archivo:** listas, favoritos, ajustes, temas y perfiles, para cambiar de teléfono sin perder nada.
 46. **Avisos locales útiles:** «la TV volvió a la red», «la grabación terminó», «respaldo hecho», sin notificaciones de mercadeo jamás.
+
+## 1b-bis. COLA DE POTENCIA (Ariel, 15 dic; documento «Ideas de potencia», anotado entero en v1134; ⬜ todo, nada se hace sin su turno)
+
+**Dónde van en el orden (Ariel: «primero termina 1b+2b; después sigue esta lista en orden, lo prioritario e importante primero, lo menos importante y más pesado de último»):** (0) terminar TV-UNIVERSAL 2c, 3, 4, 5 y 6 (punto 35) y los puntos 36 a 46 que ya estaban en cola; (1) **el corazón de CASTV** (conectar cualquier TV, enviar cualquier archivo, canales y duplicar pantalla, Navegador potente, barrido de red potente, interfaz coherente con transparencia); (2) la tanda «Reordenar la casa» y el punto 1 (un solo estilo de panel y avisos), que son interfaz liviana; (3) «Que CASTV se cuide sola»; (4) las ideas 2 a 54 por categorías, de lo liviano a lo pesado, y las tandas prácticas y de pulido; (5) «Lo más pesado, de último». Todo lo que ya estaba en este archivo y en el changelog sigue donde estaba: esta sección se SUMA, no reemplaza nada. **Reglas que traen (R23, R24 y R25 del changelog):** papeles siempre con parche; revisar código e HISTORIAL antes de cada punto; evaluar con honestidad si se puede de verdad en Android y decir el límite con la alternativa más cercana.
+Instrucción fija de Ariel: añade estas ideas a PENDIENTES y sigue el orden escrito sin romperlo, continuando desde donde se quedó. Cada punto se completa bien y se perfecciona hasta que funcione y no se pueda perfeccionar más; solo entonces se pasa al siguiente, sin saltar pasos. Al cerrar cada punto actualiza CHANGELOG, HISTORIAL y PENDIENTES. Nada se marca ✅ sin el «ya funciona» de Ariel.
+
+Regla de Ariel (15 dic): antes de hacer cualquier punto, revisa el código y el HISTORIAL. Si ya existe y está completo, dalo por entregado y sigue con el siguiente, sin rehacerlo. Si existe pero le falta algo, mejora solo lo que falta. Nunca dupliques lo que ya hay.
+
+Estas ideas van a la cola **detrás** de lo que ya está en curso (TV-UNIVERSAL y puntos 36–46). No adelantan nada.
+
+### Ideas por categorías
+
+Organizadas por categorías por pedido de Ariel (15 dic), de lo más prioritario y liviano a lo más pesado; dentro de cada categoría, en orden de prioridad y facilidad. Todo se va a aplicar; es orden, no descarte.
+
+Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computadora — conectarse a cualquier TV, enviar cualquier archivo, canales, duplicar pantalla, navegador potente, barrido de red detallado, interfaz, VPN y aviso de dispositivo conectado. Lo que no tenga que ver con TV, teléfono, PC o equipos de la casa no va en este documento; eso queda para otra aplicación más adelante.
+
+
+#### Interfaz y uso diario
+
+1. **[Interfaz] Un solo estilo de panel y avisos, y volumen que se elige sin salir (reporte de Ariel, 15 dic)**: hoy conviven AlertDialog clásico (401 usos), Toast del sistema (227, «la tarjetica abajo»), PopupMenu y la hoja inferior propia (`Hojas.kt`, solo 3 sitios). «Volumen extra» en Más rota niveles 0/+3/+6/+9/parejo de uno en uno con Toast y cierra Más en cada toque (`cycleGain`, `MoreSheet` cierra antes de ejecutar), así que Ariel tiene que reabrir y tocar varias veces. Arreglo: volumen extra y volumen de TV como panel de elección con niveles y deslizador, sin salir de donde está; mismo arreglo para «Calidad al duplicar» y «Llenar la TV»; terminar la migración a `Hojas` con transparencia R14 y retirar AlertDialog/PopupMenu de las pantallas principales; un solo aviso propio (extender `showNote`) y eliminar el Toast del sistema. Regla: ninguna opción nueva usa AlertDialog, PopupMenu ni Toast, y ninguna opción de varios niveles rota en rueda.
+2. **[Interfaz] Agrupar opciones como en Ajustes › Interfaz (pedido de Ariel, 15 dic)**: una sola entrada por tema y adentro todo lo suyo, para que los menús se vean menos cargados. Más: 29 filas → 17 (Equipos y compartir; Enlaces; TV; Duplicar pantalla con selector propio; Fotos; Biblioteca; Vista). Menú ⋮ de audio: 7 → 3 (Sonido, Ordenar y filtrar, Temporizador), como hoja propia. Canales: menú de favorito ~13 → 6 y de canal 7–8 → 5 (Orden, Canal, Fuentes, Grabar); cabecera con Listas completa. Navegador: 21 opciones → 7 filas, con Enviar al TV y Descargar video visibles. Ajustes no se toca la portada; dentro de Video agrupar Gestos (17 → 8). Reglas: cada grupo abre su hoja con transparencia R14 y selector propio, al cerrar se vuelve al mismo menú, el buscador sigue encontrando cada opción por su nombre, y lo de uso constante queda visible fuera del grupo.
+3. **[Interfaz] «Últimos envíos a la TV» con tarjetitas y miniaturas (pedido de Ariel, 15 dic, con capturas)**: hoy es una lista de texto plano en un diálogo sólido sin transparencia, que desentona con Ajustes e Inicio. Cada envío como tarjeta translúcida con su miniatura o carátula, título corto y hace cuánto, para identificarlo de un vistazo sin leer; toque para reenviar, sin salir. Mismo estilo en Más, que en la captura se ve sólido sin transparencia frente a Ajustes.
+4. **[Interfaz] Vista previa al arrastrar la barra de progreso**: miniatura flotante del fotograma de ese segundo antes de soltar, en el teléfono y al enviar a la TV.
+5. **[Interfaz] Barra de secciones a tu manera**: reordenar las secciones y ocultar las que no se usan, transparencia y estilo intactos.
+6. **[Interfaz] Deshacer en toda la app**: aviso con «Deshacer» tras borrar favorito, lista, canal o archivo, con papelera temporal.
+7. **[Interfaz] Sonidos de interfaz e icono de app alternativo**, a juego con los temas.
+8. **[Interfaz] Colecciones y etiquetas propias**: crear colecciones («Cine en familia») y etiquetas que mezclan videos, canciones, canales, fotos y enlaces, con filtro en Buscar en todo.
+
+
+
+#### Red y equipos
+
+9. **Barrido de red potente y detallado (pedido de Ariel, 15 dic)**: que el barrido diga de cada aparato qué es, qué puede y qué no puede hacer CASTV con él, y qué acciones tiene. Si es un router: abrir su panel de administración desde CASTV para entrar y cambiar la contraseña y ajustes. Ficha completa por equipo: tipo, marca/modelo si se sabe, servicios y puertos, capacidades reales y acciones directas (abrir panel, enviar, despertar, etc.).
+10. **Mapa de cobertura Wi-Fi de la casa**: caminar la casa y dibujar dónde llega bien o mal el Wi-Fi, con el canal menos saturado recomendado.
+11. **Radar Bluetooth**: escanear dispositivos cercanos con fuerza de señal (caliente/frío) para encontrar audífonos, mandos o relojes perdidos.
+12. **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
+13. **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
+14. **Cliente Jellyfin / Plex / Emby en «Mis equipos»**: navegar la biblioteca del servidor de la PC con portadas, temporadas y «continuar viendo», enviando a la TV como todo lo demás.
+
+#### Casa y cámaras
+
+15. **Modo ambiente para la TV**: cuando no se reproduce nada, fotos de la casa con reloj, clima y el próximo programa favorito de la EPG, como marco digital vivo.
+16. **Intercomunicador de la casa y anuncios en la TV**: hablar desde el teléfono y que se oiga en la TV, o mensajes leídos en voz alta / mostrados grandes.
+17. **Alertas de movimiento de las cámaras**: si una Yoosee detecta movimiento (comparando fotogramas del RTSP en el teléfono), avisar, guardar un clip y poder mostrar esa cámara en la TV al momento.
+18. **CASTV como grabador NVR de las cámaras**: grabar las Yoosee continuo o por horarios en el teléfono o la PC, con línea de tiempo para revisar.
+19. **Luces sincronizadas (WLED/Hue)**: tiras LED de la red con efecto ambilight según lo que se ve en la TV y al ritmo de la música en modo fiesta.
+20. **Automatizaciones por llegada y salida de casa**, por ubicación o al conectarse al Wi-Fi.
+
+#### Familia
+
+21. **Juegos familiares en la TV**: trivia, adivina la canción, quién responde primero; cada quien desde su teléfono por la página web que CASTV ya sirve.
+22. **Límite de tiempo y hora de dormir por perfil de niño**: minutos al día y hora de corte por perfil infantil; al llegar, pausa y pide el PIN de un adulto.
+23. **Modo mayores**: pantalla simple con 4 botones enormes —mi canal, mi música, fotos de la familia, ayuda— sin menús donde perderse.
+
+#### TV y envío
+
+24. **Acciones por NFC**: etiqueta NFC en la TV o la mesa; al acercar el teléfono, enviar a esa TV, abrir un canal favorito o arrancar el modo fiesta.
+25. **Mando de juegos Bluetooth para navegar CASTV**: moverse por canales y listas, reproducir, pausar y volumen desde el sofá.
+26. **Pendrive y disco USB (OTG) directo a la TV**: conectar una memoria USB al teléfono, explorar su contenido y enviarlo a la TV o copiarlo.
+27. **Cámara del teléfono en vivo a la TV**: frontal o trasera, con audio opcional. Monitor de bebé, videollamada familiar en pantalla grande.
+28. **Documentos y pizarra en la TV**: PDF o presentación página a página desde el teléfono, con puntero y dibujo encima en vivo.
+29. **Puntero aéreo y teclado remoto para la TV**: mover el teléfono como puntero en pantalla y escribir o dictar desde él para buscar en la TV y en el Navegador enviado.
+30. **Avisos del teléfono en la TV**: llamadas y notificaciones importantes como aviso discreto sobre lo que se ve, con opción de pausar al contestar.
+31. **Control por voz manos libres** con palabra de activación.
+
+#### Música y audio
+
+32. **Identificar la canción que suena** y buscarla en la biblioteca o guardarla en una lista.
+33. **Audio privado**: el video va a la TV y el sonido, sincronizado con retardo ajustable, suena en los auriculares del teléfono. Ver de noche sin molestar a nadie.
+34. **Sincronía de labios automática con el micrófono**: pitido/flash de prueba, escuchar cuándo llega el sonido de la TV y ajustar solo el desfase por TV.
+35. **Calibración de audio de la sala y realce de diálogos**: medir con el micrófono cómo suena la sala y ajustar el ecualizador solo; modo que sube las voces sin subir las explosiones.
+36. **Audio multi-room sincronizado**: misma música en la TV y altavoces Bluetooth/Wi-Fi de otros cuartos. Solo audio, no multi-TV.
+37. **Separar la voz de la música**: pista instrumental y voz por separado de cualquier canción, para karaoke o guardarlas.
+
+#### Canales y grabación
+
+38. **Grabar varios canales a la vez**: 2 o 3 grabaciones en vivo simultáneas, programadas o al momento, cada una a su archivo.
+39. **Saltar intro y anuncios** en grabaciones y descargas: detectar intros repetidas y bloques de anuncios y ofrecer «Saltar» en teléfono y TV.
+40. **Pausa y retroceso en canales en vivo (timeshift local)**: mientras un canal va a la TV, guardar un buffer de minutos para pausar, retroceder y volver al directo.
+41. **Mosaico de canales en una sola TV**: 2 a 4 canales compuestos en el teléfono y enviados como un solo video, audio del canal elegido, toque para ampliar uno. No es multi-TV: sigue siendo una sola TV.
+
+#### Biblioteca y contenido
+
+42. **Descargas programadas inteligentes**: encolar descargas para la noche, solo Wi-Fi y cargando, con límite de velocidad.
+43. **Leer texto de una foto (OCR)**: extraer el texto de un cartel, receta o documento para copiarlo, buscarlo o mostrarlo grande en la TV.
+44. **Fichas de cine y subtítulos descargables**: portada, sinopsis, reparto y año del video, y descargar subtítulos que falten, sincronizables con el ajuste de desfase.
+45. **Buscar dentro del video por lo que se dice**: con la transcripción Whisper que ya genera subtítulos, buscar una frase y saltar a ese segundo, también al enviar a la TV.
+46. **Buscar en las fotos por lo que se ve**: «playa», «cumpleaños» o una cara, para enviarlas a la TV sin álbumes manuales.
+47. **Clips destacados automáticos y recorte vertical inteligente**: detectar momentos fuertes de un video largo y armar clips cortos, también verticales siguiendo la acción.
+
+#### Seguridad y privacidad
+
+48. **Huella para perfiles y PIN**: desbloquear perfil o salir del modo invitado con la huella.
+
+#### Lo más pesado, de último
+
+49. **El teléfono como webcam y micrófono de la PC** por Wi-Fi o USB.
+50. **Escritorio remoto y control de la PC** (VNC), touchpad y teclado, también en la TV.
+51. **Compartir la VPN y el DNS del teléfono con la TV**: la TV sale a internet a través del teléfono con VPN/DNS filtrado. Android limita parte de esto: decirlo claro al construirlo.
+52. **CASTV como receptor**: el teléfono se anuncia como receptor DLNA (MediaRenderer propio); una PC, otro teléfono u otra app le manda video/música y CASTV lo reproduce o lo reenvía a la TV elegida. CASTV como centro de la casa.
+53. **Torrents/magnet en streaming a la TV**: pegar un enlace magnet de contenido propio o libre y verlo mientras descarga, sin esperar el archivo completo.
+54. **Acceso remoto seguro desde fuera de casa**: cámaras, biblioteca y canales por un túnel cifrado propio, sin abrir puertos en el router.
+
+
+### El corazón de CASTV (Ariel, 15 dic): primero esto, siempre
+1. Conectarse a cualquier televisor del mundo.
+2. Enviar cualquier archivo a la TV: video, MP3, MP4, foto.
+3. Proyectar canales y duplicar pantalla.
+4. Navegador potente: enviar a la TV el video de la página que esté viendo, por ejemplo anime. Servidores como Mega hoy no dejan; mejorar lo que se pueda con el tiempo, con los límites honestos de DRM.
+5. Barrido de red bien potente y detallado.
+6. Interfaz profesional y coherente, con transparencia en todo.
+Todo lo demás suma a esto; nada de relleno que no le sirva.
+
+### Orden de ejecución (Ariel, 15 dic)
+Primero termina bien y potente 1b+2b. Después sigue esta lista en orden: lo más prioritario e importante primero, lo menos importante y más pesado de último. No borres nada de lo que ya tienes en CHANGELOG, HISTORIAL y PENDIENTES: ordena estas ideas en conjunto con lo que ya está allá, reordenando todo en el orden que te mandé, sin quitar nada.
+
+### Que funcione de verdad (Ariel, 15 dic)
+
+«Mi app tiene muchas limitaciones. Tratemos de que todo eso funcione de la manera real. Me gustaría que de verdad se pueda aplicar todo eso, y si no hay una forma convencional y eso equivale a que la app tenga que crecer, está bien, no importa.»
+
+Antes de cada punto, evalúa con honestidad si se puede hacer de verdad en Android y en el teléfono de Ariel. Si la vía convencional no alcanza, construye la capacidad que falte aunque la app crezca (librerías, módulos, permisos justificados). Si algo choca con un límite real (Android, DRM, hardware), dilo claro con la alternativa más cercana que sí funcione, en vez de entregar algo que parezca funcionar y no funcione.
+
+### Detalle del punto 1 (auditoría 15 dic)
+
+El mecanismo raíz: en Más, cualquier fila cierra la hoja antes de ejecutar y no vuelve (`MoreSheet.kt:289-291`); solo unas pocas pantallas tienen retorno (`moreBack`). Rotan en rueda: Volumen extra, Calidad al duplicar, Llenar la TV, Tamaño de pantalla del reproductor, Repetición e intervalo de Fotos. Interruptores de Más sin retorno: Incógnito, Videos en cuadrícula, No vistos, Duplicados, Re-escanear, Modo invitado. Menú ⋮ de audio, Podcasts, Radio y Canales cierran al elegir sin volver al mismo menú. 227 Toast del sistema en 50 archivos; solo MainActivity usa el aviso propio `showNote`. Arreglo: elegir de lista con ✓ sin salir, interruptores dentro de la hoja sin cerrarla, volver siempre al mismo menú al cerrar o cancelar, un solo aviso propio y un solo estilo de panel (`Hojas`, transparencia R14).
+### Detalle barrido y Desarrollo (capturas de Ariel, 15 dic)
+- Desarrollo (Registro, Red y TVs, Servidor, Herramientas) usa paneles sólidos sin transparencia: aplicar el mismo estilo translúcido de Ajustes en las 4 pestañas.
+- Bug visible en el registro: `40&quot;` en vez de `40"` al nombrar la TV. Corregir el escape de comillas.
+- En Red y TVs la Hisense Roku aparece como «TV guardada (DLNA)» aunque se maneja por Roku/ECP: la ficha debe decir el camino real.
+- Barrido potente: ficha completa por aparato, qué puede y qué no puede hacer CASTV con él, aviso de aparato nuevo conectado, y si es router abrir su panel de administración desde CASTV.
+- Cámaras: ver las de casa desde cualquier parte del mundo (acceso remoto seguro) y proyectar la cámara del propio teléfono en la TV.
+- VPN: compartir la VPN/DNS del teléfono con la TV para bloqueadores de anuncios, mejorando con el tiempo y diciendo los límites de Android.
+- Red y TVs: las TVs conectadas al Wi-Fi (Hisense Roku y TV del dormitorio) aparecen como no activas en la lista; el estado en vivo debe verse ahí mismo con punto verde, sin entrar a otra pantalla.
+- «Dispositivos vinculados» acapara toda la pantalla con tarjetas enormes: filas compactas con estado, y el detalle al tocar cada aparato.
+- «Dispositivos vinculados» plegable: se expande y se encoge al tocar, para que no ocupe la pantalla ni se mezcle con el barrido nuevo. El barrido muestra solo lo encontrado, separado de lo ya vinculado, con orden claro.
+- Pasar lo que se está viendo de una TV a otra sin perder el punto ni la cola (una sola TV a la vez).
+- Que la TV se encienda sola al enviarle algo, por el camino que tenga; si una TV no se puede encender, decirlo claro en su ficha.
+
+### Ideas afines de uso diario (15 dic)
+- Modo apagón: retomar solo tras corte de luz o internet, mismo punto y cola.
+- Teléfono viejo como cámara de la casa, visible en el principal y en la TV.
+- Sincronizar dos CASTV de la casa sin nube.
+- Perfil por red: casa, visita y hotel, sin guardar claves ajenas.
+- Enviar a la TV sin router, con zona Wi-Fi del teléfono.
+- Guardar el momento en vivo: últimos 30 o 60 segundos como clip.
+- Quitar bordes negros y zoom sobre lo enviado a la TV.
+- Cuidado con datos móviles: aviso, límite y solo audio.
+- Pre-cargar lo siguiente de la cola.
+- Protección contra envío a la TV equivocada, con PIN opcional.
+- ✅ Confirmado por Ariel 15 dic: «Mostrar mi biblioteca en la TV» funciona muy bien en su JVC Vidaa desde Compartir contenido.
+
+### Que CASTV se cuide sola (inspector, 15 dic)
+- Modo seguro de arranque si se cierra dos veces seguidas, con botón reparar.
+- Volver a la versión anterior en un toque si una actualización sale mala.
+- Errores en llano que dicen qué hacer, con botón de la salida.
+- Ayuda dentro de la app con pasos cortos.
+- Respaldo que se verifica solo y avisa si está dañado.
+- Aviso de espacio antes de grabar o descargar.
+- Diagnóstico en un toque para compartir, sin claves.
+
+### Reordenar la casa (inspector, 15 dic; Ariel de acuerdo)
+- Salida Teléfono/TV del encabezado se queda como está: toque alterna, sin barra grande con nombre largo.
+- Barra: Inicio, Video, Audio, Canales, Navegador, Casa, Más. Cola se abre desde mini reproductor e Inicio.
+- Barrido de red fuera de Desarrollo: a Más como «Mi red». En Desarrollo solo Registro y Herramientas.
+- «Mostrar mi biblioteca en la TV» y Mando web: de Ajustes a Más, grupo TV, con estado visible.
+- Más con grupos claros: TV, Casa, Equipos, Privacidad, Ajustes. Radio y Podcasts a Audio. Incógnito e Invitado en Privacidad.
+- Reproducir enlace en Inicio y Navegador. Quitar duplicados de Más (Últimos envíos, Mi biblioteca).
+- Fotos a Inicio. Organizar: vistas al encabezado, mantenimiento a Ajustes › Biblioteca.
+- Ajustes: Guardián y Automatizaciones a Sistema, Guía EPG a Canales, voz IA a Sistema.
+
+### Tanda práctica extra (aprobada por Ariel, 15 dic; verificada en GitHub)
+Van detrás de las 71, en este orden de lo liviano a lo pesado, y se reordenan en conjunto sin borrar nada de CHANGELOG, HISTORIAL ni PENDIENTES.
+- Preferencias por TV: cada televisor recuerda volumen inicial, calidad, subtítulos, desfase, zoom/bordes y salida; al cambiar de TV se aplica solo.
+- Salud de fuentes y canales: revisar listas, marcar caídos o lentos, y si un canal falla cambiar solo a otra fuente que funcione, con informe simple.
+- Zapping rápido: precargar canal anterior y siguiente de favoritos para cambiar casi al instante, solo en Wi-Fi y cuidando batería/datos.
+- Privacidad al enviar fotos: quitar ubicación y metadatos antes de enviar o compartir, y difuminar caras o placas si Ariel lo activa.
+- Paquete de viaje: preparar sin internet videos, música, fotos, subtítulos y carátulas, revisando espacio y batería antes de salir.
+- Permisos por perfil: decidir qué canales, cámaras, equipos y ajustes ve cada perfil (niño, invitado, familia).
+- Abrir apps y entradas de la TV desde CASTV (YouTube, Netflix, HDMI, etc.), según lo que permita cada televisor, diciendo el límite en su ficha.
+- Portapapeles de la casa: copiar enlace o texto en PC/teléfono y pegarlo en CASTV o mostrarlo en la TV, local, cifrado y con expiración.
+- Panel de la casa en la TV: cámaras, equipos, red, clima y próximo programa en pantalla grande.
+- Cámaras inteligentes (mejora de alertas): zonas, horarios y aviso solo si detecta persona o vehículo, con clip y vista en TV.
+- Puente CASTV Casa: teléfono viejo o PC encendido en casa como puente seguro para ver cámaras desde cualquier parte del mundo, grabar (NVR) y servir la biblioteca; bajo consumo, con guardián de batería/calor. Aclaración: el acceso remoto (idea 54) necesita este puente, una VPN en el router o la nube oficial de la cámara; sin algo encendido en casa no hay forma de llegar a las cámaras locales.
+- Resumen y capítulos automáticos de videos largos y grabaciones, para saltar directo a cada tema.
+
+### Detalle voz sin tocar (Ariel, 15 dic)
+- La idea 31 (control por voz manos libres) debe servir para dar órdenes sin tocar el teléfono: pausa, sigue, volumen, canal, enviar a la TV y terminar.
+- Cuidando batería: apagado por defecto, palabra de activación local de bajo consumo, opción de solo en casa o cargando, indicador visible de micrófono y guardián de batería/calor vigilando. Nada de escuchar todo el tiempo sin que Ariel lo active.
+
+### Tanda de pulido y casa (aprobada por Ariel, 15 dic; verificada en GitHub)
+Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y más pesado. Se suma y se reordena en conjunto con todo lo anterior y con CHANGELOG, HISTORIAL y PENDIENTES, sin borrar nada.
+- Escenas de un toque (mejora de automatizaciones): Cine, Música, Dormir y Salir ajustan TV, volumen, luces y avisos de una vez.
+- Grabar programas por palabras automáticamente: si la guía trae la palabra seguida, grabar solo, con aviso y espacio revisado.
+- Autoprueba guiada: al actualizar o conectar una TV nueva, probar TV, red, cámaras y biblioteca y decir en llano qué falló y qué hacer.
+- Inventario de red por cuarto: cada aparato con nombre, cuarto y foto, historial y aviso si se cae internet.
+- Mapa de cámaras de la casa: cada cámara en el plano, toque para verla y enviarla a la TV.
+- Subtítulos que se ajustan solos: sincronizar con el audio y traducir sin salir del video.
+- Biblioteca que se ordena sola: completar carátulas y datos de música, agrupar fotos por viaje o evento.
+- Ayuda remota familiar: acceso temporal con código para que un familiar guíe o configure CASTV sin estar en casa, con permiso y expiración.
+- Presencia en casa y simulación en vacaciones: quién llegó o salió, y luces/TV con horarios para simular presencia.
+- Centro de la casa: conectar Home Assistant/MQTT y Alexa/Google para mandar luces, cámaras y TV desde CASTV, con límites claros.
+- Reloj Wear OS como mando: pausa, volumen, canal y alertas de cámaras desde el reloj.
+- Compatibilidad de TVs entre usuarios: perfiles por modelo con lo que funcionó, sin datos personales, para configurar una TV nueva sola.
+- Lo más pesado, de último: jugar juegos de la PC en la TV con mando Bluetooth y baja latencia.
+- Lo más pesado, de último: mejorar imagen con inteligencia artificial al enviar a la TV, cuidando batería y calor.
+- Lo más pesado, de último: doblaje automático de videos, con calidad y límites dichos claros.
 
 ## 1b. EN COLA (⬜, después de lo anterior, en este orden)
 - **NAV-SALIR-1 🧪 (PRIORIDAD SUBIDA, Ariel 12 dic «sí, por favor»: va justo después de cerrar NAV-TV, antes del punto 22; botón «Salir a CASTV» con icono de casa en la barra de abajo que hace `finish()` sin cerrar pestañas; mantener pulsado Atrás para salir es opcional si encaja sin romper nada) (12 dic, pedido de Ariel: «quiero poder entrar y salir del navegador sin tener que retroceder… no veo una manera para salir del modo navegador sin tener que retroceder todo hasta cerrarlo»; se hace cuando termine el módulo actual, R18):** hoy Atrás recorre el historial, luego cierra las pestañas una por una y solo al final sale (`BrowserActivity.atras()`). **Ya existe (R13):** ⋮ › «Cerrar navegador» (`Op(8)`) y que las pestañas normales se guardan y vuelven al abrir (NAV-2). **Falta:** una salida a la vista. **Plan a proponer:** botón «Salir a CASTV» (icono de casa) en la barra de abajo que haga `finish()` sin cerrar pestañas; opcional: mantener pulsado Atrás para salir. Las privadas no se guardan (como hoy). **Archivo:** `BrowserActivity.kt`. **Probar:** salir con el botón, volver a abrir el Navegador desde Más y ver las mismas pestañas y páginas.
