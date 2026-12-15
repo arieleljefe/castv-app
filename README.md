@@ -27,6 +27,13 @@ Creado por **Ariel De Jesus Bueno**.
 - Recuerda las TVs que ha visto, también las que no responden a la búsqueda normal de la red.
 - Controla **una TV a la vez**.
 
+### Roku: receptor CASTV (en prueba, 14 dic)
+El Roku no recibe enlaces por DLNA, así que CASTV trae un **canal receptor propio** (carpeta `roku-receptor/`) que se instala una sola vez en el Roku. Con él instalado, desde CASTV puedes mandar al Roku **música, videos, fotos, enlaces de internet compatibles, canales en vivo (HLS) y Duplicar pantalla**, y cambiar de contenido sin salir del canal. Pausa, seguir y detener funcionan desde CASTV y desde el mando del Roku. *(ROKU-RECEPTOR-1 a 5b)*
+- **Instalar (una vez por Roku):** (1) en el Roku, activa el modo desarrollador (Ajustes › Sistema › Ajustes avanzados del sistema › Opciones de desarrollador) y pon tu propia clave; CASTV nunca la pide ni la guarda. (2) En CASTV, «Barrer la red» › tu Roku › **«Instalar receptor CASTV»** › «Guardar zip» (queda en `Descargas/CASTV`). (3) «Abrir página» (la dirección del Roku, usuario `rokudev`) y sube ese zip. (4) «Comprobar»: la ficha dice «instalado».
+- **Sin receptor** todo sigue como antes: CASTV abre Roku Media Player y enciende su servidor DLNA para que elijas el contenido en la pantalla del Roku.
+- **Límites:** solo red local (teléfono y Roku en el mismo Wi-Fi); Duplicar pantalla al Roku sale con unos segundos de retraso (HLS); no se envía contenido con DRM (usa Duplicar pantalla o la app del TV); sin salto a un punto del video; si se desactiva el modo desarrollador o se restaura el TV, el receptor se pierde y CASTV ofrece reinstalarlo. El receptor no está en la tienda de Roku.
+- **Probarlo sin la app:** `roku-receptor/tools/prueba.py`.
+
 ### Canales en vivo (listas M3U)
 - Abre **listas M3U** por enlace o archivo, con un **catálogo** de listas públicas ya incluido (iptv-org) y regiones.
 - Listas **Xtream** con usuario y clave, y listas que llegan desde otro dispositivo por **código QR**.
@@ -51,7 +58,7 @@ Creado por **Ariel De Jesus Bueno**.
 
 ### Mis equipos, Duplicar pantalla y Cámaras
 - **Mis equipos** (Más › Mis dispositivos): entra a tu PC u otros equipos por **FTP** o por **carpeta compartida de Windows (SMB)**, baja y sube varios archivos o carpetas en segundo plano (con aviso y «Cancelar») y **enciende el equipo** con Wake-on-LAN. Tocar un video o audio lo manda a la TV sin copiarlo. **Compartir con PC** hace lo contrario: el teléfono ofrece sus archivos por FTP.
-- **Duplicar pantalla** (Más › Reproducir y TV): muestra la pantalla del teléfono en la TV, a 480p, 720p o 1080p, con sonido en Android 10 o superior y con algo de retraso. También hay un mosaico en los ajustes rápidos.
+- **Duplicar pantalla** (Más › Reproducir y TV): muestra la pantalla del teléfono en la TV, a 480p, 720p o 1080p, con sonido en Android 10 o superior y con algo de retraso (al Roku, con su receptor, por HLS). También hay un mosaico en los ajustes rápidos.
 - **Cámaras:** el directo de las cámaras de tu red, con «📷 Foto» (JPG en `Descargas/CASTV/Fotos de cámaras`). Mandar el directo a la TV con «📺 TV» está *en prueba* (CAMARAS-TV-1).
 
 ### Novedades en prueba (12 a 14 dic)
@@ -216,6 +223,7 @@ git push origin v<N>
 3. **Envío:** manda al TV las órdenes SOAP `Stop`, `SetAVTransportURI` y `Play` con la URL del servidor del teléfono.
 4. **Control:** consulta posición y estado del TV (`GetPositionInfo`, `GetTransportInfo`) y envía `Pause`, `Play`, `Seek` y volumen (`RenderingControl`).
 5. **Al revés (en prueba):** si lo activas, el teléfono también se anuncia como servidor de medios (SSDP, `ContentDirectory`) y la TV navega tu biblioteca desde su propio menú.
+6. **Roku (en prueba):** con el receptor instalado, el teléfono llama al Roku por ECP (`POST /launch/dev?contentId=…&mediaType=…`) y el canal reproduce la URL local; canales en vivo y espejo salen como lista HLS (`/relay/<enlace>.m3u8`, `/mirror/pantalla.m3u8`).
 
 El código está dividido en muchos archivos pequeños (`MainActivity.kt` ya no pasa de unas 7.100 líneas). El mapa completo del código (qué hace cada archivo) está en [`MAPA.md`](MAPA.md). Los términos que usa la app en pantalla están en [`VOCABULARIO.md`](VOCABULARIO.md).
 
@@ -228,6 +236,7 @@ El código está dividido en muchos archivos pequeños (`MainActivity.kt` ya no 
 | `CHANGELOG_ARCHIVO.md` y `CHANGELOG_REFERENCIA.md` | Notas antiguas y de consulta |
 | `MAPA.md`                 | Arquitectura del código                                  |
 | `VOCABULARIO.md`          | Términos de la app                                       |
+| `roku-receptor/`          | Canal receptor para Roku (BrightScript) y su guía de prueba |
 | `PENDIENTES.md`           | Lo que falta por probar o por hacer                      |
 
 ---

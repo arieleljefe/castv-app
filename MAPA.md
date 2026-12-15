@@ -64,6 +64,14 @@ Se quedan en `MainActivity.kt`: `onCreate`, `onActivityResult`, el ciclo de vida
 | `ArtBlur.kt` | — | ARTE-DESENF-1: carátula con fondo desenfocado |
 | `Updater.kt` | 460 | Actualizaciones; ACTUALIZACIONES-1 suma el canal «Último parche» (builds `build-N` de `main`) |
 
+## Roku: receptor propio (14 dic, 🧪; ROKU-RECEPTOR-1 a 5b)
+- `roku-receptor/` (canal BrightScript/SceneGraph, id `dev`, nodos Audio y Video; `tools/prueba.py` lo prueba sin la app). Solo acepta URLs de la red local.
+- `RokuReceptor.kt` (¿instalado?, instalación guiada, «Guardar zip» en `Descargas/CASTV`), `RokuEcp.kt` (ECP: `/launch/dev`, `/input`, mando, `abrirBiblioteca` = Roku Media Player `2213`), `NetScanActivity.kt` (ficha del Roku en «Barrer la red»).
+- `TvController.kt`: `rokuEnviarReceptor` manda música, video, foto, enlaces y en vivo al receptor (IP con `NetGuard.noteTv`, R15); sin receptor cae a la biblioteca DLNA. `Semaforo.kt`, `SemaforoAviso.kt`, `Mp4Diag.kt`: aviso de más de 60 fps.
+- `MediaServer.kt`: `/relay/<enlace>.m3u8` (canal en vivo como lista HLS; clave, fragmentos y subtítulos por extensión) y `/mirror/pantalla.m3u8` + `/mirror/seg/<n>.ts`.
+- `MirrorHls.kt` (NUEVO en el paso 5; corta el espejo en segmentos, pide un fotograma clave cada ~1 s y registra «ESPEJO-HLS» en el `/log`) junto con `MirrorService.kt`. El camino TS de la Hisense/JVC no cambia.
+- Pruebas: `RokuReceptorEnvioTest.kt`, `MirrorHlsTest.kt`.
+
 ## Mis equipos, espejo y cámaras (dic)
 `DevicesActivity.kt` (1.056; Mis equipos: FTP, SMB, Wake-on-LAN), `TransferService.kt` (bajadas y subidas en segundo plano), `RecUpload.kt` (guardar grabaciones en un equipo, REC-PC-1), `MirrorService.kt` (477), `MirrorTs.kt`, `MirrorFile.kt`, `ScreenMirror.kt`, `MirrorTile.kt` (Duplicar pantalla), `CamerasActivity.kt` (538), `CameraViewActivity.kt` (466), `CamRelay.kt` (CAMARAS-TV-1), `CamCrash.kt`. Otros grandes: `Podcasts.kt` (686), `Radio.kt`, `ImageEdit.kt` (1.857), `VideoEdit.kt` (1.252), `ImageTools.kt` (859), `VideoExtras.kt` (797), `VideoSplit.kt` (726), `AudioConvert.kt` (874), `CutAudio.kt` (533), `Themes.kt` (1.006), `ThemeEditorActivity.kt` (946), `PlayerCore.kt` (715), `TvController.kt` (673), `Store.kt` (1.433).
 
