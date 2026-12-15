@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="CastvScene" extends="Scene">
+  <interface>
+    <field id="orden" type="assocarray" onChange="alOrden" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/CastvScene.brs" />
+  <children>
+    <Rectangle id="fondo" width="1280" height="720" color="0x101418FF" />
+    <Video id="video" width="1280" height="720" visible="false" />
+    <Poster id="foto" width="1280" height="720" loadDisplayMode="scaleToFit" visible="false" />
+    <Poster id="caratula" translation="[440,90]" width="400" height="400" loadDisplayMode="scaleToFit" visible="false" />
+    <Label id="titulo" translation="[80,520]" width="1120" horizAlign="center" wrap="true" maxLines="2" font="font:LargeBoldSystemFont" />
+    <Label id="estado" translation="[80,620]" width="1120" horizAlign="center" wrap="true" maxLines="3" font="font:MediumSystemFont" />
+    <Audio id="audio" />
+    <Timer id="limite" duration="30" repeat="false" />
+  </children>
+</component>
