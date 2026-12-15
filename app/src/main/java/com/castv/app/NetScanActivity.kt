@@ -268,17 +268,68 @@ class NetScanActivity : CastvActivity() {
         val tvs = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
         val eqs = equiposGuardados()
         if (tvs.isEmpty() && eqs.isEmpty()) return
-        list.addView(sectionTitle("Dispositivos vinculados · " + (tvs.size + eqs.size)))
+        // [RED-TV-1] sección plegable; cada tarjeta queda compacta y su punto se pone verde si responde ahora
+        vinc.clear()
+        val total = tvs.size + eqs.size
+        val head = sectionTitle("")
+        fun rotulo() { head.text = (if (vincPlegado()) "▸ " else "▾ ") + "Dispositivos vinculados · " + total }
+        rotulo()
+        head.minHeight = dp(48)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setOnClickListener {
+            getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("vinc_plegado", !vincPlegado()).apply()
+            rotulo()
+            for (v in vinc) v.visibility = if (!vincPlegado() && (filterBar.visibility != View.VISIBLE || filter == "todos" || v.tag == filter)) View.VISIBLE else View.GONE
+        }
+        list.addView(head)
         for (k in tvs) {
             val v = knownCard(k, nowIps?.contains(k.ip) == true)
             v.tag = "tv"   // [DEV-PRO-3]
+            compactar(v, k.ip, k.port)
             list.addView(v)
         }
         for (e in eqs) {
             val v = equipoCard(e, nowIps?.contains(e.host) == true)
             v.tag = "otro"
+            compactar(v, e.host, e.port)
             list.addView(v)
         }
+    }
+
+    // ------------------------------------------------------------------ [RED-TV-1]
+
+    private val vinc = HashSet<View>()
+    private fun vincPlegado(): Boolean = getSharedPreferences("castv", MODE_PRIVATE).getBoolean("vinc_plegado", false)
+
+    /** Deja a la vista el nombre y el tipo; lo demás sale al tocar la tarjeta. */
+    private fun compactar(v: View, ip: String, port: Int) {
+        val box = v as LinearLayout
+        val extra = LinearLayout(this)
+        extra.orientation = LinearLayout.VERTICAL
+        while (box.childCount > 2) {
+            val c = box.getChildAt(2)
+            box.removeViewAt(2)
+            extra.addView(c)
+        }
+        extra.visibility = View.GONE
+        box.addView(extra)
+        box.setOnClickListener { extra.visibility = if (extra.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        vinc.add(box)
+        if (vincPlegado()) box.visibility = View.GONE
+        val title = box.getChildAt(0) as TextView
+        Thread {
+            val vivo = try {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(ip, port), 1500) }
+                true
+            } catch (e: Exception) { false }
+            if (vivo) runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val t = android.text.SpannableString(title.text.toString())
+                t.setSpan(android.text.style.ForegroundColorSpan(DevUi.GREEN), 0, 1, 0)
+                title.text = t
+                title.contentDescription = t.toString().drop(3) + ", en la red"
+            }
+        }.start()
     }
 
     /** [VINCULADOS-1] Un equipo de Mis equipos: estado, tipo y atajo para editarlo o quitarlo allá. */
@@ -377,12 +428,13 @@ class NetScanActivity : CastvActivity() {
             filterBar.addView(chip, lp)
         }
         filterBar.visibility = View.VISIBLE
-        for (v in views) v.visibility = if (filter == "todos" || v.tag == filter) View.VISIBLE else View.GONE
+        for (v in views) v.visibility = if ((filter == "todos" || v.tag == filter) && !(v in vinc && vincPlegado())) View.VISIBLE else View.GONE
     }
 
     /** Una TV guardada: mismas acciones que una del barrido (Usar como TV, Ficha, Probar), más «Olvidar». */
     private fun knownCard(k: TvMemoria.Conocida, present: Boolean = false): View {
-        val dev = NetScan.Device(k.ip, listOf(k.port), "TV guardada (DLNA)", k.name, k.info, true, k.port, k.path, false, k.udn)
+        val roku = k.port == RokuEcp.PORT   // [RED-TV-1] un Roku no se maneja por DLNA
+        val dev = NetScan.Device(k.ip, listOf(k.port), if (roku) "Roku guardado (ECP)" else "TV guardada (DLNA)", k.name, k.info, !roku, k.port, k.path, false, k.udn)
         val v = card(dev, false, present)   // [VINCULADOS-1] punto verde si contestó en este barrido
         val box = v as LinearLayout
         val seen = TextView(this)
