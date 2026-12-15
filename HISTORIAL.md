@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1116
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1117
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -540,3 +540,12 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 
 ## Dividir MainActivity (14 dic)
 - MAIN-DIV-D1 · 14 dic · INTERFAZ-PRO punto 29, primer trozo: `GroupRow` y `JoinRow` salen de `MainActivity.kt` a `MainRows.kt` (la app hace lo mismo) · `MainRows.kt`, `MainActivity.kt`.
+
+## Roku (14 dic; Ariel: «desde el TV me deja reproducir todo el contenido de mi móvil en el TV, así que funciona»)
+- ROKU-34a · 14 dic · «Probar este Roku» (ficha, apps, reproductor) y mini mando por ECP (puerto 8060) en la tarjeta del Roku de «Barrer la red» · `RokuEcp.kt` NUEVO, `NetScanActivity.kt`.
+- ROKU-34b · 14 dic · el Roku como TV (SSDP `roku:ecp`, `esRoku`, estado y posición por ECP, pausa y detener; «Play on Roku» resultó inútil: 404 desde Roku OS 11.5) · `RokuEcp.kt`, `TvController.kt`.
+- ROKU-34c · 14 dic · la prueba distingue «no permitido (403)» de «no contesta» y dice cómo quitar el modo «Limitado» del Roku · `RokuEcp.kt`.
+- ROKU-34d · 14 dic · sonda directa al puerto 8060 de cada IP de la red cuando el SSDP no ve el Roku; sale en «Elegir TV» y el Doctor · `TvController.kt`.
+- ROKU-34d2 · 14 dic · nombre del Roku sin `&quot;` en la lista y en las TVs guardadas · `TvController.kt`.
+- ROKU-34e · 14 dic · «Usar como TV» en la tarjeta del Roku y nombre limpio en el barrido y las cámaras · `NetScanActivity.kt`, `TvController.kt`.
+- ROKU-34f · 14 dic · biblioteca en el Roku: abre Roku Media Player (`/launch/2213`) al dar 404 o con «Abrir biblioteca en el Roku», enciende el DLNA de CASTV si estaba apagado (4 horas), con flechas y OK en el mini mando · `RokuEcp.kt`, `TvController.kt`, `NetScanActivity.kt`.
