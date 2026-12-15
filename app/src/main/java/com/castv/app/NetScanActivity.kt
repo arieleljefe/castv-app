@@ -189,6 +189,7 @@ class NetScanActivity : CastvActivity() {
         val news = if (hadBefore) shown.filter { !before.containsKey(it.ip) }.map { it.ip }.toSet() else emptySet()
         val gone = if (hadBefore) before.filter { !nowIps.contains(it.key) } else emptyMap()
         NetScan.save(this, res, news.size, gone.size)
+        try { LocalNotices.redBarrido(this, res) } catch (e: Exception) { DebugLog.err("AVISO-NUEVO-1", e) }   // [AVISO-NUEVO-1] el primer barrido de cada red es la base
         try { TvMemoria.rememberScan(this, res) } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }   // [TV-MEMORIA-1] guardar todo el barrido
 
         progressView.text = "${shown.size} equipos en ${res.prefix}.x · ${res.seconds} s" +
