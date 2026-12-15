@@ -1,11 +1,12 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 15 dic 2026 · v1137
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 15 dic 2026 · v1138
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
 Estados: 🧪 entregado, sin probar · ⬜ por hacer · ⏳ en pausa · ⛔ descartado.
 
 ## 1. Por probar (🧪)
-- **▶ AL RETOMAR (v1137, 15 dic):** **TV-UNIVERSAL-3a y 4 subidos a `main` (🧪, sin prueba real). Ariel pausa y sigue más tarde; sin parche nuevo.** Siguiente (R18): 4b, paso 5 y paso 6. Detalle en `CHANGELOG`.
+- **▶ AL RETOMAR (v1138, 15 dic):** **TV-UNIVERSAL-4b 🧪 entregado (`TV-UNIVERSAL-4b.patch`; va DESPUÉS de TV-UNIVERSAL-4).** Fila «➕ Otra TV con navegador» en «Elegir TV» (se escribe la IP y sale el QR), semáforo de formatos del navegador de la TV (.mkv y otros: aviso, «Convertir y enviar» y «Enviar igual» arreglado) y subtítulos (WebVTT) y carátula en la página `/tv`. Sin prueba real. Detalle, riesgos y cómo probar en `CHANGELOG`. **Siguiente (R18): paso 5 (AirPlay y Fire TV, límites dichos claro), luego paso 6 (README, MAPA y tabla de compatibilidad).** Etiqueta (R12) pendiente de Ariel.
+- **ESTADO ANTERIOR (v1137, 15 dic):** **TV-UNIVERSAL-3a y 4 subidos a `main` (🧪, sin prueba real). Ariel pausa y sigue más tarde; sin parche nuevo.** Siguiente (R18): 4b, paso 5 y paso 6. Detalle en `CHANGELOG`.
 - **ESTADO ANTERIOR (v1136, 15 dic):** **TV-UNIVERSAL-4 🧪 entregado (`TV-UNIVERSAL-4.patch`; va DESPUÉS de TV-UNIVERSAL-3a).** Reproductor web universal: la TV abre `/tv` en su navegador (LG y Samsung se abren solas con el emparejamiento; el resto, con el QR) y obedece pausa, saltar y volumen del teléfono; canales en vivo y pantalla como HLS. Detalle y riesgos en `CHANGELOG`. **Siguiente (R18): 4b, después paso 5 y paso 6.**
 - **ESTADO ANTERIOR (v1135, 15 dic):** **TV-UNIVERSAL-3a 🧪 entregado (`TV-UNIVERSAL-3a.patch`; va DESPUÉS de TV-UNIVERSAL-2c).** «Probar esta TV» empareja con LG webOS (3000/3001) y Samsung Tizen (8002/8001), guarda la clave en `castv_tvtoken` (excluida del respaldo) y la borra al olvidar la TV. Solo empareja: el envío llega con el paso 4. Detalle y riesgos en `CHANGELOG`. **Siguiente (R18): paso 4, reproductor web universal.**
 - **ESTADO ANTERIOR (v1134, 15 dic):** **TV-UNIVERSAL-2c 🧪 entregado (`TV-UNIVERSAL-2c.patch`; va DESPUÉS de TV-UNIVERSAL-1b-2b).** Con eso **2b queda completo**: la carátula de la canción viaja a Chromecast (`CastArt.kt` NUEVO, `/art/<n>.jpg` con CORS, `CastTv`, `TvController`, `MediaServer`, `MainActivity`). **Anotadas las ideas de potencia de Ariel (§1b-bis, ⬜, detrás de TV-UNIVERSAL y de los puntos 36 a 46; nada borrado).** Siguen 🧪: TV-UNIVERSAL-1, 2, 1b, 2b y 2c (probar antes Hisense Vidaa y Roku), cosas del Roku y DOCS-4. **Siguiente (R18): paso 3 (LG webOS y Samsung Tizen).** Etiqueta (R12) pendiente de Ariel.
@@ -657,6 +658,7 @@ Pendiente menor de TESTS-3: un fixture con un fragmento real de Voe, no solo el 
 - ⛔ Ver «Descartado» del changelog: Android Auto y Android TV, libvlc y ffmpeg, subtítulos con IA (cerrado), catch-up, DRM. (Chromecast y AirPlay salieron de esta lista el 14 dic: Ariel levantó el descarte, ver TV-UNIVERSAL, punto 35.)
 
 ## 6. Reglas que no se olvidan
+- **R26 REGLA IRROMPIBLE:** cada vez que la IA necesite archivos, la línea de Termux completa va en el MISMO mensaje, en el texto visible, sin que Ariel la pida (todos los archivos de golpe, a `~/storage/downloads/<nombre>_actual.<ext>`). Nunca pedir archivos sin la línea. Antes de enviar: ¿está la línea? Si no, no se envía.
 - **R14:** la transparencia de paneles y diálogos es a propósito. No subir opacidad ni poner fondos sólidos.
 - **R18:** terminar un tema entero (todas sus partes, lo más potente posible) antes de pasar a otro; las ideas nuevas esperan en la cola §1b.
 - **R20:** siempre dar la línea de Termux (plantilla A) para bajar los archivos que la IA necesita, con todos de una vez (R5), partida en 2 si son más de 6 (R11). Nunca solo nombrarlos.
