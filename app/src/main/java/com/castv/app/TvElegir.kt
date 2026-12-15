@@ -134,9 +134,13 @@ object TvElegir {
                 val tv = filas[i].tv
                 AlertDialog.Builder(act)   // [TV-UNIVERSAL-1] mantener pulsada: probar u olvidar
                     .setTitle(DevUi.nombre(tv.name, tv.ip))
-                    .setItems(arrayOf("Probar esta TV", "Olvidar esta TV")) { _, w ->
+                    .setItems(if (TvLista.via(act, tv).let { it == TvLista.Via.LG || it == TvLista.Via.SAMSUNG || it == TvLista.Via.WEB })
+                        arrayOf("Probar esta TV", "Olvidar esta TV", "Abrir el reproductor web (QR)")   // [TV-UNIVERSAL-4]
+                        else arrayOf("Probar esta TV", "Olvidar esta TV")) { _, w ->
                         if (w == 0) {
                             TvLista.probar(act, tv)
+                        } else if (w == 2) {
+                            WebPlayer.dialogoQr(act, tv)   // [TV-UNIVERSAL-4]
                         } else {
                             TvMemoria.forget(act, tv.ip)
                             TvLista.olvidar(act, tv.ip)

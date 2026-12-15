@@ -40,8 +40,8 @@ object TvLista {
         DLNA("dlna", "DLNA", true),
         ROKU("roku", "Roku", true),
         CAST("cast", "Chromecast", true),   // [TV-UNIVERSAL-2] envía por Google Cast si el teléfono tiene Google Play Services (ver [envia])
-        LG("lg", "LG webOS", false),
-        SAMSUNG("samsung", "Samsung", false),
+        LG("lg", "LG webOS", true),   // [TV-UNIVERSAL-4] envía por el reproductor web (navegador de la TV, abierto con el emparejamiento)
+        SAMSUNG("samsung", "Samsung", true),   // [TV-UNIVERSAL-4]
         AIRPLAY("airplay", "AirPlay", false),
         WEB("web", "Navegador", false)
     }
@@ -205,6 +205,7 @@ object TvLista {
         Via.ROKU -> Caps(true, true, false, false, true, false, false)
         Via.DLNA -> Caps(true, true, true, true, true, true, true)
         Via.CAST -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-2] el receptor de Google acepta MP4, audio, fotos y HLS; MKV y TS solo según el modelo
+        Via.LG, Via.SAMSUNG -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-4] lo que acepte el navegador de la TV (MP4 H.264 y HLS)
         else -> Caps(false, false, false, false, false, false, false)
     }
 
@@ -505,10 +506,12 @@ object TvLista {
                 val n = nombreSamsung(tv.ip)
                 ln("Samsung: " + (if (n != null) "responde por su API (" + n + ")" else "el puerto 8001 no contestó como Samsung"))
                 ln(emparejarEnProbar(ctx, v, tv.ip))   // [TV-UNIVERSAL-3a]
+                ln("Reproductor web: " + WebPlayer.resumen())   // [TV-UNIVERSAL-4]
             }
             Via.LG -> {
                 ln("LG webOS: puertos 3000 y 3001 abiertos")
                 ln(emparejarEnProbar(ctx, v, tv.ip))   // [TV-UNIVERSAL-3a]
+                ln("Reproductor web: " + WebPlayer.resumen())   // [TV-UNIVERSAL-4]
             }
             Via.AIRPLAY -> ln("AirPlay: anunciado por mDNS")
             else -> { }
@@ -526,7 +529,7 @@ object TvLista {
             val a = ctx as? Activity
             if (a != null && !a.isFinishing && !a.isDestroyed) a.runOnUiThread { Toast.makeText(a, msg, Toast.LENGTH_LONG).show() }
         }
-        return "Emparejamiento: " + r.texto + (if (r.ok) " · envío directo: pendiente (reproductor web)" else "")
+        return "Emparejamiento: " + r.texto + (if (r.ok) " · el envío abre el reproductor web en el navegador de la TV" else "")
     }
 
     /** Una línea para el informe de desarrollador ([DevReport]). */

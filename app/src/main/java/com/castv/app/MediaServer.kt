@@ -357,6 +357,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         // [FTP-6] /equipo/<clave>.<ext>: archivo de «Mis equipos» leído al vuelo; va antes del registro para que la clave no quede en el /log
         if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
+        // [TV-UNIVERSAL-4] /tv y /tv/api/state: el reproductor web de la TV. Ya pasó la puerta RED-1 (solo la TV elegida); va antes del registro para no llenar el /log con una línea por segundo
+        if (session.uri == "/tv" || session.uri.startsWith("/tv/")) return serveTv(session)
         // [DLNA-1a] /dlna/...: la biblioteca del teléfono para la TV que la navega con su propio control. Apagada por defecto; solo TV elegidas (ver DlnaServer). Registra por su cuenta, sin nombres de archivo
         if (session.uri.startsWith("/dlna/")) return DlnaServer.serve(context, session)
         // [ROKU-RECEPTOR-5] /mirror/pantalla.m3u8 y /mirror/seg/<n>.ts: la pantalla duplicada como HLS en vivo para el receptor del Roku. Ya pasó la puerta RED-1; va antes del registro para no llenar el /log con un renglón por segmento (MirrorHls anota lo justo)
@@ -438,6 +440,23 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         out.addHeader("X-Content-Type-Options", "nosniff")
         if (r.mime.startsWith("text/html")) {
             out.addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'")
+        }
+        return out
+    }
+
+    /** [TV-UNIVERSAL-4] /tv (página) y /tv/api/state (estado y órdenes). Sin enlaces ni IP en el /log (R9). */
+    private fun serveTv(session: IHTTPSession): Response {
+        var reply: MandoWeb.Reply? = null
+        try {
+            reply = WebPlayer.handle(session.method.name, session.uri) { name -> session.parameters[name]?.firstOrNull() }
+        } catch (e: Exception) { DebugLog.err("WEB TV", e) }
+        val r = reply ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        val out = newFixedLengthResponse(if (r.status == 200) Response.Status.OK else Response.Status.BAD_REQUEST, r.mime, r.body)
+        out.addHeader("Cache-Control", "no-store")
+        out.addHeader("Referrer-Policy", "no-referrer")
+        out.addHeader("X-Content-Type-Options", "nosniff")
+        if (r.mime.startsWith("text/html")) {
+            out.addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'")
         }
         return out
     }

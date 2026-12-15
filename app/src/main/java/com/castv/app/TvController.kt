@@ -23,6 +23,19 @@ object TvController {
     /** [TV-UNIVERSAL-2] La TV elegida es un Chromecast o Google TV (puerto 8009): se maneja con [CastTv], sin AVTransport. */
     val esCast: Boolean get() = tvIp != null && tvPort == CastTv.PORT
 
+    /** [TV-UNIVERSAL-4] La TV elegida es una LG webOS o Samsung Tizen (o un navegador): se maneja por el reproductor web ([WebPlayer]), sin AVTransport. Se calcula al elegirla. */
+    @Volatile var esWeb: Boolean = false
+        private set
+
+    private fun calcularWeb(tv: Tv): Boolean {
+        if (tv.port == RokuEcp.PORT || tv.port == CastTv.PORT) return false
+        val mc = MediaServer.appContext() ?: return false
+        return try {
+            val v = TvLista.via(mc, tv)
+            v == TvLista.Via.LG || v == TvLista.Via.SAMSUNG || v == TvLista.Via.WEB
+        } catch (e: Exception) { false }
+    }
+
     /** [TV-UNIVERSAL-1b] Lo que puede hacer la TV elegida (anotado al elegirla), o null si no se sabe: entonces nada se recorta. */
     fun caps(): TvLista.Caps? {
         val ip = tvIp ?: return null
@@ -63,6 +76,9 @@ object TvController {
     /** Usa un TV ya encontrado (lee su descripción UPnP para sacar las rutas de control). */
     fun select(tv: Tv) {
         val eraCast = esCast   // [TV-UNIVERSAL-2]
+        val eraWeb = esWeb   // [TV-UNIVERSAL-4]
+        esWeb = calcularWeb(tv)
+        if (eraWeb && !esWeb) WebPlayer.detener()
         tvIp = tv.ip
         tvPort = tv.port
         tvName = tv.name
@@ -78,12 +94,15 @@ object TvController {
         } else if (tv.port == CastTv.PORT) {   // [TV-UNIVERSAL-2] Chromecast / Google TV: sin AVTransport; se maneja por Google Cast
             controlPath = ""
             DebugLog.add("CAST: Chromecast elegida (se maneja por Google Cast, no por DLNA)")
+        } else if (esWeb) {   // [TV-UNIVERSAL-4] LG / Samsung: sin AVTransport; se maneja por el reproductor web
+            controlPath = ""
+            DebugLog.add("WEB: TV elegida (se maneja por el reproductor web, no por DLNA)")
         } else fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
         if (eraCast && tv.port != CastTv.PORT) CastTv.soltar()   // [TV-UNIVERSAL-2] al cambiar de TV se cierra la sesión de Cast
         // [TV-MEMORIA-1] recordar toda TV que se elige (para que reaparezca sola al volver a la red)
         try {
             val mc = MediaServer.appContext()
-            if (mc != null && tv.port != CastTv.PORT) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")   // [TV-UNIVERSAL-2] una Chromecast no va a TvMemoria (nunca se elige como DLNA)
+            if (mc != null && tv.port != CastTv.PORT && !esWeb) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")   // [TV-UNIVERSAL-2] una Chromecast no va a TvMemoria (nunca se elige como DLNA)
         } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
         // [TV-UNIVERSAL-1] anotar el camino (DLNA, Roku…) y lo que esta TV puede hacer
         try {
@@ -555,6 +574,7 @@ $innerXml
     /** PLAYING, PAUSED, STOPPED (incluye NO_MEDIA_PRESENT) o UNKNOWN. */
     fun getTransportState(): String {
         if (esCast) return CastTv.estado()   // [TV-UNIVERSAL-2]
+        if (esWeb) return WebPlayer.estado()   // [TV-UNIVERSAL-4]
         if (esRoku) {   // [ROKU-34b]
             val p = RokuEcp.reproductor(tvIp ?: return "UNKNOWN") ?: return "UNKNOWN"
             return when (p.estado) {
@@ -588,6 +608,7 @@ $innerXml
     /** Devuelve (posición, duración) en segundos, o null si el TV no responde. */
     fun getPositionInfo(): Pair<Int, Int>? {
         if (esCast) return CastTv.posicion()   // [TV-UNIVERSAL-2]
+        if (esWeb) return WebPlayer.posicion()   // [TV-UNIVERSAL-4]
         if (esRoku) {   // [ROKU-34b]
             val p = RokuEcp.reproductor(tvIp ?: return null) ?: return null
             return Pair((p.posMs / 1000).toInt(), (p.durMs / 1000).toInt())
@@ -610,6 +631,7 @@ $innerXml
     /** Salta a un segundo concreto de la pista (si el TV lo soporta). */
     fun seek(seconds: Int): Boolean {
         if (esCast) return CastTv.saltar(seconds)   // [TV-UNIVERSAL-2]
+        if (esWeb) return WebPlayer.saltar(seconds)   // [TV-UNIVERSAL-4]
         if (esRoku) {   // [ROKU-34b] ECP no tiene «ir a un punto»
             DebugLog.add("ROKU-34: saltar a un punto no existe en el Roku")
             return false
@@ -626,6 +648,7 @@ $innerXml
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
+        if (esWeb) return WebPlayer.enviar(mediaUrl, title, mime, isMusic)   // [TV-UNIVERSAL-4]
         if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic, TvSubs.urlFor(mediaUrl)?.replace(".srt", ".vtt"), CastArt.urlFor(mediaUrl))   // [TV-UNIVERSAL-2] [TV-UNIVERSAL-2c] [TV-UNIVERSAL-2b] con subtítulo, si el video lo trae
         if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
         val ip = tvIp
@@ -840,9 +863,9 @@ $innerXml
         return okPlay
     }
 
-    fun pause(): Boolean = if (esCast) CastTv.pausar() else if (esRoku) rokuAlternar("play") else sendSoap("Pause", "<InstanceID>0</InstanceID>")
-    fun play(): Boolean = if (esCast) CastTv.seguir() else if (esRoku) rokuAlternar("pause") else sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
-    fun stop(): Boolean = if (esCast) CastTv.detener() else if (esRoku) rokuDetener() else sendSoap("Stop", "<InstanceID>0</InstanceID>")
+    fun pause(): Boolean = if (esWeb) WebPlayer.pausar() else if (esCast) CastTv.pausar() else if (esRoku) rokuAlternar("play") else sendSoap("Pause", "<InstanceID>0</InstanceID>")
+    fun play(): Boolean = if (esWeb) WebPlayer.seguir() else if (esCast) CastTv.seguir() else if (esRoku) rokuAlternar("pause") else sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+    fun stop(): Boolean = if (esWeb) WebPlayer.detener() else if (esCast) CastTv.detener() else if (esRoku) rokuDetener() else sendSoap("Stop", "<InstanceID>0</InstanceID>")
 
     /** [ROKU-34b] En el Roku la tecla «Play» alterna: solo se manda si el estado es [cuando] («play» para pausar, «pause» para seguir). */
     private fun rokuAlternar(cuando: String): Boolean {
@@ -902,6 +925,11 @@ $innerXml
             if (vc != null && vc > 0) lastVol = vc
             return vc
         }
+        if (esWeb) {   // [TV-UNIVERSAL-4] el volumen del reproductor de la página
+            val vw = WebPlayer.volumen()
+            if (vw > 0) lastVol = vw
+            return vw
+        }
         if (esRoku) return null   // [ROKU-34b] el Roku no dice su volumen
         val body = rcCall("GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>") ?: return null
         val v = tag(body, "CurrentVolume")?.trim()?.toIntOrNull()
@@ -916,6 +944,12 @@ $innerXml
             if (okc && v > 0) lastVol = v.coerceIn(0, 100)
             return okc
         }
+        if (esWeb) {   // [TV-UNIVERSAL-4]
+            WebPlayer.setVolumen(v)
+            DebugLog.add("TV VOLUMEN set=${v.coerceIn(0, 100)} -> OK (reproductor web)")
+            if (v > 0) lastVol = v.coerceIn(0, 100)
+            return true
+        }
         if (esRoku) {   // [ROKU-34b] ECP solo sube, baja o silencia; no hay volumen exacto
             DebugLog.add("ROKU-34: volumen exacto no existe en el Roku")
             return false
@@ -927,6 +961,7 @@ $innerXml
     }
 
     fun setMute(mute: Boolean): Boolean =
+        if (esWeb) WebPlayer.silenciar(mute) else   // [TV-UNIVERSAL-4]
         if (esCast) CastTv.silenciar(mute) else   // [TV-UNIVERSAL-2]
         if (esRoku) RokuEcp.tecla(tvIp ?: "", "VolumeMute").code in 200..299 else   // [ROKU-34b] la tecla alterna
         rcCall("SetMute", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>${if (mute) 1 else 0}</DesiredMute>") != null

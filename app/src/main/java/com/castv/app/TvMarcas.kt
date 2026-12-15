@@ -54,6 +54,35 @@ object TvMarcas {
         }
     }
 
+    /**
+     * [TV-UNIVERSAL-4] Pide a la TV que abra [url] en su navegador: LG webOS por SSAP (`system.launcher/open`) y Samsung Tizen por el
+     * canal de control remoto (`ed.apps.launch`). Usa la clave del emparejamiento; si no hay, la TV pide aceptar como en [emparejar].
+     */
+    fun abrirNavegador(ctx: Context, via: TvLista.Via, ip: String, url: String, aviso: (String) -> Unit): Resultado {
+        if (!TvWebSocket.esLan(ip)) return Resultado(false, "La dirección no es de una red local; no se intenta")
+        return try {
+            when (via) {
+                TvLista.Via.LG -> emparejarLg(ctx, ip, aviso, url)
+                TvLista.Via.SAMSUNG -> emparejarSamsung(ctx, ip, aviso, url)
+                else -> Resultado(false, "Esta TV no se abre sola: usa el QR")
+            }
+        } catch (e: Exception) {
+            DebugLog.err("TV MARCAS abrir", e)
+            Resultado(false, "Se interrumpió: " + e.javaClass.simpleName)
+        }
+    }
+
+    private fun abrirLgMsg(url: String): String = JSONObject()
+        .put("type", "request").put("id", "abrir_1").put("uri", "ssap://system.launcher/open")
+        .put("payload", JSONObject().put("id", "com.webos.app.browser").put("params", JSONObject().put("target", url)))
+        .toString()
+
+    private fun abrirSamsungMsg(url: String): String = JSONObject()
+        .put("method", "ms.channel.emit")
+        .put("params", JSONObject().put("event", "ed.apps.launch").put("to", "host")
+            .put("data", JSONObject().put("appId", "org.tizen.browser").put("action_type", "NATIVE_LAUNCH").put("metaTag", url)))
+        .toString()
+
     // ------------------------------------------------------------------ LG webOS
 
     private fun registroLg(clave: String?): String {
@@ -74,7 +103,7 @@ object TvMarcas {
         return JSONObject().put("type", "register").put("id", "register_0").put("payload", payload).toString()
     }
 
-    private fun emparejarLg(ctx: Context, ip: String, aviso: (String) -> Unit): Resultado {
+    private fun emparejarLg(ctx: Context, ip: String, aviso: (String) -> Unit, url: String? = null): Resultado {
         val previa = token(ctx, ip)
         var conecto = false
         var detalle = ""
@@ -99,17 +128,25 @@ object TvMarcas {
                             val k = carga?.optString("client-key", "") ?: ""
                             if (k.isNotEmpty()) guardar(ctx, ip, k)
                             DebugLog.add("TV MARCAS: LG emparejada" + (if (previa != null) " (ya tenía clave)" else ""))
-                            return Resultado(true, if (previa != null) "LG webOS: ya estaba emparejada" else "LG webOS: emparejada")
+                            if (url == null) return Resultado(true, if (previa != null) "LG webOS: ya estaba emparejada" else "LG webOS: emparejada")
+                            ws.enviar(abrirLgMsg(url))   // [TV-UNIVERSAL-4] sigue esperando la respuesta de «abrir_1»
                         }
-                        "response" -> if (!avisado && carga?.optString("pairingType", "") == "PROMPT") {
-                            avisado = true
-                            aviso("Mira la pantalla de la TV y acepta con el mando")
+                        "response" -> {
+                            if (url != null && o.optString("id", "") == "abrir_1") {
+                                return if (carga?.optBoolean("returnValue", true) != false) Resultado(true, "LG webOS: navegador abierto")
+                                    else Resultado(false, "LG webOS: la TV no pudo abrir el navegador")
+                            }
+                            if (!avisado && carga?.optString("pairingType", "") == "PROMPT") {
+                                avisado = true
+                                aviso("Mira la pantalla de la TV y acepta con el mando")
+                            }
                         }
                         "error" -> {
                             detalle = (o.optString("error", "") + " " + (carga?.optString("errorText", "") ?: "")).trim().take(80)
-                            DebugLog.add("TV MARCAS: LG rechazó el registro")
+                            DebugLog.add("TV MARCAS: LG rechazó la orden")
                             if (detalle.isEmpty()) detalle = "sin detalle"
-                            return Resultado(false, "LG webOS: la TV rechazó el registro ($detalle)")
+                            val quien = if (o.optString("id", "") == "abrir_1") "abrir el navegador" else "el registro"
+                            return Resultado(false, "LG webOS: la TV rechazó $quien ($detalle)")
                         }
                     }
                 }
@@ -124,7 +161,7 @@ object TvMarcas {
 
     // ------------------------------------------------------------------ Samsung Tizen
 
-    private fun emparejarSamsung(ctx: Context, ip: String, aviso: (String) -> Unit): Resultado {
+    private fun emparejarSamsung(ctx: Context, ip: String, aviso: (String) -> Unit, url: String? = null): Resultado {
         val nombre = URLEncoder.encode(android.util.Base64.encodeToString("CASTV".toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP), "UTF-8")
         val previa = token(ctx, ip)
         var conecto = false
@@ -149,6 +186,11 @@ object TvMarcas {
                             val t = o.optJSONObject("data")?.optString("token", "") ?: ""
                             if (t.isNotEmpty()) guardar(ctx, ip, t)
                             DebugLog.add("TV MARCAS: Samsung emparejada")
+                            if (url != null) {   // [TV-UNIVERSAL-4] abrir el navegador de la TV en la página del teléfono
+                                ws.enviar(abrirSamsungMsg(url))
+                                try { Thread.sleep(800) } catch (e: InterruptedException) { }
+                                return Resultado(true, "Samsung: se pidió abrir el navegador")
+                            }
                             return Resultado(true, "Samsung: emparejada" + (if (t.isEmpty() && seguro) " (la TV no entregó clave)" else ""))
                         }
                         "ms.channel.unauthorized" -> {
