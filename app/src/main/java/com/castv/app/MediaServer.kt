@@ -547,7 +547,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
             val upMime = c.contentType?.substringBefore(';')?.trim()?.lowercase()
             // [Etapa 13-A.3] lista HLS: se reescribe y se sirve como lista, no como video
-            if (ext == "m3u8" || (upMime != null && upMime.contains("mpegurl"))) {
+            // [ROKU-RECEPTOR-4b] Pluto manda la clave AES (16 bytes) con tipo «mpegurl»: por la extensión se sabe que NO es una lista
+            val noEsLista = ext in setOf("key", "ts", "m4s", "aac", "m4a", "mp4", "vtt", "webvtt", "cmfv", "cmfa")
+            if (ext == "m3u8" || (upMime != null && upMime.contains("mpegurl") && !noEsLista)) {
                 return serveHlsPlaylist(session, c, URL(current))
             }
             val mime = when {
@@ -555,6 +557,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 ext == "ts" -> "video/mp2t"            // [Etapa 13-A.3] trozos HLS
                 ext == "aac" -> "audio/aac"
                 ext == "key" -> "application/octet-stream"
+                ext == "vtt" || ext == "webvtt" -> "text/vtt"   // [ROKU-RECEPTOR-4b] subtítulos de Pluto: antes salían como video/mp4
                 else -> "video/mp4"
             }
             val len = c.contentLengthLong            // -1 si el origen no dice el tamaño
