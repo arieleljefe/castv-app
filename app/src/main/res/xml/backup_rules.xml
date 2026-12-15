@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- [RESPALDO-NUBE-1] Android 6 a 11: la copia automática de Google no sube el acceso Xtream (usuario y clave) -->
+<!-- [RESPALDO-NUBE-1] Android 6 a 11: la copia automática de Google no sube el acceso Xtream (usuario y clave) ni las claves de emparejamiento de las TV -->
 <full-backup-content>
     <exclude domain="sharedpref" path="castv_xt.xml" />
+    <exclude domain="sharedpref" path="castv_tvtoken.xml" />
 </full-backup-content>

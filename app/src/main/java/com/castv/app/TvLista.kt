@@ -158,6 +158,7 @@ object TvLista {
     fun olvidar(ctx: Context, ip: String) {
         quitarExtra(ctx, ip)
         prefs(ctx).edit().remove("otras_$ip").remove("caps_$ip").apply()
+        TvMarcas.olvidar(ctx, ip)   // [TV-UNIVERSAL-3a] la clave de emparejamiento (LG, Samsung) también se olvida
     }
 
     // ------------------------------------------------------------------ camino y capacidades
@@ -427,8 +428,8 @@ object TvLista {
         val v = via(act, tv)
         val msg = when (v) {
             Via.CAST -> "Esta TV usa Chromecast / Google TV, pero este teléfono no tiene Google Play Services disponibles, y sin ellos CASTV no puede usar el SDK de Google Cast."
-            Via.LG -> "Esta TV es LG webOS. El emparejamiento y el envío llegan en un paso posterior de TV universal. Si tu LG acepta DLNA, aparecerá sola con ese camino."
-            Via.SAMSUNG -> "Esta TV es Samsung. El emparejamiento y el envío llegan en un paso posterior de TV universal. Si tu Samsung acepta DLNA, aparecerá sola con ese camino."
+            Via.LG -> "Esta TV es LG webOS. El emparejamiento ya existe (mantenla pulsada y usa «Probar esta TV»); el envío llega con el reproductor web de TV universal. Si tu LG acepta DLNA, aparecerá sola con ese camino."
+            Via.SAMSUNG -> "Esta TV es Samsung. El emparejamiento ya existe (mantenla pulsada y usa «Probar esta TV»); el envío llega con el reproductor web de TV universal. Si tu Samsung acepta DLNA, aparecerá sola con ese camino."
             Via.AIRPLAY -> "Este equipo usa AirPlay. Apple no ofrece un camino oficial desde Android: CASTV solo lo intentará si hay uno legítimo (paso 5 de TV universal)."
             else -> "CASTV todavía no tiene un camino de envío para este equipo."
         }
@@ -503,8 +504,12 @@ object TvLista {
             Via.SAMSUNG -> {
                 val n = nombreSamsung(tv.ip)
                 ln("Samsung: " + (if (n != null) "responde por su API (" + n + ")" else "el puerto 8001 no contestó como Samsung"))
+                ln(emparejarEnProbar(ctx, v, tv.ip))   // [TV-UNIVERSAL-3a]
             }
-            Via.LG -> ln("LG webOS: puertos 3000 y 3001 abiertos")
+            Via.LG -> {
+                ln("LG webOS: puertos 3000 y 3001 abiertos")
+                ln(emparejarEnProbar(ctx, v, tv.ip))   // [TV-UNIVERSAL-3a]
+            }
             Via.AIRPLAY -> ln("AirPlay: anunciado por mDNS")
             else -> { }
         }
@@ -513,6 +518,15 @@ object TvLista {
         val otros = otras(ctx, tv.ip).filter { it != v.clave }.map { viaDeClave(it).etiqueta }
         if (otros.isNotEmpty()) ln("Otros caminos vistos: " + otros.joinToString(", "))
         return sb.toString().trimEnd()
+    }
+
+    /** [TV-UNIVERSAL-3a] Empareja dentro de «Probar esta TV»: la TV pide aceptar en su pantalla y se avisa con un mensaje breve. */
+    private fun emparejarEnProbar(ctx: Context, v: Via, ip: String): String {
+        val r = TvMarcas.emparejar(ctx, v, ip) { msg ->
+            val a = ctx as? Activity
+            if (a != null && !a.isFinishing && !a.isDestroyed) a.runOnUiThread { Toast.makeText(a, msg, Toast.LENGTH_LONG).show() }
+        }
+        return "Emparejamiento: " + r.texto + (if (r.ok) " · envío directo: pendiente (reproductor web)" else "")
     }
 
     /** Una línea para el informe de desarrollador ([DevReport]). */
