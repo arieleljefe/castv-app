@@ -1,4 +1,4 @@
-# CASTV: CHANGELOG (cerebro) · v1117
+# CASTV: CHANGELOG (cerebro) · v1118
 
 **Para retomar: Ariel pasa los TRES archivos con el mismo número: `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y `PENDIENTES_v<N>.md`.** La IA los lee completos y sigue sin preguntar datos fijos.
 Archivos hermanos (solo si hacen falta): `PENDIENTES_v<N>.md` (puntos a cambiar en la app; en el repo es `PENDIENTES.md`; pasarlo al retomar), `HISTORIAL.md` (lo ya ✅), `CHANGELOG_ARCHIVO.md` (bullets viejos del 24 al 28 nov), `MAPA.md` (arquitectura del código, se crea cuando Ariel pase el código).
@@ -105,6 +105,8 @@ rm -f ~/storage/downloads/*_actual.*
 ---
 
 ## 4. ESTADO VIVO
+
+- **▶ ESTADO ACTUAL (v1118, 14 dic). LEER ESTO PRIMERO:** **ROKU-RECEPTOR-1 🧪 entregado (`ROKU-RECEPTOR-1.patch` + `castv-receptor.zip`).** Objetivo prioritario de Ariel (14 dic), ANTES de TV-UNIVERSAL: enviar música, videos, canales y espejo al Hisense Roku como a la JVC Vidaa; orden ROKU-RECEPTOR-1 a 6 sin saltar pasos (PENDIENTES §1a-0). Carpeta nueva `roku-receptor/` (canal BrightScript/SceneGraph; `tools/prueba.py` para probarlo sin tocar la app). La app Android no cambia. Música con el nodo Audio; video, en vivo y espejo con el nodo Video. **Sin probar:** no hay compilador de BrightScript ni Roku aquí (R4); solo se verificó `git apply --check`, el XML y el `Range` del servidor de prueba. **Límites:** solo comprueba que la dirección pedida sea de la red local, no redirecciones ni direcciones dentro de una lista HLS; si se sale con Inicio hay que reabrir con `/launch/dev`. **Probar:** activar modo desarrollador, instalar el zip en `http://192.168.100.91` (usuario `rokudev`), y con `prueba.py`: canción, video, foto, pausa, atrás, cambio sin salir, un enlace de internet (debe rechazarlo). **Siguiente (solo tras el «ya funciona»):** ROKU-RECEPTOR-2 (instalación guiada); archivos: `RokuEcp.kt`, `NetScanActivity.kt`, `TvController.kt`, `app/build.gradle`, `build.yml`.
 
 ### ✅ YA EXISTE · NO PROPONER (comprobado en el código y en `HISTORIAL`, 28 nov; ampliar cada vez que algo se haga)
 - **Enviar archivos por QR (14 dic, ENVIAR-QR-32 🧪):** Más › «Enviar archivos por QR» (`EnviarQr.kt`). No proponerlo de nuevo (R13).
