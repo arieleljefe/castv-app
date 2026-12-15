@@ -61,7 +61,7 @@ object TvController {
         if (tv.port == RokuEcp.PORT) {   // [ROKU-34b] Roku: sin AVTransport; solo se lee el nombre
             controlPath = ""
             try {
-                fetchDescription("http://${tv.ip}:${tv.port}${tv.path}")?.let { x -> friendlyOf(x)?.let { n -> tvName = n } }
+                fetchDescription("http://${tv.ip}:${tv.port}${tv.path}")?.let { x -> friendlyOf(x)?.let { n -> tvName = limpiaNombre(n) } }
             } catch (e: Exception) { DebugLog.err("ROKU leer-nombre", e) }
             DebugLog.add("ROKU-34: Roku elegido (se maneja por ECP, no por DLNA)")
         } else fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
@@ -252,7 +252,7 @@ object TvController {
         val out = ArrayList<Tv>()
         for (i in list.indices) {
             val h = list[i]
-            out.add(Tv(names[i] ?: rokuNom[h.ip] ?: h.ip, h.ip, h.port, h.path))   // [ROKU-34d] el nombre de la sonda sirve si la ficha no se leyó
+            out.add(Tv(limpiaNombre(names[i] ?: rokuNom[h.ip] ?: h.ip), h.ip, h.port, h.path))   // [ROKU-34d] el nombre de la sonda sirve si la ficha no se leyó
         }
         // [TV-MEMORIA-1] guardar lo que contestó y sumar las TVs guardadas que no contestaron al SSDP pero siguen en la red
         try {
@@ -260,7 +260,7 @@ object TvController {
             if (mc != null) {
                 for (i in list.indices) {
                     val h = list[i]
-                    TvMemoria.remember(mc, h.ip, h.port, h.path, names[i] ?: rokuNom[h.ip] ?: "", infos[i] ?: "", udns[i] ?: "", "búsqueda")
+                    TvMemoria.remember(mc, h.ip, h.port, h.path, limpiaNombre(names[i] ?: rokuNom[h.ip] ?: ""), infos[i] ?: "", udns[i] ?: "", "búsqueda")
                 }
                 val vistas = HashSet<String>()
                 for (t in out) vistas.add(t.ip)
@@ -310,6 +310,10 @@ object TvController {
             null
         }
     }
+
+    /** [ROKU-34d2] El Roku manda su nombre con entidades XML («40&quot; Hisense Roku TV»): se convierten a texto normal. */
+    private fun limpiaNombre(s: String): String =
+        s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
     internal fun friendlyOf(xml: String): String? =
         Regex("<friendlyName>\\s*([^<]*?)\\s*</friendlyName>", RegexOption.IGNORE_CASE)

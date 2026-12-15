@@ -52,6 +52,9 @@ class NetScanActivity : CastvActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    /** [ROKU-34e] El Roku manda su nombre con entidades XML («40&quot; Hisense Roku TV»): se convierten a texto normal. */
+    private fun limpio(s: String): String =
+        s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -218,7 +221,7 @@ class NetScanActivity : CastvActivity() {
         sb.append("Barrido de red ").append(res.prefix).append(".x · ")
             .append(SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())).append('\n')
         for (d in res.devices) {
-            sb.append(d.ip).append(" · ").append(d.name.ifEmpty { "(sin nombre)" }).append(" · ").append(d.type)
+            sb.append(d.ip).append(" · ").append(limpio(d.name).ifEmpty { "(sin nombre)" }).append(" · ").append(d.type)
             if (d.detail.isNotEmpty()) sb.append(" · ").append(d.detail)
             sb.append(" · puertos: ").append(if (d.ports.isEmpty()) "-" else d.ports.joinToString(", ") { portName(it) })
             if (d.dlna) sb.append(" · DLNA ").append(d.dlnaPort)
@@ -421,10 +424,10 @@ class NetScanActivity : CastvActivity() {
 
         val t1 = TextView(this)
         // [DEV-PRO-3] punto de estado: verde = contestó en este barrido; apagado = guardada, sin ver en este momento
-        val title = android.text.SpannableString("●  " + DevUi.nombre(d.name, d.ip) + (if (isNew) "  🆕" else ""))
+        val title = android.text.SpannableString("●  " + limpio(DevUi.nombre(d.name, d.ip)) + (if (isNew) "  🆕" else ""))
         title.setSpan(android.text.style.ForegroundColorSpan(if (present) DevUi.GREEN else mutedColor), 0, 1, 0)
         t1.text = title
-        t1.contentDescription = DevUi.nombre(d.name, d.ip) + (if (present) ", en la red" else ", guardada") + (if (isNew) ", nuevo" else "")
+        t1.contentDescription = limpio(DevUi.nombre(d.name, d.ip)) + (if (present) ", en la red" else ", guardada") + (if (isNew) ", nuevo" else "")
         t1.textSize = Tipo.FILA
         t1.setTypeface(null, Typeface.BOLD)
         t1.setTextColor(txtColor)
@@ -452,12 +455,19 @@ class NetScanActivity : CastvActivity() {
                 use.textSize = Tipo.SECUNDARIO
                 row.addView(use, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
+            // [ROKU-34e] «Usar como TV» también en un Roku (ECP, puerto 8060): queda elegido como salida
+            val esRokuCard = d.type.startsWith("Roku")
+            if (esRokuCard) {
+                val useR = pill("Usar como TV", true) { useAsRoku(d) }
+                useR.textSize = Tipo.SECUNDARIO
+                row.addView(useR, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
             // [CAMARAS-1] equipos con el puerto 554 (RTSP): cámaras o grabadores
             val hasCam = d.ports.any { it.toString() == "554" }
             if (hasCam) {
                 val camBtn = pill("Usar como cámara", !d.dlna) {
                     startActivity(Intent(this, CamerasActivity::class.java)
-                        .putExtra("add_ip", d.ip).putExtra("add_name", DevUi.nombre(d.name, d.ip)))
+                        .putExtra("add_ip", d.ip).putExtra("add_name", limpio(DevUi.nombre(d.name, d.ip))))
                 }
                 camBtn.textSize = Tipo.SECUNDARIO
                 val cblp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -473,7 +483,7 @@ class NetScanActivity : CastvActivity() {
             }
             copy.textSize = Tipo.SECUNDARIO
             val clp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            if (d.dlna || hasCam) clp.marginStart = dp(8)   // [CAMARAS-1]
+            if (d.dlna || hasCam || esRokuCard) clp.marginStart = dp(8)   // [CAMARAS-1] [ROKU-34e]
             row.addView(copy, clp)
             box.addView(row)
 
@@ -523,7 +533,7 @@ class NetScanActivity : CastvActivity() {
                 out.setTextIsSelectable(true)
                 out.setPadding(dp(2), dp(8), dp(2), 0)
                 out.visibility = View.GONE
-                val nmR = d.name.ifEmpty { d.ip }
+                val nmR = limpio(d.name).ifEmpty { d.ip }
 
                 val rowP = LinearLayout(this)
                 rowP.orientation = LinearLayout.HORIZONTAL
@@ -597,7 +607,7 @@ class NetScanActivity : CastvActivity() {
 
     /** Elige este equipo como TV (como «Elegir TV»): lo recuerda, lee sus rutas UPnP y queda como salida. */
     private fun useAsTv(d: NetScan.Device) {
-        val nm = d.name.ifEmpty { d.ip }
+        val nm = limpio(d.name).ifEmpty { d.ip }
         toast("Conectando con $nm…")
         Thread {
             try {
@@ -608,6 +618,23 @@ class NetScanActivity : CastvActivity() {
             } catch (e: Exception) {
                 DebugLog.err("BARRIDO usar TV", e)
                 runOnUiThread { toast("No se pudo elegir esa TV") }
+            }
+        }.start()
+    }
+
+    /** [ROKU-34e] Elige un Roku como TV: lo recuerda y queda como salida (se maneja por ECP, no por DLNA). */
+    private fun useAsRoku(d: NetScan.Device) {
+        val nm = limpio(d.name).ifEmpty { d.ip }
+        toast("Conectando con $nm…")
+        Thread {
+            try {
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putString("tvIp", d.ip).apply()
+                TvController.select(TvController.Tv(nm, d.ip, RokuEcp.PORT, "/"))
+                DebugLog.add("BARRIDO: Roku elegido " + d.ip + ":" + RokuEcp.PORT)
+                runOnUiThread { toast("✅ TV elegida: $nm. Vuelve a CASTV y pasa a modo TV.") }
+            } catch (e: Exception) {
+                DebugLog.err("BARRIDO usar Roku", e)
+                runOnUiThread { toast("No se pudo elegir ese Roku") }
             }
         }.start()
     }
