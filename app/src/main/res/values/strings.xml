@@ -9,4 +9,10 @@
     <string name="sc_live_long">Abrir canales en vivo</string>
     <string name="sc_cam_short">Cámaras</string>
     <string name="sc_cam_long">Abrir cámaras</string>
+    <string name="sc_web_short">Navegador</string>
+    <string name="sc_web_long">Abrir navegador</string>
+    <string name="sc_send_short">Enviar a la TV</string>
+    <string name="sc_send_long">Enviar algo a la TV</string>
+    <string name="sc_party_short">Fiesta</string>
+    <string name="sc_party_long">Abrir modo fiesta</string>
 </resources>

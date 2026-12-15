@@ -171,6 +171,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         const val SC_MUSIC = "com.castv.app.SC_MUSIC"
         const val SC_CHANNELS = "com.castv.app.SC_CHANNELS"
         const val SC_CAMERAS = "com.castv.app.SC_CAMERAS"   // [ATAJOS-2]
+        const val SC_BROWSER = "com.castv.app.SC_BROWSER"   // [ATAJOS-43]
+        const val SC_SEND = "com.castv.app.SC_SEND"
+        const val SC_PARTY = "com.castv.app.SC_PARTY"
         const val CHANNEL_ID = "castv_channel"
         /** [INICIO-1] Ya se decidió con qué pantalla arranca esta vez (al recrear la pantalla se conserva la que estaba). */
         var homeStartDone = false
@@ -777,30 +780,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------- [ATAJOS-1] Atajos al mantener pulsado el icono
 
-    /** Registra los 4 atajos (Android 7.1+). Se hace al abrir la app; no cambia nada si falla. */
-    @android.annotation.TargetApi(Build.VERSION_CODES.N_MR1)
-    private fun registerShortcuts() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
-        try {
-            val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
-            fun mk(id: String, short: Int, long: Int, icon: Int, act: String, rank: Int) =
-                android.content.pm.ShortcutInfo.Builder(this, id)
-                    .setShortLabel(getString(short))
-                    .setLongLabel(getString(long))
-                    .setIcon(android.graphics.drawable.Icon.createWithResource(this, icon))
-                    .setIntent(Intent(this, MainActivity::class.java).setAction(act))
-                    .setRank(rank)
-                    .build()
-            sm.dynamicShortcuts = listOf(
-                mk("sc_resume", R.string.sc_resume_short, R.string.sc_resume_long, R.drawable.ic_sc_video, SC_RESUME, 0),
-                mk("sc_music", R.string.sc_music_short, R.string.sc_music_long, R.drawable.ic_sc_music, SC_MUSIC, 1),
-                mk("sc_channels", R.string.sc_live_short, R.string.sc_live_long, R.drawable.ic_sc_tv, SC_CHANNELS, 2),
-                mk("sc_cameras", R.string.sc_cam_short, R.string.sc_cam_long, R.drawable.ic_sc_cam, SC_CAMERAS, 3)   // [ATAJOS-2]
-            )
-        } catch (e: Exception) {
-            DebugLog.add("ATAJOS no se pudieron registrar: ${e.javaClass.simpleName}: ${e.message}")
-        }
-    }
+    /** [ATAJOS-43] Registra los atajos elegidos (ver `IconShortcuts`). */
+    private fun registerShortcuts() = IconShortcuts.register(this)
 
     /** Aplica el atajo pendiente: Continuar (lista "Continuar" de videos), Música, Canales (con PIN si lo hay) o Cámaras. */
     private fun applyPendingShortcut() {
@@ -811,7 +792,27 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             SC_MUSIC -> { viewMode = ViewMode.ALL; showMusic() }
             SC_CHANNELS -> runMenuAction(16)
             SC_CAMERAS -> runMenuAction(34)   // [ATAJOS-2]
+            SC_BROWSER -> SectionBar.open(this, SectionBar.BROWSER)   // [ATAJOS-43]
+            SC_SEND -> shortcutSend()
+            SC_PARTY -> runMenuAction(50)
         }
+    }
+
+    /** [ATAJOS-43] «Enviar a la TV»: pregunta qué enviar y pone la salida en TV. */
+    private fun shortcutSend() {
+        AlertDialog.Builder(this)
+            .setTitle("Enviar a la TV")
+            .setItems(arrayOf("Un video", "Música", "Fotos", "Un enlace…")) { _, which ->
+                if (outPhone) btnOutput.performClick()
+                when (which) {
+                    0 -> { viewMode = ViewMode.ALL; showMovies() }
+                    1 -> { viewMode = ViewMode.ALL; showMusic() }
+                    2 -> runMenuAction(42)
+                    3 -> runMenuAction(15)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     /** [AUTOMAT-28] Al conectar la TV abre la sección elegida, solo con la app a la vista y sin recuadros ni selección abiertos. */

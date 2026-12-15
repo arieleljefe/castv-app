@@ -286,6 +286,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (prefs().getBoolean("start_home", true)) "Inicio («Para ti»)" else "Video o Audio, donde lo dejaste",
             { toggleStartHome() }))
 
+        l.add(Entry("Interfaz", "Atajos del icono",   // [ATAJOS-43]
+            IconShortcuts.selected(this).joinToString(" · ") { it.name }.ifEmpty { "Ninguno" },
+            { pickIconShortcuts() }))
+
         l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
@@ -513,7 +517,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Sistema" to listOf("Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
 
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes y vibración"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración y atajos del icono"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles, redes de uso medido, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
@@ -708,7 +712,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val t = norm(title)
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
-            "al abrir la app" to R.drawable.ic_nav_home, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
+            "al abrir la app" to R.drawable.ic_nav_home, "atajos del icono" to R.drawable.ic_nav_home, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
             "tema automatico" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
@@ -2131,6 +2135,28 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun warnMobile(): Boolean = prefs().getBoolean("warn_mobile", true)
 
     private fun warnMetered(): Boolean = prefs().getBoolean("warn_metered", true)   // [AHORRO-RED-1]
+
+    private fun pickIconShortcuts() {   // [ATAJOS-43]
+        val all = IconShortcuts.all
+        val current = IconShortcuts.selected(this).map { it.id }
+        val checked = BooleanArray(all.size) { all[it].id in current }
+        AlertDialog.Builder(this)
+            .setTitle("Atajos del icono (hasta ${IconShortcuts.MAX})")
+            .setMultiChoiceItems(all.map { it.name }.toTypedArray(), checked) { d, i, on ->
+                checked[i] = on
+                if (on && checked.count { it } > IconShortcuts.MAX) {
+                    checked[i] = false
+                    (d as AlertDialog).listView.setItemChecked(i, false)
+                    toast("Máximo ${IconShortcuts.MAX}: quita uno primero")
+                }
+            }
+            .setPositiveButton("Guardar") { _, _ ->
+                IconShortcuts.save(this, all.indices.filter { checked[it] }.map { all[it].id })
+                render()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
 
     private fun toggleWarnMetered() {   // [AHORRO-RED-1]
         val now = !warnMetered()
