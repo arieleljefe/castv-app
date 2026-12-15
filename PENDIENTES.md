@@ -454,3 +454,16 @@ Pendiente menor de TESTS-3: un fixture con un fragmento real de Voe, no solo el 
 
 ## 7. Cómo retomar
 Ariel pasa `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y `PENDIENTES_v<N>.md` (mismo número). El repo es público: la IA puede leer el código desde GitHub.
+
+## Actualización 15 dic (v1129) · TV-UNIVERSAL
+
+1. TV-UNIVERSAL (punto 35):
+   1. Lista única de TV con el protocolo de cada una: 🧪 en prueba (v1129). Falta 1b: botones y semáforo leen las capacidades anotadas (volumen, saltar, vivo), y completar «Probar esta TV» con el envío de prueba.
+   2. Chromecast y Google TV con el SDK oficial de Google Cast: sigue (siguiente).
+   3. LG webOS y Samsung Tizen con emparejamiento.
+   4. Reproductor web universal.
+   5. AirPlay y Fire TV, con sus límites dichos claro.
+   6. Cierre con prueba, README y MAPA.
+2. 36 temas en paquete · 37 bienvenida guiada · 38 gráficas en «Tu resumen» · 39 a 46 · cola de PENDIENTES del repo.
+
+Pendiente de Ariel: probar el paso 1 en el Hisense Vidaa y el Hisense Roku; ronda final de pruebas de todo lo 🧪; etiqueta de versión (R12) y LICENSE; limpiar `p.py`.

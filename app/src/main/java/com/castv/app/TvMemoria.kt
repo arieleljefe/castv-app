@@ -327,6 +327,7 @@ object DevReport {
             if (t.info.isNotEmpty()) sb.append(" · ").append(t.info)
             sb.append(" · visto ").append(TvMemoria.ago(t.last)).append(" · ").append(t.seen)
                 .append(" veces · origen ").append(t.via).append('\n')
+            try { sb.append("  ").append(TvLista.lineaInforme(ctx, t.ip, t.port, t.path, t.name)).append('\n') } catch (e: Exception) { }   // [TV-UNIVERSAL-1]
             val rec = TvReceta.aprendida(ctx, t.ip)
             if (rec != null) sb.append("  receta guardada: ").append(rec.texto).append(" (").append(rec.id).append(")\n")
             val ficha = TvFicha.loadFicha(ctx, t.ip)

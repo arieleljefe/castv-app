@@ -651,3 +651,18 @@ Radio (RADIO-1a/1b/1c; 1c = géneros, países y `nowPlaying` ICY): `Radio.kt` (`
 Podcasts (PODCASTS-1a/1b): `Podcasts.kt` (`PodcastRss` lee el RSS, `PodStore` guarda lo que sigues en `castv_pod`, `PodResume` guarda posición y velocidad en `castv_podpos`, `PodSearch` busca podcasts en el catálogo de Apple, `Podcasts` dibuja las hojas; se llama desde `runMenuAction` 43 y 44 de `MainActivity`).
 Navegador (NAV-1 a 6): `BrowserActivity.kt` (pestañas, menús, favoritos e historial, lista de descargas, buscar en la página, escritorio, tamaño del texto, permisos de sitio y ventanas emergentes, «Enviar al TV» con `NavHandoff`; incluye `NavUrl`), `NavStore.kt` (`castv_nav`: favoritos, historial, pestañas, permisos de sitio), `NavDownloads.kt` + `NavDownloadService.kt` (descargas con pausa).
 Preferencias: `castv`, `castv_lib`, `castv_subs`, `castv_stats`, `castv_work` (TALLER-1), `castv_themes` («Mis temas»; desde TEMAS-9 va en el respaldo).
+
+## v1129 · 15 dic · TV-UNIVERSAL-1 (punto 35, paso 1) 🧪
+
+Una sola lista de TV, cada una con el camino que CASTV usará.
+
+- Archivo nuevo `TvLista.kt`: camino por TV (DLNA, Roku, Chromecast, LG, Samsung, AirPlay), lo que puede hacer (video, audio, fotos, vivo, pausa, saltar, volumen) y «Probar esta TV».
+- «Buscar TV nueva» ahora busca por tres vías a la vez: SSDP (lo de siempre), mDNS (`_googlecast._tcp`, `_airplay._tcp`) y sonda de puertos (8009 Chromecast, 3000+3001 LG, 8001 Samsung confirmada por su API). Una TV que sale por dos caminos es una sola fila: conserva DLNA o Roku y el otro queda como «también».
+- Cada fila muestra marca/modelo si se saben, `Camino: …` y lo que puede hacer. Las capacidades de una TV DLNA salen de su propia ficha (formatos que declara, AVTransport, volumen); las de un Roku, de si tiene el receptor CASTV.
+- Las TV sin envío todavía (Chromecast, LG, Samsung, AirPlay) se ven en la lista, pero al tocarlas se explica y no se eligen: así no se les manda DLNA a algo que no lo entiende.
+- Mantener pulsada una TV abre un menú: «Probar esta TV» (informe copiable, IP cortas x.x.x.N, líneas `TV PRUEBA:` en el /log) u «Olvidar esta TV» (lo de antes).
+- `TvController.select` anota camino y capacidades al elegir; el informe de desarrollador trae una línea de camino por TV.
+- Se guarda aparte de `TvMemoria`, en las preferencias `castv_tvlista`. Nada de lo que se envía por DLNA o Roku cambia.
+- No se toca `offerTvPicker` (modo TV): sigue con SSDP solo, para no cambiar su elección automática.
+- Archivos: TvLista.kt (nuevo), TvElegir.kt, TvController.kt, TvMemoria.kt.
+- Por probar: Elegir TV › Buscar TV nueva con el Hisense Vidaa y el Hisense Roku (deben salir con su camino y sin duplicarse), mantener pulsada › Probar esta TV, y volver a elegirlas y enviar como siempre.

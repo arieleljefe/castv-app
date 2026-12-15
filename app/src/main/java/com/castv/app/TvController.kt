@@ -70,6 +70,11 @@ object TvController {
             val mc = MediaServer.appContext()
             if (mc != null) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")
         } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
+        // [TV-UNIVERSAL-1] anotar el camino (DLNA, Roku…) y lo que esta TV puede hacer
+        try {
+            val ml = MediaServer.appContext()
+            if (ml != null) TvLista.alElegir(ml, tv)
+        } catch (e: Exception) { DebugLog.err("TV LISTA", e) }
     }
 
     /** Busca el TV en la red local por SSDP (igual que hicimos con el script ssdp.py),

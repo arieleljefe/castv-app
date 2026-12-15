@@ -46,8 +46,12 @@ object TvElegir {
         if (act.isFinishing || act.isDestroyed) return
         val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
         val guardadas = try { TvMemoria.all(act) } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
-        val filas = guardadas.sortedByDescending { it.ip == ultima }
-            .map { Fila(TvController.Tv(it.name.ifEmpty { it.ip }, it.ip, it.port, it.path), "comprobando…") }
+        val delSsdp = guardadas.sortedByDescending { it.ip == ultima }
+            .map { TvController.Tv(it.name.ifEmpty { it.ip }, it.ip, it.port, it.path) }
+        val vistas = delSsdp.map { it.ip }.toSet()
+        val sinEnvio = TvLista.extrasComoTv(act).filter { !vistas.contains(it.ip) }   // [TV-UNIVERSAL-1] una sola lista: también las TV de otros caminos
+        val filas = (delSsdp + sinEnvio)
+            .map { Fila(it, "comprobando…") }
             .toMutableList()   // [TV-ELEGIR-2] la lista se reordena cuando se sabe quién contesta
         if (filas.isEmpty()) {
             buscar(act, alVolver, alElegir)
@@ -89,8 +93,13 @@ object TvElegir {
         e.textSize = Tipo.SECUNDARIO
         e.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
         col.addView(e)
+        val via = TextView(ctx)   // [TV-UNIVERSAL-1] camino que usará CASTV y marca/modelo si se saben
+        via.text = TvLista.insignia(ctx, f.tv)
+        via.textSize = Tipo.SECUNDARIO
+        via.setTextColor(accent)
+        col.addView(via)
         val ip = TextView(ctx)
-        ip.text = f.tv.ip
+        ip.text = f.tv.ip + " · " + TvLista.capacidades(ctx, f.tv)
         ip.textSize = Tipo.METADATO
         ip.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
         col.addView(ip)
@@ -122,10 +131,22 @@ object TvElegir {
         dialog.listView?.divider = null
         dialog.listView?.setOnItemLongClickListener { _, _, i, _ ->
             if (i in filas.indices) {
-                TvMemoria.forget(act, filas[i].tv.ip)
-                Toast.makeText(act, "TV olvidada: " + filas[i].tv.name, Toast.LENGTH_SHORT).show()
-                dialog.dismiss()
-                mostrarDesdeMas(act, alVolver, alElegir)
+                val tv = filas[i].tv
+                AlertDialog.Builder(act)   // [TV-UNIVERSAL-1] mantener pulsada: probar u olvidar
+                    .setTitle(DevUi.nombre(tv.name, tv.ip))
+                    .setItems(arrayOf("Probar esta TV", "Olvidar esta TV")) { _, w ->
+                        if (w == 0) {
+                            TvLista.probar(act, tv)
+                        } else {
+                            TvMemoria.forget(act, tv.ip)
+                            TvLista.olvidar(act, tv.ip)
+                            Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
+                            dialog.dismiss()
+                            mostrarDesdeMas(act, alVolver, alElegir)
+                        }
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
             }
             true
         }
@@ -166,7 +187,7 @@ object TvElegir {
             .create()
         espera.show()
         Thread {
-            val tvs = try { TvController.scanAll() } catch (e: Exception) { emptyList<TvController.Tv>() }
+            val tvs = try { TvLista.buscarTodo(act) } catch (e: Exception) { emptyList<TvController.Tv>() }   // [TV-UNIVERSAL-1] SSDP + mDNS + sonda de puertos, una sola lista
             act.runOnUiThread {
                 if (cancelado || act.isFinishing || act.isDestroyed) return@runOnUiThread
                 espera.dismiss()
@@ -188,6 +209,10 @@ object TvElegir {
     }
 
     private fun conectar(act: Activity, tv: TvController.Tv, alElegir: () -> Unit) {
+        if (!TvLista.puedeEnviar(act, tv)) {   // [TV-UNIVERSAL-1] sin camino de envío todavía: se explica y no se elige
+            TvLista.avisoSinEnvio(act, tv)
+            return
+        }
         act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
         Toast.makeText(act, "🔌 " + tv.name, Toast.LENGTH_SHORT).show()
         Thread {
