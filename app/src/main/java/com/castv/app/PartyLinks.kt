@@ -124,6 +124,31 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
             .show()
         return
     }
+    // [AHORRO-RED-1] enlace o canal de internet al TV desde una Wi-Fi de uso medido: el teléfono lo baja y lo retransmite, y gasta datos de esa red.
+    // Los archivos del teléfono no pasan por aquí (van por la red local, sin gastar datos). La cola no se detiene a preguntar.
+    if (toTv && !skipCheck && meteredOkUrl == url) {
+        meteredOkUrl = null   // ya aceptado: vale una sola vez
+    } else if (toTv && !skipCheck && !fromLinkQueue &&
+        getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).getBoolean("warn_metered", true) && onMeteredWifi()) {
+        val hls = isHls(url)
+        DebugLog.add("AHORRO-RED-1: Wi-Fi de uso medido, se pregunta antes de enviar" + (if (hls) " (canal)" else " (enlace)"))
+        fun seguir(baja: Boolean) {
+            MediaServer.liveLowUntil = if (baja) System.currentTimeMillis() + 5 * 60_000L else 0L
+            if (baja) DebugLog.add("AHORRO-RED-1: calidad menor durante 5 minutos")
+            meteredOkUrl = url
+            playLink(url, true, titleOverride, false)
+        }
+        val b = AlertDialog.Builder(this)
+            .setTitle("📶 Wi-Fi de uso medido")
+            .setMessage("Esta Wi-Fi está marcada como de uso medido (por ejemplo, la zona Wi-Fi de otro teléfono). \"$title\" se baja de internet por tu teléfono y pasa al TV: gastará datos de esa red." +
+                (if (hls) "" else "\n\nUn enlace mp4 no se puede mandar en menor calidad sin recodificarlo.") +
+                "\n\nPuedes apagar este aviso en Ajustes › Red.")
+            .setNegativeButton("Cancelar", null)
+        if (hls) b.setPositiveButton("📉 Calidad menor") { _, _ -> seguir(true) }.setNeutralButton("Enviar igual") { _, _ -> seguir(false) }
+        else b.setPositiveButton("Enviar igual") { _, _ -> seguir(false) }
+        b.show()
+        return
+    }
     // [AVISO-HLS-2] canal HLS al TV: antes de tocar nada (historial, lo que suena), se revisa que se pueda preparar
     if (toTv && !skipCheck && isHls(url)) {
         setStatus("🔎 Revisando el canal…")

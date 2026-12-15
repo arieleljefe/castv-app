@@ -335,6 +335,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Red", "Avisar con datos móviles",
             if (warnMobile()) "Sí: pregunta antes de reproducir un enlace en el teléfono" else "No",
             { toggleWarnMobile() }))
+        l.add(Entry("Red", "Avisar en redes de uso medido",   // [AHORRO-RED-1]
+            if (warnMetered()) "Sí: pregunta antes de mandar al TV un enlace o canal de internet desde una Wi-Fi de uso medido (gasta datos de esa red)" else "No",
+            { toggleWarnMetered() }))
         l.add(Entry("Red", "IP del teléfono", CastvNet.localIpAddress(TvController.tvIp) ?: "Sin conexión Wi-Fi", null))
 
         // [PUERTO-1] Puerto real del servidor interno (solo informativo)
@@ -508,7 +511,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun sectionSummary(name: String): String? = when (name) {
         "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes y vibración"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
-        "Red" -> "Datos móviles, IP del teléfono, puerto y protección del servidor"
+        "Red" -> "Datos móviles, redes de uso medido, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
         "Biblioteca" -> "Re-escanear al volver, carpetas y canales ocultos y eliminado (papelera o permanente)"
         "Reproducción" -> "Sin pausa, fundido y música parecida al acabar la lista"
@@ -711,7 +714,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "modelo de voz" to R.drawable.ic_vp_subs, "subtitulos con ia" to R.drawable.ic_vp_subs,
             "eliminar" to R.drawable.ic_delete, "eliminado" to R.drawable.ic_delete, "limpiar" to R.drawable.ic_delete,
             "restablecer" to R.drawable.ic_vp_build, "pruebas" to R.drawable.ic_vp_build,
-            "datos moviles" to R.drawable.ic_vp_phone, "ip del telefono" to R.drawable.ic_vp_phone,
+            "datos moviles" to R.drawable.ic_vp_phone, "uso medido" to R.drawable.ic_vp_phone, "ip del telefono" to R.drawable.ic_vp_phone,
             "puerto" to R.drawable.ic_mas_link, "historial de enlaces" to R.drawable.ic_mas_link,
             "guia" to R.drawable.ic_event, "velocidad" to R.drawable.ic_mas_speed,
             "ventana flotante" to R.drawable.ic_vp_aspect, "carpetas" to R.drawable.ic_mas_folder,
@@ -2122,6 +2125,15 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------------- [RED-1] Red
 
     private fun warnMobile(): Boolean = prefs().getBoolean("warn_mobile", true)
+
+    private fun warnMetered(): Boolean = prefs().getBoolean("warn_metered", true)   // [AHORRO-RED-1]
+
+    private fun toggleWarnMetered() {   // [AHORRO-RED-1]
+        val now = !warnMetered()
+        prefs().edit().putBoolean("warn_metered", now).apply()
+        toast(if (now) "📶 Se avisará en redes de uso medido" else "📶 Sin aviso en redes de uso medido")
+        render()
+    }
 
     private fun toggleWarnMobile() {
         val now = !warnMobile()

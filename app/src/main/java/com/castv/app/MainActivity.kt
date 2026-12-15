@@ -250,6 +250,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal val linkQueue = ArrayList<SendHistory.Sent>()   // [COLA-TV-1] enlaces que siguen, en orden
     @Volatile internal var linkStartedAt = 0L   // [COLA-TV-1] cuándo aceptó el TV el enlace actual
     internal var fromLinkQueue = false   // [COLA-TV-1] el próximo playLink viene de la cola (no la vacía)
+    @Volatile internal var meteredOkUrl: String? = null   // [AHORRO-RED-1] enlace que la persona ya aceptó mandar en una Wi-Fi de uso medido (vale una sola vez)
     @Volatile internal var linkOnTv = false   // [PAUSA-1] hay un enlace de video sonando en el TV (playingItem sigue en null)
     @Volatile internal var linkDurSec = 0     // [PROG-1d] duración del enlace en el TV, leída por el teléfono (el TV siempre manda 0)
     @Volatile internal var linkGen = 0        // [PROG-1d] número del enlace actual, para descartar lecturas viejas
@@ -3900,6 +3901,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
                 !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) &&
                 (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) || cm.isActiveNetworkMetered)
+        } catch (e: Exception) { false }
+    }
+
+    /** [AHORRO-RED-1] true si la conexión activa es una Wi-Fi que Android marca como de uso medido (por ejemplo la zona Wi-Fi de otro teléfono). */
+    internal fun onMeteredWifi(): Boolean {
+        if (Build.VERSION.SDK_INT < 23) return false
+        return try {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
+                !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         } catch (e: Exception) { false }
     }
 

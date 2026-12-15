@@ -43,6 +43,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** [CALIDAD-1] Calidad de los canales en vivo al TV: 0 = Baja (la de siempre), 1 = Media, 2 = Alta. Se lee de Ajustes al abrir cada canal. */
         @Volatile var liveQuality: Int = 0
 
+        /** [AHORRO-RED-1] Hasta esta hora (ms) los canales en vivo salen en la calidad más baja, aunque Ajustes diga otra. La pone el aviso de Wi-Fi de uso medido («Calidad menor», 5 minutos); 0 = apagado. No cambia el ajuste «Calidad en TV». */
+        @Volatile var liveLowUntil: Long = 0L
+
         /** [AUTO-REENVIO-1] Última vez (ms) que un canal en vivo se atascó o tuvo que reconectar el origen. 0 = nunca. */
         @Volatile var lastLiveStallMs: Long = 0L
 
@@ -1119,7 +1122,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val sorted = pool.sortedBy { it.first }
             val known = sorted.filter { it.first < Long.MAX_VALUE - 1 }.ifEmpty { sorted }
             var q = MediaServer.liveQuality
-            if (q == 3) {   // [CALIDAD-2] automática: según la última medida de la red
+            if (System.currentTimeMillis() < MediaServer.liveLowUntil) {   // [AHORRO-RED-1] el aviso de red medida pidió la calidad más baja
+                q = 0
+                DebugLog.add("  LIVE calidad baja pedida por el aviso de Wi-Fi de uso medido")
+            } else if (q == 3) {   // [CALIDAD-2] automática: según la última medida de la red
                 val auto = NetMeter.autoQuality()
                 q = auto.first
                 DebugLog.add("  LIVE calidad automática " + auto.second)
