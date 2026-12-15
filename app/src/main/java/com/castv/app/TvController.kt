@@ -213,6 +213,21 @@ object TvController {
         } finally {
             if (!socket.isClosed) socket.close()
         }
+        // [ROKU-34d] Si el SSDP no encontró el Roku, se le pregunta directo por su puerto 8060 (ECP) a cada IP de la red
+        val rokuNom = HashMap<String, String>()
+        try {
+            val myIp2 = try { CastvNet.localIpAddress(null) } catch (e: Exception) { null }
+            val pre2 = myIp2?.substringBeforeLast('.', "")?.takeIf { it.isNotEmpty() }
+            if (pre2 != null) {
+                val hallados = sondearRokus(pre2, myIp2, hits.keys)
+                for ((ip, nom) in hallados) {
+                    rokuNom[ip] = nom
+                    hits[ip] = Hit(ip, RokuEcp.PORT, "/", "roku:ecp")
+                    DebugLog.add("TV BUSCAR: contestó $ip:${RokuEcp.PORT} (ROKU-34d, sonda directa)")
+                }
+                DebugLog.add("ROKU-34d: sonda directa al puerto ${RokuEcp.PORT} en $pre2.x: ${hallados.size} Roku nuevos")
+            }
+        } catch (e: Exception) { DebugLog.err("ROKU-34d", e) }
         // Nombres: una descarga por TV, todas a la vez
         val list = ArrayList(hits.values)
         val names = arrayOfNulls<String>(list.size)
@@ -237,7 +252,7 @@ object TvController {
         val out = ArrayList<Tv>()
         for (i in list.indices) {
             val h = list[i]
-            out.add(Tv(names[i] ?: h.ip, h.ip, h.port, h.path))
+            out.add(Tv(names[i] ?: rokuNom[h.ip] ?: h.ip, h.ip, h.port, h.path))   // [ROKU-34d] el nombre de la sonda sirve si la ficha no se leyó
         }
         // [TV-MEMORIA-1] guardar lo que contestó y sumar las TVs guardadas que no contestaron al SSDP pero siguen en la red
         try {
@@ -245,7 +260,7 @@ object TvController {
             if (mc != null) {
                 for (i in list.indices) {
                     val h = list[i]
-                    TvMemoria.remember(mc, h.ip, h.port, h.path, names[i] ?: "", infos[i] ?: "", udns[i] ?: "", "búsqueda")
+                    TvMemoria.remember(mc, h.ip, h.port, h.path, names[i] ?: rokuNom[h.ip] ?: "", infos[i] ?: "", udns[i] ?: "", "búsqueda")
                 }
                 val vistas = HashSet<String>()
                 for (t in out) vistas.add(t.ip)
@@ -255,6 +270,32 @@ object TvController {
         DebugLog.add("TV BUSCAR: $replies respuestas, ${out.size} equipos" + (if (noLoc > 0) ", $noLoc sin dirección usable" else "") +
             (if (out.isNotEmpty()) ": " + out.joinToString(", ") { it.name + " " + it.ip } else ""))
         return out
+    }
+
+    /** [ROKU-34d] Pregunta directo al puerto 8060 de las 254 IP de la red (hasta 48 a la vez, tope de unos 4 s) y devuelve
+     *  ip → nombre de cada Roku que contesta a «device-info». Salta la IP del teléfono y las que el SSDP ya trajo. */
+    private fun sondearRokus(prefix: String, myIp: String?, yaVistos: Set<String>): Map<String, String> {
+        val out = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(48) { r -> Thread(r).also { it.isDaemon = true } }
+        try {
+            for (i in 1..254) {
+                val ip = "$prefix.$i"
+                if (ip == myIp || yaVistos.contains(ip)) continue
+                pool.execute {
+                    try {
+                        val s = java.net.Socket()
+                        try { s.connect(InetSocketAddress(ip, RokuEcp.PORT), 700) } finally { try { s.close() } catch (e: Exception) { } }
+                        val inf = RokuEcp.info(ip)
+                        if (inf != null) out[ip] = inf.nombre.ifEmpty { ip }
+                    } catch (e: Exception) { }
+                }
+            }
+        } finally {
+            pool.shutdown()
+            try { pool.awaitTermination(4000, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { }
+            pool.shutdownNow()
+        }
+        return HashMap(out)
     }
 
     private fun fetchDescription(descUrl: String): String? {
