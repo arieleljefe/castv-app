@@ -263,7 +263,7 @@ object TvElegir {
 
     private fun conectar(act: Activity, tv: TvController.Tv, alElegir: () -> Unit) {
         if (!TvLista.puedeEnviar(act, tv)) {   // [TV-UNIVERSAL-1] sin camino de envío todavía: se explica y no se elige
-            TvLista.avisoSinEnvio(act, tv)
+            TvLista.avisoSinEnvio(act, tv, alElegir)   // [TV-UNIVERSAL-5] una TV con AirPlay de otra marca puede pasarse al camino «Navegador» desde el aviso
             return
         }
         act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()

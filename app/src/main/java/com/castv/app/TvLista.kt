@@ -28,6 +28,8 @@ import java.util.concurrent.TimeUnit
  * es una sola fila: se queda con el mejor camino que ya puede enviar (hoy DLNA o Roku) y los otros se anotan como «también».
  * Las TV sin camino de envío todavía (Chromecast, LG, Samsung, AirPlay) se ven en la lista pero no se pueden elegir
  * hasta sus puntos del plan. Todo se guarda aparte de [TvMemoria], en las preferencias `castv_tvlista`.
+ * [TV-UNIVERSAL-5] Fire TV se reconoce por mDNS y sale con el camino «Navegador» (Silk, el navegador de la propia Fire TV). AirPlay se ve, se nombra
+ * (Apple o TV de otra marca) y se explica; no se envía por él, porque es un protocolo cerrado y CASTV no copia protocolos cerrados.
  */
 object TvLista {
 
@@ -45,7 +47,7 @@ object TvLista {
         CAST("cast", "Chromecast", true),   // [TV-UNIVERSAL-2] envía por Google Cast si el teléfono tiene Google Play Services (ver [envia])
         LG("lg", "LG webOS", true),   // [TV-UNIVERSAL-4] envía por el reproductor web (navegador de la TV, abierto con el emparejamiento)
         SAMSUNG("samsung", "Samsung", true),   // [TV-UNIVERSAL-4]
-        AIRPLAY("airplay", "AirPlay", false),
+        AIRPLAY("airplay", "AirPlay", false),   // [TV-UNIVERSAL-5] sin envío a propósito: protocolo cerrado de Apple (ver [avisoSinEnvio])
         WEB("web", "Navegador", true)   // [TV-UNIVERSAL-4b] cualquier TV con navegador: se elige por su IP y se abre con el QR
     }
 
@@ -187,7 +189,7 @@ object TvLista {
     @Synchronized
     fun olvidar(ctx: Context, ip: String) {
         quitarExtra(ctx, ip)
-        prefs(ctx).edit().remove("otras_$ip").remove("caps_$ip").apply()
+        prefs(ctx).edit().remove("otras_$ip").remove("caps_$ip").remove("apmodelo_$ip").apply()
         TvMarcas.olvidar(ctx, ip)   // [TV-UNIVERSAL-3a] la clave de emparejamiento (LG, Samsung) también se olvida
     }
 
@@ -362,6 +364,9 @@ object TvLista {
             } else if (8001 in ps) {
                 val n = nombreSamsung(ip)   // el puerto 8001 solo cuenta si contesta como Samsung
                 if (n != null) { via = Via.SAMSUNG; port = 8001; nombre = n }
+            } else if (m?.first == Via.WEB) {   // [TV-UNIVERSAL-5] Fire TV (mDNS): se maneja por el reproductor web en su navegador
+                via = Via.WEB; port = WEB_PORT
+                nombre = m?.second ?: ""
             } else if (m?.first == Via.AIRPLAY) {
                 via = Via.AIRPLAY; port = 7000
                 nombre = m?.second ?: ""
@@ -403,13 +408,13 @@ object TvLista {
         } catch (e: Exception) { null }
     }
 
-    /** mDNS: servicios _googlecast._tcp y _airplay._tcp durante [ms] milisegundos. IP → (camino, nombre). */
+    /** mDNS: servicios _googlecast._tcp, _airplay._tcp y _amzn-wplay._tcp (Fire TV) durante [ms] milisegundos. IP → (camino, nombre). */
     private fun mdns(ctx: Context, ms: Int): Map<String, Pair<Via, String>> {
         val nsd = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return emptyMap()
         val out = ConcurrentHashMap<String, Pair<Via, String>>()
         val cola = LinkedBlockingQueue<NsdServiceInfo>()
         val oyentes = ArrayList<NsdManager.DiscoveryListener>()
-        for (tipo in arrayOf("_googlecast._tcp.", "_airplay._tcp.")) {
+        for (tipo in arrayOf("_googlecast._tcp.", "_airplay._tcp.", "_amzn-wplay._tcp.")) {
             val l = object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(serviceType: String) { }
                 override fun onDiscoveryStopped(serviceType: String) { }
@@ -440,6 +445,13 @@ object TvLista {
                                     out[ip] = Pair(Via.CAST, fn.ifEmpty { serviceInfo.serviceName ?: "" })
                                 } else if (tipoSrv.contains("airplay")) {
                                     if (!out.containsKey(ip)) out[ip] = Pair(Via.AIRPLAY, serviceInfo.serviceName ?: "")
+                                    // [TV-UNIVERSAL-5] el modelo que anuncia el equipo (campo «model» del mDNS) dice si es de Apple o una TV de otra marca
+                                    val modelo = serviceInfo.attributes?.get("model")?.let { String(it, Charsets.UTF_8) } ?: ""
+                                    if (modelo.isNotBlank()) prefs(ctx).edit().putString("apmodelo_$ip", modelo.take(40)).apply()
+                                } else if (tipoSrv.contains("amzn-wplay")) {   // [TV-UNIVERSAL-5] Fire TV
+                                    val base = serviceInfo.serviceName ?: ""
+                                    val nom = if (base.contains("fire", ignoreCase = true)) base else "Fire TV" + (if (base.isBlank()) "" else " · " + base)
+                                    if (!out.containsKey(ip)) out[ip] = Pair(Via.WEB, nom)
                                 }
                             }
                         } catch (e: Exception) { }
@@ -455,20 +467,49 @@ object TvLista {
 
     // ------------------------------------------------------------------ elegir una TV sin envío
 
-    fun avisoSinEnvio(act: Activity, tv: TvController.Tv) {
+    /** [TV-UNIVERSAL-5] Modelo que anunció un equipo AirPlay, o vacío si no se vio. */
+    private fun modeloAirplay(ctx: Context, ip: String): String = prefs(ctx).getString("apmodelo_$ip", "") ?: ""
+
+    /** [TV-UNIVERSAL-5] Equipos de Apple (Apple TV, HomePod, Mac, iPhone, iPad) por el modelo que anuncian. */
+    private fun esModeloApple(m: String): Boolean =
+        m.startsWith("AppleTV") || m.startsWith("AudioAccessory") || m.startsWith("Mac") || m.startsWith("iMac") || m.startsWith("iPhone") || m.startsWith("iPad")
+
+    /** [alElegir] es opcional: con él, una TV de otra marca que anuncia AirPlay puede pasarse al camino «Navegador» desde este mismo aviso. */
+    fun avisoSinEnvio(act: Activity, tv: TvController.Tv, alElegir: (() -> Unit)? = null) {
         val v = via(act, tv)
+        var ofrecerWeb = false
         val msg = when (v) {
             Via.CAST -> "Esta TV usa Chromecast / Google TV, pero este teléfono no tiene Google Play Services disponibles, y sin ellos CASTV no puede usar el SDK de Google Cast."
             Via.LG -> "Esta TV es LG webOS. El emparejamiento ya existe (mantenla pulsada y usa «Probar esta TV»); el envío llega con el reproductor web de TV universal. Si tu LG acepta DLNA, aparecerá sola con ese camino."
             Via.SAMSUNG -> "Esta TV es Samsung. El emparejamiento ya existe (mantenla pulsada y usa «Probar esta TV»); el envío llega con el reproductor web de TV universal. Si tu Samsung acepta DLNA, aparecerá sola con ese camino."
-            Via.AIRPLAY -> "Este equipo usa AirPlay. Apple no ofrece un camino oficial desde Android: CASTV solo lo intentará si hay uno legítimo (paso 5 de TV universal)."
+            Via.AIRPLAY -> {   // [TV-UNIVERSAL-5] límite dicho claro: AirPlay es un protocolo cerrado de Apple
+                val modelo = modeloAirplay(act, tv.ip)
+                if (esModeloApple(modelo)) {
+                    "Este equipo es de Apple (" + modelo + "). AirPlay es un protocolo cerrado: Apple no lo publica para Android y CASTV no copia protocolos cerrados ni se salta su cifrado, así que no hay envío directo. Un Apple TV o un HomePod recibe desde un iPhone, iPad o Mac."
+                } else {
+                    ofrecerWeb = alElegir != null
+                    "Esta TV anuncia AirPlay" + (if (modelo.isNotEmpty()) " (modelo " + modelo + ")" else "") + ", pero AirPlay es un protocolo cerrado de Apple y CASTV no lo copia. " +
+                        "Casi todas estas TV también tienen navegador: CASTV puede mandarle el contenido con su reproductor web. Si además acepta DLNA o Chromecast, «Buscar TV nueva» la mostrará sola con ese camino."
+                }
+            }
             else -> "CASTV todavía no tiene un camino de envío para este equipo."
         }
-        AlertDialog.Builder(act)
+        val b = AlertDialog.Builder(act)
             .setTitle(tv.name)
             .setMessage(msg + "\n\nPuedes mantenerla pulsada y usar «Probar esta TV» para ver qué responde.")
             .setPositiveButton("Entendido", null)
-            .show()
+        if (ofrecerWeb && alElegir != null) {
+            b.setNeutralButton("Usar el navegador de la TV") { _, _ ->
+                val t = agregarNavegador(act, tv.ip)   // la fila AirPlay de esta IP pasa a «Navegador»
+                if (t == null) {
+                    Toast.makeText(act, "Esa IP no es de una red local", Toast.LENGTH_LONG).show()
+                } else {
+                    act.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putString("tvIp", t.ip).apply()
+                    WebPlayer.dialogoQr(act, t, alElegir)
+                }
+            }
+        }
+        b.show()
     }
 
     // ------------------------------------------------------------------ «Probar esta TV»
@@ -545,9 +586,16 @@ object TvLista {
             }
             Via.WEB -> {   // [TV-UNIVERSAL-4b]
                 ln("Navegador: sin emparejamiento; se abre con el QR o escribiendo la dirección en el navegador de la TV")
+                if (tv.name.contains("fire", ignoreCase = true)) {   // [TV-UNIVERSAL-5]
+                    ln("Fire TV: abre Silk (el navegador de la Fire TV) y escribe la dirección de «Abrir el reproductor web (QR)»; CASTV no puede abrirlo solo (haría falta la depuración ADB, que no se usa)")
+                }
                 ln("Reproductor web: " + WebPlayer.resumen())
             }
-            Via.AIRPLAY -> ln("AirPlay: anunciado por mDNS")
+            Via.AIRPLAY -> {   // [TV-UNIVERSAL-5]
+                val modelo = modeloAirplay(ctx, tv.ip)
+                ln("AirPlay: anunciado por mDNS" + (if (modelo.isNotEmpty()) " (modelo " + modelo + ")" else ""))
+                ln(if (modelo.isEmpty()) "Equipo: no se sabe si es de Apple o una TV de otra marca" else if (esModeloApple(modelo)) "Equipo: de Apple (sin envío desde CASTV: protocolo cerrado)" else "Equipo: TV de otra marca (se puede probar el camino Navegador desde su aviso)")
+            }
             else -> { }
         }
         val c = capsGuardadas(ctx, tv.ip)
