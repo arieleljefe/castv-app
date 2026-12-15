@@ -39,7 +39,7 @@ object TvLista {
     enum class Via(val clave: String, val etiqueta: String, val envia: Boolean) {
         DLNA("dlna", "DLNA", true),
         ROKU("roku", "Roku", true),
-        CAST("cast", "Chromecast", false),
+        CAST("cast", "Chromecast", true),   // [TV-UNIVERSAL-2] envía por Google Cast si el teléfono tiene Google Play Services (ver [envia])
         LG("lg", "LG webOS", false),
         SAMSUNG("samsung", "Samsung", false),
         AIRPLAY("airplay", "AirPlay", false),
@@ -166,7 +166,10 @@ object TvLista {
         return e?.via ?: Via.DLNA
     }
 
-    fun puedeEnviar(ctx: Context, tv: TvController.Tv): Boolean = via(ctx, tv).envia
+    /** [TV-UNIVERSAL-2] ¿Hay camino de envío por [v] en este teléfono? Cast además necesita Google Play Services. */
+    private fun envia(ctx: Context, v: Via): Boolean = v.envia && (v != Via.CAST || CastTv.disponible(ctx))
+
+    fun puedeEnviar(ctx: Context, tv: TvController.Tv): Boolean = envia(ctx, via(ctx, tv))
 
     /** Línea de la fila: marca y modelo si se saben, camino, otros caminos y si todavía no hay envío directo. */
     fun insignia(ctx: Context, tv: TvController.Tv): String {
@@ -177,13 +180,13 @@ object TvLista {
         sb.append("Camino: ").append(v.etiqueta)
         val otros = otras(ctx, tv.ip).filter { it != v.clave }.map { viaDeClave(it).etiqueta }
         if (otros.isNotEmpty()) sb.append(" · también ").append(otros.joinToString(", "))
-        if (!v.envia) sb.append(" · sin envío directo todavía")
+        if (!envia(ctx, v)) sb.append(" · sin envío directo todavía")
         return sb.toString()
     }
 
     fun capacidades(ctx: Context, tv: TvController.Tv): String {
         val v = via(ctx, tv)
-        if (!v.envia) return "Envío directo: llega en los siguientes pasos de TV universal"
+        if (!envia(ctx, v)) return "Envío directo: llega en los siguientes pasos de TV universal"
         val c = capsGuardadas(ctx, tv.ip) ?: return "Lo que puede hacer se comprueba al elegirla"
         return "Puede: " + c.texto()
     }
@@ -191,6 +194,7 @@ object TvLista {
     private fun capsPor(via: Via): Caps = when (via) {
         Via.ROKU -> Caps(true, true, false, false, true, false, false)
         Via.DLNA -> Caps(true, true, true, true, true, true, true)
+        Via.CAST -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-2] el receptor de Google acepta MP4, audio, fotos y HLS; MKV y TS solo según el modelo
         else -> Caps(false, false, false, false, false, false, false)
     }
 
@@ -412,7 +416,7 @@ object TvLista {
     fun avisoSinEnvio(act: Activity, tv: TvController.Tv) {
         val v = via(act, tv)
         val msg = when (v) {
-            Via.CAST -> "Esta TV usa Chromecast / Google TV. CASTV todavía no le envía por ese camino: llega en el siguiente paso de TV universal."
+            Via.CAST -> "Esta TV usa Chromecast / Google TV, pero este teléfono no tiene Google Play Services disponibles, y sin ellos CASTV no puede usar el SDK de Google Cast."
             Via.LG -> "Esta TV es LG webOS. El emparejamiento y el envío llegan en un paso posterior de TV universal. Si tu LG acepta DLNA, aparecerá sola con ese camino."
             Via.SAMSUNG -> "Esta TV es Samsung. El emparejamiento y el envío llegan en un paso posterior de TV universal. Si tu Samsung acepta DLNA, aparecerá sola con ese camino."
             Via.AIRPLAY -> "Este equipo usa AirPlay. Apple no ofrece un camino oficial desde Android: CASTV solo lo intentará si hay uno legítimo (paso 5 de TV universal)."
@@ -483,6 +487,8 @@ object TvLista {
             Via.CAST -> {
                 val n = nombreCast(tv.ip)
                 ln("Chromecast / Google TV: " + (if (n != null) "responde por el puerto 8008 (" + n + ")" else "puerto 8009 abierto; el 8008 no dio su nombre"))
+                ln("Google Play Services: " + (if (CastTv.disponible(ctx)) "disponibles" else "NO disponibles (sin ellos no hay envío a Chromecast)"))
+                if (CastTv.disponible(ctx)) ln("Google Cast ve esta TV: " + CastTv.diagnostico(tv.name))
             }
             Via.SAMSUNG -> {
                 val n = nombreSamsung(tv.ip)
@@ -493,7 +499,7 @@ object TvLista {
             else -> { }
         }
         val c = capsGuardadas(ctx, tv.ip)
-        ln("Capacidades anotadas: " + (if (c != null) c.texto() else if (v.envia) "aún no se anotan (elige la TV una vez)" else "sin envío directo todavía"))
+        ln("Capacidades anotadas: " + (if (c != null) c.texto() else if (envia(ctx, v)) "aún no se anotan (elige la TV una vez)" else "sin envío directo todavía"))
         val otros = otras(ctx, tv.ip).filter { it != v.clave }.map { viaDeClave(it).etiqueta }
         if (otros.isNotEmpty()) ln("Otros caminos vistos: " + otros.joinToString(", "))
         return sb.toString().trimEnd()

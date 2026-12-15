@@ -20,6 +20,9 @@ object TvController {
     /** [ROKU-34b] La TV elegida es un Roku (control externo ECP, puerto 8060): no tiene AVTransport y se maneja con [RokuEcp]. */
     val esRoku: Boolean get() = tvIp != null && tvPort == RokuEcp.PORT
 
+    /** [TV-UNIVERSAL-2] La TV elegida es un Chromecast o Google TV (puerto 8009): se maneja con [CastTv], sin AVTransport. */
+    val esCast: Boolean get() = tvIp != null && tvPort == CastTv.PORT
+
     // [COMPAT-TV-1] diagnóstico de la TV (solo escribe en el /log; no cambia nada de lo que se envía)
     var connPath: String? = null             // controlURL de ConnectionManager (para GetProtocolInfo)
     private var diagIp: String? = null       // TV de la que ya se anotó el diagnóstico
@@ -52,6 +55,7 @@ object TvController {
 
     /** Usa un TV ya encontrado (lee su descripción UPnP para sacar las rutas de control). */
     fun select(tv: Tv) {
+        val eraCast = esCast   // [TV-UNIVERSAL-2]
         tvIp = tv.ip
         tvPort = tv.port
         tvName = tv.name
@@ -64,11 +68,15 @@ object TvController {
                 fetchDescription("http://${tv.ip}:${tv.port}${tv.path}")?.let { x -> friendlyOf(x)?.let { n -> tvName = limpiaNombre(n) } }
             } catch (e: Exception) { DebugLog.err("ROKU leer-nombre", e) }
             DebugLog.add("ROKU-34: Roku elegido (se maneja por ECP, no por DLNA)")
+        } else if (tv.port == CastTv.PORT) {   // [TV-UNIVERSAL-2] Chromecast / Google TV: sin AVTransport; se maneja por Google Cast
+            controlPath = ""
+            DebugLog.add("CAST: Chromecast elegida (se maneja por Google Cast, no por DLNA)")
         } else fetchControlPath("http://${tv.ip}:${tv.port}${tv.path}")
+        if (eraCast && tv.port != CastTv.PORT) CastTv.soltar()   // [TV-UNIVERSAL-2] al cambiar de TV se cierra la sesión de Cast
         // [TV-MEMORIA-1] recordar toda TV que se elige (para que reaparezca sola al volver a la red)
         try {
             val mc = MediaServer.appContext()
-            if (mc != null) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")
+            if (mc != null && tv.port != CastTv.PORT) TvMemoria.remember(mc, tv.ip, tv.port, tv.path, tvName.ifEmpty { tv.name }, "", "", "elegida")   // [TV-UNIVERSAL-2] una Chromecast no va a TvMemoria (nunca se elige como DLNA)
         } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }
         // [TV-UNIVERSAL-1] anotar el camino (DLNA, Roku…) y lo que esta TV puede hacer
         try {
@@ -539,6 +547,7 @@ $innerXml
 
     /** PLAYING, PAUSED, STOPPED (incluye NO_MEDIA_PRESENT) o UNKNOWN. */
     fun getTransportState(): String {
+        if (esCast) return CastTv.estado()   // [TV-UNIVERSAL-2]
         if (esRoku) {   // [ROKU-34b]
             val p = RokuEcp.reproductor(tvIp ?: return "UNKNOWN") ?: return "UNKNOWN"
             return when (p.estado) {
@@ -571,6 +580,7 @@ $innerXml
 
     /** Devuelve (posición, duración) en segundos, o null si el TV no responde. */
     fun getPositionInfo(): Pair<Int, Int>? {
+        if (esCast) return CastTv.posicion()   // [TV-UNIVERSAL-2]
         if (esRoku) {   // [ROKU-34b]
             val p = RokuEcp.reproductor(tvIp ?: return null) ?: return null
             return Pair((p.posMs / 1000).toInt(), (p.durMs / 1000).toInt())
@@ -592,6 +602,7 @@ $innerXml
 
     /** Salta a un segundo concreto de la pista (si el TV lo soporta). */
     fun seek(seconds: Int): Boolean {
+        if (esCast) return CastTv.saltar(seconds)   // [TV-UNIVERSAL-2]
         if (esRoku) {   // [ROKU-34b] ECP no tiene «ir a un punto»
             DebugLog.add("ROKU-34: saltar a un punto no existe en el Roku")
             return false
@@ -608,6 +619,7 @@ $innerXml
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
+        if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic)   // [TV-UNIVERSAL-2]
         if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
         val ip = tvIp
         val ctx = MediaServer.appContext()
@@ -821,9 +833,9 @@ $innerXml
         return okPlay
     }
 
-    fun pause(): Boolean = if (esRoku) rokuAlternar("play") else sendSoap("Pause", "<InstanceID>0</InstanceID>")
-    fun play(): Boolean = if (esRoku) rokuAlternar("pause") else sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
-    fun stop(): Boolean = if (esRoku) rokuDetener() else sendSoap("Stop", "<InstanceID>0</InstanceID>")
+    fun pause(): Boolean = if (esCast) CastTv.pausar() else if (esRoku) rokuAlternar("play") else sendSoap("Pause", "<InstanceID>0</InstanceID>")
+    fun play(): Boolean = if (esCast) CastTv.seguir() else if (esRoku) rokuAlternar("pause") else sendSoap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+    fun stop(): Boolean = if (esCast) CastTv.detener() else if (esRoku) rokuDetener() else sendSoap("Stop", "<InstanceID>0</InstanceID>")
 
     /** [ROKU-34b] En el Roku la tecla «Play» alterna: solo se manda si el estado es [cuando] («play» para pausar, «pause» para seguir). */
     private fun rokuAlternar(cuando: String): Boolean {
@@ -878,6 +890,11 @@ $innerXml
     @Volatile var lastVol = -1
 
     fun getVolume(): Int? {
+        if (esCast) {   // [TV-UNIVERSAL-2]
+            val vc = CastTv.volumen()
+            if (vc != null && vc > 0) lastVol = vc
+            return vc
+        }
         if (esRoku) return null   // [ROKU-34b] el Roku no dice su volumen
         val body = rcCall("GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>") ?: return null
         val v = tag(body, "CurrentVolume")?.trim()?.toIntOrNull()
@@ -886,6 +903,12 @@ $innerXml
     }
 
     fun setVolume(v: Int): Boolean {
+        if (esCast) {   // [TV-UNIVERSAL-2]
+            val okc = CastTv.setVolumen(v.coerceIn(0, 100))
+            DebugLog.add("TV VOLUMEN set=${v.coerceIn(0, 100)} -> ${if (okc) "OK" else "FALLO"}")
+            if (okc && v > 0) lastVol = v.coerceIn(0, 100)
+            return okc
+        }
         if (esRoku) {   // [ROKU-34b] ECP solo sube, baja o silencia; no hay volumen exacto
             DebugLog.add("ROKU-34: volumen exacto no existe en el Roku")
             return false
@@ -897,6 +920,7 @@ $innerXml
     }
 
     fun setMute(mute: Boolean): Boolean =
+        if (esCast) CastTv.silenciar(mute) else   // [TV-UNIVERSAL-2]
         if (esRoku) RokuEcp.tecla(tvIp ?: "", "VolumeMute").code in 200..299 else   // [ROKU-34b] la tecla alterna
         rcCall("SetMute", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>${if (mute) 1 else 0}</DesiredMute>") != null
 }

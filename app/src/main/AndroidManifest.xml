@@ -49,6 +49,11 @@
         android:theme="@style/Theme.Castv"
         android:usesCleartextTraffic="true">
 
+        <!-- [TV-UNIVERSAL-2] Google Cast: el SDK lee las opciones (receptor por defecto de Google) por el nombre de esta clase -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.castv.app.CastOptionsProvider" />
+
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"

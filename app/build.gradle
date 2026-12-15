@@ -121,6 +121,8 @@ dependencies {
     // [SMB-3] el cifrado (bcprov-jdk18on 1.76) ya llega con jcifs-ng; añadir otro BouncyCastle duplicaba clases
     implementation 'org.slf4j:slf4j-api:1.7.36'             // [SMB-1] registro de jcifs-ng
     implementation 'androidx.work:work-runtime:2.8.1'       // [SYNC-1] sincronizar carpetas en segundo plano (solo Wi-Fi sin límite de datos)
+    implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'   // [TV-UNIVERSAL-2] Chromecast y Google TV con el SDK oficial de Google Cast
+    implementation 'androidx.mediarouter:mediarouter:1.7.0'                        // [TV-UNIVERSAL-2] descubrimiento y elección de la ruta de Cast
     testImplementation 'junit:junit:4.13.2'   // [TESTS-1]
     testImplementation 'org.json:json:20231013'   // [TESTS-2] JSON real en las pruebas (el de Android viene vacío)
 }

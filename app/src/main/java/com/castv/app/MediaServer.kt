@@ -298,7 +298,16 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
     /** [TV-SUBS-1] Igual que antes; si la TV pide `getCaptionInfo.sec` y ese video tiene subtítulo, se lo anuncia en la respuesta. */
     override fun serve(session: IHTTPSession): Response {
-        val r = serveInner(session)
+        val r = if (session.method == Method.OPTIONS && corsOk(session)) corsPreflight(session) else serveInner(session)
+        try {   // [TV-UNIVERSAL-2] el receptor web de Chromecast pide listas HLS y trozos con «Origin»: se le permite leerlos
+            if (corsOk(session)) {
+                r.addHeader("Access-Control-Allow-Origin", "*")
+                r.addHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+                r.addHeader("Access-Control-Allow-Headers", "Range, Origin, Accept, Content-Type")
+                r.addHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
+                r.addHeader("Access-Control-Max-Age", "600")
+            }
+        } catch (e: Exception) { }
         try {
             if (session.headers["getcaptioninfo.sec"] != null) {
                 val n = TvSubs.numberFor(session.uri)
@@ -310,6 +319,21 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
         } catch (e: Exception) { }
         return r
+    }
+
+    /** [TV-UNIVERSAL-2] Solo las rutas de contenido (no el mando, ni Ver juntos, ni QR) y solo si la petición trae «Origin» (un navegador o el receptor web de Cast). Las TV DLNA y el Roku no lo mandan: nada cambia para ellos. */
+    private fun corsOk(session: IHTTPSession): Boolean {
+        if (session.headers["origin"] == null) return false
+        val p = session.uri.trim('/').substringBefore('/')
+        return p == "relay" || p == "live" || p == "mirror" || p == "foto" || p == "video" || p == "audio" || p == "sub" || p == "conv"
+    }
+
+    /** [TV-UNIVERSAL-2] Respuesta a la pregunta previa («OPTIONS») del receptor web; pasa por la misma puerta RED-1. Las cabeceras las pone [serve]. */
+    private fun corsPreflight(session: IHTTPSession): Response {
+        if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        }
+        return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", "")
     }
 
     private fun serveInner(session: IHTTPSession): Response {
