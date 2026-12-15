@@ -32,6 +32,9 @@ internal object MirrorHls {
     private var nextSeq = 0L
     private var enabledAt = 0L
     private var lastReq = 0L
+    private var lastKeyAsk = 0L
+    private var trozosVistos = 0L   // para el /log: cuántos trozos y claves llegaron desde que se encendió
+    private var clavesVistas = 0L
     private var listasServidas = 0
     private var segServidos = 0
 
@@ -68,6 +71,9 @@ internal object MirrorHls {
                 nuevo = true
                 limpiarLocked()
                 enabledAt = lastReq
+                lastKeyAsk = lastReq
+                trozosVistos = 0L
+                clavesVistas = 0L
                 listasServidas = 0
                 segServidos = 0
             }
@@ -94,7 +100,9 @@ internal object MirrorHls {
                 DebugLog.add("  ESPEJO-HLS: nadie pidió la lista en 30 s; se apaga el corte en segmentos")
                 return
             }
+            trozosVistos++
             if (key) {
+                clavesVistas++
                 if (started && cur.size() > 0 && t - curStart >= MIN_SEG_MS) {
                     segs.add(Seg(nextSeq++, cur.toByteArray(), t - curStart, t))
                     while (segs.size > KEEP) segs.removeAt(0)
@@ -104,12 +112,16 @@ internal object MirrorHls {
                 }
                 if (!started) { started = true; curStart = t }
             }
-            if (!started) return
-            cur.write(chunk)
-            if (cur.size() > MAX_SEG_BYTES) {   // sin fotograma clave en mucho tiempo: se descarta y se pide otro
-                cur.reset()
-                started = false
-                pedirClave = true
+            // [ROKU-RECEPTOR-5b] el codificador cuenta sus claves en fotogramas, no en segundos: con la pantalla casi quieta salían cada 3 s o más y la lista no llegaba a 3 segmentos.
+            // Aquí se pide un clave cada ~1 s (el audio sigue llegando aunque el video se detenga), así que los segmentos duran ~1 s
+            if (t - lastKeyAsk >= 1000L && (!started || t - curStart >= 1000L)) { lastKeyAsk = t; pedirClave = true }
+            if (started) {
+                cur.write(chunk)
+                if (cur.size() > MAX_SEG_BYTES) {   // sin fotograma clave en mucho tiempo: se descarta y se pide otro
+                    cur.reset()
+                    started = false
+                    pedirClave = true
+                }
             }
         } finally { lock.unlock() }
         if (pedirClave) ScreenMirror.requestKeyFrame()
@@ -123,13 +135,13 @@ internal object MirrorHls {
         try {
             var visto = nextSeq
             var cambio = now()
-            while (on && ScreenMirror.active && segs.size < START_SEGS && now() < limite) {
+            while (on && ScreenMirror.active && segs.size < START_SEGS && now() < limite && !(segs.size >= 2 && now() - enabledAt > 5000L)) {
                 cond.await(500, TimeUnit.MILLISECONDS)
                 if (nextSeq != visto) { visto = nextSeq; cambio = now() }
                 else if (now() - cambio > 3000) { cambio = now(); ScreenMirror.requestKeyFrame() }
             }
-            if (!on || !ScreenMirror.active || segs.size < START_SEGS) {
-                DebugLog.add("  ESPEJO-HLS: la lista no tuvo segmentos a tiempo (hay ${segs.size})")
+            if (!on || !ScreenMirror.active || segs.size < 2) {   // [ROKU-RECEPTOR-5b] con 5 s y 2 segmentos ya se da la lista
+                DebugLog.add("  ESPEJO-HLS: la lista no tuvo segmentos a tiempo (hay ${segs.size}; llegaron $trozosVistos trozos y $clavesVistas claves)")
                 return null
             }
             val t = now()
