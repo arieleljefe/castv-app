@@ -27,6 +27,24 @@ Creado por **Ariel De Jesus Bueno**.
 - Recuerda las TVs que ha visto, también las que no responden a la búsqueda normal de la red.
 - Controla **una TV a la vez**.
 
+### TV universal: qué TV acepta CASTV (en prueba, 15 dic)
+«Elegir TV» es una **lista única**: una fila por TV, con el **camino** que CASTV usa para ella (DLNA, Roku, Chromecast, LG, Samsung, Navegador o AirPlay) y lo que puede hacer. «Buscar TV nueva» usa SSDP, mDNS y una sonda de puertos a la vez. Mantén pulsada una fila para **«Probar esta TV»** (informe copiable) u olvidarla. Todo es red local; nada se envía fuera de casa.
+
+| TV | Camino | Qué manda | Estado |
+| --- | --- | --- | --- |
+| Hisense Vidaa, JVC, TCL y otras con DLNA | DLNA / UPnP | música, video, fotos, canales en vivo, espejo, pausa, saltar y volumen | probado en Hisense Vidaa y TCL |
+| Roku | Receptor CASTV (ver abajo) | música, video, fotos, enlaces, canales en vivo y espejo | probado música, video y espejo en un Hisense Roku |
+| Chromecast y Google TV | Google Cast (SDK oficial) | música, video, fotos, canales en vivo, espejo, subtítulos y carátula | en prueba (necesita Google Play Services) |
+| LG webOS y Samsung Tizen | Emparejamiento + reproductor web | lo que acepte su navegador (MP4 H.264 y HLS) | en prueba |
+| Fire TV y cualquier TV con navegador | Reproductor web en su navegador | lo mismo; se abre con el QR o escribiendo la dirección | en prueba |
+| Apple TV y TV con AirPlay | ninguno | nada | **no se envía a propósito** |
+
+- **Reproductor web:** la TV abre una página que sirve el teléfono (`/tv`) y obedece pausa, saltar y volumen. Algunos navegadores de TV piden pulsar OK una vez; .mkv y otros formatos raros avisan antes de enviar y ofrecen «Convertir y enviar».
+- **Fire TV:** CASTV no puede abrir Silk por sí sola; abre Silk en la Fire TV y escribe la dirección de «Abrir el reproductor web (QR)».
+- **AirPlay:** es un protocolo cerrado de Apple y CASTV no copia protocolos cerrados ni se salta su cifrado. Una TV de otra marca con AirPlay casi siempre tiene navegador o DLNA: el aviso de la fila ofrece pasarla al camino «Navegador».
+- **Sin maquillar:** el contenido con DRM no se envía a ninguna TV; cada TV acepta formatos distintos; el volumen del reproductor web es el de la página, no el de la TV. Solo se probó con las marcas de la tabla marcadas como probadas; el resto queda «en prueba» hasta que alguien con esa TV lo confirme.
+- **Probar una TV nueva:** (1) «Elegir TV» › «Buscar TV nueva» y mira el camino de la fila; (2) mantenla pulsada › «Probar esta TV» y copia el informe; (3) envía una canción, un video MP4 y una foto; (4) si falla, pasa el registro (Ajustes › Avanzado › «Ver registro») con las líneas `TV LISTA`, `CAST`, `WEB` o `TV PRUEBA`.
+
 ### Roku: receptor CASTV (en prueba, 14 dic)
 El Roku no recibe enlaces por DLNA, así que CASTV trae un **canal receptor propio** (carpeta `roku-receptor/`) que se instala una sola vez en el Roku. Con él instalado, desde CASTV puedes mandar al Roku **música, videos, fotos, enlaces de internet compatibles, canales en vivo (HLS) y Duplicar pantalla**, y cambiar de contenido sin salir del canal. Pausa, seguir y detener funcionan desde CASTV y desde el mando del Roku. *(ROKU-RECEPTOR-1 a 5b)*
 - **Instalar (una vez por Roku):** (1) en el Roku, activa el modo desarrollador (Ajustes › Sistema › Ajustes avanzados del sistema › Opciones de desarrollador) y pon tu propia clave; CASTV nunca la pide ni la guarda. (2) En CASTV, «Barrer la red» › tu Roku › **«Instalar receptor CASTV»** › «Guardar zip» (queda en `Descargas/CASTV`). (3) «Abrir página» (la dirección del Roku, usuario `rokudev`) y sube ese zip. (4) «Comprobar»: la ficha dice «instalado».

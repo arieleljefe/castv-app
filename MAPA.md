@@ -64,6 +64,14 @@ Se quedan en `MainActivity.kt`: `onCreate`, `onActivityResult`, el ciclo de vida
 | `ArtBlur.kt` | — | ARTE-DESENF-1: carátula con fondo desenfocado |
 | `Updater.kt` | 460 | Actualizaciones; ACTUALIZACIONES-1 suma el canal «Último parche» (builds `build-N` de `main`) |
 
+## TV universal (15 dic, 🧪; TV-UNIVERSAL-1 a 5)
+- `TvLista.kt`: lista única de TV (SSDP + mDNS + sonda de puertos), `Via` (DLNA, Roku, Cast, LG, Samsung, AirPlay, Web), capacidades por TV, «Probar esta TV» y el aviso de las TV sin envío. Fire TV (`_amzn-wplay._tcp`) sale como `Via.WEB`; AirPlay se nombra y se explica, sin envío a propósito.
+- `TvElegir.kt` (selector, fila «Otra TV con navegador»), `TvController.kt` (reparte por camino: `esRoku`, `esCast`, `esWeb`), `TvMemoria.kt` (solo TV DLNA).
+- `CastTv.kt`, `CastOptionsProvider.kt`, `CastArt.kt`: Chromecast y Google TV con el SDK de Google Cast (subtítulos WebVTT, carátula, vivo por HLS).
+- `TvWebSocket.kt` (cliente WebSocket propio, solo direcciones privadas), `TvMarcas.kt` (emparejamiento LG y Samsung; claves en `castv_tvtoken`, fuera del respaldo; abre el navegador de la TV).
+- `WebPlayer.kt` + rutas `/tv` de `MediaServer.kt`: reproductor web universal que la TV abre en su navegador; `Semaforo.kt` juzga también sus formatos.
+- Pruebas por protocolo: ver «TV universal» en `README.md`. Regla R15: todo envío pasa por `TvController` y una URL nueva registra antes la IP de la TV con `NetGuard.noteTv`.
+
 ## Roku: receptor propio (14 dic, 🧪; ROKU-RECEPTOR-1 a 5b)
 - `roku-receptor/` (canal BrightScript/SceneGraph, id `dev`, nodos Audio y Video; `tools/prueba.py` lo prueba sin la app). Solo acepta URLs de la red local.
 - `RokuReceptor.kt` (¿instalado?, instalación guiada, «Guardar zip» en `Descargas/CASTV`), `RokuEcp.kt` (ECP: `/launch/dev`, `/input`, mando, `abrirBiblioteca` = Roku Media Player `2213`), `NetScanActivity.kt` (ficha del Roku en «Barrer la red»).
