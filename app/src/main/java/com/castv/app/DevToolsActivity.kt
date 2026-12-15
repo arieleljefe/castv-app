@@ -207,10 +207,16 @@ class DevToolsActivity : CastvActivity() {
             kv(c2, "hilos", "Hilos activos")
             kv(c2, "bat", "Batería")
             kv(c2, "disco", "Espacio libre")
+            val s1 = card("SALUD")   // [SALUD-44] cierres, memoria, calor y red juntos
+            kv(s1, "cierres", "Cierres inesperados")   // [CRASH-1]
+            kv(s1, "memoria", "Memoria del teléfono")
+            kv(s1, "usoapp", "CASTV en total")
+            kv(s1, "calor", "Calor (batería)")
+            kv(s1, "red", "Red")
+            kv(s1, "datos", "Datos de CASTV")
             val c3 = card("REGISTRO")
             kv(c3, "lineas", "Líneas")
             kv(c3, "ultima", "Última falla")
-            kv(c3, "cierres", "Cierres inesperados")   // [CRASH-1]
 
             button(R.drawable.ic_dev_refresh, "Actualizar") { refresh() }
             button(R.drawable.ic_dev_tv, "Elegir TV") { TvElegir.mostrar(this) { refresh() } }
@@ -276,6 +282,13 @@ class DevToolsActivity : CastvActivity() {
         if (st.errors > 0) notes.add(st.errors.toString() + " errores en el registro (Registro › Errores).")
         val crashes = CrashLog.list(this)   // [CRASH-1]
         if (crashes.isNotEmpty()) notes.add("La app se cerró sola " + crashes.size + (if (crashes.size == 1) " vez" else " veces") + " (Cierres inesperados).")
+        // [SALUD-44]
+        val mem = memoryInfo()
+        val heat = heatInfo()
+        val net = netInfo()
+        if (mem.second) notes.add("Al teléfono le queda poca memoria: cierra otras apps.")
+        if (heat.second) notes.add("El teléfono está caliente: déjalo enfriar.")
+        if (net.second) notes.add("La señal Wi-Fi es débil: acércate al router.")
         val level = if (problems.isNotEmpty()) 2 else if (notes.isNotEmpty()) 1 else 0
         ht.text = when (level) { 2 -> "● Hay un problema"; 1 -> "● Revisa esto"; else -> "● Todo en orden" }
         ht.setTextColor(when (level) { 2 -> DevUi.RED; 1 -> DevUi.AMBER; else -> DevUi.GREEN })
@@ -295,6 +308,12 @@ class DevToolsActivity : CastvActivity() {
         set("bat", batteryText())
         set("disco", diskText())
 
+        set("memoria", mem.first)
+        set("usoapp", try { (android.os.Debug.getPss() / 1024L).toString() + " MB" } catch (e: Exception) { "?" })
+        set("calor", heat.first)
+        set("red", net.first)
+        set("datos", trafficText())
+
         set("lineas", st.total.toString() + " desde " + TvMemoria.ago(st.since))
         set("ultima", if (st.errors == 0) "ninguna" else TvMemoria.ago(st.lastErrorAt) + " · " + st.lastError.take(90))
         set("cierres", if (crashes.isEmpty()) "ninguno" else crashes.size.toString() + " · el último " + TvMemoria.ago(crashes[0].at))   // [CRASH-1]
@@ -312,6 +331,61 @@ class DevToolsActivity : CastvActivity() {
         val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         if (lvl < 0 || scale <= 0) "?" else (lvl * 100 / scale).toString() + " %" + (if (charging) " · cargando" else "")
+    } catch (e: Exception) { "?" }
+
+    // [SALUD-44] cada dato devuelve el texto y si hay que avisar
+
+    private fun memoryInfo(): Pair<String, Boolean> = try {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val m = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(m)
+        Pair(String.format(Locale.getDefault(), "%.1f GB libres de %.1f", m.availMem / 1073741824.0, m.totalMem / 1073741824.0) +
+            (if (m.lowMemory) " · poca" else ""), m.lowMemory)
+    } catch (e: Exception) { Pair("?", false) }
+
+    /** Los mismos umbrales del guardián: 42 °C o estado térmico grave. */
+    private fun heatInfo(): Pair<String, Boolean> = try {
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val t = (i?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10
+        var state = ""
+        var severe = false
+        if (Build.VERSION.SDK_INT >= 29) {
+            val s = (getSystemService(POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
+            severe = s >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+            state = if (severe) " · grave" else if (s >= android.os.PowerManager.THERMAL_STATUS_LIGHT) " · tibio" else " · normal"
+        }
+        Pair((if (t > 0) "$t °C" else "?") + state, severe || t >= 42)
+    } catch (e: Exception) { Pair("?", false) }
+
+    @Suppress("DEPRECATION")
+    private fun netInfo(): Pair<String, Boolean> = try {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val c = cm.getNetworkCapabilities(cm.activeNetwork)
+        if (c == null) Pair("sin red", false)
+        else {
+            val metered = if (c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) "" else " · uso medido"
+            if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                var signal = ""
+                var weak = false
+                try {
+                    val w = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
+                    if (w.rssi > -127 && w.linkSpeed > 0) {
+                        weak = w.rssi <= -75
+                        signal = " · ${w.rssi} dBm · ${w.linkSpeed} Mbps"
+                    }
+                } catch (e: Exception) { }
+                Pair("Wi-Fi$signal$metered", weak)
+            } else if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) Pair("Datos móviles$metered", false)
+            else Pair("Otra red$metered", false)
+        }
+    } catch (e: Exception) { Pair("?", false) }
+
+    /** Lo enviado y recibido por la app desde que se encendió el teléfono. */
+    private fun trafficText(): String = try {
+        val uid = android.os.Process.myUid()
+        val tx = android.net.TrafficStats.getUidTxBytes(uid)
+        val rx = android.net.TrafficStats.getUidRxBytes(uid)
+        if (tx < 0 || rx < 0) "?" else "↑ ${tx / 1048576L} MB · ↓ ${rx / 1048576L} MB"
     } catch (e: Exception) { "?" }
 
     private fun diskText(): String = try {
