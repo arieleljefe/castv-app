@@ -325,7 +325,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     private fun corsOk(session: IHTTPSession): Boolean {
         if (session.headers["origin"] == null) return false
         val p = session.uri.trim('/').substringBefore('/')
-        return p == "relay" || p == "live" || p == "mirror" || p == "foto" || p == "video" || p == "audio" || p == "sub" || p == "conv"
+        return p == "relay" || p == "live" || p == "mirror" || p == "foto" || p == "video" || p == "audio" || p == "sub" || p == "conv" || p == "art"
     }
 
     /** [TV-UNIVERSAL-2] Respuesta a la pregunta previa («OPTIONS») del receptor web; pasa por la misma puerta RED-1. Las cabeceras las pone [serve]. */
@@ -381,6 +381,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (parts.size == 2 && parts[0] == "foto") return serveFoto(session, parts[1].substringBeforeLast('.'))
             // [TV-SUBS-1] /sub/<n>.srt: el subtítulo del video que se mandó a la TV
             if (parts.size == 2 && parts[0] == "sub") return serveSub(session, parts[1].substringBeforeLast('.').toIntOrNull(), parts[1].endsWith(".vtt"))
+            // [TV-UNIVERSAL-2c] /art/<n>.jpg: la carátula de la canción que se mandó a un Chromecast
+            if (parts.size == 2 && parts[0] == "art") return serveArt(parts[1].substringBeforeLast('.').toIntOrNull())
             // [SEMAFORO-3] /conv/<n>.mp4: la copia convertida para la TV
             if (parts.size == 2 && parts[0] == "conv") return serveConv(session, parts[1].substringBeforeLast('.').toIntOrNull())
             if (parts.size == 2) {
@@ -2777,6 +2779,20 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         response.addHeader("transferMode.dlna.org", "Streaming")
         response.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return response
+    }
+
+    /** [TV-UNIVERSAL-2c] La carátula en memoria (JPEG, ver [CastArt]). Solo la actual; si ya no es, 404. */
+    private fun serveArt(n: Int?): Response {
+        val ctx = appContext()
+        val data = if (n != null && ctx != null) CastArt.bytesFor(ctx, n) else null
+        if (data == null) {
+            DebugLog.add("404 carátula (ya no es la actual o no tiene imagen)")
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        }
+        DebugLog.add("  -> ART 200 image/jpeg " + data.size + " bytes")
+        val response = newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(data), data.size.toLong())
+        response.addHeader("Cache-Control", "no-store")
         return response
     }
 

@@ -18,6 +18,7 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ResultCallback
+import com.google.android.gms.common.images.WebImage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -183,7 +184,7 @@ object CastTv {
     }
 
     /** Manda [urlIn] al Chromecast. Los canales en vivo y la pantalla duplicada van como lista HLS (igual que al receptor del Roku). */
-    fun enviar(nombre: String, urlIn: String, titulo: String, mimeIn: String, musica: Boolean, subVtt: String? = null): Boolean {
+    fun enviar(nombre: String, urlIn: String, titulo: String, mimeIn: String, musica: Boolean, subVtt: String? = null, artUrl: String? = null): Boolean {
         var url = urlIn
         var mime = mimeIn
         var vivo = false
@@ -221,6 +222,10 @@ object CastTv {
         }
         val meta = MediaMetadata(tipoMeta)
         meta.putString(MediaMetadata.KEY_TITLE, titulo)
+        if (artUrl != null && tipoMeta == MediaMetadata.MEDIA_TYPE_MUSIC_TRACK) {   // [TV-UNIVERSAL-2c] carátula de la canción
+            meta.addImage(WebImage(android.net.Uri.parse(artUrl)))
+            DebugLog.add("CAST: se anuncia la carátula junto a la canción")
+        }
         val flujo = if (foto) MediaInfo.STREAM_TYPE_NONE else if (vivo) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED
         // [TV-UNIVERSAL-2b] el subtítulo va como pista de texto WebVTT (el receptor de Google no lee SRT); solo en video con archivo, no en directos
         val conSub = subVtt != null && !foto && !vivo && !musica && !mime.startsWith("audio/")

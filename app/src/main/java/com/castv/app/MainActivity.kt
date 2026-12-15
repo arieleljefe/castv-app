@@ -4162,6 +4162,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val mime = if (copia > 0) "video/mp4" else MediaScanner.mimeFor(item.name, item.isMusic)
             val mediaUrl = if (copia > 0) TvSend.convUrl(phoneIp, copia)   // [SEMAFORO-3]
                 else TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
+            if (item.isMusic && TvController.esCast) CastArt.offer(item)   // [TV-UNIVERSAL-2c] la carátula viaja con la canción
             val ok = TvController.setUriAndPlay(mediaUrl, prettyTitle(item), mime, item.isMusic)
             if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
             if (ok && copia == 0 && !item.isMusic) watchSubs(item)   // [TV-SUBS-2]

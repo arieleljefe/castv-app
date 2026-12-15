@@ -626,7 +626,7 @@ $innerXml
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]
-        if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic, TvSubs.urlFor(mediaUrl)?.replace(".srt", ".vtt"))   // [TV-UNIVERSAL-2] [TV-UNIVERSAL-2b] con subtítulo, si el video lo trae
+        if (esCast) return CastTv.enviar(tvName, mediaUrl, title, mime, isMusic, TvSubs.urlFor(mediaUrl)?.replace(".srt", ".vtt"), CastArt.urlFor(mediaUrl))   // [TV-UNIVERSAL-2] [TV-UNIVERSAL-2c] [TV-UNIVERSAL-2b] con subtítulo, si el video lo trae
         if (receta != null) return sendOnce(mediaUrl, title, mime, isMusic, receta)
         val ip = tvIp
         val ctx = MediaServer.appContext()
