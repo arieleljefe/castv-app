@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1118
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1119
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -549,3 +549,4 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 - ROKU-34d2 · 14 dic · nombre del Roku sin `&quot;` en la lista y en las TVs guardadas · `TvController.kt`.
 - ROKU-34e · 14 dic · «Usar como TV» en la tarjeta del Roku y nombre limpio en el barrido y las cámaras · `NetScanActivity.kt`, `TvController.kt`.
 - ROKU-34f · 14 dic · biblioteca en el Roku: abre Roku Media Player (`/launch/2213`) al dar 404 o con «Abrir biblioteca en el Roku», enciende el DLNA de CASTV si estaba apagado (4 horas), con flechas y OK en el mini mando · `RokuEcp.kt`, `TvController.kt`, `NetScanActivity.kt`.
+- ROKU-RECEPTOR-1 · 14 dic · canal receptor propio en el Roku (música, video, foto; cambio sin cerrar; solo red local) · `roku-receptor/`.
