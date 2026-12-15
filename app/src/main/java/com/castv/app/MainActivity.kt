@@ -239,8 +239,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal var dupIds: Set<Long> = emptySet()               // copias repetidas (se conserva la más antigua)
     private val queue = ArrayList<MediaItem>()               // cola: suena antes de seguir con la lista
     internal var playingFromQueue = false
-    @Volatile private var pendingResume = 0                  // segundo al que saltar cuando el TV ya reproduce
-    @Volatile private var resumeTries = 0
+    @Volatile internal var pendingResume = 0                  // segundo al que saltar cuando el TV ya reproduce
+    @Volatile internal var resumeTries = 0
+    @Volatile internal var traspasoSalto = false              // [TRASPASO-TV-1] el salto pendiente viene de un traspaso: si la TV no lo admite, se dice
     internal var allItems: List<MediaItem> = emptyList()    // todo lo escaneado de la pestaña
     private var sortMode = Sort.NAME_ASC
     private var selectedFolder: String? = null             // null = todas las carpetas
@@ -286,12 +287,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     internal var muted = false
     private var pendingShortcut: String? = null   // [ATAJOS-1] atajo pulsado que aún no se aplicó
     private var volBeforeMute = -1   // [REMOTO-1b] volumen del TV antes de silenciarlo (-1 = no lo silenció la app)
-    @Volatile private var lastPos = 0
-    @Volatile private var lastDur = 0
+    @Volatile internal var lastPos = 0
+    @Volatile internal var lastDur = 0
 
     @Volatile private var manualStop = false
-    @Volatile private var wasPlaying = false
-    @Volatile private var playStartedAt = 0L
+    @Volatile internal var wasPlaying = false
+    @Volatile internal var playStartedAt = 0L
     // [AUTO-REENVIO-1] reenvío automático de un canal en vivo que la TV cortó tras un atasco
     @Volatile private var reSeenPlaying = false   // el canal actual ya llegó a sonar en la TV
     @Volatile private var reStopAt = 0L           // desde cuándo (ms) la TV lo muestra detenido; 0 = no
@@ -4136,9 +4137,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    internal fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0, forzar: Boolean = false) {
+    /** [TRASPASO-TV-1] `alAceptar` (opcional) recibe si la TV aceptó el envío; en el camino con aviso previo (`avisar`) no se usa. */
+    internal fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0, forzar: Boolean = false, alAceptar: ((Boolean) -> Unit)? = null) {
         if (!item.isMusic && outPhone) {
             playVideoOnPhone(item, resumeAt)
+            alAceptar?.invoke(false)
             return
         }
         // [SEMAFORO-2] video elegido a mano para el TV: se revisa antes de tocar lo que suena. El avance solo no pregunta
@@ -4206,12 +4209,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 unsupportedSkips = 0
                 setStatus("⚠️ El TV solo lee mp3 y mp4 (.$tvExt)")
             }
+            alAceptar?.invoke(false)
             return
         }
         unsupportedSkips = 0
         if (ServerState.error != null) {
             setStatus("⚠️ Sin puerto libre (8000-8010): el TV no podrá leer el archivo")
             warnIfPortBusy()
+            alAceptar?.invoke(false)
             return
         }
         stopLocal()
@@ -4221,10 +4226,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val phoneIp = getLocalIpAddress()
             if (TvController.tvIp == null) {
                 runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV.") }
+                alAceptar?.invoke(false)
                 return@thread
             }
             if (phoneIp == null) {
                 runOnUiThread { setStatus("⚠️ No se pudo determinar la red. Conéctate al mismo Wi-Fi que el TV.") }
+                alAceptar?.invoke(false)
                 return@thread
             }
             val kind = if (item.isMusic) "audio" else "video"
@@ -4237,6 +4244,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
             if (ok && copia == 0 && !item.isMusic) watchSubs(item)   // [TV-SUBS-2]
             playStartedAt = SystemClock.elapsedRealtime()
+            alAceptar?.invoke(ok)   // [TRASPASO-TV-1]
             runOnUiThread {
                 setStatus(
                     if (!ok) "❌ No se pudo enviar al TV. ¿Está encendido y en el mismo Wi-Fi? Revisa Más › Elegir TV."
@@ -4413,7 +4421,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (resume > 0 && state == "PLAYING" &&
             SystemClock.elapsedRealtime() - playStartedAt > 1500) {
             val ok = TvController.seek(resume)
-            if (ok || ++resumeTries >= 3) pendingResume = 0
+            if (ok || ++resumeTries >= 3) {
+                pendingResume = 0
+                if (!ok && traspasoSalto) runOnUiThread { setStatus("⏪ Esta TV no admite saltar de minuto: empezó desde el principio") }   // [TRASPASO-TV-1]
+                traspasoSalto = false
+            }
         }
 
         if (SystemClock.elapsedRealtime() - playStartedAt < 4000) return

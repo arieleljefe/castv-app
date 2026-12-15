@@ -40,7 +40,10 @@ object TvElegir {
     fun mostrar(act: Activity, alElegir: () -> Unit) = mostrarDesdeMas(act, null, alElegir)
 
     /** [MAS-VOLVER-3] Igual que [mostrar]; si se cierra con Atrás o Cancelar se llama [alVolver] (reabre «Más»). */
-    fun mostrarDesdeMas(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
+    fun mostrarDesdeMas(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) = mostrarConTraspaso(act, alVolver, null, alElegir)
+
+    /** [TRASPASO-TV-1] Igual que [mostrarDesdeMas]; con un [traspaso], si algo suena en la TV actual, al tocar otra sale «Pasar aquí lo que estoy viendo» o «Solo cambiar de TV». */
+    fun mostrarConTraspaso(act: Activity, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit) {
         if (act.isFinishing || act.isDestroyed) return
         val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
         val guardadas = try { TvMemoria.all(act) } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
@@ -52,10 +55,10 @@ object TvElegir {
             .map { Fila(it, "comprobando…") }
             .toMutableList()   // [TV-ELEGIR-2] la lista se reordena cuando se sabe quién contesta
         if (filas.isEmpty()) {
-            buscar(act, alVolver, alElegir)
+            buscar(act, alVolver, traspaso, alElegir)
             return
         }
-        abrir(act, filas, ultima, alVolver, alElegir)
+        abrir(act, filas, ultima, alVolver, traspaso, alElegir)
     }
 
     /** [VISUAL-1] Una fila: tarjeta con icono, nombre y estado; la última usada lleva borde de acento. */
@@ -135,7 +138,7 @@ object TvElegir {
     }
 
     /** [TV-UNIVERSAL-4b] Pide la IP de una TV con navegador, la anota con el camino «Navegador» y muestra el QR para abrir el reproductor web. */
-    private fun agregarWeb(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
+    private fun agregarWeb(act: Activity, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit) {
         val d = act.resources.displayMetrics.density
         val campo = android.widget.EditText(act)
         campo.hint = "192.168.1.50"
@@ -152,18 +155,18 @@ object TvElegir {
                 val tv = TvLista.agregarNavegador(act, campo.text.toString())
                 if (tv == null) {
                     Toast.makeText(act, "Esa IP no es válida o no es de una red local", Toast.LENGTH_LONG).show()
-                    mostrarDesdeMas(act, alVolver, alElegir)
+                    mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                 } else {
                     act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
                     WebPlayer.dialogoQr(act, tv, alElegir)
                 }
             }
-            .setNegativeButton("Cancelar") { _, _ -> mostrarDesdeMas(act, alVolver, alElegir) }
-            .setOnCancelListener { mostrarDesdeMas(act, alVolver, alElegir) }
+            .setNegativeButton("Cancelar") { _, _ -> mostrarConTraspaso(act, alVolver, traspaso, alElegir) }
+            .setOnCancelListener { mostrarConTraspaso(act, alVolver, traspaso, alElegir) }
             .show()
     }
 
-    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, alElegir: () -> Unit, titulo: String = "¿A qué TV?") {
+    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit, titulo: String = "¿A qué TV?") {
         val builder = AlertDialog.Builder(act)
         val ad = object : BaseAdapter() {
             override fun getCount(): Int = filas.size + 1   // [TV-UNIVERSAL-4b] la última fila agrega una TV con navegador
@@ -174,8 +177,8 @@ object TvElegir {
         }
         val dialog = builder
             .setTitle(titulo)
-            .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) else if (i == filas.size) agregarWeb(act, alVolver, alElegir) }
-            .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alVolver, alElegir) }
+            .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, traspaso, alElegir) else if (i == filas.size) agregarWeb(act, alVolver, traspaso, alElegir) }
+            .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alVolver, traspaso, alElegir) }
             .setPositiveButton("¿No aparece?") { _, _ -> TvDoctor.openDesdeMas(act, alVolver, alElegir) }   // [DOCTOR-TV-1]
             .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }   // [MAS-VOLVER-3]
             .setOnCancelListener { alVolver?.invoke() }
@@ -203,7 +206,7 @@ object TvElegir {
                             }
                             Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
                             dialog.dismiss()
-                            mostrarDesdeMas(act, alVolver, alElegir)
+                            mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                         }
                     }
                     .setNegativeButton("Cancelar", null)
@@ -235,7 +238,7 @@ object TvElegir {
         }
     }
 
-    private fun buscar(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
+    private fun buscar(act: Activity, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit) {
         var cancelado = false
         val espera = AlertDialog.Builder(act)
             .setTitle("🔎 Buscando TVs…")
@@ -252,20 +255,39 @@ object TvElegir {
                 if (tvs.isEmpty()) {
                     // [TV-UNIVERSAL-4b] sin resultados: la misma lista, que ahora siempre trae la fila «Otra TV con navegador» (antes solo Reintentar)
                     val ultima0 = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
-                    abrir(act, mutableListOf(), ultima0, alVolver, alElegir, "No se encontró ninguna TV")
+                    abrir(act, mutableListOf(), ultima0, alVolver, traspaso, alElegir, "No se encontró ninguna TV")
                 } else {
                     val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
-                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alVolver, alElegir)
+                    abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alVolver, traspaso, alElegir)
                 }
             }
         }.start()
     }
 
-    private fun conectar(act: Activity, tv: TvController.Tv, alElegir: () -> Unit) {
+    private fun conectar(act: Activity, tv: TvController.Tv, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit) {
         if (!TvLista.puedeEnviar(act, tv)) {   // [TV-UNIVERSAL-1] sin camino de envío todavía: se explica y no se elige
             TvLista.avisoSinEnvio(act, tv, alElegir)   // [TV-UNIVERSAL-5] una TV con AirPlay de otra marca puede pasarse al camino «Navegador» desde el aviso
             return
         }
+        // [TRASPASO-TV-1] si algo suena en la TV actual y se toca otra, se ofrece pasarlo (solo desde Más › Elegir TV)
+        val actual = TvController.tvIp
+        val que = if (traspaso != null && actual != null && actual != tv.ip) traspaso.que() else null
+        if (traspaso != null && que != null) {
+            val dondeEsta = DevUi.nombre(TvController.tvName, actual ?: "")
+            AlertDialog.Builder(act)
+                .setTitle("Pasar a " + DevUi.nombre(tv.name, tv.ip))
+                .setMessage("«" + que.titulo + "» está en " + dondeEsta + ". ¿Pasarlo aquí desde el mismo punto?" +
+                    (if (que.envivo) "\n\nEs un canal en vivo: sigue en vivo, no tiene punto." else ""))
+                .setPositiveButton("Pasar aquí lo que estoy viendo") { _, _ -> TvTraspaso.pasar(act, tv, que, traspaso, alElegir) }
+                .setNeutralButton("Solo cambiar de TV") { _, _ -> conectarSolo(act, tv, alElegir) }
+                .setNegativeButton("Cancelar", null)
+                .show()
+            return
+        }
+        conectarSolo(act, tv, alElegir)
+    }
+
+    private fun conectarSolo(act: Activity, tv: TvController.Tv, alElegir: () -> Unit) {
         act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
         Toast.makeText(act, "🔌 " + tv.name, Toast.LENGTH_SHORT).show()
         Thread {

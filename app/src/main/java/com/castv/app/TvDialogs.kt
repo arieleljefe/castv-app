@@ -233,7 +233,7 @@ internal fun MainActivity.askMirrorCapture() {
 
 internal fun MainActivity.pickTv() {
     // [TV-ELEGIR-1] el mismo selector que al enviar (TVs guardadas, buscar nueva, olvidar)
-    TvElegir.mostrarDesdeMas(this, moreBack()) {   // [MAS-VOLVER-3]
+    TvElegir.mostrarConTraspaso(this, moreBack(), traspasoPlan()) {   // [MAS-VOLVER-3] [TRASPASO-TV-1] con algo sonando, ofrece pasarlo a la TV elegida
         tvFails = 0
         tvOnline = true
         updateOutputButton()

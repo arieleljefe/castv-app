@@ -50,6 +50,45 @@ object TvController {
 
     data class Tv(val name: String, val ip: String, val port: Int, val path: String)
 
+    /** [TRASPASO-TV-1] Segundo de arranque para el PRÓXIMO envío al receptor del Roku (ECP no tiene «ir a un punto»). Se gasta en un solo envío. */
+    @Volatile var inicioSeg: Int = 0
+
+    /** [TRASPASO-TV-1] Foto completa de la TV elegida (todo lo que `select` cambia), para volver a ella sin tocar la red. */
+    class Guardada(val tv: Tv, val controlPath: String, val renderPath: String?, val connPath: String?, val web: Boolean) {
+        val esCast: Boolean get() = tv.port == CastTv.PORT
+        val esRoku: Boolean get() = tv.port == RokuEcp.PORT
+    }
+
+    /** [TRASPASO-TV-1] Guarda la TV elegida antes de pasar a otra. Null si no hay ninguna. */
+    fun guardar(): Guardada? {
+        val ip = tvIp ?: return null
+        return Guardada(Tv(tvName, ip, tvPort, controlPath), controlPath, renderPath, connPath, esWeb)
+    }
+
+    /** [TRASPASO-TV-1] Vuelve a dejar [g] como la TV elegida (la nueva rechazó el envío). No lee ni manda nada por la red y NO pausa nada. */
+    fun restaurar(g: Guardada) {
+        tvIp = g.tv.ip
+        tvPort = g.tv.port
+        tvName = g.tv.name
+        controlPath = g.controlPath
+        renderPath = g.renderPath
+        connPath = g.connPath
+        esWeb = g.web
+        DebugLog.add("TRASPASO-TV: la TV vieja vuelve a ser la elegida")
+    }
+
+    /** [TRASPASO-TV-1] Pausa la TV vieja DIRECTO por su IP y su camino, sin pasar por `select` (eso cerraría sesiones y perdería la nueva).
+     *  DLNA: Pause por SOAP. Roku: tecla Play solo si está sonando. Chromecast y navegador: su sesión es única y ya se cerró al elegir la nueva, no hay nada que pausar (false). */
+    fun pausarEn(g: Guardada): Boolean {
+        if (g.web || g.esCast) return false
+        if (g.esRoku) {
+            val p = RokuEcp.reproductor(g.tv.ip) ?: return false
+            if (p.estado != "play") return true
+            return RokuEcp.tecla(g.tv.ip, "Play").code in 200..299
+        }
+        return sendSoapA(g.tv.ip, g.tv.port, g.controlPath, "Pause", "<InstanceID>0</InstanceID>")
+    }
+
     private const val DEFAULT_CONTROL = "/upnp/control/mingusavtr"
 
     private val locPattern: Pattern =
@@ -507,7 +546,12 @@ object TvController {
 
     private fun sendSoap(action: String, innerXml: String): Boolean {
         val ip = tvIp ?: return false
-        val url = URL("http://$ip:$tvPort$controlPath")
+        return sendSoapA(ip, tvPort, controlPath, action, innerXml)
+    }
+
+    /** [TRASPASO-TV-1] Igual que [sendSoap] pero a una TV concreta (la vieja, ya sin ser la elegida). Mismo envelope, mismo registro en el /log. */
+    private fun sendSoapA(ip: String, port: Int, path: String, action: String, innerXml: String): Boolean {
+        val url = URL("http://$ip:$port$path")
         val envelope = """<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
 <s:Body>
@@ -651,7 +695,7 @@ $innerXml
      *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
-        val ok = enviarAlTv(mediaUrl, title, mime, isMusic, receta)
+        val ok = try { enviarAlTv(mediaUrl, title, mime, isMusic, receta) } finally { inicioSeg = 0 }   // [TRASPASO-TV-1] el minuto de arranque vale para un solo envío
         // [GRAFICAS-38b] «Envíos a la TV» de Tu resumen: se suma aquí, en el momento de enviar (todo envío pasa por esta función, R15).
         // No cuenta las pruebas de receta (Doctor de TV) ni las fotos (una presentación mandaría decenas); en incógnito Store no suma.
         if (ok && receta == null && !mime.startsWith("image/")) Store.countSend()
@@ -758,8 +802,9 @@ $innerXml
             DebugLog.add("ROKU-RECEPTOR-4: canal en vivo -> lista HLS por el relay del teléfono")
         }
         DebugLog.add("ENVIANDO al receptor CASTV del Roku -> $mediaUrl ($mime)")
-        val r = RokuEcp.lanzarReceptor(ip, mediaUrl, tipo, title, formato)
-        DebugLog.add("ROKU-RECEPTOR-3: envío tipo=$tipo formato=${formato.ifEmpty { "?" }} -> código ${r.code}")
+        val inicio = if (tipo == "video" || tipo == "audio") inicioSeg else 0   // [TRASPASO-TV-1] en vivo y fotos no tienen punto
+        val r = RokuEcp.lanzarReceptor(ip, mediaUrl, tipo, title, formato, inicio)
+        DebugLog.add("ROKU-RECEPTOR-3: envío tipo=$tipo formato=${formato.ifEmpty { "?" }}" + (if (inicio > 0) " desde ${inicio}s" else "") + " -> código ${r.code}")
         if (r.code !in 200..299) {
             avisoRoku("No se pudo abrir el receptor CASTV: " + RokuEcp.motivo(r) + ".")
             return false

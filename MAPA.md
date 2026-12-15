@@ -72,6 +72,11 @@ Se quedan en `MainActivity.kt`: `onCreate`, `onActivityResult`, el ciclo de vida
 - `WebPlayer.kt` + rutas `/tv` de `MediaServer.kt`: reproductor web universal que la TV abre en su navegador; `Semaforo.kt` juzga también sus formatos.
 - Pruebas por protocolo: ver «TV universal» en `README.md`. Regla R15: todo envío pasa por `TvController` y una URL nueva registra antes la IP de la TV con `NetGuard.noteTv`.
 
+## Traspaso entre TVs (15 dic, 🧪; TRASPASO-TV-1)
+- `TvTraspaso.kt`: `pasar` (guarda la TV vieja y el punto, elige la nueva, manda lo mismo con el minuto y solo si la nueva acepta pausa la vieja; si rechaza, `TvController.restaurar`), `Que` y `Plan` (lo que `TvElegir` pide a la pantalla principal) y tres funciones de `MainActivity` (`traspasoPlan`, `traspasoQue`, `traspasoEnviar`).
+- `TvController.kt`: `guardar`, `restaurar`, `pausarEn` (directo a la IP de la vieja, sin `select`) e `inicioSeg` (minuto de arranque del próximo envío al receptor del Roku). `TvElegir.mostrarConTraspaso` ofrece «Pasar aquí lo que estoy viendo» (solo desde Más › Elegir TV).
+- `playLink(..., desdeSeg, traspaso, alAceptar)` y `startPlayback(..., alAceptar)`: con `traspaso` no se vacía `linkQueue` ni se corta la TV vieja. El Roku recibe `&start=<seg>` y el receptor 1.1 (`CastvScene.brs`) lo aplica como `PlayStart`.
+
 ## Roku: receptor propio (14 dic, 🧪; ROKU-RECEPTOR-1 a 5b)
 - `roku-receptor/` (canal BrightScript/SceneGraph, id `dev`, nodos Audio y Video; `tools/prueba.py` lo prueba sin la app). Solo acepta URLs de la red local.
 - `RokuReceptor.kt` (¿instalado?, instalación guiada, «Guardar zip» en `Descargas/CASTV`), `RokuEcp.kt` (ECP: `/launch/dev`, `/input`, mando, `abrirBiblioteca` = Roku Media Player `2213`), `NetScanActivity.kt` (ficha del Roku en «Barrer la red»).

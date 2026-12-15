@@ -34,6 +34,7 @@ sub alOrden()
     nombre = dato(o, "title")
     arte = dato(o, "art")
     formato = LCase(dato(o, "format"))
+    inicio = segundoInicio(dato(o, "start"))
 
     limpiar()
     if not esLocal(enlace)
@@ -57,7 +58,7 @@ sub alOrden()
         end if
         m.estado.text = "Cargando..."
         m.limite.control = "start"
-        m.audio.content = contenido(enlace, nombre, formato, false)
+        m.audio.content = contenido(enlace, nombre, formato, false, inicio)
         m.audio.control = "play"
     else if tipo = "video" or tipo = "live" or tipo = "mirror"
         enVivo = (tipo <> "video")
@@ -70,17 +71,27 @@ sub alOrden()
         m.modo = "video"
         m.estado.text = "Cargando..."
         m.limite.control = "start"
-        m.video.content = contenido(enlace, nombre, formato, enVivo)
+        m.video.content = contenido(enlace, nombre, formato, enVivo, inicio)
         m.video.visible = true
         m.video.setFocus(true)
         m.video.control = "play"
     else
         espera("No conozco ese tipo de contenido.")
     end if
-    print "CASTV orden tipo="; tipo; " formato="; formato
+    print "CASTV orden tipo="; tipo; " formato="; formato; " inicio="; inicio
 end sub
 
-function contenido(enlace as String, nombre as String, formato as String, enVivo as Boolean) as Object
+' TRASPASO-TV-1: segundo desde el que arrancar (0 si no viene o no es un numero razonable, hasta 3 dias)
+function segundoInicio(texto as String) as Integer
+    if texto = "" then return 0
+    patron = CreateObject("roRegex", "^[0-9]{1,6}$", "")
+    if not patron.IsMatch(texto) then return 0
+    n = Val(texto, 10)
+    if n < 1 or n > 259200 then return 0
+    return n
+end function
+
+function contenido(enlace as String, nombre as String, formato as String, enVivo as Boolean, inicio as Integer) as Object
     c = CreateObject("roSGNode", "ContentNode")
     c.url = enlace
     c.title = nombre
@@ -88,6 +99,7 @@ function contenido(enlace as String, nombre as String, formato as String, enVivo
     if f = "" then f = deducir(enlace)
     if f <> "" then c.streamFormat = f
     if enVivo then c.live = true
+    if inicio > 0 and not enVivo then c.PlayStart = inicio
     return c
 end function
 

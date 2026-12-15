@@ -108,9 +108,12 @@ internal fun MainActivity.partyEntryMenu(e: Party.Entry) {
         .show()
 }
 
-internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: String? = null, skipCheck: Boolean = false) {
+/** [TRASPASO-TV-1] `traspaso` = pasar lo que suena de una TV a otra: no toca la cola de enlaces, no corta lo de la TV vieja y no borra el canal que suena hasta que la nueva acepte;
+ *  `desdeSeg` es el punto desde el que seguir (0 = desde el principio o en vivo); `alAceptar` se llama con el resultado del envío a la TV. */
+internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: String? = null, skipCheck: Boolean = false, desdeSeg: Int = 0, traspaso: Boolean = false, alAceptar: ((Boolean) -> Unit)? = null) {
     if (!url.startsWith("http://") && !url.startsWith("https://")) {
         setStatus("⚠️ El enlace debe empezar con http:// o https://")
+        alAceptar?.invoke(false)
         return
     }
     val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
@@ -184,13 +187,13 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
         return
     }
     if (url != noRecordUrl) Store.addLink(url, title)   // historial de enlaces [SHARE-IN-2b]
-    if (!fromLinkQueue) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola
+    if (!fromLinkQueue && !traspaso) linkQueue.clear()   // [COLA-TV-1] un envío nuevo reemplaza la cola; [TRASPASO-TV-1] pasar de TV no la toca
     Party.waiting = false; Party.now = ""   // [FIESTA-27a]
     val fromQueueNow = fromLinkQueue
     fromLinkQueue = false
-    Zap.nowTitle = null; linkOnTv = false   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace
-    linkDurSec = 0; val gen = ++linkGen   // [PROG-1d] enlace nuevo: duración en cero
-    if (playingItem != null) stopCurrentPlayback()   // detiene lo que suene antes de cambiar de destino
+    if (!traspaso) { Zap.nowTitle = null; linkOnTv = false }   // [PAUSA-1] se vuelve a marcar solo si el TV acepta este enlace; [TRASPASO-TV-1] en un traspaso se queda como está hasta que la nueva acepte
+    val gen0 = if (traspaso) linkGen else { linkDurSec = 0; ++linkGen }   // [PROG-1d] enlace nuevo: duración en cero
+    if (playingItem != null && !traspaso) stopCurrentPlayback()   // detiene lo que suene antes de cambiar de destino
     stopLocal()
     adapter.playingId = -1
     adapter.notifyDataSetChanged()
@@ -202,13 +205,14 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
         return
     }
     val queued = fromQueueNow || linkQueue.isNotEmpty()   // [COMPAT-1] una cola no se detiene a preguntar
-    resetProgress()   // [PROG-1] barra en cero para el enlace nuevo
+    if (!traspaso) resetProgress()   // [PROG-1] barra en cero para el enlace nuevo; [TRASPASO-TV-1] en un traspaso se reinicia al aceptar la nueva
     // Directo al TV por DLNA: no pasa por el servidor interno
     if (url.startsWith("https://")) setStatus("🚀 Enviando enlace https al TV (algunos TV lo rechazan)…")
     else setStatus("🚀 Enviando enlace al TV…")
     thread {
         if (TvController.tvIp == null) {
             runOnUiThread { setStatus("⚠️ TV no encontrado todavía. Espera unos segundos o usa Más › Elegir TV.") }
+            alAceptar?.invoke(false)
             return@thread
         }
         val live = isHls(url)   // [LIVE-1b] canal en vivo: el teléfono lo entrega como un solo flujo TS (/live)
@@ -220,14 +224,19 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
         val phoneIp = getLocalIpAddress()
         val sendUrl = if (phoneIp != null) (if (live) TvSend.liveUrl(phoneIp, url) else TvSend.relayUrl(phoneIp, url, false)) else url   // [Etapa 14-C] [LIVE-1b]
         DebugLog.add("ENLACE: $url -> $sendUrl")
+        if (traspaso) { pendingResume = if (live) 0 else desdeSeg; resumeTries = 0; wasPlaying = false; playStartedAt = SystemClock.elapsedRealtime() }   // [TRASPASO-TV-1] el salto de minuto lo hace el mismo vigilante de siempre cuando la TV ya reproduce
+        val inicioVisto = maxOf(desdeSeg, TvController.inicioSeg)   // [TRASPASO-TV-1] cuánto llevaba ya visto (el Roku lo recibe por inicioSeg y no por salto)
         val ok = TvController.setUriAndPlay(sendUrl, title, mime, false)
+        val gen = if (traspaso && ok) { linkDurSec = 0; ++linkGen } else gen0   // [TRASPASO-TV-1] el enlace nuevo solo reemplaza al viejo si la TV lo aceptó
         if (ok) linkOnTv = true   // [PAUSA-1] ⏸/▶ ahora controlan el enlace del TV
         if (ok && url != noRecordUrl) SendHistory.add(applicationContext, SendHistory.link(url, title))   // [ENVIOS-TV-1] [SHARE-IN-2b]
         noRecordUrl = null   // [SHARE-IN-2b] vale solo para este envío
-        if (ok) linkStartedAt = SystemClock.elapsedRealtime()   // [COLA-TV-1]
+        if (ok) linkStartedAt = SystemClock.elapsedRealtime() - (if (traspaso) inicioVisto * 1000L else 0L)   // [COLA-TV-1] [TRASPASO-TV-1] lo ya visto cuenta como reproducido: así la cola sí avanza al terminar (regla de los 30 s)
         if (ok && !live) readLinkDuration(sendUrl, gen)   // [PROG-1d] (en vivo no hay duración: se evita abrir un segundo flujo)
+        alAceptar?.invoke(ok)   // [TRASPASO-TV-1]
         runOnUiThread {
             if (ok) {
+                if (traspaso) resetProgress()   // [TRASPASO-TV-1]
                 tvNowPlaying.text = title   // [PROG-1] título del enlace en el reproductor
                 setNowArtist(null)   // [PLAYER-ARTISTA-1]
                 nowBigArt.tag = null; nowBigArt.visibility = View.GONE   // [UI-3a]

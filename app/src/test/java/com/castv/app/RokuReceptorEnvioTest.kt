@@ -34,6 +34,14 @@ class RokuReceptorEnvioTest {
             RokuEcp.rutaReceptor("http://10.0.0.2/f.jpg", "photo", "", ""))
     }
 
+    @Test fun rutaConMinuto() {   // [TRASPASO-TV-1]
+        val u = "http://192.168.1.5:8080/video/9.mp4"
+        val base = RokuEcp.rutaReceptor(u, "video", "Peli", "mp4")
+        assertEquals(base + "&start=754", RokuEcp.rutaReceptor(u, "video", "Peli", "mp4", 754))
+        assertEquals(base, RokuEcp.rutaReceptor(u, "video", "Peli", "mp4", 0))
+        assertEquals(base, RokuEcp.rutaReceptor(u, "video", "Peli", "mp4", -3))
+    }
+
     @Test fun avisaSiPasaDe60Fotogramas() {
         val h120 = Mp4Diag.Track(true, "hvc1", 1920, 1080, -1, 0, 0L, 0, 0L, 120)
         val a = Semaforo.juzgar(listOf(h120))

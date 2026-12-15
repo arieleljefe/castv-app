@@ -181,16 +181,17 @@ object RokuEcp {
 
     /** [ROKU-RECEPTOR-3] Dirección con la que se lanza el receptor (id «dev») con un contenido. Con el receptor ya abierto,
      *  el Roku entrega los mismos datos al canal sin reiniciarlo (`supports_input_launch=1` en su manifest). */
-    internal fun rutaReceptor(url: String, tipo: String, titulo: String, formato: String): String {
+    internal fun rutaReceptor(url: String, tipo: String, titulo: String, formato: String, inicioSeg: Int = 0): String {
         var path = "/launch/dev?contentId=" + encP(url) + "&mediaType=" + tipo
         if (titulo.isNotEmpty()) path += "&title=" + encP(titulo.take(80))
         if (formato.isNotEmpty()) path += "&format=" + formato
+        if (inicioSeg > 0) path += "&start=" + inicioSeg   // [TRASPASO-TV-1] segundo de arranque (el receptor 1.1 lo aplica; uno viejo lo ignora y empieza desde cero)
         return path
     }
 
     /** [ROKU-RECEPTOR-3] Manda [url] al receptor CASTV. Devuelve la respuesta del Roku (2xx = lo aceptó; no dice si reproduce). */
-    fun lanzarReceptor(ip: String, url: String, tipo: String, titulo: String, formato: String): Res =
-        call(ip, "POST", rutaReceptor(url, tipo, titulo, formato), 4000)
+    fun lanzarReceptor(ip: String, url: String, tipo: String, titulo: String, formato: String, inicioSeg: Int = 0): Res =
+        call(ip, "POST", rutaReceptor(url, tipo, titulo, formato, inicioSeg), 4000)
 
     /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
     fun tecla(ip: String, key: String): Res {
