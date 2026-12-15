@@ -67,6 +67,13 @@ android {
         }
     }
 
+    // [ROKU-RECEPTOR-2] el canal del Roku (roku-receptor/) va dentro del APK para poder guardar su zip
+    sourceSets {
+        main {
+            assets.srcDir '../roku-receptor'
+        }
+    }
+
     // [CAMARAS-6] librerías nativas comprimidas dentro del APK (la descarga pesa menos)
     packaging {
         jniLibs {

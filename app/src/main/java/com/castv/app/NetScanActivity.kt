@@ -560,6 +560,27 @@ class NetScanActivity : CastvActivity() {
                 rowP.addView(probarR, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 box.addView(rowP)
 
+                // [ROKU-RECEPTOR-2] estado del receptor CASTV e instalación guiada
+                val recep = TextView(this)
+                recep.textSize = Tipo.SECUNDARIO
+                recep.setTextColor(txtColor)
+                recep.setPadding(dp(2), dp(8), dp(2), 0)
+                recep.text = "Receptor CASTV: comprobando…"
+                box.addView(recep)
+                val rowR = LinearLayout(this)
+                rowR.orientation = LinearLayout.HORIZONTAL
+                rowR.setPadding(0, dp(6), 0, 0)
+                val instalar = pill("Instalar receptor CASTV", false) { guiaReceptor(d.ip, recep) }
+                instalar.textSize = Tipo.SECUNDARIO
+                rowR.addView(instalar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val comprobar = pill("Comprobar", false) { comprobarReceptor(d.ip, recep) }
+                comprobar.textSize = Tipo.SECUNDARIO
+                val rlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                rlp.marginStart = dp(8)
+                rowR.addView(comprobar, rlp)
+                box.addView(rowR)
+                comprobarReceptor(d.ip, recep)
+
                 // [ROKU-34f] «Play on Roku» ya no existe en los Roku nuevos: se abre Roku Media Player (ve la biblioteca DLNA de CASTV)
                 val rowB = LinearLayout(this)
                 rowB.orientation = LinearLayout.HORIZONTAL
@@ -683,6 +704,47 @@ class NetScanActivity : CastvActivity() {
 
     private fun recetaTexto(ip: String): String? =
         TvReceta.aprendida(this, ip)?.let { "Receta guardada para esta TV: " + it.texto + " (" + it.id + ")" }
+
+    /** [ROKU-RECEPTOR-2] Pregunta si el receptor está instalado y lo escribe en la ficha del Roku. */
+    private fun comprobarReceptor(ip: String, t: TextView) {
+        t.text = "Receptor CASTV: comprobando…"
+        Thread {
+            val e = RokuReceptor.estado(ip)
+            runOnUiThread { if (!isFinishing && !isDestroyed) t.text = RokuReceptor.texto(e) }
+        }.start()
+    }
+
+    /** [ROKU-RECEPTOR-2] Pasos para instalar el receptor. Los botones no cierran el cuadro, para seguirlo leyendo. */
+    private fun guiaReceptor(ip: String, estado: TextView) {
+        val pasos = "1. Toca «Guardar zip». Queda en Descargas › CASTV.\n\n" +
+            "2. En el mando del Roku: Inicio 3 veces, Arriba 2, Derecha, Izquierda, Derecha, Izquierda, Derecha. " +
+            "Activa el modo desarrollador y pon la clave que tú quieras (CASTV no la pide ni la guarda).\n\n" +
+            "3. Toca «Abrir página» (http://$ip). Usuario: rokudev, con tu clave. Toca Upload, elige castv-receptor.zip " +
+            "y luego «Install with zip».\n\n" +
+            "4. Toca «Cerrar» y después «Comprobar».\n\n" +
+            "Si el navegador solo te ofrece fotos y cámara, abre esa dirección con otro navegador o desde una PC."
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Instalar receptor CASTV")
+            .setMessage(pasos)
+            .setPositiveButton("Guardar zip", null)
+            .setNeutralButton("Abrir página", null)
+            .setNegativeButton("Cerrar") { _, _ -> comprobarReceptor(ip, estado) }
+            .create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            Thread {
+                val nombre = RokuReceptor.guardarZip(applicationContext)
+                runOnUiThread {
+                    toast(if (nombre != null) "Guardado en Descargas/CASTV: $nombre" else "No se pudo guardar el zip")
+                }
+            }.start()
+        }
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            try {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://$ip")), "Abrir con"))
+            } catch (e: Exception) { toast("Abre http://$ip en un navegador") }
+        }
+    }
 
     private fun showOut(out: TextView, ip: String, text: String) {
         out.text = text

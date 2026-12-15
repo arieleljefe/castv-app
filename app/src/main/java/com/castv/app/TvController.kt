@@ -646,7 +646,10 @@ $innerXml
         if (!ok && RokuEcp.ultimoCodigo == 404) {   // [ROKU-34f] «Play on Roku» no existe en este Roku: se abre la biblioteca
             val res = rokuBiblioteca(ip)
             val mc = MediaServer.appContext()
-            val msg = "Este Roku no recibe enlaces. " + res.second
+            var msg = "Este Roku no recibe enlaces. " + res.second
+            if (RokuReceptor.estado(ip) == RokuReceptor.Estado.NO_INSTALADO) {   // [ROKU-RECEPTOR-2] se ofrece, sin bloquear
+                msg += " Puedes instalar el receptor CASTV desde la ficha de tu Roku, en el barrido de red."
+            }
             if (mc != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
                 try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
             }
