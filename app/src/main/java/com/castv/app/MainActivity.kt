@@ -2655,16 +2655,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else sb.append("📅 La racha se cuenta desde esta versión: usa la app hoy y mañana la verás.")
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                if (mPlays == 0 && vp.isEmpty() && chTotal == 0 && streak == 0) {
+                if (mPlays == 0 && vp.isEmpty() && chTotal == 0 && streak == 0 && Store.lastWeek(true).all { it.second == 0 }) {
                     toast("Aún no hay datos para tu resumen (en incógnito no se cuentan)")
                 } else {
-                    AlertDialog.Builder(this)
-                        .setTitle(CastvIcons.emoji(this@MainActivity, "📊 Tu resumen"))
-                        .setMessage(sb.toString().trim())
-                        .setPositiveButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
-                        .setNeutralButton("Lo más visto") { _, _ -> showTop() }
-                        .setOnCancelListener { back?.invoke() }
-                        .show()
+                    val charts = listOf(   // [GRAFICAS-38]
+                        StatsChart.Chart("Reproducciones · 7 días", Store.lastWeek(false)),
+                        StatsChart.Chart("Envíos a la TV · 7 días", Store.lastWeek(true)),
+                        StatsChart.Chart("Canales más abiertos", Store.topChannels(5, 1).map { it.first.name to it.second }),
+                    )
+                    StatsChart.show(this, CastvIcons.emoji(this@MainActivity, "📊 Tu resumen"), charts, sb.toString().trim(),
+                        onClose = { back?.invoke() }, onTop = { showTop() })   // [MAS-VOLVER-2]
                 }
             }
         }

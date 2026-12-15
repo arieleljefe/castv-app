@@ -56,6 +56,7 @@ object SendHistory {
     fun add(ctx: Context, s: Sent) {
         if (Store.incognito) return
         if (s.kind == KIND_LINK && s.url.isBlank()) return
+        Store.countSend()   // [GRAFICAS-38]
         val all = read(ctx).filter { it.key != s.key }.toMutableList()
         all.add(0, s.copy(t = System.currentTimeMillis()))
         val links = all.filter { it.kind == KIND_LINK }.take(MAX_LINKS)

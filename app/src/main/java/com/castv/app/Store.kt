@@ -112,6 +112,7 @@ object Store {
     private fun wipeProfile(id: Int) {
         if (id == 0) return
         for (n in arrayOf(userFile(id), "castv_resume" + sfx(id), "castv_stats" + sfx(id), "castv_top" + sfx(id))) open(n).edit().clear().apply()
+        prefs.edit().remove("dplay" + sfx(id)).remove("dsend" + sfx(id)).apply()   // [GRAFICAS-38]
     }
 
     /** Crea un perfil vacío y devuelve su número. */
@@ -460,6 +461,7 @@ object Store {
             .apply()
         touchDay()   // [RESUMEN-1]
         bumpMonth(k)   // [MES-1]
+        bumpDay("dplay")   // [GRAFICAS-38]
     }
 
     // ------------------------------------------------- [MES-1] Reproducciones por mes
@@ -555,6 +557,40 @@ object Store {
         var n = 0
         while (day in d) { n++; day-- }
         return n
+    }
+
+    // ------------------------------------------------- [GRAFICAS-38] Conteos por día
+    // En castv_lib, así que viajan en el respaldo: "dplay" y "dsend" (+ perfil), «día:veces» de los últimos 35 días.
+
+    private fun dayCounts(name: String): HashMap<Long, Int> {
+        val out = HashMap<Long, Int>()
+        for (part in (prefs.getString(name + sfx(activeProfile()), "") ?: "").split(',')) {
+            val day = part.substringBefore(':').toLongOrNull() ?: continue
+            out[day] = part.substringAfter(':').toIntOrNull() ?: continue
+        }
+        return out
+    }
+
+    @Synchronized
+    private fun bumpDay(name: String) {
+        if (incognito || !::prefs.isInitialized) return
+        val data = dayCounts(name)
+        val t = today()
+        data[t] = (data[t] ?: 0) + 1
+        val text = data.keys.sortedDescending().take(35).joinToString(",") { "$it:${data[it]}" }
+        prefs.edit().putString(name + sfx(activeProfile()), text).apply()
+    }
+
+    fun countSend() = bumpDay("dsend")
+
+    /** Los últimos 7 días (el de hoy al final): nombre del día y veces. [sends]: envíos a la TV en vez de reproducciones. */
+    fun lastWeek(sends: Boolean): List<Pair<String, Int>> {
+        val data = dayCounts(if (sends) "dsend" else "dplay")
+        val fmt = java.text.SimpleDateFormat("EEE d", java.util.Locale("es"))
+        val now = System.currentTimeMillis()
+        return (6 downTo 0).map { back ->
+            fmt.format(java.util.Date(now - back * 86_400_000L)) to (data[today() - back] ?: 0)
+        }
     }
 
     // ------------------------------------------------- [TIEMPO-1] Tiempo total visto de un video
