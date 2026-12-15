@@ -34,7 +34,13 @@ internal object SemaforoAviso {
                 val w = if (f.containsKey(MediaFormat.KEY_WIDTH)) f.getInteger(MediaFormat.KEY_WIDTH) else 0
                 val h = if (f.containsKey(MediaFormat.KEY_HEIGHT)) f.getInteger(MediaFormat.KEY_HEIGHT) else 0
                 val csd = f.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } }
-                Semaforo.pistaDe(mime, w, h, csd)
+                // [ROKU-RECEPTOR-3] fotogramas por segundo, si el archivo los declara (puede venir entero o decimal)
+                val fps = if (f.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                    try { f.getInteger(MediaFormat.KEY_FRAME_RATE) } catch (e: Exception) {
+                        try { Math.round(f.getFloat(MediaFormat.KEY_FRAME_RATE)) } catch (e2: Exception) { 0 }
+                    }
+                } else 0
+                Semaforo.pistaDe(mime, w, h, csd, fps)
             }
             filtrar(ctx, Semaforo.juzgar(pistas))
         } catch (e: Exception) {

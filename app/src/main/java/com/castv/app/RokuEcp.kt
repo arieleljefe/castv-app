@@ -132,6 +132,47 @@ object RokuEcp {
         return false
     }
 
+    /** [ROKU-RECEPTOR-3] Id de la app que está al frente en el Roku («dev» = el receptor CASTV), «» si es el inicio, null si no contestó. */
+    fun appActiva(ip: String): String? {
+        val r = call(ip, "GET", "/query/active-app")
+        if (r.code != 200) return null
+        return Regex("<app[^>]*\\bid=\"([^\"]*)\"").find(r.body)?.groupValues?.get(1) ?: ""
+    }
+
+    /** [ROKU-RECEPTOR-3] Tipo de contenido que entiende el receptor (`mediaType`): photo, audio o video. */
+    fun tipoReceptor(mime: String, esMusica: Boolean): String =
+        if (mime.startsWith("image/")) "photo" else if (esMusica || mime.startsWith("audio/")) "audio" else "video"
+
+    /** [ROKU-RECEPTOR-3] Formato para el receptor (`format`): hls, dash, mkv, mp3 o mp4; «» si no se puede saber (el receptor lo deduce o deja que el Roku lo detecte). */
+    fun formatoReceptor(url: String, mime: String): String {
+        val u = url.substringBefore('?').lowercase()
+        return when {
+            u.endsWith(".m3u8") || mime.contains("mpegurl", ignoreCase = true) -> "hls"
+            u.endsWith(".mpd") -> "dash"
+            u.endsWith(".mkv") || mime.contains("matroska", ignoreCase = true) -> "mkv"
+            u.endsWith(".mp3") || mime.equals("audio/mpeg", ignoreCase = true) -> "mp3"
+            u.endsWith(".mp4") || u.endsWith(".m4v") || u.endsWith(".mov") || u.endsWith(".m4a") ||
+                mime.equals("video/mp4", ignoreCase = true) || mime.equals("audio/mp4", ignoreCase = true) -> "mp4"
+            else -> ""
+        }
+    }
+
+    /** [ROKU-RECEPTOR-3] Codifica un valor para la dirección de lanzamiento (los espacios como %20, no como «+»). */
+    internal fun encP(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    /** [ROKU-RECEPTOR-3] Dirección con la que se lanza el receptor (id «dev») con un contenido. Con el receptor ya abierto,
+     *  el Roku entrega los mismos datos al canal sin reiniciarlo (`supports_input_launch=1` en su manifest). */
+    internal fun rutaReceptor(url: String, tipo: String, titulo: String, formato: String): String {
+        var path = "/launch/dev?contentId=" + encP(url) + "&mediaType=" + tipo
+        if (titulo.isNotEmpty()) path += "&title=" + encP(titulo.take(80))
+        if (formato.isNotEmpty()) path += "&format=" + formato
+        return path
+    }
+
+    /** [ROKU-RECEPTOR-3] Manda [url] al receptor CASTV. Devuelve la respuesta del Roku (2xx = lo aceptó; no dice si reproduce). */
+    fun lanzarReceptor(ip: String, url: String, tipo: String, titulo: String, formato: String): Res =
+        call(ip, "POST", rutaReceptor(url, tipo, titulo, formato), 4000)
+
     /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
     fun tecla(ip: String, key: String): Res {
         if (!Regex("[A-Za-z_]{1,20}").matches(key)) return Res(-2, "")

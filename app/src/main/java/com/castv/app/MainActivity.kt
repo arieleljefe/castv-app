@@ -4088,7 +4088,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                                 else toast("La copia para la TV está lista: cambia la salida a TV y elige el video")
                             }
                         }
-                        SemaforoAviso.mostrar(this, aviso, convertir) { startPlayback(item, resumeAt) }
+                        // [ROKU-RECEPTOR-3] si el aviso es por fotogramas, convertir no lo arregla: no se ofrece
+                        SemaforoAviso.mostrar(this, aviso, if (aviso.clave.split("+").contains("fps")) null else convertir) { startPlayback(item, resumeAt) }
                     }
                 }
             }

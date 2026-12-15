@@ -633,6 +633,8 @@ $innerXml
     /** [ROKU-34b] Envío a un Roku por «Play on Roku». Sin recetas ni DLNA; si no arranca se dice en el /log y se devuelve false. */
     private fun rokuEnviar(mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
         val ip = tvIp ?: return false
+        val receptor = RokuReceptor.estado(ip)   // [ROKU-RECEPTOR-3] con el receptor CASTV instalado se manda por él, no por «Play on Roku»
+        if (receptor == RokuReceptor.Estado.INSTALADO) return rokuEnviarReceptor(ip, mediaUrl, title, mime, isMusic)
         DebugLog.add("ENVIANDO al Roku -> $mediaUrl ($mime)")
         if (mediaUrl.contains("/live/")) {   // [LIVE-FRESCO-1] igual que en DLNA: flujo nuevo en directo
             try {
@@ -647,7 +649,7 @@ $innerXml
             val res = rokuBiblioteca(ip)
             val mc = MediaServer.appContext()
             var msg = "Este Roku no recibe enlaces. " + res.second
-            if (RokuReceptor.estado(ip) == RokuReceptor.Estado.NO_INSTALADO) {   // [ROKU-RECEPTOR-2] se ofrece, sin bloquear
+            if (receptor == RokuReceptor.Estado.NO_INSTALADO) {   // [ROKU-RECEPTOR-2] se ofrece, sin bloquear
                 msg += " Puedes instalar el receptor CASTV desde la ficha de tu Roku, en el barrido de red."
             }
             if (mc != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -655,6 +657,57 @@ $innerXml
             }
         }
         return ok
+    }
+
+    /** [ROKU-RECEPTOR-3] Aviso en pantalla desde cualquier hilo (los envíos corren fuera del hilo principal). */
+    private fun avisoRoku(msg: String) {
+        val mc = MediaServer.appContext() ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+        }
+    }
+
+    /** [ROKU-RECEPTOR-3] Envío al receptor CASTV instalado en el Roku: música, videos, fotos y enlaces compatibles.
+     *  Canales en vivo y pantalla duplicada son los pasos 4 y 5 del plan, no se mandan todavía. Devuelve true si el
+     *  receptor quedó al frente y el Roku empezó a reproducir (o, tras 10 s, el receptor sigue abierto cargando). */
+    private fun rokuEnviarReceptor(ip: String, mediaUrl: String, title: String, mime: String, isMusic: Boolean): Boolean {
+        if (mediaUrl.contains("/live/") || mediaUrl.contains("/mirror/")) {
+            DebugLog.add("ROKU-RECEPTOR-3: canal en vivo o pantalla duplicada: llegan en los pasos 4 y 5, no se envía")
+            avisoRoku("Los canales en vivo y la pantalla duplicada todavía no se pueden mandar al receptor del Roku (vienen en los siguientes pasos).")
+            return false
+        }
+        val tipo = RokuEcp.tipoReceptor(mime, isMusic)
+        val formato = RokuEcp.formatoReceptor(mediaUrl, mime)
+        DebugLog.add("ENVIANDO al receptor CASTV del Roku -> $mediaUrl ($mime)")
+        val r = RokuEcp.lanzarReceptor(ip, mediaUrl, tipo, title, formato)
+        DebugLog.add("ROKU-RECEPTOR-3: envío tipo=$tipo formato=${formato.ifEmpty { "?" }} -> código ${r.code}")
+        if (r.code !in 200..299) {
+            avisoRoku("No se pudo abrir el receptor CASTV: " + RokuEcp.motivo(r) + ".")
+            return false
+        }
+        RokuEcp.appEnviada = "dev"
+        var ultimo = "?"
+        for (i in 1..20) {
+            try { Thread.sleep(500) } catch (e: InterruptedException) { return false }
+            if (tipo == "photo") {
+                if (RokuEcp.appActiva(ip) == "dev") { DebugLog.add("ROKU-RECEPTOR-3: foto enviada (receptor al frente) en ${i * 500} ms"); return true }
+                continue
+            }
+            val p = RokuEcp.reproductor(ip) ?: continue
+            ultimo = p.estado
+            if (p.estado == "play" || p.estado == "buffer" || p.estado == "startup" || p.estado == "pause") {
+                DebugLog.add("ROKU-RECEPTOR-3: arrancó (estado ${p.estado}) en ${i * 500} ms")
+                return true
+            }
+        }
+        if (RokuEcp.appActiva(ip) == "dev") {   // el receptor está abierto: puede seguir cargando (índice grande, red lenta) o haber mostrado su error
+            DebugLog.add("ROKU-RECEPTOR-3: tras 10 s el receptor sigue abierto sin estado de reproducción (último $ultimo)")
+            avisoRoku("El Roku todavía no empieza. Si en la TV dice que no pudo reproducir el formato, prueba con otro video (H.264, hasta 60 fotogramas por segundo).")
+            return true
+        }
+        DebugLog.add("ROKU-RECEPTOR-3: el receptor no quedó al frente (último estado $ultimo)")
+        avisoRoku("El Roku no abrió el receptor CASTV. Revisa que el Roku esté encendido y el receptor instalado.")
+        return false
     }
 
     /** [ROKU-34f] Abre Roku Media Player en el Roku y, si se abrió, enciende el servidor DLNA de CASTV si estaba apagado

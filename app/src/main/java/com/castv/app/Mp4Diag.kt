@@ -123,7 +123,7 @@ internal object Mp4Diag {
 
     /** [SEMAFORO-1] Lo que hay en una pista: video (códec, tamaño, perfil, nivel) o audio (códec, canales, frecuencia). */
     class Track(val video: Boolean, val codec: String, val w: Int, val h: Int, val profile: Int, val level: Int,
-                val secs: Long, val channels: Int, val rate: Long)
+                val secs: Long, val channels: Int, val rate: Long, val fps: Int = 0)   // [ROKU-RECEPTOR-3] fps: fotogramas por segundo si se conocen (0 = no se sabe)
 
     /** [SEMAFORO-1] Pistas de una caja moov entera que empieza en el byte 0 de [b]; lista vacía si no se entiende. */
     fun tracks(b: ByteArray, n: Int): List<Track> {

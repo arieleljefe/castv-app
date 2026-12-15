@@ -33,6 +33,8 @@ internal object Semaforo {
                     if (v.level > 42) add("h264-nivel", "El video es H.264 nivel " + (v.level / 10) + "." + (v.level % 10) + ", más alto de lo que admiten muchos TV.")
                 }
             }
+            // [ROKU-RECEPTOR-3] un video a 120 fps (HEVC) dio «formato no soportado» en un Roku; casi ningún TV pasa de 60
+            if (v.fps > 60) add("fps", "Va a " + v.fps + " fotogramas por segundo: casi ningún TV pasa de 60 y puede rechazarlo. Convertirlo aquí no baja los fotogramas por ahora.")
             // se compara por lado largo y lado corto: un video vertical 720x1280 no es más grande que 1080p
             if (maxOf(v.w, v.h) > 1920 || minOf(v.w, v.h) > 1088) add("tam", "Es de " + v.w + "x" + v.h + ", más que Full HD: un TV que no sea 4K puede rechazarlo.")
         }
@@ -54,7 +56,7 @@ internal object Semaforo {
 
     /** [SEMAFORO-2] Pista de un archivo del teléfono, a partir de lo que da Android (tipo MIME, tamaño y el primer
      *  bloque de configuración del video). Null si no es video ni audio. */
-    fun pistaDe(mime: String, w: Int, h: Int, csd: ByteArray?): Mp4Diag.Track? {
+    fun pistaDe(mime: String, w: Int, h: Int, csd: ByteArray?, fps: Int = 0): Mp4Diag.Track? {
         val m = mime.lowercase()
         if (m.startsWith("video/")) {
             val codec = when (m) {
@@ -77,7 +79,7 @@ internal object Semaforo {
                     }
                 }
             }
-            return Mp4Diag.Track(true, codec, w, h, perfil, nivel, 0L, 0, 0L)
+            return Mp4Diag.Track(true, codec, w, h, perfil, nivel, 0L, 0, 0L, fps)
         }
         if (m.startsWith("audio/")) {
             val codec = when {
