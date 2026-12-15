@@ -176,6 +176,10 @@ object TvController {
     /** ¿Responde el TV en su puerto? (más fiable que un SOAP, que puede dar error si no hay nada cargado). */
     fun isReachable(timeoutMs: Int = 1500): Boolean {
         val ip = tvIp ?: return false
+        if (esWeb && tvPort == TvLista.WEB_PORT) {   // [TV-UNIVERSAL-4b] TV con navegador: sin puerto; cuenta su página abierta o el ping
+            if (WebPlayer.paginaViva()) return true
+            return try { java.net.InetAddress.getByName(ip).isReachable(timeoutMs) } catch (e: Exception) { false }
+        }
         return try {
             java.net.Socket().use { sk ->
                 sk.connect(InetSocketAddress(ip, tvPort), timeoutMs)

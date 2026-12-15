@@ -36,6 +36,8 @@ object WebPlayer {
     private var muted = false
     private var seekSeq = 0
     private var seekTo = 0
+    private var sub = ""   // [TV-UNIVERSAL-4b] ruta /sub/<n>.vtt del subtítulo del video que suena, o vacío
+    private var art = ""   // [TV-UNIVERSAL-4b] ruta /art/<n>.jpg de la carátula de la canción que suena, o vacío
 
     // lo que cuenta la página
     private var repVer = 0
@@ -50,9 +52,9 @@ object WebPlayer {
 
     // ------------------------------------------------------------------ estado (lo mueve TvController)
 
-    @Synchronized private fun cargar(rel: String, titulo: String, tipo: String, vivo: Boolean) {
+    @Synchronized private fun cargar(rel: String, titulo: String, tipo: String, vivo: Boolean, subRel: String, artRel: String) {
         ver++
-        url = rel; title = titulo.take(120); mime = tipo; live = vivo
+        url = rel; title = titulo.take(120); mime = tipo; live = vivo; sub = subRel; art = artRel
         wantPlay = true
         repEnded = false; repPos = 0.0; repDur = 0.0; repPlaying = false; repErr = ""
     }
@@ -63,7 +65,7 @@ object WebPlayer {
 
     @Synchronized fun detener(): Boolean {
         val habia = url.isNotEmpty()
-        url = ""; title = ""; mime = ""; live = false; wantPlay = false
+        url = ""; title = ""; mime = ""; live = false; wantPlay = false; sub = ""; art = ""
         if (habia) ver++
         return true
     }
@@ -141,24 +143,29 @@ object WebPlayer {
         val phone = try { CastvNet.localIpAddress(ip) } catch (e: Exception) { null }
         if (phone == null) { aviso("El teléfono no tiene Wi-Fi."); return false }
         val dir = TvSend.webUrl(phone)
+        // [TV-UNIVERSAL-4b] el subtítulo (WebVTT) del video y la carátula de la canción, si la app los dejó ofrecidos para este archivo; siempre por ruta, sin IP
+        val subRel = if (!musica && !vivo && !m.startsWith("image/")) TvSubs.numberFor(TvSubs.pathOf(urlIn))?.let { n -> "/sub/" + n + ".vtt" } ?: "" else ""
+        val artRel = if (musica) CastArt.urlFor(urlIn)?.let { a -> TvSubs.pathOf(a) } ?: "" else ""
 
         if (!paginaViva()) {
             val via = TvLista.via(ctx, TvController.Tv(TvController.tvName, ip, TvController.tvPort, "/"))
             val r = TvMarcas.abrirNavegador(ctx, via, ip, dir) { msg -> aviso(msg) }
             DebugLog.add("WEB: abrir el navegador de la TV -> " + r.texto)
             if (!r.ok) aviso(r.texto + " Abre " + dir + " en el navegador de la TV (mantén pulsada la TV en «Elegir TV» › QR).")
-            val fin = System.currentTimeMillis() + 20000L
+            val manual = via == TvLista.Via.WEB   // [TV-UNIVERSAL-4b] una TV sin camino propio no se abre sola: se da más tiempo para escribir la dirección o usar el QR
+            val fin = System.currentTimeMillis() + (if (manual) 45000L else 20000L)
             while (System.currentTimeMillis() < fin && !paginaViva()) {
                 try { Thread.sleep(500) } catch (e: InterruptedException) { return false }
             }
             if (!paginaViva()) {
-                DebugLog.add("WEB: la TV no abrió el reproductor web en 20 s")
+                DebugLog.add("WEB: la TV no abrió el reproductor web en " + (if (manual) 45 else 20) + " s")
                 aviso("La TV no abrió el reproductor web. Ábrelo a mano con el QR (mantén pulsada la TV en «Elegir TV»).")
                 return false
             }
         }
-        cargar(relativa(u, phone), titulo, m, vivo)
-        DebugLog.add("WEB: envío tipo=" + (if (m.startsWith("image/")) "foto" else if (musica) "audio" else if (vivo) "vivo" else "video") + " formato=" + m.substringAfter('/'))
+        cargar(relativa(u, phone), titulo, m, vivo, subRel, artRel)
+        DebugLog.add("WEB: envío tipo=" + (if (m.startsWith("image/")) "foto" else if (musica) "audio" else if (vivo) "vivo" else "video") + " formato=" + m.substringAfter('/') +
+            (if (subRel.isNotEmpty()) " con subtítulo" else "") + (if (artRel.isNotEmpty()) " con carátula" else ""))
         val fin2 = System.currentTimeMillis() + 15000L
         while (System.currentTimeMillis() < fin2) {
             val ok = synchronized(this) { repVer == ver }
@@ -169,7 +176,7 @@ object WebPlayer {
     }
 
     /** Muestra el QR y la dirección de la página para abrirla a mano en el navegador de la TV. Deja esa TV elegida (RED-1 solo la deja entrar a ella). */
-    fun dialogoQr(act: Activity, tv: TvController.Tv) {
+    fun dialogoQr(act: Activity, tv: TvController.Tv, alListo: (() -> Unit)? = null) {
         Thread {
             try {
                 act.getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
@@ -196,7 +203,10 @@ object WebPlayer {
                             "Si la TV pide pulsar OK para empezar, púlsalo."
                     t.setTextIsSelectable(true)
                     box.addView(t)
-                    AlertDialog.Builder(act).setTitle("Reproductor web de la TV").setView(box).setPositiveButton("Cerrar", null).show()
+                    val ad = AlertDialog.Builder(act).setTitle("Reproductor web de la TV").setView(box)
+                    if (alListo == null) ad.setPositiveButton("Cerrar", null)
+                    else ad.setPositiveButton("Listo, enviar") { _, _ -> alListo() }.setNegativeButton("Cancelar", null)   // [TV-UNIVERSAL-4b] viene de «Otra TV con navegador»
+                    ad.show()
                 }
             } catch (e: Exception) { DebugLog.err("WEB QR", e) }
         }.start()
@@ -230,6 +240,7 @@ object WebPlayer {
             repErr = (param("er") ?: "").take(10)
             o.put("ver", ver).put("url", url).put("title", title).put("mime", mime).put("live", live)
                 .put("play", wantPlay).put("vol", vol).put("mute", muted).put("seekSeq", seekSeq).put("seekTo", seekTo)
+                .put("sub", sub).put("art", art)
         }
         return MandoWeb.Reply(200, "application/json; charset=utf-8", o.toString())
     }
@@ -242,17 +253,21 @@ object WebPlayer {
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:#e8eaf0;font-family:sans-serif;overflow:hidden}
-video,img{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+video,#im{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+#ca{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);max-width:70%;max-height:66%;object-fit:contain;border-radius:14px;display:none;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 #t{position:fixed;left:0;right:0;bottom:0;padding:10px 16px;font-size:22px;background:rgba(0,0,0,.55)}
 #ok{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:24px 48px;font-size:32px;border:0;border-radius:16px;background:#4f8cff;color:#fff;display:none}
 </style></head><body>
 <video id="v" playsinline></video>
 <img id="im" alt="">
+<img id="ca" alt="">
 <button id="ok">OK para empezar</button>
 <div id="t">CASTV · esperando al teléfono…</div>
 <script>
-var v=document.getElementById('v'),im=document.getElementById('im'),okb=document.getElementById('ok'),ver=0,seek=0,first=true,started=false,ended=0,err='';
-function say(t){document.getElementById('t').textContent=t||'';}
+var v=document.getElementById('v'),im=document.getElementById('im'),ca=document.getElementById('ca'),okb=document.getElementById('ok'),ver=0,seek=0,first=true,started=false,ended=0,err='',hideT=0;
+function say(t,vid){var e=document.getElementById('t');e.textContent=t||'';e.style.display=t?'block':'none';clearTimeout(hideT);if(t&&vid)hideT=setTimeout(function(){e.style.display='none';},6000);}
+ca.onerror=function(){ca.style.display='none';};
+v.onloadedmetadata=function(){var x=v.textTracks;for(var i=0;i<x.length;i++)x[i].mode='showing';};
 v.onended=function(){ended=1;};
 v.onerror=function(){err=(v.error&&v.error.code)?String(v.error.code):'1';};
 okb.onclick=function(){started=true;okb.style.display='none';if(v.getAttribute('src'))v.play().catch(function(){});};
@@ -264,9 +279,16 @@ function tick(){
     if(first){seek=j.seekSeq;first=false;}
     if(j.ver!==ver){
       ver=j.ver;ended=0;err='';
+      var tr=v.getElementsByTagName('track');while(tr.length)v.removeChild(tr[0]);ca.style.display='none';
       if(!j.url){v.pause();v.removeAttribute('src');v.style.display='none';im.style.display='none';say('CASTV · esperando al teléfono…');}
       else if(tipo.indexOf('image/')===0){v.pause();v.removeAttribute('src');v.style.display='none';im.style.display='block';im.src=j.url;say(j.title);}
-      else{im.style.display='none';v.style.display='block';v.src=j.url;v.load();say(j.title);}
+      else{
+        im.style.display='none';v.style.display='block';v.src=j.url;
+        if(j.sub){var tk=document.createElement('track');tk.kind='subtitles';tk.label='CASTV';tk.srclang='es';tk.src=j.sub;tk['default']=true;v.appendChild(tk);}
+        var aud=tipo.indexOf('audio/')===0;
+        if(aud&&j.art){ca.src=j.art;ca.style.display='block';}
+        v.load();say(j.title,!aud);
+      }
     }
     v.volume=j.vol/100;v.muted=!!j.mute;
     if(j.seekSeq!==seek){seek=j.seekSeq;try{v.currentTime=j.seekTo;}catch(e){}}

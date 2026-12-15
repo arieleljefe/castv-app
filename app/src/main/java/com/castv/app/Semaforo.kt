@@ -73,6 +73,17 @@ internal object Semaforo {
 
     private val CAST_RAROS = setOf("mkv", "avi", "mov", "wmv", "flv", "ts", "m2ts", "mpg", "mpeg")
 
+    /** [TV-UNIVERSAL-4b] Contenedores que el navegador de una TV no siempre abre (el MP4 H.264 con AAC sí). Null si [ext] es de los normales. */
+    fun contenedorWeb(ext: String): Aviso? {
+        val e = ext.lowercase()
+        return if (e in WEB_RAROS) Aviso("web-" + e, "Es un archivo .$e: el navegador de la TV asegura MP4 (H.264 con AAC) y HLS, y estos formatos solo los abre según el modelo. Convertirlo a MP4 lo arregla.") else null
+    }
+
+    private val WEB_RAROS = setOf("mkv", "avi", "mov", "wmv", "flv", "ts", "m2ts", "mpg", "mpeg")
+
+    /** [TV-UNIVERSAL-4b] Los contenedores que [contenedorWeb] avisa; los usa quien decide si ofrecer la conversión. */
+    fun esRaroWeb(ext: String): Boolean = ext.lowercase() in WEB_RAROS
+
     /** Los contenedores que [contenedorCast] avisa; los usa quien decide si ofrecer la conversión. */
     fun esRaroCast(ext: String): Boolean = ext.lowercase() in CAST_RAROS
 

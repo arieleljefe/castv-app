@@ -36,6 +36,9 @@ object TvLista {
     private const val MAX_EXTRAS = 12
     private val PUERTOS = intArrayOf(8009, 3000, 3001, 8001)
 
+    /** [TV-UNIVERSAL-4b] Puerto de relleno de las TV con navegador y sin camino propio (no es un puerto de verdad: ninguna TV atiende DLNA ahí). */
+    const val WEB_PORT = 1
+
     enum class Via(val clave: String, val etiqueta: String, val envia: Boolean) {
         DLNA("dlna", "DLNA", true),
         ROKU("roku", "Roku", true),
@@ -43,7 +46,7 @@ object TvLista {
         LG("lg", "LG webOS", true),   // [TV-UNIVERSAL-4] envía por el reproductor web (navegador de la TV, abierto con el emparejamiento)
         SAMSUNG("samsung", "Samsung", true),   // [TV-UNIVERSAL-4]
         AIRPLAY("airplay", "AirPlay", false),
-        WEB("web", "Navegador", false)
+        WEB("web", "Navegador", true)   // [TV-UNIVERSAL-4b] cualquier TV con navegador: se elige por su IP y se abre con el QR
     }
 
     /** Lo que una TV puede hacer por el camino elegido. [formatos] dice si salió de lo que la propia TV declara. */
@@ -122,6 +125,33 @@ object TvLista {
         val list = extras(ctx)
         val keep = list.filter { it.ip != ip }
         if (keep.size != list.size) guardarExtras(ctx, keep)
+    }
+
+    /**
+     * [TV-UNIVERSAL-4b] Anota una TV cualquiera con navegador, por su IP, con el camino «Navegador». Null si la dirección no es IPv4 de una red local
+     * (nunca se manda nada fuera de casa). Una TV que ya sale por DLNA, Roku, Chromecast, LG o Samsung se sigue eligiendo por su camino de siempre.
+     */
+    fun agregarNavegador(ctx: Context, ipIn: String): TvController.Tv? {
+        val ip = ipIn.trim()
+        val partes = ip.split('.')
+        val ipv4 = partes.size == 4 && partes.all { p -> p.isNotEmpty() && p.length <= 3 && p.all { it.isDigit() } && p.toInt() in 0..255 }
+        if (!ipv4 || !TvWebSocket.esLan(ip)) return null
+        val nombre = "TV con navegador (" + corta(ip) + ")"
+        recordarExtra(ctx, Extra(ip, WEB_PORT, nombre, Via.WEB, System.currentTimeMillis()))
+        DebugLog.add("TV LISTA: TV con navegador anotada (" + corta(ip) + ")")
+        return TvController.Tv(nombre, ip, WEB_PORT, "/")
+    }
+
+    /** [TV-UNIVERSAL-4b] Olvida solo la fila «Navegador» de esta IP (la TV puede seguir en la lista por DLNA, que no se toca). */
+    fun quitarNavegador(ctx: Context, ip: String) = quitarExtra(ctx, ip)
+
+    /** [TV-UNIVERSAL-4b] ¿Contesta esta TV? Las de camino «Navegador» no tienen puerto: cuenta que su página esté abierta o que responda al ping. */
+    fun contesta(ctx: Context, tv: TvController.Tv): Boolean {
+        if (via(ctx, tv) == Via.WEB) {
+            if (TvController.tvIp == tv.ip && WebPlayer.paginaViva()) return true
+            return try { java.net.InetAddress.getByName(tv.ip).isReachable(1500) } catch (e: Exception) { false }
+        }
+        return try { Socket().use { s -> s.connect(InetSocketAddress(tv.ip, tv.port), 1500) }; true } catch (e: Exception) { false }
     }
 
     /** Las TV sin envío todavía que se vieron antes, como filas de «Elegir TV». */
@@ -205,7 +235,7 @@ object TvLista {
         Via.ROKU -> Caps(true, true, false, false, true, false, false)
         Via.DLNA -> Caps(true, true, true, true, true, true, true)
         Via.CAST -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-2] el receptor de Google acepta MP4, audio, fotos y HLS; MKV y TS solo según el modelo
-        Via.LG, Via.SAMSUNG -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-4] lo que acepte el navegador de la TV (MP4 H.264 y HLS)
+        Via.LG, Via.SAMSUNG, Via.WEB -> Caps(true, true, true, true, true, true, true)   // [TV-UNIVERSAL-4] [TV-UNIVERSAL-4b] lo que acepte el navegador de la TV (MP4 H.264 y HLS)
         else -> Caps(false, false, false, false, false, false, false)
     }
 
@@ -263,7 +293,7 @@ object TvLista {
         for (e in extras) {
             if (porIp.containsKey(e.ip)) {
                 sumarOtra(ctx, e.ip, e.via)
-                quitarExtra(ctx, e.ip)
+                if (extras(ctx).none { it.ip == e.ip && it.via == Via.WEB }) quitarExtra(ctx, e.ip)   // [TV-UNIVERSAL-4b] la fila «Navegador» escrita a mano no se borra al buscar
             } else {
                 recordarExtra(ctx, e)
                 porIp[e.ip] = TvController.Tv(e.name.ifEmpty { e.via.etiqueta }, e.ip, e.port, "/")
@@ -470,10 +500,10 @@ object TvLista {
         val v = via(ctx, tv)
         val sb = StringBuilder()
         fun ln(s: String) { sb.append(s).append('\n'); DebugLog.add("TV PRUEBA: " + s) }
-        ln("Camino: " + v.etiqueta + " · " + corta(tv.ip) + ":" + tv.port)
+        ln("Camino: " + v.etiqueta + " · " + corta(tv.ip) + (if (v == Via.WEB) "" else ":" + tv.port))
         val t0 = System.currentTimeMillis()
-        val alcanza = try { Socket().use { s -> s.connect(InetSocketAddress(tv.ip, tv.port), 1500) }; true } catch (e: Exception) { false }
-        ln("Alcanzable: " + (if (alcanza) "sí (" + (System.currentTimeMillis() - t0) + " ms)" else "NO contesta en su puerto"))
+        val alcanza = contesta(ctx, tv)   // [TV-UNIVERSAL-4b] el camino «Navegador» no tiene puerto
+        ln("Alcanzable: " + (if (alcanza) "sí (" + (System.currentTimeMillis() - t0) + " ms)" else if (v == Via.WEB) "NO responde (puede estar con el navegador cerrado)" else "NO contesta en su puerto"))
         val miIp = try { CastvNet.localIpAddress(tv.ip) } catch (e: Exception) { null }
         val mismaRed = miIp != null && miIp.substringBeforeLast('.') == tv.ip.substringBeforeLast('.')
         ln("Misma red que el teléfono: " + (if (miIp == null) "?" else if (mismaRed) "sí" else "NO"))
@@ -512,6 +542,10 @@ object TvLista {
                 ln("LG webOS: puertos 3000 y 3001 abiertos")
                 ln(emparejarEnProbar(ctx, v, tv.ip))   // [TV-UNIVERSAL-3a]
                 ln("Reproductor web: " + WebPlayer.resumen())   // [TV-UNIVERSAL-4]
+            }
+            Via.WEB -> {   // [TV-UNIVERSAL-4b]
+                ln("Navegador: sin emparejamiento; se abre con el QR o escribiendo la dirección en el navegador de la TV")
+                ln("Reproductor web: " + WebPlayer.resumen())
             }
             Via.AIRPLAY -> ln("AirPlay: anunciado por mDNS")
             else -> { }

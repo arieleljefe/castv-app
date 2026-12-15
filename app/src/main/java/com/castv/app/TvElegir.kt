@@ -13,8 +13,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /**
  * [TV-ELEGIR-1] «¿A qué TV?»: antes de enviar algo se pregunta a cuál. La lista abre al instante con las TVs guardadas,
@@ -49,7 +47,7 @@ object TvElegir {
         val delSsdp = guardadas.sortedByDescending { it.ip == ultima }
             .map { TvController.Tv(it.name.ifEmpty { it.ip }, it.ip, it.port, it.path) }
         val vistas = delSsdp.map { it.ip }.toSet()
-        val sinEnvio = TvLista.extrasComoTv(act).filter { !vistas.contains(it.ip) }   // [TV-UNIVERSAL-1] una sola lista: también las TV de otros caminos
+        val sinEnvio = TvLista.extrasComoTv(act).filter { !vistas.contains(it.ip) || it.port == TvLista.WEB_PORT }   // [TV-UNIVERSAL-1] una sola lista: también las TV de otros caminos; [TV-UNIVERSAL-4b] la fila «Navegador» sale aunque la TV ya esté por DLNA
         val filas = (delSsdp + sinEnvio)
             .map { Fila(it, "comprobando…") }
             .toMutableList()   // [TV-ELEGIR-2] la lista se reordena cuando se sabe quién contesta
@@ -110,18 +108,73 @@ object TvElegir {
         return marco
     }
 
-    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
+    /** [TV-UNIVERSAL-4b] Última fila de la lista: para una TV con navegador que ninguna búsqueda encuentra (se escribe su IP). */
+    private fun vistaAgregar(ctx: Context): View {
+        val d = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val accent = Themes.accentNow(ctx)
+        val card = LinearLayout(ctx)
+        card.orientation = LinearLayout.VERTICAL
+        card.setPadding(dp(14), dp(12), dp(14), dp(12))
+        card.background = DevUi.card(ctx)
+        val t = TextView(ctx)
+        t.text = "➕ Otra TV con navegador"
+        t.textSize = Tipo.PANTALLA
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(accent)
+        card.addView(t)
+        val s = TextView(ctx)
+        s.text = "Para una TV que no aparece: escribe su IP y ábrela con el QR"
+        s.textSize = Tipo.SECUNDARIO
+        s.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
+        card.addView(s)
+        val marco = FrameLayout(ctx)
+        marco.setPadding(dp(16), dp(4), dp(16), dp(4))
+        marco.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return marco
+    }
+
+    /** [TV-UNIVERSAL-4b] Pide la IP de una TV con navegador, la anota con el camino «Navegador» y muestra el QR para abrir el reproductor web. */
+    private fun agregarWeb(act: Activity, alVolver: (() -> Unit)?, alElegir: () -> Unit) {
+        val d = act.resources.displayMetrics.density
+        val campo = android.widget.EditText(act)
+        campo.hint = "192.168.1.50"
+        campo.setSingleLine(true)
+        campo.inputType = android.text.InputType.TYPE_CLASS_TEXT
+        val caja = FrameLayout(act)
+        caja.setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
+        caja.addView(campo)
+        AlertDialog.Builder(act)
+            .setTitle("Otra TV con navegador")
+            .setMessage("Escribe la IP de la TV (la ves en los ajustes de red de la TV). Debe estar en el mismo Wi-Fi que el teléfono. Después se abre el reproductor web con un QR.")
+            .setView(caja)
+            .setPositiveButton("Usar") { _, _ ->
+                val tv = TvLista.agregarNavegador(act, campo.text.toString())
+                if (tv == null) {
+                    Toast.makeText(act, "Esa IP no es válida o no es de una red local", Toast.LENGTH_LONG).show()
+                    mostrarDesdeMas(act, alVolver, alElegir)
+                } else {
+                    act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
+                    WebPlayer.dialogoQr(act, tv, alElegir)
+                }
+            }
+            .setNegativeButton("Cancelar") { _, _ -> mostrarDesdeMas(act, alVolver, alElegir) }
+            .setOnCancelListener { mostrarDesdeMas(act, alVolver, alElegir) }
+            .show()
+    }
+
+    private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, alElegir: () -> Unit, titulo: String = "¿A qué TV?") {
         val builder = AlertDialog.Builder(act)
         val ad = object : BaseAdapter() {
-            override fun getCount(): Int = filas.size
-            override fun getItem(position: Int): Any = filas[position]
+            override fun getCount(): Int = filas.size + 1   // [TV-UNIVERSAL-4b] la última fila agrega una TV con navegador
+            override fun getItem(position: Int): Any = if (position < filas.size) filas[position] else "agregar"
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
-                vista(builder.context, filas[position], filas[position].tv.ip == ultima)
+                if (position < filas.size) vista(builder.context, filas[position], filas[position].tv.ip == ultima) else vistaAgregar(builder.context)
         }
         val dialog = builder
-            .setTitle("¿A qué TV?")
-            .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) }
+            .setTitle(titulo)
+            .setAdapter(ad) { _, i -> if (i in filas.indices) conectar(act, filas[i].tv, alElegir) else if (i == filas.size) agregarWeb(act, alVolver, alElegir) }
             .setNeutralButton("🔍 Buscar TV nueva") { _, _ -> buscar(act, alVolver, alElegir) }
             .setPositiveButton("¿No aparece?") { _, _ -> TvDoctor.openDesdeMas(act, alVolver, alElegir) }   // [DOCTOR-TV-1]
             .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }   // [MAS-VOLVER-3]
@@ -142,8 +195,12 @@ object TvElegir {
                         } else if (w == 2) {
                             WebPlayer.dialogoQr(act, tv)   // [TV-UNIVERSAL-4]
                         } else {
-                            TvMemoria.forget(act, tv.ip)
-                            TvLista.olvidar(act, tv.ip)
+                            if (tv.port == TvLista.WEB_PORT) {
+                                TvLista.quitarNavegador(act, tv.ip)   // [TV-UNIVERSAL-4b] solo la fila «Navegador»: la TV por DLNA, si la hay, queda como estaba
+                            } else {
+                                TvMemoria.forget(act, tv.ip)
+                                TvLista.olvidar(act, tv.ip)
+                            }
                             Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
                             dialog.dismiss()
                             mostrarDesdeMas(act, alVolver, alElegir)
@@ -160,10 +217,7 @@ object TvElegir {
             val f = filas[i]
             if (f.estado != "comprobando…") continue
             Thread {
-                val ok = try {
-                    Socket().use { s -> s.connect(InetSocketAddress(f.tv.ip, f.tv.port), 1500) }
-                    true
-                } catch (e: Exception) { false }
+                val ok = TvLista.contesta(act, f.tv)   // [TV-UNIVERSAL-4b] el camino «Navegador» no tiene puerto
                 act.runOnUiThread {
                     f.estado = if (ok) "🟢 disponible" else "⚪ no contesta"
                     val ultimaComprobacion = pendientes.decrementAndGet() == 0
@@ -196,14 +250,9 @@ object TvElegir {
                 if (cancelado || act.isFinishing || act.isDestroyed) return@runOnUiThread
                 espera.dismiss()
                 if (tvs.isEmpty()) {
-                    AlertDialog.Builder(act)
-                        .setTitle("No se encontró ninguna TV")
-                        .setMessage("¿Está encendida y en el mismo Wi-Fi que el teléfono?")
-                        .setPositiveButton("Reintentar") { _, _ -> buscar(act, alVolver, alElegir) }
-                        .setNeutralButton("¿No aparece?") { _, _ -> TvDoctor.openDesdeMas(act, alVolver, alElegir) }   // [DOCTOR-TV-1]
-                        .setNegativeButton("Cancelar") { _, _ -> alVolver?.invoke() }
-                        .setOnCancelListener { alVolver?.invoke() }
-                        .show()
+                    // [TV-UNIVERSAL-4b] sin resultados: la misma lista, que ahora siempre trae la fila «Otra TV con navegador» (antes solo Reintentar)
+                    val ultima0 = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
+                    abrir(act, mutableListOf(), ultima0, alVolver, alElegir, "No se encontró ninguna TV")
                 } else {
                     val ultima = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("tvIp", null)
                     abrir(act, tvs.map { Fila(it, "🟢 disponible") }.toMutableList(), ultima, alVolver, alElegir)

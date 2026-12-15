@@ -4069,7 +4069,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    internal fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0) {
+    internal fun startPlayback(item: MediaItem, resumeAt: Int = 0, avisar: Boolean = false, copia: Int = 0, forzar: Boolean = false) {
         if (!item.isMusic && outPhone) {
             playVideoOnPhone(item, resumeAt)
             return
@@ -4077,12 +4077,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [SEMAFORO-2] video elegido a mano para el TV: se revisa antes de tocar lo que suena. El avance solo no pregunta
         val extTv = MediaScanner.extFor(item.name, item.isMusic)
         val rareCast = TvController.esCast && Semaforo.esRaroCast(extTv)   // [TV-UNIVERSAL-2b] .mkv, .avi… hacia un Chromecast: se avisa y se ofrece convertir
-        if (avisar && !item.isMusic && TvController.tvIp != null && (extTv == "mp4" || extTv == "m4v" || rareCast)) {
+        val rareWeb = TvController.esWeb && Semaforo.esRaroWeb(extTv)   // [TV-UNIVERSAL-4b] lo mismo hacia el navegador de la TV (LG, Samsung u otra con navegador)
+        val rare = rareCast || rareWeb
+        if (avisar && !item.isMusic && TvController.tvIp != null && (extTv == "mp4" || extTv == "m4v" || rare)) {
             thread {
                 // [TV-UNIVERSAL-1b] primero lo que la propia TV declara; después el formato del archivo
                 var av = SemaforoAviso.filtrar(this, Semaforo.porCapacidades("video", TvController.caps()))
                 if (av == null && rareCast) av = SemaforoAviso.filtrar(this, Semaforo.contenedorCast(extTv))
-                if (av == null && !rareCast) av = SemaforoAviso.revisarLocal(this, Uri.parse(item.uriString))
+                if (av == null && rareWeb) av = SemaforoAviso.filtrar(this, Semaforo.contenedorWeb(extTv))   // [TV-UNIVERSAL-4b]
+                if (av == null && !rare) av = SemaforoAviso.revisarLocal(this, Uri.parse(item.uriString))
                 val aviso = av
                 runOnUiThread {
                     if (isFinishing) return@runOnUiThread
@@ -4098,7 +4101,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         // [ROKU-RECEPTOR-3] si el aviso es por fotogramas, convertir no lo arregla: no se ofrece
                         // [TV-UNIVERSAL-1b] si la TV ni declara video, convertir no lo arregla
                         val sinConvertir = aviso.clave.split("+").contains("fps") || aviso.clave.startsWith("cap-")
-                        SemaforoAviso.mostrar(this, aviso, if (sinConvertir) null else convertir) { startPlayback(item, resumeAt) }
+                        SemaforoAviso.mostrar(this, aviso, if (sinConvertir) null else convertir) { startPlayback(item, resumeAt, false, 0, true) }   // [TV-UNIVERSAL-4b] «Enviar igual» ya no se salta por la extensión (antes con un .mkv no mandaba nada)
                     }
                 }
             }
@@ -4127,7 +4130,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         // El TV solo lee mp3 y mp4: los demás formatos (.opus, .m4a, .mkv...) se saltan
         val tvExt = MediaScanner.extFor(item.name, item.isMusic)
-        if (copia == 0 && tvExt != "mp3" && tvExt != "mp4" && tvExt != "m4v") {   // [TV-UNIVERSAL-2b] la copia convertida siempre es MP4
+        if (copia == 0 && !forzar && tvExt != "mp3" && tvExt != "mp4" && tvExt != "m4v") {   // [TV-UNIVERSAL-2b] la copia convertida siempre es MP4; [TV-UNIVERSAL-4b] «Enviar igual» (forzar) también pasa
             if (unsupportedSkips < 10) {
                 unsupportedSkips++
                 step(1)
@@ -4162,7 +4165,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val mime = if (copia > 0) "video/mp4" else MediaScanner.mimeFor(item.name, item.isMusic)
             val mediaUrl = if (copia > 0) TvSend.convUrl(phoneIp, copia)   // [SEMAFORO-3]
                 else TvSend.mediaUrl(phoneIp, kind, item.id, ext)   // [Etapa 14-C]
-            if (item.isMusic && TvController.esCast) CastArt.offer(item)   // [TV-UNIVERSAL-2c] la carátula viaja con la canción
+            if (item.isMusic && (TvController.esCast || TvController.esWeb)) CastArt.offer(item)   // [TV-UNIVERSAL-2c] la carátula viaja con la canción; [TV-UNIVERSAL-4b] también al reproductor web
             val ok = TvController.setUriAndPlay(mediaUrl, prettyTitle(item), mime, item.isMusic)
             if (ok) SendHistory.add(applicationContext, SendHistory.local(item.id, item.isMusic, prettyTitle(item)))   // [ENVIOS-TV-1]
             if (ok && copia == 0 && !item.isMusic) watchSubs(item)   // [TV-SUBS-2]
