@@ -77,7 +77,7 @@ internal fun MainActivity.showMoreSheet() {
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     groups.add("Internet y equipos" to listOf(53, 54, 34, 37, 36, 1002, 43, 52))   // [SECCIONES-8] 1002 = Radio (45 y 46 dentro)   // [MAS-10] por uso; 35 y 44 (Añadir) viven dentro de Cámaras y Podcasts
     groups.add("Ver" to listOf(1001))   // [SECCIONES-8] 1001 = Mi biblioteca (22, 23, 32, 33, 21 y 26 dentro)   // [TABS-1] [LISTAS-INT-1] [TOP-1] [RESUMEN-1]
-    groups.add("Reproducir y TV" to listOf(15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
+    groups.add("Reproducir y TV" to listOf(55, 15, 25, 10, 3, 40, 41, 48, 42, 47, 49, 50, 19))   // [ESPEJO-1] 40 y 41 (pareja, R16) · [FOTOS-TV-1a] 42 · [ESPEJO-LLENAR-1] 48 (con 48 el grupo sigue en número par)
     // [MAS-AUDIO-1] «Reproductor» (7, 8, 9, 28) pasó al ⋮ de arriba; 19 (incógnito) quedó en «Reproducir y TV»
     groups.add("Invitado" to listOf(51))   // [INVITADO-17] una sola fila; abierto por defecto para que la salida se vea
     groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))   // [VIDEO-GRID-1] 29 · [ORG-1] 31 · [MAS-AUDIO-1] 1, 5 y 6 pasaron al ⋮
@@ -113,7 +113,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
     val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-    val newIds = setOf(34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
+    val newIds = setOf(55, 34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
     val opens = sp.getInt("opens", 0)
     if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
     val showNew = opens < 3
@@ -141,6 +141,7 @@ internal fun MainActivity.showMoreSheet() {
         47 -> R.drawable.ic_mas_folder   // [FOTOS-APP-1]
         49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
         50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
+        55 -> R.drawable.ic_vp_play   // [COCHE-42]
         52 -> R.drawable.ic_phone   // [JUNTOS-25]
         53 -> R.drawable.ic_tv   // [PANEL-CASA-31]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]

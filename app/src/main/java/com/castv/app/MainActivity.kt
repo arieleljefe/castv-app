@@ -2322,6 +2322,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 47, 9, "Ver fotos")   // [FOTOS-APP-1]
         menu.add(0, 49, 9, "Últimos envíos a la TV")   // [ENVIOS-TV-1]
         menu.add(0, 50, 9, "Modo fiesta")   // [FIESTA-27a]
+        menu.add(0, 55, 9, "Modo coche")   // [COCHE-42]
         menu.add(0, 52, 9, "Ver juntos" + (if (Juntos.isOn()) ": encendido" else ""))   // [JUNTOS-25]
         menu.add(0, 12, 10, "Modo: " + themeLabel())
         menu.add(0, 13, 11, "Color: " + accentNames[savedAccent()])
@@ -2382,6 +2383,56 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         return if (fromMore) f else null
     }
 
+    // ------------------------------------------------- [COCHE-42] Modo coche
+
+    /** Solo música en el teléfono: si la salida está en la TV, se pregunta antes de cambiarla. */
+    private fun openCarMode() {
+        val host = CarHost(
+            playing = { localIsPlaying() },
+            toggle = {
+                val cur = playingItem
+                if (localActive) togglePlayPause()
+                else if (cur != null && cur.isMusic) startPlayback(cur)
+                else playForCar()
+            },
+            step = { d -> if (localActive) step(d) else playForCar() },
+            favorites = { playForCar() }
+        )
+        if (outPhone) { showCarMode(host); return }
+        AlertDialog.Builder(this)
+            .setTitle("Modo coche")
+            .setMessage("El modo coche suena en el teléfono y la salida está en la TV. Si algo suena en la TV, seguirá allí.")
+            .setPositiveButton("Usar el teléfono") { _, _ ->
+                outPhone = true
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", true).apply()
+                updateOutputButton()
+                showCarMode(host)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** Favoritas mezcladas; si no hay (o en modo invitado), toda la música mezclada. */
+    private fun playForCar() {
+        thread {
+            val songs = try {
+                val hide = hiddenFolderSet()
+                MediaScanner.scanMusic(applicationContext).filter { it.folder !in hide }.map { Store.applyTag(it) }
+            } catch (e: Exception) { DebugLog.err("COCHE música", e); emptyList() }
+            val favs = if (Guest.isOn(this)) emptyList() else songs.filter { Store.isFav(it) }
+            val list = (if (favs.isEmpty()) songs else favs).shuffled()
+            runOnUiThread {
+                if (isFinishing || !outPhone) return@runOnUiThread
+                if (list.isEmpty()) { toast("No encontré música en el teléfono"); return@runOnUiThread }
+                if (favs.isEmpty() && !Guest.isOn(this)) toast("Sin favoritas: mezclo toda la música")
+                playlist = list
+                playIndex = 0
+                playingFromQueue = false
+                startPlayback(list[0])
+            }
+        }
+    }
+
     internal fun runMenuAction(id: Int) {
         if (Guest.blocks(this, id)) { toast("🔒 Modo invitado: no disponible. Para salir: Más › Modo invitado"); return }   // [INVITADO-17] también cubre atajos y automatizaciones
         when (id) {
@@ -2415,6 +2466,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
             50 -> showParty()   // [FIESTA-27a]
+            55 -> openCarMode()   // [COCHE-42]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
             11 -> showSocials()
