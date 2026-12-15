@@ -215,6 +215,16 @@ object BgImage {
         return ColorDrawable(if (night) Color.argb(a, 0, 0, 0) else Color.argb(a, 255, 255, 255))
     }
 
+    /** [ACCESIBLE-39] Puntos del fondo (ya oscurecido) para medir contraste; null si no hay imagen ni arte. */
+    fun samples(c: Context): IntArray? = try {
+        windowDrawable(c)?.let { d ->
+            val bmp = Bitmap.createBitmap(27, 48, Bitmap.Config.ARGB_8888)
+            d.setBounds(0, 0, 27, 48)
+            d.draw(android.graphics.Canvas(bmp))
+            IntArray(27 * 48).also { bmp.getPixels(it, 0, 27, 0, 0, 27, 48); bmp.recycle() }
+        }
+    } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+
     /** [FONDO-ARTE-1] Arte del tema con su capa que oscurece. */
     fun artDrawable(c: Context, art: Int, night: Boolean): Drawable =
         LayerDrawable(arrayOf(ThemeArt.drawable(art), veil(c, night)))

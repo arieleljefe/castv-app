@@ -90,6 +90,7 @@
 
     <SeekBar
         android:id="@+id/seekBar"
+        android:contentDescription="Posición de reproducción"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -190,8 +191,8 @@
 
         <ImageButton
             android:id="@+id/btnMute"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Silencio"
             android:padding="9dp"
@@ -201,7 +202,8 @@
         <SeekBar
             android:id="@+id/volSeek"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="48dp"
+            android:contentDescription="Volumen"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:max="100"

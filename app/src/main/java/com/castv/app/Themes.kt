@@ -871,6 +871,7 @@ object Themes {
         val warn = TextView(a)   // [TEMAS-8e] aviso de contraste (se declara antes de refresh, que lo usa)
         warn.textSize = Tipo.METADATO
         warn.setTextColor(0xFFF59E0B.toInt())
+        val bgSamples = BgImage.samples(a)   // [ACCESIBLE-39] se mide una vez
 
         fun refresh(fromHex: Boolean) {
             val c = colorNow()
@@ -883,6 +884,12 @@ object Themes {
             val ratio = androidx.core.graphics.ColorUtils.calculateContrast(
                 accentColor(a, matchIdx) or 0xFF000000.toInt(), color(a, R.attr.castvBg) or 0xFF000000.toInt())
             warn.text = if (ratio < 3.0) "⚠ Se leería poco sobre el fondo del tema (contraste " + String.format("%.1f", ratio) + ":1)" else ""
+            // [ACCESIBLE-39] sobre la imagen: aviso si en 1 de cada 10 puntos o más el acento se lee poco (sin contar paneles).
+            val accentNow = accentColor(a, matchIdx) or 0xFF000000.toInt()
+            val weak = bgSamples?.count { androidx.core.graphics.ColorUtils.calculateContrast(accentNow, it or 0xFF000000.toInt()) < 3.0 } ?: 0
+            if (ratio >= 3.0 && bgSamples != null && weak * 10 >= bgSamples.size) {
+                warn.text = "⚠ Sobre tu imagen de fondo se leería poco en el ${weak * 100 / bgSamples.size} % de la pantalla (sin contar los paneles)"
+            }
             if (!fromHex) {
                 busy = true
                 hexBox.setText(String.format("#%06X", c and 0xFFFFFF))
