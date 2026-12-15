@@ -168,6 +168,14 @@ object RokuEcp {
         return url.substring(0, i) + "/relay/" + tok + ".m3u8"
     }
 
+    /** [ROKU-RECEPTOR-5] De la dirección de la pantalla duplicada (`/mirror/pantalla.ts`, un TS continuo que el Roku no reproduce)
+     *  saca la de la misma pantalla como lista HLS en vivo (`/mirror/pantalla.m3u8`, ver [MirrorHls]). Null si no es la pantalla duplicada. */
+    fun espejoAHls(url: String): String? {
+        val i = url.indexOf("/mirror/")
+        if (i < 0) return null
+        return url.substring(0, i) + "/mirror/pantalla.m3u8"
+    }
+
     /** [ROKU-RECEPTOR-3] Codifica un valor para la dirección de lanzamiento (los espacios como %20, no como «+»). */
     internal fun encP(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

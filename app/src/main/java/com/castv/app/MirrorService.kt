@@ -125,7 +125,7 @@ class MirrorService : Service() {
         gl = pipe.gl
         val surface = pipe.surface
         val audioOn = canCaptureAudio()   // [ESPEJO-1b]
-        val mux = MirrorTs(audioOn) { chunk, key -> MirrorFile.append(chunk, key); MirrorHub.publish(chunk, key) }   // [ESPEJO-4]
+        val mux = MirrorTs(audioOn) { chunk, key -> MirrorFile.append(chunk, key); MirrorHls.append(chunk, key); MirrorHub.publish(chunk, key) }   // [ESPEJO-4] [ROKU-RECEPTOR-5]
         running = true
         ScreenMirror.active = true
         ScreenMirror.service = this
@@ -450,6 +450,7 @@ class MirrorService : Service() {
         ScreenMirror.service = null
         MirrorHub.closeAll()
         MirrorFile.reset()   // [ESPEJO-4]
+        MirrorHls.reset()    // [ROKU-RECEPTOR-5]
         try { display?.release() } catch (e: Exception) { }
         display = null
         try { gl?.release() } catch (e: Exception) { }   // [ESPEJO-LLENAR-1] antes del codificador

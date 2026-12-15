@@ -668,17 +668,24 @@ $innerXml
     }
 
     /** [ROKU-RECEPTOR-3] Envío al receptor CASTV instalado en el Roku: música, videos, fotos y enlaces compatibles.
-     *  Los canales en vivo van como lista HLS por el relay (ROKU-RECEPTOR-4); la pantalla duplicada es el paso 5 y no se manda todavía. Devuelve true si el
+     *  Los canales en vivo van como lista HLS por el relay (ROKU-RECEPTOR-4) y la pantalla duplicada como lista HLS en vivo de [MirrorHls] (ROKU-RECEPTOR-5). Devuelve true si el
      *  receptor quedó al frente y el Roku empezó a reproducir (o, tras 10 s, el receptor sigue abierto cargando). */
     private fun rokuEnviarReceptor(ip: String, mediaUrlIn: String, title: String, mime: String, isMusic: Boolean): Boolean {
-        if (mediaUrlIn.contains("/mirror/")) {
-            DebugLog.add("ROKU-RECEPTOR-3: pantalla duplicada: llega en el paso 5, no se envía")
-            avisoRoku("La pantalla duplicada todavía no se puede mandar al receptor del Roku (viene en el siguiente paso).")
-            return false
-        }
         var mediaUrl = mediaUrlIn
         var tipo = RokuEcp.tipoReceptor(mime, isMusic)
         var formato = RokuEcp.formatoReceptor(mediaUrl, mime)
+        if (mediaUrlIn.contains("/mirror/")) {   // [ROKU-RECEPTOR-5] pantalla duplicada: el Roku recibe una lista HLS en vivo, no el TS continuo
+            val hls = RokuEcp.espejoAHls(mediaUrlIn)
+            if (hls == null) {
+                DebugLog.add("ROKU-RECEPTOR-5: dirección de pantalla duplicada no válida")
+                avisoRoku("No se pudo preparar la pantalla para el Roku.")
+                return false
+            }
+            mediaUrl = hls
+            tipo = "live"
+            formato = "hls"
+            DebugLog.add("ROKU-RECEPTOR-5: pantalla duplicada -> lista HLS en vivo del teléfono")
+        }
         if (mediaUrlIn.contains("/live/")) {   // [ROKU-RECEPTOR-4] canal en vivo: el Roku recibe la lista HLS del relay, no el TS continuo
             val rel = RokuEcp.liveARelay(mediaUrlIn)
             if (rel == null) {

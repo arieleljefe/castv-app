@@ -335,6 +335,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
         // [DLNA-1a] /dlna/...: la biblioteca del teléfono para la TV que la navega con su propio control. Apagada por defecto; solo TV elegidas (ver DlnaServer). Registra por su cuenta, sin nombres de archivo
         if (session.uri.startsWith("/dlna/")) return DlnaServer.serve(context, session)
+        // [ROKU-RECEPTOR-5] /mirror/pantalla.m3u8 y /mirror/seg/<n>.ts: la pantalla duplicada como HLS en vivo para el receptor del Roku. Ya pasó la puerta RED-1; va antes del registro para no llenar el /log con un renglón por segmento (MirrorHls anota lo justo)
+        if (session.uri == "/mirror/pantalla.m3u8" || session.uri.startsWith("/mirror/seg/")) return serveMirrorHls(session)
         DebugLog.add("TV pide ${session.method} ${session.uri} range=${session.headers["range"] ?: "-"} " +
                 "de ${session.headers["remote-addr"] ?: "?"} ua=${session.headers["user-agent"] ?: "-"}")
         try {
@@ -1923,6 +1925,32 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         r.addHeader("transferMode.dlna.org", "Streaming")
         r.addHeader("contentFeatures.dlna.org",
             "DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+    }
+
+    /** [ROKU-RECEPTOR-5] La pantalla duplicada como lista HLS en vivo (`pantalla.m3u8`) y sus segmentos TS (`seg/<n>.ts`), cortados por [MirrorHls]
+     *  a partir de los mismos trozos que reciben las TV DLNA. Sin duplicación activa, o sin segmentos a tiempo: 404. */
+    private fun serveMirrorHls(session: IHTTPSession): Response {
+        val no = { newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "La pantalla no se está duplicando") }
+        if (!ScreenMirror.active) {
+            DebugLog.add("  ESPEJO-HLS: el Roku pidió la pantalla pero no se está duplicando")
+            return no()
+        }
+        MirrorHls.touch()
+        val p = session.uri.trim('/').split("/")
+        if (p.size == 2 && p[1] == "pantalla.m3u8") {
+            val texto = MirrorHls.playlist() ?: return no()
+            val r = newFixedLengthResponse(Response.Status.OK, "application/vnd.apple.mpegurl", texto)
+            r.addHeader("Cache-Control", "no-cache")
+            return r
+        }
+        if (p.size == 3 && p[1] == "seg") {
+            val n = p[2].substringBeforeLast('.').toLongOrNull() ?: return no()
+            val s = MirrorHls.segment(n) ?: return no()
+            val r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", ByteArrayInputStream(s.data), s.data.size.toLong())
+            r.addHeader("Cache-Control", "no-cache")
+            return r
+        }
+        return no()
     }
 
     /** [ESPEJO-1] La pantalla del teléfono (ver [MirrorService]) como flujo en vivo de verdad: 200 por partes, sin tamaño ni Range,
