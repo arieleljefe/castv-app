@@ -33,6 +33,7 @@ object DevUi {
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding((8 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
+        row.setBackgroundColor(Themes.color(act, R.attr.castvRowBg))   // [DESARROLLO-TRANSP-1] el título se lee sobre la imagen; sin imagen = igual que el fondo
         val back = TextView(act)
         back.text = "←"
         back.textSize = Tipo.GRANDE
@@ -68,12 +69,27 @@ object DevUi {
         return if (lum > 150) Color.parseColor("#10151C") else Color.WHITE
     }
 
-    /** Tarjeta con la superficie y el borde del tema. */
+    /**
+     * [DESARROLLO-TRANSP-1] Color de panel del tema: con imagen de fondo es el translúcido que eligió Ariel
+     * (Ajustes › Interfaz › Transparencia de paneles); sin imagen es la superficie de siempre.
+     */
+    fun panel(ctx: Context): Int = Themes.color(ctx, R.attr.castvPanelBg)
+
+    /** [DESARROLLO-TRANSP-1] Texto suelto sobre la imagen: franja con el color de fila del tema (sin imagen no se nota). */
+    fun onImage(t: TextView): TextView {
+        val g = GradientDrawable()
+        g.cornerRadius = 10 * t.resources.displayMetrics.density
+        g.setColor(Themes.color(t.context, R.attr.castvRowBg))
+        t.background = g
+        return t
+    }
+
+    /** Tarjeta con el panel y el borde del tema. */
     fun card(ctx: Context): GradientDrawable {
         val d = ctx.resources.displayMetrics.density
         val g = GradientDrawable()
         g.cornerRadius = 18 * d
-        g.setColor(Themes.color(ctx, R.attr.castvSurface))
+        g.setColor(panel(ctx))
         g.setStroke(d.toInt().coerceAtLeast(1), Themes.color(ctx, R.attr.castvStroke))
         return g
     }

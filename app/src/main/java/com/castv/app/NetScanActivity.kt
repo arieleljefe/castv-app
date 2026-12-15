@@ -64,7 +64,7 @@ class NetScanActivity : CastvActivity() {
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
         accent = Themes.accentNow(this)
-        surface = Themes.color(this, R.attr.castvSurface)
+        surface = DevUi.panel(this)   // [DESARROLLO-TRANSP-1] panel translúcido del tema
         line = Themes.color(this, R.attr.castvStroke)
 
         val night = (resources.configuration.uiMode and
@@ -89,6 +89,7 @@ class NetScanActivity : CastvActivity() {
         infoView = TextView(this)
         infoView.textSize = Tipo.METADATO
         infoView.setTextColor(mutedColor)
+        DevUi.onImage(infoView)   // [DESARROLLO-TRANSP-1]
         infoView.setPadding(dp(16), 0, dp(16), dp(8))
         infoView.text = "Busca los equipos de tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local. Todo lo que ve se guarda: una TV que se va y vuelve reaparece sola."
         root.addView(infoView)
@@ -107,6 +108,7 @@ class NetScanActivity : CastvActivity() {
         progressView = TextView(this)
         progressView.textSize = Tipo.METADATO
         progressView.setTextColor(mutedColor)
+        DevUi.onImage(progressView)   // [DESARROLLO-TRANSP-1]
         progressView.setPadding(dp(16), dp(2), dp(16), dp(4))
         root.addView(progressView)
 
@@ -702,7 +704,7 @@ class NetScanActivity : CastvActivity() {
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(txtColor)
         t.setPadding(dp(4), dp(12), dp(4), dp(4))
-        return t
+        return DevUi.onImage(t)   // [DESARROLLO-TRANSP-1]
     }
 
     private fun plain(text: String, color: Int): TextView {
@@ -711,7 +713,7 @@ class NetScanActivity : CastvActivity() {
         t.textSize = Tipo.METADATO
         t.setTextColor(color)
         t.setPadding(dp(4), dp(2), dp(4), dp(2))
-        return t
+        return DevUi.onImage(t)   // [DESARROLLO-TRANSP-1]
     }
 
     /** Elige este equipo como TV (como «Elegir TV»): lo recuerda, lee sus rutas UPnP y queda como salida. */

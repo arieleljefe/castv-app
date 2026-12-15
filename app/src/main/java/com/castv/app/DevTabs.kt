@@ -20,7 +20,7 @@ object DevTabs {
         val row = LinearLayout(act)
         row.orientation = LinearLayout.HORIZONTAL
         row.setPadding(dp(6), dp(4), dp(6), dp(6))
-        row.setBackgroundColor(Themes.color(act, R.attr.castvSurface))
+        row.setBackgroundColor(DevUi.panel(act))   // [DESARROLLO-TRANSP-1]
         val names = arrayOf("Registro", "Red y TVs", "Servidor", "Herramientas")
         val icons = intArrayOf(R.drawable.ic_dev_log, R.drawable.ic_dev_net, R.drawable.ic_dev_server, R.drawable.ic_dev_tools)
         for (i in names.indices) {
