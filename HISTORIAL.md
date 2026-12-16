@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1199
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1200
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -556,3 +556,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 ## Reglas de trabajo (15 dic)
 - R26 · 15 dic · REGLA IRROMPIBLE de Ariel: cada vez que la IA necesite archivos, la línea de Termux completa va en el mismo mensaje, sin que la pida («Siempre pero siempre pasame la línea de código para bajar los archivos y pasártelos») · `CASTV_regla_irrompible_linea_para_Claude.md`, `CHANGELOG.md` (R26), `PENDIENTES.md` (§6).
 - NAV-ANIME-1 · 16 dic · anime del Navegador en la Roku: quita la cabecera PNG de los fragmentos HLS · `MediaServer.kt`.
+
+## Roku sin error falso (16 dic; Ariel: confirmado con su `/log`)
+- ROKU-ERROR-FALSO-1 (1a, 1b, 1c) · 16 dic · la Hisense Roku ya no da error falso, no reenvía ni arranca música sola en el teléfono · `RokuEcp.kt`, `TvController.kt`, `LinkRescue.kt`, `MainActivity.kt`.
