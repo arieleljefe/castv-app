@@ -221,7 +221,22 @@ internal fun MainActivity.showMoreSheet() {
     }
 
     var render: (String) -> Unit = { _ -> }
+    var lastQuery = ""
+    // [INTERFAZ-1a] Vuelve a leer el texto de una fila y repinta sin cerrar la hoja.
+    fun refresh(id: Int) {
+        val m = PopupMenu(this, navMore)
+        fillMainMenu(m.menu)
+        val t = m.menu.findItem(id)?.title?.toString()
+        if (t != null) titles[id] = t else titles.remove(id)
+        render(lastQuery)
+    }
+    fun overMore(block: () -> Unit) {
+        overSheet = true
+        try { block() } finally { overSheet = false }
+    }
+    fun mirrorNote() = if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""
     render = { query: String ->
+        lastQuery = query
         content.removeAllViews()
         val q = norm(query.trim())
         val filtering = q.isNotEmpty()
@@ -287,6 +302,27 @@ internal fun MainActivity.showMoreSheet() {
                         setBackgroundResource(sel.resourceId)
                         setOnClickListener {
                             if (id in subMenus) { sheet.dismiss(); showSub(id); return@setOnClickListener }   // [SECCIONES-8]
+                            if (id == 2 || id == 19 || id == 20 || id == 29) {   // [INTERFAZ-1a] interruptores: Más se queda
+                                overMore { runMenuAction(id) }
+                                refresh(id)
+                                return@setOnClickListener
+                            }
+                            if (id == 41) {   // [INTERFAZ-1a] selector encima de Más
+                                Hojas.choice(this@showMoreSheet, "Calidad al duplicar", ScreenMirror.qualityNames(), ScreenMirror.quality(this@showMoreSheet)) { i ->
+                                    ScreenMirror.setQuality(this@showMoreSheet, i)
+                                    if (ScreenMirror.active) overMore { toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this@showMoreSheet) + mirrorNote()) }
+                                    refresh(41)
+                                }
+                                return@setOnClickListener
+                            }
+                            if (id == 48) {
+                                Hojas.choice(this@showMoreSheet, "Llenar la TV al duplicar", ScreenMirror.fillNames(), ScreenMirror.fillMode(this@showMoreSheet)) { i ->
+                                    ScreenMirror.setFill(this@showMoreSheet, i)
+                                    if (ScreenMirror.active) overMore { toast("Llenar la TV: " + ScreenMirror.fillLabel(this@showMoreSheet) + mirrorNote()) }
+                                    refresh(48)
+                                }
+                                return@setOnClickListener
+                            }
                             if (id in 34..39 || id == 53 || id == 54) MainActivity.moreReturn = true   // [MAS-VOLVER-1] pantallas que se abren desde Más
                             sheet.dismiss()
                             fromMore = true   // [MAS-VOLVER-2]

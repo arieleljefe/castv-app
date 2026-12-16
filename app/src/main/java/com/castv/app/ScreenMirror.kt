@@ -26,6 +26,20 @@ object ScreenMirror {
 
     fun qualityLabel(ctx: Context): String = names[quality(ctx)]
 
+    /** [INTERFAZ-1a] Nombres y ajuste directo para los selectores de Más. */
+    fun qualityNames(): Array<String> = names.copyOf()
+
+    fun setQuality(ctx: Context, q: Int) {
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("q", q.coerceIn(0, 2)).apply()
+    }
+
+    fun fillNames(): Array<String> = arrayOf("No", "Centro 16:9", "Automático")
+
+    fun setFill(ctx: Context, mode: Int) {
+        val m = mode.coerceIn(0, 2)
+        ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("fm", m).putBoolean("fill", m != 0).apply()
+    }
+
     /** Pasa a la calidad siguiente (baja › media › alta › baja) y la recuerda. */
     fun cycleQuality(ctx: Context): Int {
         val q = (quality(ctx) + 1) % 3

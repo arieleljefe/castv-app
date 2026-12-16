@@ -1195,6 +1195,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("Primero crea un PIN en Ajustes › Control parental: así solo tú puedes salir del modo invitado")
             return
         }
+        val back = moreBack()   // [INTERFAZ-1a] cancelar vuelve a Más
         AlertDialog.Builder(this)
             .setTitle("🔒 Modo invitado")
             .setMessage("Se esconden tus listas, favoritos, historial, «Continuar», envíos a la TV, cámaras, equipos, podcasts, radios y fotos. " +
@@ -1204,7 +1205,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast("🔒 Modo invitado: activado")
                 applyGuestChange()
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton("Cancelar") { d, _ -> d.cancel() }
+            .setOnCancelListener { back?.invoke() }
             .show()
     }
 
@@ -2556,9 +2558,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         dlg.show()
         dlg.listView.setOnItemClickListener { _, _, pos, _ ->
             if (ids[pos] == 28) {
-                cycleGain()
-                labels[pos] = CastvIcons.item(ic, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
-                adapter.notifyDataSetChanged()
+                // [INTERFAZ-1a] se elige el nivel en un panel y el menú de Audio sigue abierto
+                val levels = arrayOf("Apagado", "+3 dB", "+6 dB", "+9 dB", "Parejo (cada pista)")
+                Hojas.choice(this, "Volumen extra", levels, gainSteps.indexOf(musicGain()).coerceAtLeast(0)) { i ->
+                    overSheet = true
+                    try { setGain(gainSteps[i]) } finally { overSheet = false }
+                    labels[pos] = CastvIcons.item(ic, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
+                    adapter.notifyDataSetChanged()
+                }
             } else {
                 runMenuAction(ids[pos])
                 dlg.dismiss()
@@ -5257,6 +5264,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val noteHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val noteHide = Runnable { hideNote() }
 
+    /** [INTERFAZ-1a] true mientras Más o el menú de Audio siguen abiertos: el aviso de Android se ve por encima; el propio quedaría tapado. */
+    internal var overSheet = false
+
     internal fun toast(msg: String) {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             runOnUiThread { toast(msg) }
@@ -5264,7 +5274,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val host: ViewGroup? = findViewById(android.R.id.content)
         val mini: View? = if (::nowThumbBox.isInitialized && ::navMore.isInitialized) (nowThumbBox.parent?.parent as? View) else null
-        if (host == null || mini == null || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+        if (overSheet || host == null || mini == null || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
             // sin pantalla lista (arranque) o con la app detrás de otra: el aviso normal de Android, como antes
             val t = Toast.makeText(this, msg, Toast.LENGTH_SHORT)
             lastToast = t
@@ -6949,7 +6959,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun cycleGain() {
         val i = gainSteps.indexOf(musicGain()).let { if (it < 0) 0 else it }
-        val next = gainSteps[(i + 1) % gainSteps.size]
+        setGain(gainSteps[(i + 1) % gainSteps.size])
+    }
+
+    private fun setGain(next: Int) {
         getSharedPreferences("castv", MODE_PRIVATE).edit().putInt("music_gain", next).apply()
         val cur = playingItem
         if (cur != null) parejoApply(cur) else { parejoVol = 1f; parejoBoost = 0 }   // [VOLUMEN-2]
