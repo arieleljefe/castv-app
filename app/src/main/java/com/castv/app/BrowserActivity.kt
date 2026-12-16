@@ -85,6 +85,8 @@ class BrowserActivity : CastvActivity() {
         var icon: Bitmap? = null      // [WEB-ANCLAS-3] logo de la página actual
         var iconUrl = ""
         var loading = false
+        @Volatile var site = ""       // [NAV-ADS-1a] sitio de la página (se lee desde el hilo de red)
+        val ads = java.util.concurrent.atomic.AtomicInteger(0)   // [NAV-ADS-1a] peticiones bloqueadas en esta página
         val subs = ArrayList<Pair<String, String>>()   // [TV-SUBS-1] pistas de subtítulos de la página: (idioma, dirección)
         var pending: String? = null   // [NAV-2] pestaña restaurada: se carga al abrirla, no antes
         var errSkips = 0              // [NAV-2] páginas de error que no deben entrar al historial
@@ -95,6 +97,7 @@ class BrowserActivity : CastvActivity() {
 
     private val tabs = ArrayList<Tab>()
     private var cur = -1
+    private val privAllow: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())   // [NAV-ADS-1a] permisos de pestañas privadas: no se guardan
     private var sawNormal = false          // [NAV-2] hubo alguna pestaña normal en esta sesión
     private var lastNormal: Tab? = null    // [NAV-2] la última pestaña normal que estuvo abierta
 
@@ -609,7 +612,14 @@ class BrowserActivity : CastvActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                noteMedia(t, request.url.toString(), request.requestHeaders)   // [NAV-6] [NAV-TV-2] solo anota; la página sigue igual
+                noteMedia(t, request.url.toString(), request.requestHeaders)   // [NAV-6] [NAV-TV-2] solo anota
+                // [NAV-ADS-1a] nunca la página principal ni lo que parezca video
+                val u = request.url.toString()
+                if (!request.isForMainFrame && !mediaLike(u) && !probableVideo(u, request.requestHeaders) &&
+                    NavAds.blocks(this@BrowserActivity, request.url.host, t.site, if (t.priv) privAllow else emptySet())) {
+                    t.ads.incrementAndGet()
+                    return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                }
                 return null
             }
 
@@ -618,6 +628,8 @@ class BrowserActivity : CastvActivity() {
                 synchronized(t.subs) { t.subs.clear() }   // [TV-SUBS-1]
                 t.loading = true
                 t.url = url ?: t.url
+                t.site = NavAds.site(t.url)   // [NAV-ADS-1a]
+                t.ads.set(0)
                 t.title = ""
                 t.icon = null   // [WEB-ANCLAS-3]
                 if (tabs.getOrNull(cur) === t) {
@@ -814,6 +826,10 @@ class BrowserActivity : CastvActivity() {
             Op(16, "Permisos del sitio", "", R.drawable.ic_vp_lock),   // [NAV-5]
             Op(20, "Modo lectura", "", R.drawable.ic_vp_subs),   // [LECTURA-29]
             Op(7, "Buscador", NavUrl.engineNames[NavUrl.engine(this)].toString(), R.drawable.ic_vp_build)))
+        val adsAllowed = (NavAds.allowed(this) + privAllow).any { NavAds.under(t.site, it) }   // [NAV-ADS-1a]
+        groups.add("Anuncios" to listOf(
+            Op(22, "Bloquear anuncios", if (!NavAds.isOn(this)) "No" else "Sí · " + t.ads.get() + " aquí", R.drawable.ic_vp_lock),
+            Op(23, "Permitir en este sitio", if (adsAllowed) "Sí" else "No", R.drawable.ic_mas_globe)))
         groups.add("Compartir" to listOf(
             Op(4, "Compartir enlace", "", R.drawable.ic_mn_share),
             Op(5, "Copiar enlace", "", R.drawable.ic_mas_copy),
@@ -856,6 +872,19 @@ class BrowserActivity : CastvActivity() {
                 19 -> showLater()
                 20 -> modoLectura(t)   // [LECTURA-29]
                 21 -> descargarVideo(t)   // [DESCARGA-30]
+                22 -> {   // [NAV-ADS-1a]
+                    NavAds.setOn(this, !NavAds.isOn(this))
+                    toast(if (NavAds.isOn(this)) "Bloqueo de anuncios activado" else "Bloqueo de anuncios desactivado")
+                    if (web && t.pending == null) t.web.reload()
+                }
+                23 -> if (!web || t.site.isEmpty()) toast("Abre una página primero") else {
+                    val allow = !adsAllowed
+                    if (!t.priv) NavAds.setAllowed(this, t.site, allow)
+                    if (allow && t.priv) privAllow.add(t.site)
+                    if (!allow) privAllow.removeAll { NavAds.under(t.site, it) }
+                    toast(if (allow) "Anuncios permitidos en " + t.site else "Anuncios bloqueados en " + t.site)
+                    if (t.pending == null) t.web.reload()
+                }
             }
         }
 
