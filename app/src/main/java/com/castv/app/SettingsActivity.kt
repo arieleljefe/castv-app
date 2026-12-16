@@ -472,6 +472,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Registro, red y TVs, servidor y herramientas" +
                 (if (nTvsSaved > 0) " · " + (if (nTvsSaved == 1) "1 TV guardada" else "$nTvsSaved TVs guardadas") else ""),
             { startActivity(Intent(this, DevLogActivity::class.java)) }))
+        l.add(Entry("Avanzado", "Compartir diagnóstico",   // [DIAGNOSTICO-1]
+            "Un toque: informe sin claves (red, TVs, cierres y registro) para mandarlo por otra app", { shareDevReport() }))
 
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",

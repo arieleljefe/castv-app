@@ -42,7 +42,7 @@ class SafeModeActivity : AppCompatActivity() {
         button("Reparar y abrir") { repair() }
         button("Abrir sin reparar") { openApp() }
         button("Buscar actualización") { update() }
-        button("Compartir informe del error") { share() }
+        button("Compartir diagnóstico") { share() }   // [DIAGNOSTICO-1]
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(box)
@@ -69,7 +69,9 @@ class SafeModeActivity : AppCompatActivity() {
     }
 
     private fun share() {
-        val text = "CASTV: informe de cierres\n\n" + CrashLog.report(this)
+        // [DIAGNOSTICO-1] informe completo (red, TVs, cierres y registro); si algo falla sin la app arrancada, queda el de cierres
+        val full = try { DevReport.build(this) } catch (e: Throwable) { null }
+        val text = if (full != null) "CASTV: diagnóstico completo\n\n" + full else "CASTV: informe de cierres\n\n" + CrashLog.report(this)
         try {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartir informe"))
         } catch (e: Exception) { Toast.makeText(this, "No hay una app para compartirlo", Toast.LENGTH_LONG).show() }
