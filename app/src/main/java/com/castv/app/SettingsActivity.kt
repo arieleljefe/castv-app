@@ -500,6 +500,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             { startActivity(Intent(this, AboutActivity::class.java)) }))   // [ACERCA-1]
         l.add(Entry("Acerca de", "Guía de inicio", "Tres pantallas para empezar a usar CASTV",   // [ORG-1] antes en Más
             { StartGuide.show(this, 0) }))
+        l.add(Entry("Acerca de", "Ayuda", "Pasos cortos para lo que más se pregunta: la TV, los enlaces, el respaldo",   // [AYUDA-1]
+            { showAyuda() }))
         l.add(Entry("Acerca de", "Versión", versionText(), null))
         return l
     }
@@ -1675,6 +1677,55 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setPositiveButton("Cerrar", null)
             .setNeutralButton("Copiar") { _, _ -> copyLog(txt) }
             .show()
+    }
+
+    /** [AYUDA-1] Un tema de la ayuda: título, pasos cortos y (opcional) un botón que lleva a donde se arregla. */
+    private class AyudaTema(val titulo: String, val pasos: List<String>, val boton: String?, val accion: (() -> Unit)?)
+
+    /** [AYUDA-1] Ayuda dentro de la app: lista de temas; cada uno son pasos cortos y un botón de acción. Solo texto fijo, sin red. */
+    private fun showAyuda() {
+        val temas = listOf(
+            AyudaTema("La TV no aparece o no contesta", listOf(
+                "Mira que la TV esté encendida y en el mismo Wi-Fi que el teléfono.",
+                "En la pantalla principal abre Más › Elegir TV y busca otra vez.",
+                "Si sigue igual, abre el Diagnóstico y compártelo: dice qué ve CASTV en tu red."),
+                "Abrir Diagnóstico") { showDiagnostico() },
+            AyudaTema("Un video o un canal no se ve en la TV", listOf(
+                "Si sale el recuadro «No pude confirmar el envío», toca Reintentar con la TV ya encendida.",
+                "Si CASTV ofrece «Convertir…», acepta: la TV recibe una copia que sí reproduce (tarda y gasta batería).",
+                "Un canal en vivo no se puede convertir: prueba otro canal u otra fuente.",
+                "Si ya se ve en la TV, toca Cerrar: el aviso no es un error."),
+                null, null),
+            AyudaTema("Guardar y recuperar mis cosas", listOf(
+                "Ajustes › Respaldo › «Exportar o importar respaldo».",
+                "Al exportar debe decir «guardado y verificado». Si dice dañado, exporta otra vez.",
+                "Importar REEMPLAZA lo que hay ahora: elige el archivo y confirma.",
+                "CASTV también guarda una copia automática al día; si una sale dañada, la marca."),
+                "Exportar o importar") { sendAction("backup") },
+            AyudaTema("La app se cierra sola", listOf(
+                "Si se cierra dos veces seguidas, abre el modo seguro: toca «Reparar y abrir» (no borra tus listas ni ajustes).",
+                "Busca una actualización: puede que ya esté arreglado.",
+                "Si sigue, comparte el Diagnóstico: trae los últimos cierres."),
+                "Buscar actualización") { checkUpdate() },
+            AyudaTema("Empezar de cero", listOf(
+                "La Guía de inicio explica en tres pantallas cómo mandar algo a la TV."),
+                "Abrir la guía") { StartGuide.show(this, 0) })
+        val nombres = temas.map { it.titulo }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Ayuda")
+            .setItems(nombres) { _, i -> showAyudaTema(temas[i]) { showAyuda() } }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showAyudaTema(t: AyudaTema, volver: () -> Unit) {
+        val b = AlertDialog.Builder(this)
+            .setTitle(t.titulo)
+            .setMessage(t.pasos.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n\n"))
+            .setNegativeButton("Atrás") { _, _ -> volver() }
+        val a = t.accion
+        if (t.boton != null && a != null) b.setPositiveButton(t.boton) { _, _ -> a() }
+        b.show()
     }
 
     /** [DIAGNOSTICO-1] El informe completo (con las IP de la casa, sin claves) a la vista, para leerlo, copiarlo o compartirlo igual que se ve. */
