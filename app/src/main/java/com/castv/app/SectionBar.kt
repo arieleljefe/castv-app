@@ -25,6 +25,8 @@ object SectionBar {
     const val BROWSER = "browser"
     const val QUEUE = "queue"
     const val MORE = "more"
+    /** [REORDENAR-CASA-1b] */
+    const val CASA = "casa"
     /** [SECCIONES-3] Volver a la principal tal como estaba (sin cambiar de Video a Audio). */
     const val BACK = "back"
 
@@ -42,7 +44,7 @@ object SectionBar {
         Entry(AUDIO, "Audio", R.drawable.ic_nav_audio),
         Entry(CHANNELS, "Canales", R.drawable.ic_nav_channels),
         Entry(BROWSER, "Navegador", R.drawable.ic_nav_browser),
-        Entry(QUEUE, "Cola", R.drawable.ic_nav_queue),
+        Entry(CASA, "Casa", R.drawable.ic_nav_casa),
         Entry(MORE, "Más", R.drawable.ic_nav_more))
 
     fun create(a: AppCompatActivity, current: String): LinearLayout {

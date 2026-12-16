@@ -94,6 +94,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var homeLoading = false
     private lateinit var navQueue: TextView
     internal lateinit var navMore: TextView   // [UI-1]
+    private var navCasa: TextView? = null   // [REORDENAR-CASA-1b]
     private lateinit var btnQuick: ImageButton
     private lateinit var btnExpand: ImageButton
     private lateinit var playerExpanded: View
@@ -484,6 +485,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         homeHost = findViewById(R.id.homeHost)   // [INICIO-1]
         navQueue = findViewById(R.id.navQueue)
         navMore = findViewById(R.id.navMore)   // [UI-1]
+        navCasa = findViewById(R.id.navCasa)   // [REORDENAR-CASA-1b]
+        navCasa?.setOnClickListener { showCasa() }
         applyNavStyle()   // [INTERFAZ-2]
         paintExactAccent()   // [TEMAS-8a-2]
         btnQuick = findViewById(R.id.btnQuick)
@@ -858,6 +861,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             SectionBar.VIDEO -> if (showingMusic || homeActive) showMovies()
             SectionBar.AUDIO -> if (!showingMusic || homeActive) showMusic()
             SectionBar.QUEUE -> showQueue()
+            SectionBar.CASA -> showCasa()   // [REORDENAR-CASA-1b]
             SectionBar.MORE -> showMoreSheet()
         }
     }
@@ -1232,6 +1236,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (!::homeScroll.isInitialized) return
         homeScroll.visibility = if (homeActive) View.VISIBLE else View.GONE
         tabsRow.visibility = if (homeActive) View.GONE else View.VISIBLE
+        updateSectionRow()   // [REORDENAR-CASA-1b]
         if (homeActive) findViewById<View>(R.id.resumeStripBox)?.visibility = View.GONE
         // [INICIO-3] con imagen de fondo Inicio es translúcido: la lista de detrás no debe dibujarse (se veía superpuesta).
         // Se usa alpha y no visibility para no pelear con lo que la lista, el índice A–Z y el aviso de vacío hacen por su cuenta.
@@ -2140,6 +2145,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nav(navAudio, !homeActive && showingMusic)
         nav(navFolders, false)   // [UI-5] ahora es "Canales"; el filtro de carpeta lo avisa tvFilter
         nav(navBrowser, false)   // [SECCIONES-1]
+        navCasa?.let { nav(it, false) }
+        updateSectionRow()   // [REORDENAR-CASA-1b]
         // [INTERFAZ-d] las pestañas inactivas se perdían sobre las flores claras del fondo: un gris menos apagado y una sombra suave
         // solo en el TEXTO (la transparencia de los paneles no se toca, R14)
         val tabOff = androidx.core.graphics.ColorUtils.blendARGB(off, col(R.color.vlc_text), 0.4f)
@@ -5237,6 +5244,72 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    // ------------------------------------------- [REORDENAR-CASA-1b] Casa, fila de sección y sus listas
+
+    /** Lista corta de opciones del menú; en modo invitado no salen las ocultas. */
+    private fun pickActions(title: String, options: List<Pair<Int, String>>) {
+        val list = if (Guest.isOn(this)) options.filter { it.first !in Guest.HIDDEN && it.first != 59 } else options
+        if (list.isEmpty()) { toast("No disponible en modo invitado"); return }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(list.map { it.second }.toTypedArray()) { _, i -> runMenuAction(list[i].first) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 54 to "Enviar archivos por QR"))
+
+    internal fun showFotosMenu() = pickActions("Fotos", listOf(47 to "Ver en el teléfono", 42 to "Pasar a la TV"))
+
+    private fun showLibraryMenu() = pickActions("Mi biblioteca", listOf(
+        22 to "Favoritos", 23 to "Continuar", 32 to "Recién añadidas", 33 to "Nunca reproducidas",
+        21 to "Lo más visto", 26 to "Tu resumen"))
+
+    private fun showOrganizeMenu() {
+        val o = ArrayList<Pair<Int, String>>()
+        o.add(4 to "Listas")
+        o.add(18 to "Carpetas")
+        if (!showingMusic) {
+            o.add(20 to ("No vistos: " + (if (onlyUnseen) "Solo no vistos" else "Todos")))
+            o.add(29 to ("Cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada")))
+        }
+        if (dupIds.isNotEmpty()) o.add(2 to "Duplicados")
+        o.add(31 to "Re-escanear biblioteca")
+        pickActions("Organizar", o)
+    }
+
+    /** Fila bajo las pestañas de Video y Audio. Se rehace solo cuando cambia lo que muestra. */
+    private fun updateSectionRow() {
+        val scroll = findViewById<View>(R.id.sectionScroll) ?: return
+        val row = findViewById<android.widget.LinearLayout>(R.id.sectionRow) ?: return
+        scroll.visibility = if (homeActive) View.GONE else View.VISIBLE
+        val guest = Guest.isOn(this)
+        val key = "$showingMusic $guest ${queue.size} ${accentColor()}"
+        if (row.tag == key) return
+        row.tag = key
+        row.removeAllViews()
+        val d = resources.displayMetrics.density
+        fun chip(label: String, onClick: () -> Unit) {
+            val t = TextView(this)
+            t.text = CastvIcons.emoji(this, label)
+            t.setTextColor(accentColor())
+            t.textSize = Tipo.METADATO
+            t.gravity = android.view.Gravity.CENTER
+            t.setBackgroundResource(R.drawable.bg_chip)
+            t.setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
+            t.setOnClickListener { onClick() }
+            row.addView(t, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (36 * d).toInt())
+                .apply { marginEnd = (8 * d).toInt() })
+        }
+        if (showingMusic && !guest) {
+            chip("📻 Radio") { pickActions("Radio", listOf(45 to "Emisoras", 46 to "Mis radios")) }
+            chip("🎙 Podcasts") { runMenuAction(43) }
+        }
+        if (!guest) chip("⭐ Mi biblioteca") { showLibraryMenu() }
+        if (!guest) chip("🗂 Organizar") { showOrganizeMenu() }
+        if (queue.isNotEmpty()) chip("▶ Cola (${queue.size})") { showQueue() }
+    }
+
     /** [INTERFAZ-2] Texto de «Cola» según el estilo de la barra: con solo iconos, solo el número (o nada si está vacía). */
     private fun queueLabel(): String =
         if (CastvNavStyle.saved(this) == 1) (if (queue.isEmpty()) "" else "${queue.size}")
@@ -5261,6 +5334,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         one(navBrowser, "Navegador", R.drawable.ic_nav_browser)   // [SECCIONES-1]
         one(navQueue, "Cola", R.drawable.ic_nav_queue)
         one(navMore, "Más", R.drawable.ic_nav_more)
+        navCasa?.let { one(it, "Casa", R.drawable.ic_nav_casa) }
         // vuelve a teñir iconos y texto con los colores de «activo» / «apagado» (sin tocar el resto de pestañas)
         val on = accentColor()
         val off = col(R.color.vlc_muted)
@@ -5275,6 +5349,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tint(navFolders, false)
         tint(navBrowser, false)   // [SECCIONES-1]
         tint(navMore, false)
+        navCasa?.let { tint(it, false) }
         updateQueueBadge()   // «Cola» pone su propio color
     }
 
@@ -5284,6 +5359,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val c = if (queue.isEmpty()) col(R.color.vlc_muted) else accentColor()
         navQueue.setTextColor(c)
         navQueue.compoundDrawableTintList = ColorStateList.valueOf(c)
+        updateSectionRow()   // [REORDENAR-CASA-1b]
     }
 
 
@@ -6607,7 +6683,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** Cola de reproducción: tocar = reproducir ya, ▲▼ = reordenar, ✕ = quitar. */
-    private fun showQueue() {
+    internal fun showQueue() {
         if (queue.isEmpty()) {
             toast("La cola está vacía. Mantén pulsado un archivo para añadirlo.")
             return

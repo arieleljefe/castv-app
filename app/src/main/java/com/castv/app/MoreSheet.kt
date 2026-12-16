@@ -76,13 +76,11 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 42, 50, 52))
+    groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 50, 52))
     groups.add("Casa" to listOf(53, 34, 59, 54))
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
-    groups.add("Reproducir" to listOf(15, 25, 1002, 43, 55, 47))
-    groups.add("Ver" to listOf(1001))   // [SECCIONES-8] 1001 = Mi biblioteca (22, 23, 32, 33, 21 y 26 dentro)
-    groups.add("Organizar" to listOf(4, 18, 20, 29, 2, 31))
+    groups.add("Reproducir" to listOf(25, 55))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
     if (Guest.isOn(this)) titles.remove(59)
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
@@ -95,6 +93,8 @@ internal fun MainActivity.showMoreSheet() {
     val subNames = mapOf(1001 to "Mi biblioteca", 1002 to "Radio")
     val subStates = mapOf(1001 to "Favoritos, continuar, recientes, lo más visto y resumen", 1002 to "Emisoras y Mis radios")
     for ((vid, mem) in subMenus) if (mem.any { titles.containsKey(it) }) titles[vid] = subNames[vid] + ": " + subStates[vid]
+    // [REORDENAR-CASA-1b] ahora viven en Video/Audio e Inicio; se quitan de Más para no repetirlos
+    listOf(1001, 1002, 22, 23, 32, 33, 21, 26, 45, 46, 43, 4, 18, 20, 29, 2, 31, 15, 42, 47).forEach { titles.remove(it) }
     val known = groups.flatMap { it.second }.toSet() + subMenus.values.flatten()
     val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28, 35, 44)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
     val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()

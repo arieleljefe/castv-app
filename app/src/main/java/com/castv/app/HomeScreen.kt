@@ -66,6 +66,10 @@ object HomeScreen {
         quick.addView(chip("🌐 Navegador") { SectionBar.open(a, SectionBar.BROWSER) })
         quick.addView(chip("📡 Canales") { SectionBar.open(a, SectionBar.CHANNELS) })
         quick.addView(chip("📺 Enviar al TV") { a.runMenuAction(10) })
+        // [REORDENAR-CASA-1b]
+        if (!guest) quick.addView(chip("🖼 Fotos") { a.showFotosMenu() })
+        quick.addView(chip("🔗 Reproducir enlace") { a.runMenuAction(15) })
+        quick.addView(chip("▶ Cola") { a.showQueue() })
         host.addView(scroller(a, quick) { v -> dp(v) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // ---- piezas
