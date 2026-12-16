@@ -33,6 +33,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Range
 import android.util.Size
+import android.view.OrientationEventListener
 import android.view.Surface
 import androidx.core.app.NotificationCompat
 
@@ -97,6 +98,9 @@ class CamTvService : Service() {
     private var camHandler: Handler? = null
     private var camGen = 0              // ignora avisos de una cámara ya cerrada
     @Volatile private var opening = false
+    private var gl: CamGl? = null              // [CAMTEL-4]
+    private var encSurface: Surface? = null
+    private var rotation: OrientationEventListener? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -186,9 +190,20 @@ class CamTvService : Service() {
         val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         codec = c
         c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val s = c.createInputSurface()
-        surface = s
+        val enc = c.createInputSurface()
+        encSurface = enc
         c.start()
+        val g = CamGl(size.width, size.height, enc)
+        val turned = g.start()
+        if (turned != null) {
+            gl = g
+            surface = turned
+            watchRotation(g)
+        } else {
+            g.release()
+            surface = enc
+            DebugLog.add("CAMTEL: sin OpenGL, la imagen va sin giro (teléfono en horizontal)")
+        }
 
         val rec = if (withMic) openMic() else null
         val mux = MirrorTs(rec != null) { chunk, key -> MirrorFile.append(chunk, key); MirrorHls.append(chunk, key); MirrorHub.publish(chunk, key) }
@@ -218,6 +233,8 @@ class CamTvService : Service() {
         val h = camHandler ?: return
         val ch = cm.getCameraCharacteristics(id)
         usingFront = front
+        gl?.front = front
+        gl?.sensor = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
         fpsRange = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
             ?.filter { it.upper == 30 }?.maxByOrNull { it.lower }
         ptsOffsetUs = if (ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
@@ -235,6 +252,19 @@ class CamTvService : Service() {
             override fun onDisconnected(d: CameraDevice) { d.close(); if (gen == camGen) fail("otra app tomó la cámara") }
             override fun onError(d: CameraDevice, error: Int) { d.close(); if (gen == camGen) fail("error $error de la cámara") }
         }, h)
+    }
+
+    /** Sigue el giro del teléfono, aunque la app esté en segundo plano. */
+    private fun watchRotation(g: CamGl) {
+        val l = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN) return
+                val diff = Math.abs(((degrees - g.device + 540) % 360) - 180)
+                if (diff > 60) g.device = ((degrees + 45) / 90 * 90) % 360   // margen para que no parpadee
+            }
+        }
+        if (l.canDetectOrientation()) l.enable()
+        rotation = l
     }
 
     private fun doSwitch() {
@@ -478,8 +508,13 @@ class CamTvService : Service() {
         try { codec?.stop() } catch (e: Exception) { DebugLog.err("CAMTEL parar codificador", e) }
         try { codec?.release() } catch (e: Exception) { DebugLog.err("CAMTEL soltar codificador", e) }
         codec = null
-        surface?.release()
+        rotation?.disable()
+        rotation = null
+        gl?.release()
+        gl = null
         surface = null
+        encSurface?.release()
+        encSurface = null
         camThread?.quitSafely()
         camThread = null
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { DebugLog.err("CAMTEL candado", e) }

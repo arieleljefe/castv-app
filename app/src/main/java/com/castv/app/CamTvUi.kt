@@ -28,7 +28,7 @@ internal fun MainActivity.toggleCamTv() {
     val check = CheckBox(this).apply { text = "Enviar también el micrófono" }
     val box = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(check) }
     AlertDialog.Builder(this)
-        .setTitle("Cámara en la TV (teléfono en horizontal)")
+        .setTitle("Cámara en la TV")
         .setView(box)
         .setPositiveButton("Trasera") { _, _ -> launchCamTv(false, check.isChecked) }
         .setNeutralButton("Frontal") { _, _ -> launchCamTv(true, check.isChecked) }
