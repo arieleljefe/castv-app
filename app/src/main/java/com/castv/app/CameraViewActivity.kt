@@ -39,7 +39,7 @@ class CameraViewActivity : CastvActivity() {
     private val sinRespuesta = Runnable {
         if (player != null && !conImagen) {
             DebugLog.add("CAMARA: 20 s sin imagen")
-            showStatus("La cámara no responde.\nRevisa la IP, el puerto y que estés en la misma Wi-Fi, y toca «Reintentar».")
+            explicarFallo("La cámara no responde.\nRevisa la IP, el puerto y que estés en la misma Wi-Fi o con la VPN activa, y toca «Reintentar».")
         }
     }
     private var cam: Cameras.Cam? = null
@@ -50,6 +50,10 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var liveTag: TextView   // [CAMARAS-PULIDO-1]
     private lateinit var soundBtn: TextView  // [CAMARAS-AUDIO-1]
     private var mudo = false
+    private var autoLigera = false     // [CAMARAS-REMOTO-1] por la VPN se abre en calidad ligera solo esta vez (no se guarda)
+    private var altaManual = false     // [CAMARAS-REMOTO-1] el usuario pidió calidad alta aun por la VPN
+    private var porVpn = false         // [CAMARAS-REMOTO-1] la última apertura fue por la VPN
+    private var explicando = false     // [CAMARAS-REMOTO-1] ya se está buscando el motivo del fallo
     private var vozPreguntada = false   // [CAMARAS-HABLAR-0]
     private lateinit var spinner: ProgressBar
     private var ptz: Onvif? = null                       // [CAMARAS-PTZ-1] control de movimiento (null = aún no encontrado)
@@ -372,11 +376,16 @@ class CameraViewActivity : CastvActivity() {
         val c = cam ?: return
         if (!Cameras.hasSub(c)) { qualityBtn.visibility = View.GONE; return }
         qualityBtn.visibility = View.VISIBLE
-        qualityBtn.text = if (c.sub) "Calidad: ligera" else "Calidad: alta"
+        qualityBtn.text = if (autoLigera) "Calidad: ligera (VPN)" else if (c.sub) "Calidad: ligera" else "Calidad: alta"
     }
 
     private fun toggleQuality() {
         val c = cam ?: return
+        if (porVpn && !c.sub && Cameras.hasSub(c)) {   // [CAMARAS-REMOTO-1] por la VPN el cambio vale solo para esta sesión
+            altaManual = !altaManual
+            start()
+            return
+        }
         c.sub = !c.sub
         val all = Cameras.all(this)
         for (x in all) if (x.id == c.id) x.sub = c.sub
@@ -391,13 +400,19 @@ class CameraViewActivity : CastvActivity() {
         conImagen = false
         showStatus("Conectando…", true)
         val mi = arranque
-        // [CAMARAS-REMOTO-1] elegir ruta (casa o externa) en un hilo: prueba un socket y puede tardar unos segundos
+        // [CAMARAS-REMOTO-1] elegir ruta (casa, VPN o externa) en un hilo: prueba un socket y puede tardar unos segundos
+        val app = applicationContext
         Thread {
-            val r = Cameras.resolve(c)
+            val r = try { CamRemoto.ruta(app, c, 1000) } catch (e: Throwable) { DebugLog.err("CAMARA ruta", e); Cameras.resolve(c).let { CamRemoto.Ruta(it, false, false) } }
             runOnUiThread {
                 if (mi != arranque || isFinishing || cam == null) return@runOnUiThread
-                if (r.ext) showStatus("Conectando por internet…", true)
-                abrir(c, r)
+                val ligera = r.porVpn && Cameras.hasSub(c) && !c.sub && !altaManual
+                porVpn = r.porVpn
+                autoLigera = ligera
+                updateQualityLabel()
+                if (r.route.ext) showStatus("Conectando por internet…", true)
+                else if (r.porVpn) showStatus(if (ligera) "Conectando por la VPN (calidad ligera)…" else "Conectando por la VPN…", true)
+                abrir(if (ligera) CamRemoto.conCalidad(c, true) else c, r.route)
             }
         }.start()
     }
@@ -435,6 +450,26 @@ class CameraViewActivity : CastvActivity() {
         }
     }
 
+    /**
+     * [CAMARAS-REMOTO-1] Muestra [base] y, en un hilo, busca por qué no llega la cámara (sin VPN, la VPN no enruta la casa, cámara apagada,
+     * puerto cerrado). Si la cámara sí contesta, el problema es usuario, clave o ruta y se deja [base]. Nada de IPs ni claves en el texto.
+     */
+    private fun explicarFallo(base: String) {
+        showStatus(base)
+        val c = cam ?: return
+        if (explicando) return
+        explicando = true
+        val mi = arranque
+        val app = applicationContext
+        Thread {
+            val msg = try { CamRemoto.porQue(app, c, Cameras.all(app)) } catch (e: Throwable) { DebugLog.err("CAMARA porque", e); null }
+            runOnUiThread {
+                explicando = false
+                if (msg != null && mi == arranque && !isFinishing && !conImagen) showStatus(msg + "\n\nToca «Reintentar».")
+            }
+        }.start()
+    }
+
     private fun alEvento(p: MediaPlayer, tipo: Int, salidas: Int) {
         if (p !== player) return   // un aviso de un intento anterior
         if (tipo == MediaPlayer.Event.Playing || tipo == MediaPlayer.Event.ESAdded ||
@@ -455,12 +490,12 @@ class CameraViewActivity : CastvActivity() {
         } else if (tipo == MediaPlayer.Event.EncounteredError) {
             reloj.removeCallbacks(sinRespuesta)
             DebugLog.add("CAMARA: error de libvlc")
-            showStatus("No se pudo abrir el directo.\nRevisa usuario, contraseña, marca o ruta (Más › Cámaras › Editar) y que estés en la misma Wi-Fi (o que tenga dirección externa).")
+            explicarFallo("No se pudo abrir el directo.\nRevisa usuario, contraseña, marca o ruta (Más › Cámaras › Editar) y que estés en la misma Wi-Fi o con la VPN activa.")
         } else if (tipo == MediaPlayer.Event.EndReached) {
             reloj.removeCallbacks(sinRespuesta)
             DebugLog.add("CAMARA: la cámara cerró la señal")
-            showStatus(if (conImagen) "La cámara cortó la señal. Toca «Reintentar»."
-                else "La cámara cerró la conexión sin enviar imagen.\nRevisa usuario, contraseña y ruta.")
+            if (conImagen) showStatus("La cámara cortó la señal. Toca «Reintentar».")
+            else explicarFallo("La cámara cerró la conexión sin enviar imagen.\nRevisa usuario, contraseña y ruta.")
         }
     }
 }

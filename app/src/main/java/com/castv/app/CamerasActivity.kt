@@ -103,7 +103,7 @@ class CamerasActivity : CastvActivity() {
         info.setPadding(dp(16), 0, dp(16), dp(8))
         // [CAMARAS-PULIDO-2] sombra suave del texto para leerlo sobre el fondo con imagen (la transparencia no se toca, R14)
         info.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), if (night) 0xCC000000.toInt() else 0xCCFFFFFF.toInt())
-        info.text = "Toca una cámara para verla en directo; el ⋮ de cada una sirve para editarla o quitarla. Solo funcionan con la misma Wi-Fi. La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
+        info.text = "Toca una cámara para verla en directo; el ⋮ de cada una sirve para editarla o quitarla. Funcionan con la misma Wi-Fi o, fuera de casa, por una VPN (mira «Ver mis cámaras desde fuera»). La contraseña se guarda cifrada en este teléfono y no viaja en los respaldos."
         root.addView(info)
 
         val add = pill("＋ Añadir cámara", true) { editDialog(null, "", "") }
@@ -121,6 +121,12 @@ class CamerasActivity : CastvActivity() {
         val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         flp.setMargins(dp(12), 0, dp(12), dp(4))
         root.addView(acciones, flp)
+
+        // [CAMARAS-REMOTO-1] asistente para verlas desde fuera de casa (por VPN)
+        val fuera = pill("🌐 Ver mis cámaras desde fuera", false) { asistenteFuera() }
+        val ulp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ulp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(fuera, ulp)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
@@ -316,32 +322,94 @@ class CamerasActivity : CastvActivity() {
             .show()
     }
 
-    /** [CAMARAS-PULIDO-1] ¿Contesta el puerto de la cámara? Un intento de conexión de 1,5 s en un hilo; solo informa, no guarda nada. */
+    /**
+     * [CAMARAS-PULIDO-1] ¿Contesta el puerto de la cámara? Un intento de conexión en un hilo; solo informa, no guarda nada.
+     * [CAMARAS-REMOTO-1] Fuera de casa con la VPN activa espera más y dice «por la VPN»; con dirección externa, «por internet».
+     */
     private fun comprobar(c: Cameras.Cam, st: TextView) {
+        val app = applicationContext
         Thread {
-            var ok = false
-            var porInternet = false   // [CAMARAS-REMOTO-1]
-            try {
-                java.net.Socket().use { s ->
-                    s.connect(java.net.InetSocketAddress(c.ip, c.port), 1500)
-                    ok = true
-                }
-            } catch (e: Exception) {
-                ok = false
-            }
-            if (!ok && Cameras.hasExt(c)) {
-                try {
-                    java.net.Socket().use { s ->
-                        s.connect(java.net.InetSocketAddress(c.extHost, c.extPort), 2500)
-                        ok = true
-                        porInternet = true
-                    }
-                } catch (e: Exception) { }
+            val r = try { CamRemoto.ruta(app, c, 1500) } catch (e: Throwable) { DebugLog.err("CAMARAS comprobar", e); null }
+            val ok = r?.ok == true
+            val texto = when {
+                !ok -> "● No responde ahora"
+                r!!.route.ext -> "● Responde por internet"
+                r.porVpn -> "● Responde por la VPN"
+                else -> "● Responde en la red"
             }
             runOnUiThread {
                 if (isFinishing || !st.isAttachedToWindow) return@runOnUiThread
-                st.text = if (ok) (if (porInternet) "● Responde por internet" else "● Responde en la red") else "● No responde ahora"
+                st.text = texto
                 st.setTextColor(if (ok) 0xFF2E9E5B.toInt() else 0xFFE0A030.toInt())
+            }
+        }.start()
+    }
+
+    /** [CAMARAS-REMOTO-1] Cómo ver las cámaras de casa desde fuera: hace falta una VPN hasta la Wi-Fi de casa. */
+    private fun asistenteFuera() {
+        val texto = "CASTV no tiene nube ni abre puertos en tu router. Para ver una cámara de casa desde fuera hace falta un túnel (VPN) hasta tu Wi-Fi de casa.\n\n" +
+            "1. En casa, deja encendido un PC o un teléfono viejo (enchufado) conectado a tu Wi-Fi.\n" +
+            "2. Instala en él Tailscale (el más fácil) o WireGuard. En Tailscale, anuncia tu red de casa (por ejemplo 192.168.1.0/24) como «subnet router» y apruébala en la consola web de Tailscale.\n" +
+            "3. Instala la misma VPN en este teléfono, entra con la misma cuenta y actívala cuando estés fuera.\n" +
+            "4. Vuelve aquí y toca «¿Llego a mis cámaras?».\n\n" +
+            "Con la VPN activa, CASTV prueba la IP de casa con más paciencia y abre en calidad ligera para gastar menos datos. Si una cámara no llega, te dice por qué.\n\n" +
+            "Límites: CASTV no crea el túnel. Android solo deja una VPN activa a la vez (otra VPN apagaría esta). Las cámaras Yoosee que van solo por su nube no se ven desde aquí. " +
+            "El video de las cámaras (RTSP) no va cifrado, por eso se va por el túnel y no abriendo puertos. La «Dirección externa» de Editar exige abrir un puerto en el router: CASTV no lo hace ni lo recomienda."
+        val d = AlertDialog.Builder(this)
+            .setTitle("Ver mis cámaras desde fuera")
+            .setMessage(texto)
+            .setPositiveButton("¿Llego a mis cámaras?", null)
+            .setNeutralButton("Abrir app de VPN", null)
+            .setNegativeButton("Cerrar", null)
+            .create()
+        d.setOnShowListener {
+            tint(d)
+            try { d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent) } catch (e: Exception) { DebugLog.err("CAMARAS botones", e) }
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { d.dismiss(); probarDesdeAqui() }
+            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                if (!CamRemoto.abrirAppVpn(this)) {
+                    toast("No encontré Tailscale ni WireGuard. Abro los ajustes de VPN de Android.")
+                    CamRemoto.abrirAjustesVpn(this)
+                }
+            }
+        }
+        d.show()
+    }
+
+    /** [CAMARAS-REMOTO-1] «¿Llego a mis cámaras desde aquí?»: prueba cada cámara y deja un informe copiable (sin IPs ni claves). */
+    private fun probarDesdeAqui() {
+        val cams = Cameras.all(this)
+        val cancelado = BooleanArray(1)
+        val prog = AlertDialog.Builder(this)
+            .setTitle("Comprobando…")
+            .setMessage("Probando cada cámara desde donde estás. Con la VPN puede tardar unos segundos.")
+            .setCancelable(false)
+            .setNegativeButton("Cancelar") { _, _ -> cancelado[0] = true }
+            .create()
+        prog.setOnShowListener { tint(prog) }
+        prog.show()
+        val app = applicationContext
+        Thread {
+            val d = try { CamRemoto.diagnosticar(app, cams) } catch (e: Throwable) { DebugLog.err("CAM-REMOTO probar", e); null }
+            runOnUiThread {
+                try { prog.dismiss() } catch (e: Exception) { }
+                if (cancelado[0] || isFinishing) return@runOnUiThread
+                if (d == null) { toast("No se pudo hacer la prueba"); return@runOnUiThread }
+                val txt = CamRemoto.informe(d)
+                val res = AlertDialog.Builder(this)
+                    .setTitle("¿Llego a mis cámaras?")
+                    .setMessage(txt)
+                    .setPositiveButton("Copiar informe") { _, _ ->
+                        try {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Cámaras desde fuera", txt))
+                            toast("📋 Copiado")
+                        } catch (e: Exception) { toast("No se pudo copiar") }
+                    }
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                res.setOnShowListener { tint(res) }
+                res.show()
             }
         }.start()
     }
