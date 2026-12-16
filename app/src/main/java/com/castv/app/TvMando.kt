@@ -21,6 +21,12 @@ internal fun MainActivity.showMandoTv() {
         TvMemoria.all(this).filter { it.port == RokuEcp.PORT }.forEach { rokus[it.ip] = it.name.ifEmpty { "Roku" } }
     } catch (e: Exception) { DebugLog.err("MANDO leer-tvs", e) }
     val elegida = TvController.tvIp
+    // [MANDO-UNIVERSAL-1c] la elegida es LG o Samsung: sus teclas, aunque envíe por DLNA
+    val marca = if (elegida != null) TvLista.marcaDe(this, elegida) else null
+    if (elegida != null && marca != null) {
+        abrirMandoMarca(marca, elegida, TvController.tvName.ifEmpty { marca.etiqueta })
+        return
+    }
     if (elegida != null && TvController.esRoku) {
         abrirMandoRoku(elegida, TvController.tvName.ifEmpty { "Roku" })
         return

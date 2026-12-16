@@ -164,6 +164,12 @@ object TvLista {
     private fun otras(ctx: Context, ip: String): Set<String> =
         (prefs(ctx).getString("otras_$ip", "") ?: "").split(',').filter { it.isNotEmpty() }.toSet()
 
+    /** [MANDO-UNIVERSAL-1c] Si la TV de esta IP es LG o Samsung (aunque envíe por DLNA), cuál. */
+    fun marcaDe(ctx: Context, ip: String): Via? {
+        val v = extras(ctx).filter { it.ip == ip }.map { it.via } + otras(ctx, ip).map { viaDeClave(it) }
+        return v.firstOrNull { it == Via.LG || it == Via.SAMSUNG }
+    }
+
     @Synchronized
     private fun sumarOtra(ctx: Context, ip: String, v: Via) {
         val s = otras(ctx, ip).toMutableSet()

@@ -27,14 +27,23 @@ object TvMarcas {
         try { prefs(ctx).getString("k_$ip", null)?.takeIf { it.isNotEmpty() } } catch (e: Exception) { null }
 
     @Synchronized
-    private fun guardar(ctx: Context, ip: String, clave: String) {
+    internal fun guardar(ctx: Context, ip: String, clave: String) {
         try { prefs(ctx).edit().putString("k_$ip", clave).apply() } catch (e: Exception) { }
     }
 
     /** Se llama junto con [TvLista.olvidar]: la TV olvidada también pierde su clave. */
     @Synchronized
     fun olvidar(ctx: Context, ip: String) {
-        try { prefs(ctx).edit().remove("k_$ip").apply() } catch (e: Exception) { }
+        try { prefs(ctx).edit().remove("k_$ip").remove("m_$ip").apply() } catch (e: Exception) { }
+    }
+
+    /** [MANDO-UNIVERSAL-1c] La clave guardada de LG ya se dio con permiso para las teclas. */
+    internal fun conPermisoDeMando(ctx: Context, ip: String): Boolean =
+        try { prefs(ctx).getBoolean("m_$ip", false) } catch (e: Exception) { false }
+
+    internal fun guardarDeMando(ctx: Context, ip: String, clave: String) {
+        guardar(ctx, ip, clave)
+        try { prefs(ctx).edit().putBoolean("m_$ip", true).apply() } catch (e: Exception) { }
     }
 
     fun emparejada(ctx: Context, ip: String): Boolean = token(ctx, ip) != null
@@ -85,10 +94,11 @@ object TvMarcas {
 
     // ------------------------------------------------------------------ LG webOS
 
-    private fun registroLg(clave: String?): String {
+    internal fun registroLg(clave: String?): String {
         val permisos = JSONArray()
         for (p in listOf("LAUNCH", "LAUNCH_WEBAPP", "CONTROL_AUDIO", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_POWER",
-            "READ_INSTALLED_APPS", "READ_RUNNING_APPS", "READ_POWER_STATE", "READ_NETWORK_STATE")) permisos.put(p)
+            "READ_INSTALLED_APPS", "READ_RUNNING_APPS", "READ_POWER_STATE", "READ_NETWORK_STATE",
+            "CONTROL_MOUSE_AND_KEYBOARD", "CONTROL_INPUT_TV")) permisos.put(p)
         val nombres = JSONObject().put("", "CASTV")
         val manifiesto = JSONObject()
             .put("manifestVersion", 1)
