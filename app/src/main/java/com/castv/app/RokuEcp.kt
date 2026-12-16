@@ -135,7 +135,29 @@ object RokuEcp {
                 return true
             }
         }
-        DebugLog.add("ROKU-34: el Roku aceptó la orden pero no arrancó (último estado $ultimo)")
+        // [ROKU-ERROR-FALSO-1] 8 s no bastan en un canal en vivo o un video grande: el Roku aceptó la orden (2xx), así que se espera
+        // 12 s más. «No pude confirmar» (app de Play on Roku al frente) NO es «falló el envío»: se da por enviado y no se reenvía nada.
+        for (j in 1..24) {
+            try { Thread.sleep(500) } catch (e: InterruptedException) { return false }
+            val p = reproductor(ip)
+            if (p != null) {
+                ultimo = p.estado
+                if (p.estado == "play" || p.estado == "buffer" || p.estado == "startup" || p.estado == "pause") {
+                    appEnviada = p.app
+                    DebugLog.add("ROKU-ERROR-FALSO-1: arrancó tarde (estado ${p.estado}) a los ${8 + j / 2} s; no hay error")
+                    return true
+                }
+            }
+            if (j % 4 == 0) {
+                val act = appActiva(ip)
+                if (act == APP_PLAY_ON_ROKU) {
+                    appEnviada = act
+                    DebugLog.add("ROKU-ERROR-FALSO-1: sin confirmar (estado $ultimo) pero Play on Roku está al frente; se da por enviado y no se reenvía")
+                    return true
+                }
+            }
+        }
+        DebugLog.add("ROKU-ERROR-FALSO-1: el Roku aceptó la orden pero tras 20 s no hay reproducción ni app al frente (último estado $ultimo): fallo real")
         return false
     }
 
