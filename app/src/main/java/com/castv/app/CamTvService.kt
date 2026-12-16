@@ -46,6 +46,21 @@ class CamTvService : Service() {
         const val EXTRA_FRONT = "front"
         private const val CHANNEL = "castv_camtv"
         private const val NOTIF_ID = 5707
+        private const val ACTION_SWITCH = "com.castv.app.CAMTV_SWITCH"
+        private const val ACTION_TORCH = "com.castv.app.CAMTV_TORCH"
+
+        /** true con la linterna encendida. */
+        @Volatile var torchOn = false
+            private set
+
+        fun switchCamera(ctx: Context) = send(ctx, ACTION_SWITCH)
+
+        fun toggleTorch(ctx: Context) = send(ctx, ACTION_TORCH)
+
+        private fun send(ctx: Context, action: String) {
+            try { ctx.startService(Intent(ctx, CamTvService::class.java).setAction(action)) }
+            catch (e: Exception) { DebugLog.err("CAMTEL control", e) }
+        }
         private const val EXTRA_MIC = "mic"
 
         /** true mientras el micrófono está abierto. */
@@ -76,13 +91,28 @@ class CamTvService : Service() {
     private var low = false
     private var mic: AudioRecord? = null
     private var audioWorker: Thread? = null
-    private var ptsOffsetUs = 0L   // para que video y audio usen el mismo reloj
+    @Volatile private var ptsOffsetUs = 0L   // para que video y audio usen el mismo reloj
+    private var usingFront = false
+    private var fpsRange: Range<Int>? = null
+    private var camHandler: Handler? = null
+    private var camGen = 0              // ignora avisos de una cámara ya cerrada
+    @Volatile private var opening = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ACTION_STOP) {
             stopCam("botón Detener")
+            return START_NOT_STICKY
+        }
+        if (intent.action == ACTION_SWITCH || intent.action == ACTION_TORCH) {
+            if (!running) stopSelf()
+            else try {
+                if (intent.action == ACTION_SWITCH) doSwitch() else doTorch()
+            } catch (e: Exception) {
+                DebugLog.err("CAMTEL control", e)
+                if (opening) fail("no se pudo cambiar de cámara") else toast("❌ No se pudo usar la linterna")
+            }
             return START_NOT_STICKY
         }
         try {
@@ -111,30 +141,41 @@ class CamTvService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Detener", stop)
+            .addAction(android.R.drawable.ic_menu_rotate, "Cambiar cámara", control(ACTION_SWITCH, NOTIF_ID + 1))
+            .addAction(android.R.drawable.ic_menu_view, "Linterna", control(ACTION_TORCH, NOTIF_ID + 2))
             .build()
         if (Build.VERSION.SDK_INT >= 30) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
             (if (withMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0))
         else startForeground(NOTIF_ID, n)
     }
 
+    private fun control(action: String, code: Int): PendingIntent = PendingIntent.getService(this, code,
+        Intent(this, CamTvService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private fun cameraId(cm: CameraManager, front: Boolean): String? {
+        val facing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+        return cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing }
+    }
+
+    private fun sizesOf(cm: CameraManager, id: String): List<Size> =
+        cm.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?.getOutputSizes(MediaCodec::class.java)?.toList().orEmpty()
+
     @SuppressLint("MissingPermission")
     private fun begin(front: Boolean, withMic: Boolean) {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
             throw IllegalStateException("sin permiso de cámara")
         val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val facing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
-        val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing }
-            ?: throw IllegalStateException("este teléfono no tiene esa cámara")
-        val ch = cm.getCameraCharacteristics(id)
+        val id = cameraId(cm, front) ?: throw IllegalStateException("este teléfono no tiene esa cámara")
         val q = ScreenMirror.quality(this)
         val maxH = intArrayOf(480, 720, 1080)[q]
-        val sizes = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-            ?.getOutputSizes(MediaCodec::class.java)?.toList().orEmpty()
+        // un tamaño que sirva a las dos cámaras, para cambiar sin rehacer el video
+        val own = sizesOf(cm, id)
+        val other = cameraId(cm, !front)?.let { sizesOf(cm, it) }.orEmpty()
+        val sizes = own.filter { it in other && it.height <= maxH && it.width * 9 == it.height * 16 }.ifEmpty { own }
         val size: Size = sizes.filter { it.height <= maxH && it.width * 9 == it.height * 16 }.maxByOrNull { it.width }
             ?: sizes.filter { it.height <= maxH && it.width <= 1920 }.maxByOrNull { it.width * it.height }
             ?: throw IllegalStateException("la cámara no da un tamaño compatible")
-        val fps: Range<Int>? = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-            ?.filter { it.upper == 30 }?.maxByOrNull { it.lower }
         bitrate = intArrayOf(2_000_000, 4_000_000, 7_000_000)[q]
 
         val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.width, size.height)
@@ -149,8 +190,6 @@ class CamTvService : Service() {
         surface = s
         c.start()
 
-        ptsOffsetUs = if (ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
-            (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1000L else 0L
         val rec = if (withMic) openMic() else null
         val mux = MirrorTs(rec != null) { chunk, key -> MirrorFile.append(chunk, key); MirrorHls.append(chunk, key); MirrorHub.publish(chunk, key) }
         running = true
@@ -166,38 +205,90 @@ class CamTvService : Service() {
         val t = HandlerThread("castv-camtv").apply { start() }
         camThread = t
         val h = Handler(t.looper)
-        cm.openCamera(id, object : CameraDevice.StateCallback() {
-            override fun onOpened(d: CameraDevice) {
-                synchronized(this@CamTvService) {
-                    if (!running) { d.close(); return }
-                    camera = d
-                }
-                try { capture(d, s, fps, h) } catch (e: Exception) { fail("sesión: ${e.message}") }
-            }
-            override fun onDisconnected(d: CameraDevice) { d.close(); fail("otra app tomó la cámara") }
-            override fun onError(d: CameraDevice, error: Int) { d.close(); fail("error $error de la cámara") }
-        }, h)
+        camHandler = h
+        openCam(cm, id, front)
         DebugLog.add("CAMTEL: ${if (front) "frontal" else "trasera"} ${size.width}x${size.height} a ${bitrate / 1000} kbps")
         ui.postDelayed(guard, 30_000L)
         sendToTv()
     }
 
+    @SuppressLint("MissingPermission")
+    private fun openCam(cm: CameraManager, id: String, front: Boolean) {
+        val s = surface ?: return
+        val h = camHandler ?: return
+        val ch = cm.getCameraCharacteristics(id)
+        usingFront = front
+        fpsRange = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            ?.filter { it.upper == 30 }?.maxByOrNull { it.lower }
+        ptsOffsetUs = if (ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
+            (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1000L else 0L
+        opening = true
+        val gen = ++camGen
+        cm.openCamera(id, object : CameraDevice.StateCallback() {
+            override fun onOpened(d: CameraDevice) {
+                synchronized(this@CamTvService) {
+                    if (!running || gen != camGen) { d.close(); return }
+                    camera = d
+                }
+                try { capture(d, s, h, gen) } catch (e: Exception) { fail("sesión: ${e.message}") }
+            }
+            override fun onDisconnected(d: CameraDevice) { d.close(); if (gen == camGen) fail("otra app tomó la cámara") }
+            override fun onError(d: CameraDevice, error: Int) { d.close(); if (gen == camGen) fail("error $error de la cámara") }
+        }, h)
+    }
+
+    private fun doSwitch() {
+        if (opening) return
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val front = !usingFront
+        val id = cameraId(cm, front) ?: run { toast("Este teléfono no tiene otra cámara"); return }
+        synchronized(this) {
+            session?.close()
+            session = null
+            camera?.close()
+            camera = null
+        }
+        torchOn = false
+        openCam(cm, id, front)
+        keyFrame()
+    }
+
+    private fun doTorch() {
+        if (opening) return
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val d = camera ?: return
+        val cs = session ?: return
+        val s = surface ?: return
+        if (cm.getCameraCharacteristics(d.id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) {
+            toast("Esta cámara no tiene linterna")
+            return
+        }
+        torchOn = !torchOn
+        repeatRequest(d, cs, s)
+    }
+
+    private fun repeatRequest(d: CameraDevice, cs: CameraCaptureSession, s: Surface) {
+        val r = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+        r.addTarget(s)
+        fpsRange?.let { r.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+        r.set(CaptureRequest.FLASH_MODE, if (torchOn) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+        cs.setRepeatingRequest(r.build(), null, camHandler)
+    }
+
     @Suppress("DEPRECATION")
-    private fun capture(d: CameraDevice, s: Surface, fps: Range<Int>?, h: Handler) {
+    private fun capture(d: CameraDevice, s: Surface, h: Handler, gen: Int) {
         d.createCaptureSession(listOf(s), object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(cs: CameraCaptureSession) {
                 try {
                     synchronized(this@CamTvService) {
-                        if (!running) return
+                        if (!running || gen != camGen) return
                         session = cs
-                        val r = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
-                        r.addTarget(s)
-                        if (fps != null) r.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps)
-                        cs.setRepeatingRequest(r.build(), null, h)
+                        repeatRequest(d, cs, s)
+                        opening = false
                     }
                 } catch (e: Exception) { fail("captura: ${e.message}") }
             }
-            override fun onConfigureFailed(cs: CameraCaptureSession) { fail("la cámara no aceptó el formato") }
+            override fun onConfigureFailed(cs: CameraCaptureSession) { if (gen == camGen) fail("la cámara no aceptó el formato") }
         }, h)
     }
 
@@ -394,6 +485,9 @@ class CamTvService : Service() {
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { DebugLog.err("CAMTEL candado", e) }
         wake = null
         low = false
+        torchOn = false
+        opening = false
+        camHandler = null
         if (wasRunning) Thread { try { TvController.stop() } catch (e: Exception) { DebugLog.err("CAMTEL TV", e) } }.apply { isDaemon = true; start() }
         stopForeground(true)
         stopSelf()

@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
 /** [CAMTEL-1] Entrada desde «Más» y aviso visible dentro de la app. */
@@ -56,19 +57,32 @@ internal fun MainActivity.onCamTvPermission(requestCode: Int, granted: Boolean) 
     }
 }
 
-/** Franja roja mientras se transmite; tocarla apaga la cámara. */
+/** Franja roja mientras se transmite: detener, cambiar de cámara y linterna. */
 internal fun MainActivity.showCamTvBadge() {
     val root = findViewById<FrameLayout>(android.R.id.content) ?: return
     if (root.findViewWithTag<View>(BADGE_TAG) != null) return
     val d = resources.displayMetrics.density
-    val badge = TextView(this).apply {
-        tag = BADGE_TAG
-        text = "● Cámara en la TV · Tocar para detener"
+    fun button(label: String, action: () -> Unit) = TextView(this).apply {
+        text = label
         setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        setPadding((14 * d).toInt(), (10 * d).toInt(), (14 * d).toInt(), (10 * d).toInt())
+        setOnClickListener { action() }
+    }
+    val title = button("") { CamTvService.stop(this) }
+    val row = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+        addView(button("🔄 Cambiar cámara") { CamTvService.switchCamera(this@showCamTvBadge) })
+        addView(button("🔦 Linterna") { CamTvService.toggleTorch(this@showCamTvBadge) })
+    }
+    val badge = LinearLayout(this).apply {
+        tag = BADGE_TAG
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
         setBackgroundColor(Color.rgb(198, 40, 40))
-        setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
         visibility = View.GONE
-        setOnClickListener { CamTvService.stop(this@showCamTvBadge) }
+        addView(title)
+        addView(row)
     }
     val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
     lp.topMargin = (40 * d).toInt()
@@ -76,7 +90,7 @@ internal fun MainActivity.showCamTvBadge() {
     badge.post(object : Runnable {
         override fun run() {
             badge.visibility = if (ScreenMirror.camera != null) View.VISIBLE else View.GONE
-            badge.text = if (CamTvService.micOn) "● Cámara y micrófono en la TV · Tocar para detener" else "● Cámara en la TV · Tocar para detener"
+            title.text = if (CamTvService.micOn) "● Cámara y micrófono en la TV · Tocar para detener" else "● Cámara en la TV · Tocar para detener"
             if (badge.isAttachedToWindow) badge.postDelayed(this, 700L)
         }
     })
