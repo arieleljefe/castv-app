@@ -572,6 +572,23 @@ class NetScanActivity : CastvActivity() {
             box.addView(fichaRedBtn, flp)
             box.addView(fichaRedOut)
 
+            // [VPN-DNS-TV-1] TV: qué sale por la VPN del teléfono y asistente para filtrar anuncios con un DNS (el teléfono no puede darle a la TV su VPN)
+            if (d.dlna || esRokuCard) {
+                DnsTv.avisoVpn(CamRemoto.estado(applicationContext).vpn)?.let { txt ->
+                    val av = TextView(this)
+                    av.text = txt
+                    av.textSize = Tipo.METADATO
+                    av.setTextColor(mutedColor)
+                    av.setPadding(dp(2), dp(6), dp(2), 0)
+                    box.addView(av)
+                }
+                val dnsBtn = pill("🛡 Filtrar anuncios (DNS)", false) { asistenteDns() }
+                dnsBtn.textSize = Tipo.SECUNDARIO
+                val dlp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                dlp.topMargin = dp(6)
+                box.addView(dnsBtn, dlp)
+            }
+
             // [TV-DIAG-1] ficha y prueba de las TVs DLNA
             if (d.dlna) {
                 val out = TextView(this)
@@ -752,6 +769,103 @@ class NetScanActivity : CastvActivity() {
             .setPositiveButton("Abrir igual") { _, _ -> abrir() }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    /**
+     * [VPN-DNS-TV-1] Cómo filtrar anuncios en la TV con un DNS, con la advertencia de que puede romper apps y cómo volver atrás.
+     * El teléfono no puede darle a la TV su VPN ni su DNS (Android lo impide sin root): el cambio se hace en el router o en la TV.
+     */
+    private fun asistenteDns() {
+        val texto = "Android no deja que el teléfono le dé a la TV su VPN ni su DNS. Lo que sí sirve es un DNS filtrado en el router (cubre todas las TV) o en los ajustes de red de la TV.\n\n" +
+            "Opciones: AdGuard DNS (94.140.14.14 y 94.140.15.15, bloquea anuncios y rastreadores) o Quad9 (9.9.9.9, bloquea sitios peligrosos, no anuncios).\n\n" +
+            "Router: Ajustes › Avanzado › Desarrollo › Red y TVs › tarjeta del router › «Abrir panel del router» y busca DNS. TV: Ajustes de red, IP manual, DNS (no todas las TV, y puede que la Roku no, lo dejan cambiar).\n\n" +
+            DnsTv.ADVERTENCIA + "\n\n" + DnsTv.VOLVER
+        val d = AlertDialog.Builder(this)
+            .setTitle("Filtrar anuncios en la TV")
+            .setMessage(texto)
+            .setPositiveButton("Probar un DNS", null)
+            .setNegativeButton("Cerrar", null)
+            .create()
+        d.setOnShowListener {
+            try { d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent); d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent) } catch (e: Exception) { }
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { d.dismiss(); elegirDns() }
+        }
+        d.show()
+    }
+
+    /** [VPN-DNS-TV-1] Elegir qué DNS probar: uno conocido, el de la red del teléfono u otro escrito a mano. */
+    private fun elegirDns() {
+        val items = arrayOf(DnsTv.ADGUARD, DnsTv.QUAD9, DnsTv.CLOUDFLARE + " (sin filtro)", DnsTv.DE_MI_RED, "Otro (escribir la dirección)…")
+        AlertDialog.Builder(this)
+            .setTitle("¿Qué DNS pruebo?")
+            .setItems(items) { _, i ->
+                when (i) {
+                    0 -> probarDns(DnsTv.ADGUARD, DnsTv.direccion(DnsTv.ADGUARD))
+                    1 -> probarDns(DnsTv.QUAD9, DnsTv.direccion(DnsTv.QUAD9))
+                    2 -> probarDns(DnsTv.CLOUDFLARE, DnsTv.direccion(DnsTv.CLOUDFLARE))
+                    3 -> {
+                        val ip = DnsTv.dnsDeLaRed(this)
+                        if (ip == null) toast("No pude leer el DNS de tu red") else probarDns(DnsTv.DE_MI_RED, ip)
+                    }
+                    else -> {
+                        val et = android.widget.EditText(this)
+                        et.hint = "Por ejemplo 9.9.9.9"
+                        et.setSingleLine(true)
+                        et.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                        et.setTextColor(txtColor)
+                        et.setHintTextColor(mutedColor)
+                        val box = LinearLayout(this)
+                        box.setPadding(dp(20), dp(8), dp(20), 0)
+                        box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                        AlertDialog.Builder(this)
+                            .setTitle("Dirección del DNS")
+                            .setView(box)
+                            .setPositiveButton("Probar") { _, _ ->
+                                val ip = et.text.toString().trim()
+                                if (CamRemoto.aEntero(ip) == null) toast("Escribe una dirección IPv4, por ejemplo 9.9.9.9") else probarDns(DnsTv.OTRO, ip)
+                            }
+                            .setNegativeButton("Cancelar", null)
+                            .show()
+                    }
+                }
+            }
+            .show()
+    }
+
+    /** [VPN-DNS-TV-1] Prueba el DNS en un hilo y enseña el informe copiable (sin IPs). */
+    private fun probarDns(nombre: String, ip: String?) {
+        if (ip == null) return
+        val cancelado = BooleanArray(1)
+        val prog = AlertDialog.Builder(this)
+            .setTitle("Probando el DNS…")
+            .setMessage("Unos segundos.")
+            .setCancelable(false)
+            .setNegativeButton("Cancelar") { _, _ -> cancelado[0] = true }
+            .create()
+        prog.show()
+        val app = applicationContext
+        Thread {
+            val r = try { DnsTv.probar(nombre, ip) } catch (e: Throwable) { DebugLog.err("VPN-DNS-TV probar", e); null }
+            val vpn = try { CamRemoto.estado(app).vpn } catch (e: Throwable) { false }
+            runOnUiThread {
+                try { prog.dismiss() } catch (e: Exception) { }
+                if (cancelado[0] || isFinishing) return@runOnUiThread
+                if (r == null) { toast("No se pudo hacer la prueba"); return@runOnUiThread }
+                val txt = DnsTv.informe(r, vpn)
+                AlertDialog.Builder(this)
+                    .setTitle("Resultado")
+                    .setMessage(txt)
+                    .setPositiveButton("Copiar informe") { _, _ ->
+                        try {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("DNS de la TV", txt))
+                            toast("📋 Copiado")
+                        } catch (e: Exception) { toast("No se pudo copiar") }
+                    }
+                    .setNegativeButton("Cerrar", null)
+                    .show()
+            }
+        }.start()
     }
 
     private fun sectionTitle(text: String): TextView {
