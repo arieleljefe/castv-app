@@ -16,6 +16,9 @@ object ScreenMirror {
     /** El servicio en marcha (para pedir un fotograma clave cuando se conecta la TV). */
     @Volatile internal var service: MirrorService? = null
 
+    /** [CAMTEL-1] La cámara del teléfono usa este mismo canal hacia la TV. */
+    @Volatile internal var camera: CamTvService? = null
+
     private val names = arrayOf("Baja (480p)", "Media (720p)", "Alta (1080p)")
 
     fun quality(ctx: Context): Int =
@@ -59,12 +62,14 @@ object ScreenMirror {
     }
 
     fun stop(ctx: Context) {
+        if (camera != null) { CamTvService.stop(ctx); return }   // [CAMTEL-1]
         try { ctx.startService(Intent(ctx, MirrorService::class.java).setAction(MirrorService.ACTION_STOP)) }
         catch (e: Exception) { DebugLog.err("ESPEJO parar", e) }
     }
 
     fun requestKeyFrame() {
         try { service?.keyFrame() } catch (e: Exception) { }
+        camera?.keyFrame()   // [CAMTEL-1]
         PartyScreen.keyFrame()   // [FIESTA-27b] la pantalla de la fiesta también pide clave cuando se conecta la TV
     }
 }

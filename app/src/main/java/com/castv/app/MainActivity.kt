@@ -997,6 +997,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Listo: toca «Cantar» otra vez" else "Sin permiso de micrófono no puedo puntuar")
             return
         }
+        if (requestCode == REQ_CAMTV) {   // [CAMTEL-1]
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleCamTv() else toast("Sin permiso de cámara no puedo transmitir")
+            return
+        }
         if (requestCode == reqMirrorAudio) { askMirrorCapture(); return }   // [ESPEJO-1b] el resultado (sí o no) solo decide si habrá sonido
         startEverything()
     }
@@ -2318,7 +2322,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 9, 8, "Ecualizador (teléfono)")
         if (showingMusic) menu.add(0, 28, 8, "Volumen extra: " + gainLabel())   // [VOLUMEN-1] [PULIDO-MAS-1] sin emoji: la hoja Más ya pone su icono
         menu.add(0, 10, 9, "Elegir TV")
-        menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active) "Activada" else "Apagada"))   // [ESPEJO-1]
+        menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active && ScreenMirror.camera == null) "Activada" else "Apagada"))   // [ESPEJO-1]
+        menu.add(0, 57, 9, "Cámara del teléfono en la TV" + (if (ScreenMirror.camera != null) ": transmitiendo" else ""))   // [CAMTEL-1]
         menu.add(0, 41, 9, "Calidad al duplicar: " + ScreenMirror.qualityLabel(this))   // [ESPEJO-1]
         menu.add(0, 48, 9, "Llenar la TV al duplicar: " + ScreenMirror.fillLabel(this))   // [ESPEJO-LLENAR-1]
         menu.add(0, 42, 9, "Fotos a la TV")   // [FOTOS-TV-1a]
@@ -2452,7 +2457,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             8 -> pickSpeed()
             9 -> showEqualizer()
             10 -> pickTv()
-            40 -> toggleMirror()   // [ESPEJO-1]
+            40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
+            57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
                 ScreenMirror.cycleQuality(this)
                 toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
@@ -4024,6 +4030,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         super.onResume()
         recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
         recDotHandler.post(recDotTick)
+        showCamTvBadge()   // [CAMTEL-1]
         val autoChanged = Themes.autoTick(this)   // [TEMAS-8d]
         val dailyChanged = Themes.dailyAccentTick(this)   // [TEMAS-8f]
         BgImage.galleryDailyTick(this)   // [FONDOS-1] si cambia, styleKey lo detecta más abajo y la pantalla se redibuja
