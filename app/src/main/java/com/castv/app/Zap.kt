@@ -53,6 +53,60 @@ object Zap {
         if (p.list[p.index].name == title) { active = p; pending = null }
     }
 
+    // ------------------------------------------------- [ZAP-RAPIDO-1] comprobar antes el canal anterior y el siguiente
+
+    private const val READY_MS = 60_000L   // cuánto vale una comprobación hecha por adelantado
+    private val ready = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val checking = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Solo con Wi-Fi o cable sin uso medido. Ante la duda, no. */
+    private fun freeNetwork(ctx: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 23) return false
+        return try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps != null &&
+                (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) &&
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        } catch (e: Exception) { false }
+    }
+
+    /** Comprueba por detrás los vecinos favoritos del canal activo. No marca fallos: eso solo al enviar de verdad. */
+    fun preload(ctx: Context) {
+        val a = active ?: return
+        val app = ctx.applicationContext
+        thread {
+            try {
+                Thread.sleep(8_000)   // deja que el TV arranque el canal actual sin competir
+                if (active !== a || !freeNetwork(app)) return@thread
+                val favs = Store.chFavs()
+                for (delta in intArrayOf(1, -1)) {
+                    val c = a.list[Math.floorMod(a.index + delta, a.list.size)]
+                    if (c.url == a.list[a.index].url || !favs.contains(c.url)) continue
+                    if (!c.url.substringBefore('?').lowercase().endsWith(".m3u8")) continue
+                    if (!checking.add(c.url)) continue
+                    try {
+                        val t0 = System.currentTimeMillis()
+                        val why = MediaServer.probeLive(c.url)
+                        if (why == null) ready[c.url] = System.currentTimeMillis() else ready.remove(c.url)
+                        DebugLog.add("ZAP-RAPIDO: ${c.name}: ${why ?: "listo"} (${System.currentTimeMillis() - t0} ms)")
+                    } finally {
+                        checking.remove(c.url)
+                    }
+                }
+            } catch (e: Exception) {
+                DebugLog.add("ZAP-RAPIDO: ${e.message}")
+            }
+        }
+    }
+
+    /** true si [url] se comprobó hace poco; sirve una sola vez. */
+    private fun takeReady(url: String): Boolean {
+        val at = ready.remove(url) ?: return false
+        return System.currentTimeMillis() - at < READY_MS
+    }
+
     /** true si lo que suena en el TV es el canal de la lista activa y hay a dónde cambiar. */
     fun matches(title: String?): Boolean {
         val a = active ?: return false
@@ -79,6 +133,7 @@ object Zap {
                         active = Ctx(a.list, i)
                         pending = null
                         Store.countChannel(c)   // [TOP-CANALES-1]
+                        preload(ctx)   // [ZAP-RAPIDO-1]
                         onResult(c, "📺 ${c.name}")
                         return@thread
                     }
@@ -102,7 +157,9 @@ object Zap {
         val hls = url.substringBefore('?').lowercase().endsWith(".m3u8")
         val phoneIp = CastvNet.localIpAddress(TvController.tvIp)
         val live = hls && phoneIp != null
-        if (live) {
+        val t0 = System.currentTimeMillis()
+        val prepared = live && takeReady(url)   // [ZAP-RAPIDO-1]
+        if (live && !prepared) {
             val why = MediaServer.probeLive(url)
             if (why != null) {
                 Store.markChFail(url)   // [FUENTES-1]
@@ -122,7 +179,10 @@ object Zap {
         val mime = if (live) "video/mp2t" else if (hls) "application/vnd.apple.mpegurl" else "video/mp4"
         val toTv = if (phoneIp == null) url else if (live) TvSend.liveUrl(phoneIp, url) else TvSend.relayUrl(phoneIp, url, hls)
         DebugLog.add("ZAP: $url -> $toTv")
-        if (!TvController.setUriAndPlay(toTv, name, mime, false)) return "El TV no aceptó el canal"
+        val t1 = System.currentTimeMillis()
+        val ok = TvController.setUriAndPlay(toTv, name, mime, false)
+        DebugLog.add("ZAP-RAPIDO: preparar ${t1 - t0} ms${if (prepared) " (adelantado)" else ""}, TV ${System.currentTimeMillis() - t1} ms")
+        if (!ok) return "El TV no aceptó el canal"
         Store.markChOk(url)   // [FUENTES-1]
         ctx.sendBroadcast(Intent(MainActivity.ACT_CHANNEL_ON_TV).setPackage(ctx.packageName)
             .putExtra("title", name).putExtra("live", live).putExtra("url", url))   // [NOW-1] [FAV-REPRO-3]

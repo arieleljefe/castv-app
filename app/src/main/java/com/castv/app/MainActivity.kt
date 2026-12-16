@@ -212,6 +212,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                     val t = intent?.getStringExtra("title") ?: "Canal"
                     Zap.confirm(t)   // [ZAP-1]
+                    if (Zap.matches(t)) Zap.preload(applicationContext)   // [ZAP-RAPIDO-1]
                     linkOnTv = true; linkDurSec = 0; linkGen++
                     reSeenPlaying = false; reStopAt = 0L   // [AUTO-REENVIO-1] canal nuevo (o reenviado): se empieza a vigilar de cero
                     linkTitleNow = t
