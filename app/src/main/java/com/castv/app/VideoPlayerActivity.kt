@@ -208,7 +208,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    private fun toast(m: String) = castvAviso(m)   // [INTERFAZ-1b]
 
     private var songChip: View? = null   // [CANCION-20b] «Guardar canción» cuando suena una radio
 

@@ -63,7 +63,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun prefs() = getSharedPreferences("castv", MODE_PRIVATE)
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    private fun toast(m: String) = castvAviso(m)   // [INTERFAZ-1b]
 
     private fun accent(): Int {
         return Themes.accentNow(this)   // [TEMAS-8a-2] hex exacto si lo hay

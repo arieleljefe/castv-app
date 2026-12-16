@@ -3,6 +3,12 @@ package com.castv.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
 import android.text.Spanned
 import android.text.SpannableString
 import android.text.style.ImageSpan
@@ -239,7 +245,103 @@ open class CastvActivity : AppCompatActivity() {
 
     override fun onPause() {
         window.decorView.removeCallbacks(nightTick)
+        hideNote(false)
         super.onPause()
+    }
+
+    // [INTERFAZ-1b] Aviso propio común a todas las pantallas; si no hay pantalla a la vista, el aviso normal de Android.
+    /** true mientras Más o el menú de Audio siguen abiertos: el aviso propio quedaría tapado. */
+    internal var overSheet = false
+    /** El último aviso de Android mostrado desde aquí. */
+    protected var noteToast: Toast? = null
+    private var noteView: TextView? = null
+    private var noteText = ""
+    private val noteHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val noteHide = Runnable { hideNote() }
+
+    /** Vista sobre la que se apoya el aviso; sin ella va a 96 dp del borde inferior. */
+    protected open fun noteAnchor(): View? = null
+    protected open fun noteAccent(): Int = Themes.accentNow(this)
+    /** true si algo tapa la pantalla entera (video del Navegador a pantalla completa). */
+    protected open fun noteCovered(): Boolean = false
+
+    internal fun castvAviso(msg: String) {
+        val over = overSheet
+        noteHandler.post { deliver(msg, over, true) }
+    }
+
+    private fun deliver(msg: String, over: Boolean, retry: Boolean) {
+        val host = findViewById<ViewGroup>(android.R.id.content)
+        val visible = !over && !noteCovered() && host != null && !isFinishing && !isDestroyed &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+            !(Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)
+        if (visible && host != null) {
+            if (hasWindowFocus()) { showNote(msg, host); return }
+            // un diálogo que se está cerrando todavía tiene el foco: se espera un momento
+            if (retry) { noteHandler.postDelayed({ deliver(msg, over, false) }, 300L); return }
+        }
+        plainToast(msg)
+    }
+
+    private fun plainToast(msg: String) {
+        val t = Toast.makeText(applicationContext, msg, if (msg.length > 60) Toast.LENGTH_LONG else Toast.LENGTH_SHORT)
+        noteToast = t
+        t.show()
+    }
+
+    private fun showNote(msg: String, host: ViewGroup) {
+        hideNote(false)
+        val d = resources.displayMetrics.density
+        val tv = TextView(this)
+        tv.text = msg
+        tv.setTextColor(0xFFF2F5F9.toInt())
+        tv.textSize = Tipo.SECUNDARIO
+        tv.maxLines = 5
+        tv.ellipsize = android.text.TextUtils.TruncateAt.END
+        tv.gravity = android.view.Gravity.CENTER
+        tv.setPadding((18 * d).toInt(), (11 * d).toInt(), (18 * d).toInt(), (11 * d).toInt())
+        val bg = android.graphics.drawable.GradientDrawable()
+        bg.setColor(0xF2151A21.toInt())
+        bg.cornerRadius = 24 * d
+        bg.setStroke(maxOf(1, (1.2f * d).toInt()), noteAccent())
+        tv.background = bg
+        tv.elevation = 12 * d
+        tv.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        tv.setOnClickListener { hideNote() }
+        if (host.width > 0) tv.maxWidth = host.width - (32 * d).toInt()
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL)
+        lp.bottomMargin = (96 * d).toInt()
+        val ref = noteAnchor()
+        if (ref != null && host.height > 0) {
+            val hp = IntArray(2)
+            val rp = IntArray(2)
+            host.getLocationOnScreen(hp)
+            ref.getLocationOnScreen(rp)
+            lp.bottomMargin = maxOf(0, host.height - (rp[1] - hp[1])) + (10 * d).toInt()
+        }
+        tv.alpha = 0f
+        tv.translationY = 12 * d
+        host.addView(tv, lp)
+        tv.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        noteView = tv
+        noteText = msg
+        noteHandler.postDelayed(noteHide, (1800L + msg.length * 45L).coerceIn(2200L, 5000L))
+    }
+
+    private fun hideNote(animate: Boolean = true) {
+        noteHandler.removeCallbacks(noteHide)
+        val v = noteView ?: return
+        noteView = null
+        if (!animate) {
+            (v.parent as? ViewGroup)?.removeView(v)
+            // la pantalla se cierra con el aviso a medio leer: sigue como aviso de Android
+            if (isFinishing) plainToast(noteText)
+            return
+        }
+        v.animate().alpha(0f).translationY(8 * resources.displayMetrics.density).setDuration(160)
+            .withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
     }
 
     override fun attachBaseContext(newBase: Context) {

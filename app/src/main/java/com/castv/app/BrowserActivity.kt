@@ -139,7 +139,8 @@ class BrowserActivity : CastvActivity() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    override fun noteCovered(): Boolean = fullView != null
+    private fun toast(m: String) = castvAviso(m)   // [INTERFAZ-1b]
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // [WEB-ANCLAS-3] sin abrir esta base (obsoleta) el WebView no entrega los logos en `onReceivedIcon`

@@ -140,7 +140,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    private fun toast(m: String) = castvAviso(m)   // [INTERFAZ-1b]
 
     /** [VISTA-1] Fondo claro redondeado detrás del logo: así los logos oscuros se ven con el tema oscuro. Sin logo (icono gris de TV) no lleva fondo. */
     private fun styleLogo(logo: ImageView, url: String) {   // [VISTA-5] el fondo depende del brillo del logo
@@ -2612,7 +2612,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (which in mins.indices) {
                     val err = LiveRecorder.start(applicationContext, c.name, c.url, mins[which])
                     if (err != null) toast(err)
-                    else Toast.makeText(this, "Grabando. Se guarda en Descargas; para parar, toca «Cancelar» en la notificación.", Toast.LENGTH_LONG).show()
+                    else castvAviso("Grabando. Se guarda en Descargas; para parar, toca «Cancelar» en la notificación.")
                 }
             }
             .setNegativeButton("Cancelar", null)
@@ -2660,7 +2660,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setItems(labels) { _, which ->
                 if (which in reps.indices) {
                     if (RecSchedule.schedule(this, c.url, c.name, at, mins, reps[which]))
-                        Toast.makeText(this, "Grabo «${c.name}» desde las ${alarmHhmm(at)} ($cuanto" + (if (reps[which] != RecSchedule.REP_NONE) ", " + RecSchedule.repeatLabel(reps[which]) else "") + "). Deja el teléfono encendido y a CASTV sin ahorro de batería.", Toast.LENGTH_LONG).show()
+                        castvAviso("Grabo «${c.name}» desde las ${alarmHhmm(at)} ($cuanto" + (if (reps[which] != RecSchedule.REP_NONE) ", " + RecSchedule.repeatLabel(reps[which]) else "") + "). Deja el teléfono encendido y a CASTV sin ahorro de batería.")
                     else toast("No se pudo programar (máximo 10)")
                 }
             }
