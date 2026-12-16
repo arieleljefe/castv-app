@@ -30,6 +30,21 @@ object LinkRescue {
         thread {
             try {
                 if (!sentOk && !TvController.isReachable()) return@thread   // TV apagada: ya lo dice el aviso de siempre
+                if (TvController.esRoku) {   // [ROKU-ERROR-FALSO-1b] el Roku ya esperó y confirmó dentro del envío; su estado ECP no sirve para dar un corte por «detenido» y reenviar
+                    if (sentOk) {
+                        DebugLog.add("ROKU-ERROR-FALSO-1b: Roku aceptó el envío; no se vigila ni se reenvía")
+                        return@thread
+                    }
+                    val ip = TvController.tvIp
+                    val p = if (ip != null) RokuEcp.reproductor(ip) else null
+                    val act1 = if (ip != null) RokuEcp.appActiva(ip) else null
+                    val suena = p != null && (p.estado == "play" || p.estado == "buffer" || p.estado == "startup" || p.estado == "pause")
+                    if (suena || act1 == "dev" || act1 == RokuEcp.APP_PLAY_ON_ROKU) {
+                        DebugLog.add("ROKU-ERROR-FALSO-1b: el envío figuraba como fallido pero el Roku está reproduciendo (estado ${p?.estado ?: "?"}); no se reintenta ni se muestra el rescate")
+                        act.runOnUiThread { if (valid()) onSent(url) }
+                    } else DebugLog.add("ROKU-ERROR-FALSO-1b: fallo real en el Roku; el rescate no reenvía por el mismo camino")
+                    return@thread
+                }
                 if (sentOk && !failed { valid() && alive() }) return@thread
                 if (!valid()) return@thread
                 DebugLog.add("RESCATE: paso 1 (por el teléfono) " + if (sentOk) "aceptado pero sin reproducir" else "rechazado")

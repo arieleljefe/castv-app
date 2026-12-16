@@ -4892,6 +4892,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     @Suppress("DEPRECATION")
     private fun startLocal(item: MediaItem, resumeAt: Int) {
+        // [ROKU-ERROR-FALSO-1b] diagnóstico de «música sola en el teléfono»: quién llamó (solo nombres de funciones, sin títulos ni enlaces)
+        DebugLog.add("MUSICA-LOCAL-1: empieza una pista en el teléfono; llamada desde: " +
+            Thread.currentThread().stackTrace.drop(3).take(6).joinToString(" < ") { it.methodName })
         val xo = gapXfOld.takeIf { it != null && it === localPlayer }   // [GAPLESS-1] viene de un fundido
         gapXfOld = null
         val prevPv = parejoVol   // [VOLUMEN-2] con el que sonaba la pista anterior (para el fundido)
