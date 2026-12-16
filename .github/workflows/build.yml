@@ -5,6 +5,11 @@ on:
     branches: [ "main" ]
     tags: [ "v*" ]
   workflow_dispatch:
+    inputs:
+      volver_a:   # [VOLVER-1a]
+        description: 'Volver a un build anterior (ej. build-1032). Vacío = build normal'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -18,9 +23,17 @@ jobs:
       KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
       KS_STOREPASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
     steps:
+      - name: Revisar volver_a (VOLVER-1a)
+        if: inputs.volver_a != ''
+        env:
+          VOLVER: ${{ inputs.volver_a }}
+        run: |
+          [[ "$VOLVER" =~ ^(build-[0-9]+|v[0-9.]+)$ ]] || { echo "volver_a debe ser como build-1032 o v4.02"; exit 1; }
+
       - name: Checkout código
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
+          ref: ${{ inputs.volver_a || github.sha }}   # [VOLVER-1a]
           fetch-depth: 0   # [VERSION-4] trae las etiquetas para nombrar los builds de main
 
       - name: Configurar Java 17
@@ -122,7 +135,7 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Build ${{ github.run_number }} (${{ env.CASTV_VERSION_NAME }})
+          name: ${{ inputs.volver_a && format('Vuelta a {0} · ', inputs.volver_a) || '' }}Build ${{ github.run_number }} (${{ env.CASTV_VERSION_NAME }})
           prerelease: true
           files: ${{ env.CASTV_PUSH_APK }}
           generate_release_notes: true
