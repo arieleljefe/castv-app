@@ -80,9 +80,9 @@ internal fun MainActivity.showMoreSheet() {
     groups.add("Casa" to listOf(53, 34, 59, 54))
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
-    groups.add("Reproducir" to listOf(25, 55))
+    groups.add("Reproducir" to listOf(25, 55, 62))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
-    if (Guest.isOn(this)) listOf(59, 60, 61).forEach { titles.remove(it) }
+    if (Guest.isOn(this)) listOf(59, 60, 61, 62).forEach { titles.remove(it) }
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
@@ -150,6 +150,7 @@ internal fun MainActivity.showMoreSheet() {
         53 -> R.drawable.ic_tv   // [PANEL-CASA-31]
         60 -> R.drawable.ic_phone   // [REORDENAR-CASA-1c]
         61 -> R.drawable.ic_tv
+        62 -> R.drawable.ic_mas_list   // [VIAJE-1]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]
         15 -> R.drawable.ic_mas_link
