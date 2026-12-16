@@ -1385,6 +1385,37 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return cipher.doFinal(data)
         }
 
+        /** [NAV-ANIME-2] Si el fragmento trae una cabecera PNG delante, entrega solo el MPEG-TS que viene detrás. */
+        private fun sinDisfraz(ins: InputStream): InputStream {
+            val p = java.io.PushbackInputStream(ins, 8)
+            val cab = ByteArray(8)
+            var n = 0
+            while (n < cab.size) {
+                val r = p.read(cab, n, cab.size - n)
+                if (r < 0) break
+                n += r
+            }
+            if (!(n == 8 && cab[0] == 0x89.toByte() && cab[1] == 'P'.code.toByte() && cab[2] == 'N'.code.toByte() && cab[3] == 'G'.code.toByte())) {
+                if (n > 0) p.unread(cab, 0, n)
+                return p
+            }
+            val out = ByteArrayOutputStream()
+            out.write(cab)
+            val buf = ByteArray(64 * 1024)
+            while (out.size() <= 20_000_000) {
+                val r = p.read(buf)
+                if (r < 0) break
+                out.write(buf, 0, r)
+            }
+            val b = out.toByteArray()
+            var i = 8
+            while (i + 752 < b.size) {
+                if ((0..4).all { b[i + it * 188] == 0x47.toByte() }) return ByteArrayInputStream(b, i, b.size - i)
+                i++
+            }
+            return ByteArrayInputStream(ByteArray(0))   // imagen de relleno: fragmento vacío
+        }
+
         private fun openSegment(u: String): Boolean {
             for (t in 1..3) {
                 if (closed) return false
@@ -1392,7 +1423,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     val opened = LiveHttp.open(u, 20000)
                     curConn = opened.first
                     val ki = segKey.remove(u)
-                    cur = if (ki == null) opened.first.inputStream else {
+                    cur = if (ki == null) sinDisfraz(opened.first.inputStream) else {   // [NAV-ANIME-2]
                         val key = keyFor(ki.first)   // [LIVE-AUDIO-1]
                         val iv = ByteArray(16)
                         val ivHex = ki.second
