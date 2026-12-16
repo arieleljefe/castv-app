@@ -24,12 +24,18 @@ object LinkRescue {
      * [onSent] se llama en el hilo principal cuando un rescate deja el video puesto en la TV.
      */
     fun watch(act: Activity, url: String, title: String, live: Boolean, sentOk: Boolean, phoneIp: String,
-              alive: () -> Boolean, onSent: (String) -> Unit) {
+              alive: () -> Boolean, retry: (() -> Unit)? = null, onSent: (String) -> Unit) {   // [ERRORES-2] retry: volver a mandar el mismo enlace
         val mine = ++turn
         fun valid() = mine == turn && !act.isDestroyed
         thread {
             try {
-                if (!sentOk && !TvController.isReachable()) return@thread   // TV apagada: ya lo dice el aviso de siempre
+                if (!sentOk && !TvController.isReachable()) {   // TV apagada: además del aviso de siempre, [ERRORES-2] recuadro con Reintentar
+                    DebugLog.add("ERRORES-2: la TV no contesta; se muestra el recuadro de error")
+                    if (retry != null) act.runOnUiThread {
+                        if (valid() && !act.isFinishing && act.hasWindowFocus()) ErrorEnvio.mostrarEnlace(act, false, retry)
+                    }
+                    return@thread
+                }
                 if (TvController.esRoku) {   // [ROKU-ERROR-FALSO-1b] el Roku ya esperó y confirmó dentro del envío; su estado ECP no sirve para dar un corte por «detenido» y reenviar
                     if (sentOk) {
                         DebugLog.add("ROKU-ERROR-FALSO-1b: Roku aceptó el envío; no se vigila ni se reenvía")

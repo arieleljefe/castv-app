@@ -248,7 +248,8 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
                 else "❌ El TV no aceptó el enlace. ¿Está encendido y en el mismo Wi-Fi? Prueba otro enlace mp4.")
             // [COMPAT-1] si la TV no lo reproduce, cadena de rescate
             if (phoneIp != null && !queued) {
-                LinkRescue.watch(this, url, title, live, ok, phoneIp, { gen == linkGen && (!ok || linkOnTv) }) {
+                LinkRescue.watch(this, url, title, live, ok, phoneIp, { gen == linkGen && (!ok || linkOnTv) },
+                    retry = { playLink(url, true, titleOverride, true, desdeSeg, traspaso) }) {   // [ERRORES-2]
                     linkOnTv = true; linkStartedAt = SystemClock.elapsedRealtime()
                     tvNowPlaying.text = title; linkTitleNow = title; linkIsLive = live; linkUrlNow = url; lastNotifKey = ""
                     updateNowFav(); updateMiniCompact()
