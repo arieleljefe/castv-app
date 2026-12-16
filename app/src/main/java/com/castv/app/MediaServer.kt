@@ -129,7 +129,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     try { Thread.sleep(1000) } catch (_: InterruptedException) {}
                     val now = System.currentTimeMillis()
                     val over = shouldStop() || now - t0 >= maxMs
-                    val stalled = now - lastData.get() > 12_000L
+                    val netMs = (curSrc.get() as? LiveHlsStream)?.netMs ?: 0L   // [LIVE-ATASCO-PLUTO-1] bajar cuenta como actividad
+                    val stalled = now - maxOf(lastData.get(), netMs) > 12_000L
                     if (over || stalled) {
                         if (stalled && !over) { lastData.set(now); DebugLog.add("  REC atasco: sin datos 12 s, se reabre") }
                         try { curSrc.get()?.close() } catch (_: Exception) {}
@@ -1091,6 +1092,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private var muxLogged = 0
         private var audioKeyLogged = false   // [LIVE-AUDIO-1] avisar una sola vez en el /log
         private var muxFails = 0
+        @Volatile var netMs = 0L              // [LIVE-ATASCO-PLUTO-1] última vez que llegaron bytes de un fragmento por la red
+            private set
         private var refreshFails = 0     // [RECUP-1] lecturas seguidas de la lista que fallaron
         private var skipFails = 0        // [RECUP-1] fragmentos seguidos que no se pudieron abrir
 
@@ -1344,7 +1347,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     count++
                     segFirst = true
                     segBytes = 0L; segReadNs = 0L   // [LIVE-VELOCIDAD-1]
-                    if (count <= 5 || count % 20 == 0) DebugLog.add("  LIVE fragmento $count")
+                    if (count <= 5 || count % 5 == 0) DebugLog.add("  LIVE fragmento $count" + (if (muxFails > 0) " (sin audio hasta ahora: $muxFails)" else ""))
                     return true
                 } catch (e: Exception) {
                     DebugLog.add("  LIVE fragmento falló ($t/3): ${e.javaClass.simpleName}: ${e.message}")
@@ -1458,13 +1461,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
         }
 
-        private fun readAll(s: InputStream): ByteArray {
+        private fun readAll(s: InputStream, onData: () -> Unit = {}): ByteArray {
             val out = ByteArrayOutputStream()
             val buf = ByteArray(16384)
             s.use { ins ->
                 while (true) {
                     val n = ins.read(buf)
                     if (n < 0) break
+                    netMs = System.currentTimeMillis()
+                    onData()
                     out.write(buf, 0, n)
                     if (out.size() > 20_000_000) break
                 }
@@ -1540,45 +1545,54 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** [LIVE-3] Baja el audio del fragmento de número de secuencia [seq]. Corre en un hilo aparte, a la vez que se
          *  baja el video (antes iba primero el video y luego el audio, y en el directo no daba el tiempo: el canal se
          *  atrasaba hasta que el servidor borraba los fragmentos). Lanza IllegalStateException si no hay audio. */
-        private fun fetchAudio(seq: Long?): ByteArray {
-            audioLock.lock()
-            try {
-                if (seq == null) throw IllegalStateException("sin número de secuencia")
-                var au = audioBySeq[seq]
-                var t = 0
-                while (au == null && t < 6 && audioListUrl != null && !closed) {
-                    refreshAudio()
-                    au = audioBySeq[seq]
-                    t++
-                    if (au == null) { try { Thread.sleep(500) } catch (_: InterruptedException) {} }
+        private fun fetchAudio(seq: Long?, cancel: java.util.concurrent.atomic.AtomicBoolean,
+                               conn: java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>,
+                               lastByte: java.util.concurrent.atomic.AtomicLong): ByteArray {
+            if (seq == null) throw IllegalStateException("sin número de secuencia")
+            // [LIVE-ATASCO-PLUTO-1] el candado cubre solo la lista, nunca la descarga: antes un audio lento lo retenía
+            // y todos los fragmentos siguientes se quedaban sin sonido
+            var au: String? = null
+            var ak: Pair<String, String?>? = null
+            var am: String? = null
+            val t0 = System.currentTimeMillis()
+            while (au == null && audioListUrl != null && !closed && !cancel.get()) {
+                audioLock.lock()
+                try {
+                    if (audioBySeq[seq] == null) refreshAudio()
+                    au = audioBySeq[seq]; ak = audioKeyBySeq[seq]; am = audioMapBySeq[seq]
+                } finally { audioLock.unlock() }
+                if (au == null) {
+                    if (System.currentTimeMillis() - t0 > maxOf(6000L, targetMs * 2)) break
+                    try { Thread.sleep(700) } catch (_: InterruptedException) {}
                 }
-                if (au == null) throw IllegalStateException("el audio de la secuencia $seq no está publicado")
-                var tries = 0
-                while (!closed && tries < 3) {
-                    tries++
+            }
+            val url = au ?: throw IllegalStateException("el audio de la secuencia $seq no está publicado")
+            var tries = 0
+            while (!closed && !cancel.get() && tries < 3) {
+                tries++
+                try {
+                    val opened = LiveHttp.open(url, 10000)
+                    conn.set(opened.first)
                     try {
-                        val opened = LiveHttp.open(au, 15000)
-                        try {
-                            val raw = readAll(opened.first.inputStream)
-                            val ak = audioKeyBySeq[seq]   // [LIVE-AUDIO-1]
-                            val plain = if (ak == null) raw else decryptAudio(raw, ak.first, ak.second, seq)
-                            val am = audioMapBySeq[seq]   // [NAV-TV-3b]
-                            return if (am == null) plain else toTs(aConv, am, plain)
-                        } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
-                    } catch (e: LiveUnsupported) {
-                        // [NAV-TV-3b] audio fMP4 que no se puede convertir: no se reintenta, queda solo video
-                        DebugLog.add("  LIVE audio aparte no soportado (${e.message}): solo video")
-                        audioListUrl = null
-                        throw IllegalStateException("audio no soportado")
-                    } catch (e: Exception) {
-                        DebugLog.add("  LIVE audio falló ($tries/3): ${e.javaClass.simpleName}: ${e.message}")
-                        val gone = e is HttpFail && (e.code == 404 || e.code == 410)
-                        if (gone && tries >= 2) break
-                        try { Thread.sleep(300) } catch (_: InterruptedException) {}
-                    }
+                        val raw = readAll(opened.first.inputStream) { lastByte.set(System.currentTimeMillis()) }
+                        val key = ak
+                        val plain = if (key == null) raw else decryptAudio(raw, key.first, key.second, seq)
+                        val map = am
+                        return if (map == null) plain else synchronized(aConv) { toTs(aConv, map, plain) }
+                    } finally { try { opened.first.disconnect() } catch (_: Exception) {} }
+                } catch (e: LiveUnsupported) {
+                    // [NAV-TV-3b] audio fMP4 que no se puede convertir: no se reintenta, queda solo video
+                    DebugLog.add("  LIVE audio aparte no soportado (${e.message}): solo video")
+                    audioListUrl = null
+                    throw IllegalStateException("audio no soportado")
+                } catch (e: Exception) {
+                    DebugLog.add("  LIVE audio falló ($tries/3): ${e.javaClass.simpleName}: ${e.message}")
+                    val gone = e is HttpFail && (e.code == 404 || e.code == 410)
+                    if (gone && tries >= 2) break
+                    try { Thread.sleep(300) } catch (_: InterruptedException) {}
                 }
-                throw IllegalStateException("no se pudo bajar el audio")
-            } finally { audioLock.unlock() }
+            }
+            throw IllegalStateException("no se pudo bajar el audio")
         }
 
         /** [MUS-1] El fragmento de video [videoUrl] ya está abierto en [cur]: se baja entero (y a la vez, en otro hilo,
@@ -1588,14 +1602,18 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val src = cur ?: return
             val audioBox = arrayOfNulls<ByteArray>(1)
             val audioErr = arrayOfNulls<String>(1)
+            val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+            val audioConn = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
+            val audioByte = java.util.concurrent.atomic.AtomicLong(0L)
             val at = Thread {
-                try { audioBox[0] = fetchAudio(seq) } catch (e: Exception) { audioErr[0] = "${e.javaClass.simpleName}: ${e.message}" }
+                try { audioBox[0] = fetchAudio(seq, cancel, audioConn, audioByte) } catch (e: Exception) { audioErr[0] = "${e.javaClass.simpleName}: ${e.message}" }
             }
             at.isDaemon = true
             at.name = "castv-live-audio"
             at.start()
             val raw: ByteArray = try { readAll(src) } catch (e: Exception) {
                 DebugLog.add("  LIVE error leyendo fragmento $count: ${e.javaClass.simpleName}: ${e.message}")
+                cancel.set(true)
                 closeCur()
                 return
             }
@@ -1610,7 +1628,18 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
             var out = vb
             try {
-                try { at.join(4000) } catch (_: InterruptedException) {}
+                // [LIVE-ATASCO-PLUTO-1] se espera mientras el audio siga llegando: se abandona tras 8 s sin bytes o al tope
+                val t0 = System.currentTimeMillis()
+                val top = maxOf(15_000L, targetMs * 3)
+                while (at.isAlive && !closed) {
+                    try { at.join(250) } catch (_: InterruptedException) {}
+                    val now = System.currentTimeMillis()
+                    if (now - maxOf(t0, audioByte.get()) > 8000L || now - t0 > top) break
+                }
+                if (at.isAlive) {
+                    cancel.set(true)
+                    try { audioConn.get()?.disconnect() } catch (_: Exception) {}
+                }
                 val ab = audioBox[0] ?: throw IllegalStateException(audioErr[0] ?: "el audio no llegó a tiempo")
                 val avOff = AvSync.offsetMs(startUrl)   // [DESFASE-26a]
                 out = tsMux.join(vb, ab, avOff)
@@ -1621,7 +1650,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 }
             } catch (e: Exception) {
                 muxFails++
-                if (muxFails <= 5) DebugLog.add("  LIVE mezcla falló en el fragmento $count (${e.javaClass.simpleName}: ${e.message}): se entrega solo video")
+                if (muxFails <= 5 || muxFails % 10 == 0) DebugLog.add("  LIVE mezcla falló en el fragmento $count (${e.javaClass.simpleName}: ${e.message}): se entrega solo video (van $muxFails)")
                 out = vb
             }
             cur = ByteArrayInputStream(out)
@@ -2518,7 +2547,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         // [HUECOS-TS-1] sin datos del origen: relleno hasta que el atasco ([REFUERZO-1] 12 s) reabre el origen
                         val idle = System.currentTimeMillis() - lastProduce
                         val limit = if (prepareFirst && !gotData) firstStallMs else stallMs   // [COMPAT-TV-1b]
-                        if (!braked && clients.get() > 0 && idle > fillAfterMs && idle <= limit) {
+                        // [LIVE-ATASCO-PLUTO-1] si un fragmento se está bajando no es un atasco (tope: 60 s sin entregar nada)
+                        val netIdle = System.currentTimeMillis() - maxOf(lastProduce, src.netMs)
+                        val stuck = netIdle > limit || idle > 60_000L
+                        if (!braked && clients.get() > 0 && idle > fillAfterMs && !stuck && idle <= fillMaxMs) {
                             if (!filling) { filling = true; fillLogged = false; fillBytes = 0L; fillT0 = System.currentTimeMillis() }
                             val ok = fillNulls(fillPackets)
                             if (ok) fillBytes += fillPackets * 188L
@@ -2531,7 +2563,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             filling = false
                             if (fillLogged) DebugLog.add("  HUECO: fin del relleno (${fillBytes / 1000} KB en ${(System.currentTimeMillis() - fillT0) / 1000} s; conexiones de la TV: ${clients.get()})")
                         }
-                        if (!braked && clients.get() > 0 && System.currentTimeMillis() - lastProduce > limit) {
+                        if (!braked && clients.get() > 0 && stuck) {
                             MediaServer.lastLiveStallMs = System.currentTimeMillis()   // [AUTO-REENVIO-1]
                             DebugLog.add("  LIVE2 atasco: sin datos ${limit / 1000} s, se reabre el canal")
                             lastProduce = System.currentTimeMillis()
@@ -2700,10 +2732,19 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     /** Relleno para lo que la TV pide lejos de lo ya bajado (sondeos al final del "archivo"):
      *  paquetes TS nulos (PID 0x1FFF, sin reloj), válidos y sin abrir el origen. */
     private class NullTsStream(private var pos: Long, private var remaining: Long) : InputStream() {
+        private var sent = 0L
+
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0
             if (remaining <= 0) return -1
-            val n = minOf(len.toLong(), remaining).toInt()
+            // [LIVE-ATASCO-PLUTO-1] pasados 2 MB el relleno va frenado (~160 KB/s) para no quitarle Wi-Fi al canal
+            var max = len
+            if (sent > 2_000_000L) {
+                try { Thread.sleep(100) } catch (_: InterruptedException) {}
+                max = minOf(len, 16384)
+            }
+            val n = minOf(max.toLong(), remaining).toInt()
+            sent += n
             for (i in 0 until n) {
                 val v = when (((pos + i) % 188).toInt()) { 0 -> 0x47; 1 -> 0x1F; 3 -> 0x10; else -> 0xFF }
                 b[off + i] = v.toByte()
