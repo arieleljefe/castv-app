@@ -4297,9 +4297,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (ok && copia == 0 && !item.isMusic) watchSubs(item)   // [TV-SUBS-2]
             playStartedAt = SystemClock.elapsedRealtime()
             alAceptar?.invoke(ok)   // [TRASPASO-TV-1]
+            val tvContesta = ok || TvController.isReachable()   // [ERRORES-1] se consulta fuera del hilo principal
             runOnUiThread {
+                if (!ok) ErrorEnvio.mostrar(this@MainActivity, tvContesta) {
+                    startPlayback(item, resumeAt, copia = copia, forzar = forzar)
+                }
                 setStatus(
-                    if (!ok) "❌ No se pudo enviar al TV. ¿Está encendido y en el mismo Wi-Fi? Revisa Más › Elegir TV."
+                    if (!ok) "❌ No pude confirmar el envío al TV"
                     else if (resumeAt > 0) "⏩ Retomando en ${fmt(resumeAt)}"
                     else "✅ Reproduciendo en el TV"
                 )
