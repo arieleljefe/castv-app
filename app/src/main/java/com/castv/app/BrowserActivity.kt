@@ -2539,9 +2539,9 @@ object NavHandoff {
  * Lo que no es dirección web (javascript:, file:, etc.) se busca como texto: nunca se carga tal cual.
  */
 object NavUrl {
-    val engineNames = arrayOf("Google", "DuckDuckGo", "Bing")
-    private val searchUrls = arrayOf("https://www.google.com/search?q=", "https://duckduckgo.com/?q=", "https://www.bing.com/search?q=")
-    private val homes = arrayOf("https://www.google.com/", "https://duckduckgo.com/", "https://www.bing.com/")
+    val engineNames = arrayOf("Google", "DuckDuckGo", "Bing", "Brave")
+    private val searchUrls = arrayOf("https://www.google.com/search?q=", "https://duckduckgo.com/?q=", "https://www.bing.com/search?q=", "https://search.brave.com/search?q=")
+    private val homes = arrayOf("https://www.google.com/", "https://duckduckgo.com/", "https://www.bing.com/", "https://search.brave.com/")
     private const val KEY = "nav_engine"
     private val schemeLike = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d)")   // «algo:» que no es «host:puerto»
     private val lan = Regex("^(localhost|\\d{1,3}(\\.\\d{1,3}){3})(:\\d+)?$", RegexOption.IGNORE_CASE)
