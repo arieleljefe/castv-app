@@ -2324,6 +2324,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 9, 8, "Ecualizador (teléfono)")
         if (showingMusic) menu.add(0, 28, 8, "Volumen extra: " + gainLabel())   // [VOLUMEN-1] [PULIDO-MAS-1] sin emoji: la hoja Más ya pone su icono
         menu.add(0, 10, 9, "Elegir TV")
+        menu.add(0, 58, 9, "Mando de la TV")   // [MANDO-UNIVERSAL-1a]
         menu.add(0, 40, 9, "Duplicar pantalla: " + (if (ScreenMirror.active && ScreenMirror.camera == null) "Activada" else "Apagada"))   // [ESPEJO-1]
         menu.add(0, 57, 9, "Cámara del teléfono en la TV" + (if (ScreenMirror.camera != null) ": transmitiendo" else ""))   // [CAMTEL-1]
         menu.add(0, 41, 9, "Calidad al duplicar: " + ScreenMirror.qualityLabel(this))   // [ESPEJO-1]
@@ -2459,6 +2460,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             8 -> pickSpeed()
             9 -> showEqualizer()
             10 -> pickTv()
+            58 -> showMandoTv()   // [MANDO-UNIVERSAL-1a]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]

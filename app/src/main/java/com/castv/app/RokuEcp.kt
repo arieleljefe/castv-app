@@ -202,8 +202,14 @@ object RokuEcp {
 
     /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
     fun tecla(ip: String, key: String): Res {
-        if (!Regex("[A-Za-z_]{1,20}").matches(key)) return Res(-2, "")
+        if (!Regex("[A-Za-z_]{1,20}|InputHDMI[1-4]|InputAV1|Lit_[0-9]").matches(key)) return Res(-2, "")   // [MANDO-UNIVERSAL-1a] entradas y números, sin texto libre
         return call(ip, "POST", "/keypress/$key")
+    }
+
+    /** [MANDO-UNIVERSAL-1a] Abre una app instalada por su id (el que da [apps]). */
+    fun lanzar(ip: String, id: String): Res {
+        if (!Regex("[0-9A-Za-z_]{1,20}").matches(id)) return Res(-2, "")
+        return call(ip, "POST", "/launch/$id")
     }
 
     /** Texto corto para decir por qué no funcionó una orden. */
