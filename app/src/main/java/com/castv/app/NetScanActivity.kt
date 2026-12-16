@@ -85,7 +85,7 @@ class NetScanActivity : CastvActivity() {
             insets
         }
 
-        root.addView(DevUi.header(this, "Desarrollo · red y TVs", "Equipos de tu Wi-Fi y TVs guardadas"))   // [DEV-PRO-2]
+        root.addView(DevUi.header(this, "Mi red", "Equipos de tu Wi-Fi y TVs guardadas"))   // [DEV-PRO-2]
 
         infoView = TextView(this)
         infoView.textSize = Tipo.METADATO
@@ -132,7 +132,6 @@ class NetScanActivity : CastvActivity() {
         addBarButton(bar, pill("Copiar informe", false) { copyReport() })
         addBarButton(bar, pill("Compartir informe", false) { shareReport() })
         root.addView(bar)
-        root.addView(DevTabs.bar(this, 1))   // [DEV-TABS-1]
 
         setContentView(root)
         showHistoryOnly()

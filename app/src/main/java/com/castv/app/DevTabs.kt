@@ -11,7 +11,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** [DEV-TABS-1] Pestañas de abajo de «Desarrollo»: Registro · Red y TVs · Servidor · Herramientas. */
+/** [DEV-TABS-1] Pestañas de abajo de «Desarrollo»: Registro · Servidor · Herramientas. */
 object DevTabs {
 
     fun bar(act: Activity, current: Int): View {
@@ -24,6 +24,7 @@ object DevTabs {
         val names = arrayOf("Registro", "Red y TVs", "Servidor", "Herramientas")
         val icons = intArrayOf(R.drawable.ic_dev_log, R.drawable.ic_dev_net, R.drawable.ic_dev_server, R.drawable.ic_dev_tools)
         for (i in names.indices) {
+            if (i == 1) continue   // [REORDENAR-CASA-1a] el barrido vive en Más › Mi red
             val t = TextView(act)
             t.text = names[i]
             t.textSize = Tipo.METADATO
