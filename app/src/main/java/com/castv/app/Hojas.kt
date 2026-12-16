@@ -22,8 +22,10 @@ object Hojas {
         val sheet = BottomSheetDialog(a)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
+        (sv.parent as? android.view.View)?.setBackgroundColor(0)   // [INTERFAZ-1c] sin marco opaco detrás: solo el fondo del panel
+        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED   // [INTERFAZ-1c] entero también en horizontal
+        sheet.behavior.skipCollapsed = true
         if (expand) {
-            sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
             sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         sheet.show()
@@ -31,7 +33,7 @@ object Hojas {
     }
 
     /** Lista de opciones; [onPick] recibe la posición tocada. Cada opción es (texto, detalle opcional). */
-    fun menu(a: Activity, title: String, items: List<Pair<String, String>>, onPick: (Int) -> Unit) {
+    fun menu(a: Activity, title: String, items: List<Pair<String, String>>, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
         val root = Podcasts.sheetRoot(a)
         root.addView(Podcasts.title(a, title))
         lateinit var sheet: BottomSheetDialog
@@ -41,11 +43,12 @@ object Hojas {
             root.addView(row)
         }
         sheet = mostrar(a, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }   // [INTERFAZ-1c] Atrás o tocar fuera
     }
 
     /** Elección única: marca con ✓ la actual y cierra al elegir. */
-    fun choice(a: Activity, title: String, names: Array<String>, current: Int, onPick: (Int) -> Unit) {
-        menu(a, title, names.mapIndexed { i, n -> (if (i == current) "✓ $n" else n) to "" }, onPick)
+    fun choice(a: Activity, title: String, names: Array<String>, current: Int, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
+        menu(a, title, names.mapIndexed { i, n -> (if (i == current) "✓ $n" else n) to "" }, onCancel, onPick)
     }
 
     /** Cuadro de texto en una hoja: [okText] confirma (si el texto está vacío no cierra), «Cancelar» cierra. */

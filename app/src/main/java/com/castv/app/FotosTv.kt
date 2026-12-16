@@ -97,8 +97,8 @@ object FotosTv {
         }
     }
 
-    /** [FOTOS-TV-1b] Botón que cambia la presentación automática: a mano › cada 3 s › cada 5 s › cada 10 s. */
-    private fun autoView(act: Context): android.view.View {
+    /** [FOTOS-TV-1b] Botón de la presentación automática: a mano, cada 3, 5 o 10 s. */
+    private fun autoView(act: android.app.Activity): android.view.View {
         val box = android.widget.LinearLayout(act).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             val p = (16 * act.resources.displayMetrics.density).toInt()
@@ -106,9 +106,13 @@ object FotosTv {
         }
         val b = android.widget.Button(act)
         b.setOnClickListener {
-            autoIdx = (autoIdx + 1) % intervals.size
-            schedule()
-            refreshAuto()
+            // [INTERFAZ-1c] se elige en un panel encima de este
+            val names = Array(intervals.size) { if (intervals[it] == 0) "A mano" else "Cada ${intervals[it]} s" }
+            Hojas.choice(act, "Presentación", names, autoIdx) { i ->
+                autoIdx = i
+                schedule()
+                refreshAuto()
+            }
         }
         autoBtn = b
         refreshAuto()

@@ -1158,17 +1158,16 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------------------------ [UI-2c] Tamaño de pantalla
 
-    private fun cycleSize() {
-        sizeMode = (sizeMode + 1) % 5
-        video.sizeMode = sizeMode
-        video.requestLayout()
-        toast(when (sizeMode) {
-            1 -> "🖼 Llenar (recorta los bordes)"
-            2 -> "🖼 Estirar"
-            3 -> "🖼 16:9"
-            4 -> "🖼 4:3"
-            else -> "🖼 Ajustar"
-        })
+    /** [INTERFAZ-1c] Se elige en un panel; Atrás o tocar fuera vuelve al menú ⋯. */
+    private fun pickSize() {
+        val names = arrayOf("Ajustar", "Llenar (recorta los bordes)", "Estirar", "16:9", "4:3")
+        Hojas.choice(this, "Tamaño de imagen", names, sizeMode, onCancel = { if (!isFinishing) showMoreMenu() }) { i ->
+            sizeMode = i
+            video.sizeMode = i
+            video.requestLayout()
+            toast("🖼 " + names[i])
+            keepControls()
+        }
     }
 
     /** VideoView que además puede llenar, estirar o forzar una proporción. Modo 0 = comportamiento de siempre. */
@@ -1276,7 +1275,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setItems(labels.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> lock()
-                    1 -> cycleSize()
+                    1 -> pickSize()
                     2 -> showSleepMenu()
                     3 -> showToolsMenu()
                     4 -> showSubtitleMenu()
