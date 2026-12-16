@@ -6333,17 +6333,67 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("Se pueden compartir hasta 50 a la vez")
             return
         }
-        val uris = ArrayList<Uri>()
-        for (m in sel) uris.add(uriOf(m))
+        if (sel.all { it.isMusic }) shareSelected(sel, sel.map { uriOf(it) })
+        else shareCleanVideos(sel)   // [PRIVACIDAD-VIDEOS-1]
+    }
+
+    private fun shareSelected(sel: List<MediaItem>, uris: List<Uri>) {
         val type = if (sel.all { it.isMusic }) "audio/*" else if (sel.none { it.isMusic }) "video/*" else "*/*"
         val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uris[0])
-                else Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                else Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
             startActivity(Intent.createChooser(i, "Compartir " + countText(sel.size, "archivo", "archivos")))
             actionMode?.finish()
         } catch (e: Exception) {
             toast("No se pudo compartir: ${e.message}")
+        }
+    }
+
+    /** [PRIVACIDAD-VIDEOS-1] Los videos salen como copia sin ubicación; el original solo si la persona lo elige. */
+    private fun shareCleanVideos(sel: List<MediaItem>) {
+        val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+        val wait = AlertDialog.Builder(this)
+            .setTitle("Quitando la ubicación…")
+            .setMessage("Preparando una copia. Los videos grandes tardan.")
+            .setCancelable(false)
+            .setNegativeButton("Cancelar") { _, _ -> cancel.set(true) }
+            .show()
+        thread {
+            val uris = ArrayList<Uri>()
+            var failed = 0
+            val root = java.io.File(cacheDir, "share/videos")
+            val old = System.currentTimeMillis() - 60L * 60 * 1000
+            root.listFiles()?.forEach { if (it.lastModified() < old) it.deleteRecursively() }
+            val batch = java.io.File(root, System.currentTimeMillis().toString())
+            for ((n, m) in sel.withIndex()) {
+                if (cancel.get()) break
+                if (m.isMusic) { uris.add(uriOf(m)); continue }
+                try {
+                    val out = VideoLimpio.copiar(this, uriOf(m), java.io.File(batch, n.toString())) { cancel.get() }
+                    uris.add(androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareprovider", out))
+                } catch (e: Throwable) {
+                    if (cancel.get()) break
+                    failed++
+                    uris.add(uriOf(m))
+                    DebugLog.add("PRIVACIDAD-VIDEOS: no se pudo limpiar: ${e.javaClass.simpleName}: ${e.message}")
+                }
+            }
+            if (cancel.get()) batch.deleteRecursively()
+            else DebugLog.add("PRIVACIDAD-VIDEOS: ${sel.count { !it.isMusic } - failed} limpios, $failed sin limpiar")
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                wait.dismiss()
+                if (cancel.get()) return@runOnUiThread
+                if (failed == 0) { shareSelected(sel, uris); return@runOnUiThread }
+                AlertDialog.Builder(this)
+                    .setTitle("No se pudo quitar la ubicación")
+                    .setMessage("Falló en " + countText(failed, "video", "videos") +
+                        " (formato o falta de espacio). Si compartes el original, puede llevar dónde se grabó.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Compartir original") { _, _ -> shareSelected(sel, uris) }
+                    .show()
+            }
         }
     }
 
