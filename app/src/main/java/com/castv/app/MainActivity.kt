@@ -4516,6 +4516,25 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         try { localPlayer?.isPlaying == true } catch (e: Exception) { false }
 
     /** Pausa / reanuda, ya sea en el teléfono o en el TV. */
+    /** [MANDO-UNIVERSAL-1b] Órdenes del mando para una TV DLNA: los mismos caminos de la pantalla principal (igual que el mando web). */
+    internal fun mandoPausa(): Boolean {
+        if (localActive || (playingItem == null && !linkOnTv)) return false
+        togglePlayPause()
+        return true
+    }
+
+    internal fun mandoDetener(): Boolean {
+        if (localActive || (playingItem == null && !linkOnTv)) return false
+        findViewById<View>(R.id.btnStop).performClick()
+        return true
+    }
+
+    internal fun mandoVolumen(v: Int) {
+        volSeek.progress = v
+        leaveMuteIfRaised(v)
+        thread { if (!TvController.setVolume(v)) runOnUiThread { toast("La TV no aceptó el volumen") } }
+    }
+
     private fun togglePlayPause() {
         cancelSleepFade()   // [FUNDIDO-1]
         if (localActive) {

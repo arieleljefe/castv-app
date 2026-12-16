@@ -10,7 +10,9 @@ import androidx.appcompat.app.AlertDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 /**
- * [MANDO-UNIVERSAL-1a] Mando de la TV por red. En esta parte solo Roku (ECP, sin clave ni emparejamiento).
+ * [MANDO-UNIVERSAL-1a] Mando de la TV por red. Roku completo (ECP, sin clave ni emparejamiento).
+ * [MANDO-UNIVERSAL-1b] TV DLNA (la Vidaa): solo volumen, silencio, pausa/seguir y detener. Su mando por red exige el
+ * certificado de la app oficial (puerto 36669), que no se usa.
  * Solo manda órdenes: la TV no pide archivos, así que no toca NetGuard. No cambia la TV elegida para enviar.
  */
 internal fun MainActivity.showMandoTv() {
@@ -23,11 +25,20 @@ internal fun MainActivity.showMandoTv() {
         abrirMandoRoku(elegida, TvController.tvName.ifEmpty { "Roku" })
         return
     }
+    // [MANDO-UNIVERSAL-1b] la TV elegida es DLNA: mando corto, con paso al Roku guardado si lo hay
+    if (elegida != null && !TvController.esCast && !TvController.esWeb) {
+        abrirMandoDlna(TvController.tvName.ifEmpty { "TV" }, rokus)
+        return
+    }
     if (rokus.isEmpty()) {
-        toast(if (elegida != null) "«" + TvController.tvName + "»: sin mando por red por ahora (solo Roku)"
+        toast(if (elegida != null) "«" + TvController.tvName + "»: sin mando por red por ahora"
               else "No hay un Roku guardado: búscalo en Más › Elegir TV")
         return
     }
+    elegirRoku(rokus)
+}
+
+private fun MainActivity.elegirRoku(rokus: Map<String, String>) {
     val lista = rokus.entries.toList()
     if (lista.size == 1) {
         abrirMandoRoku(lista[0].key, lista[0].value)
@@ -128,5 +139,74 @@ private fun MainActivity.abrirMandoRoku(ip: String, nombre: String) {
         }
     }
     sheet.setOnDismissListener { hilo.shutdown() }
+    sheet.show()
+}
+
+/** [MANDO-UNIVERSAL-1b] Solo lo que DLNA puede hacer: lo demás no sale. */
+private fun MainActivity.abrirMandoDlna(nombre: String, rokus: Map<String, String>) {
+    fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    val sheet = BottomSheetDialog(this)
+    val r = dp(20).toFloat()
+    val root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(24))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Themes.color(this@abrirMandoDlna, R.attr.castvSheetBg))
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        }
+    }
+    root.addView(TextView(this).apply {
+        text = "Mando · $nombre"
+        textSize = Tipo.FILA
+        setTextColor(col(R.color.vlc_text))
+    })
+    root.addView(TextView(this).apply {
+        text = "Por DLNA: volumen y lo que envíe CASTV. Sin flechas, menú, entradas ni apagado."
+        textSize = Tipo.SECUNDARIO
+        setTextColor(col(R.color.vlc_muted))
+        setPadding(0, dp(4), 0, dp(8))
+    })
+
+    fun boton(texto: String, alPulsar: () -> Unit) = TextView(this).apply {
+        text = texto
+        textSize = Tipo.FILA
+        gravity = Gravity.CENTER
+        setTextColor(col(R.color.vlc_text))
+        background = Tarjeta.fondo(this@abrirMandoDlna)
+        setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); alPulsar() }
+    }
+    fun fila(vararg vistas: android.view.View) {
+        val f = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (v in vistas) f.addView(v, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        root.addView(f)
+    }
+    fun salidaEnTv(): Boolean {
+        if (localActive) toast("La salida está en el Teléfono")
+        return !localActive
+    }
+    // La TV dice 0 hasta que se le fija un volumen: sin dato, no se sube ni baja a ciegas
+    fun mover(delta: Int) {
+        if (!salidaEnTv()) return
+        if (volSeek.progress == 0 && TvController.lastVol < 0) toast("Primero toca un nivel: la TV aún no dice su volumen")
+        else mandoVolumen((volSeek.progress + delta).coerceIn(0, 100))
+    }
+    fun nivel(v: Int) = boton("Vol $v") { if (salidaEnTv()) mandoVolumen(v) }
+
+    fila(boton("Vol −") { mover(-5) }, boton("Silencio") { if (salidaEnTv()) btnMute.performClick() }, boton("Vol +") { mover(5) })
+    fila(nivel(10), nivel(20), nivel(35))
+    fila(boton("⏯ Pausa / Seguir") { if (!mandoPausa()) toast("CASTV no está enviando nada a la TV") },
+         boton("⏹ Detener") { if (!mandoDetener()) toast("CASTV no está enviando nada a la TV") })
+    if (rokus.isNotEmpty()) fila(boton("Mando del Roku") { sheet.dismiss(); elegirRoku(rokus) })
+
+    sheet.setContentView(root)
+    sheet.setOnShowListener {
+        sheet.findViewById<android.view.View>(com.google.android.material.R.id.design_bottom_sheet)?.let {
+            it.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).apply {
+                skipCollapsed = true
+                this.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+            }
+        }
+    }
     sheet.show()
 }
