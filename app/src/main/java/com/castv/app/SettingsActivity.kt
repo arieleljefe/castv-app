@@ -472,8 +472,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Registro, red y TVs, servidor y herramientas" +
                 (if (nTvsSaved > 0) " · " + (if (nTvsSaved == 1) "1 TV guardada" else "$nTvsSaved TVs guardadas") else ""),
             { startActivity(Intent(this, DevLogActivity::class.java)) }))
-        l.add(Entry("Avanzado", "Compartir diagnóstico",   // [DIAGNOSTICO-1]
-            "Un toque: informe sin claves (red, TVs, cierres y registro) para mandarlo por otra app", { shareDevReport() }))
+        l.add(Entry("Avanzado", "Diagnóstico",   // [DIAGNOSTICO-1]
+            "Informe completo con IP, TVs, cierres y registro: se ve aquí y se comparte tal cual", { showDiagnostico() }))
 
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",
@@ -1674,6 +1674,38 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .setView(sv)
             .setPositiveButton("Cerrar", null)
             .setNeutralButton("Copiar") { _, _ -> copyLog(txt) }
+            .show()
+    }
+
+    /** [DIAGNOSTICO-1] El informe completo (con las IP de la casa, sin claves) a la vista, para leerlo, copiarlo o compartirlo igual que se ve. */
+    private fun showDiagnostico() {
+        val txt = try { DevReport.build(this) } catch (e: Exception) { "No se pudo armar el diagnóstico: " + e.javaClass.simpleName }
+        val tv = TextView(this)
+        tv.text = txt
+        tv.textSize = Tipo.SECUNDARIO
+        tv.typeface = android.graphics.Typeface.MONOSPACE
+        tv.setTextColor(txtColor)
+        tv.setTextIsSelectable(true)
+        tv.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val sv = ScrollView(this)
+        sv.addView(tv)
+        AlertDialog.Builder(this)
+            .setTitle("Diagnóstico")
+            .setView(sv)
+            .setPositiveButton("Compartir") { _, _ ->
+                try {
+                    startActivity(Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Compartir diagnóstico"))
+                } catch (e: Exception) { toast("No se pudo abrir el selector para compartir") }
+            }
+            .setNeutralButton("Copiar") { _, _ ->
+                try {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnóstico CASTV", txt))
+                    toast("📋 Diagnóstico copiado")
+                } catch (e: Exception) { toast("No se pudo copiar el diagnóstico") }
+            }
+            .setNegativeButton("Cerrar", null)
             .show()
     }
 
