@@ -862,6 +862,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             SectionBar.AUDIO -> if (!showingMusic || homeActive) showMusic()
             SectionBar.QUEUE -> showQueue()
             SectionBar.CASA -> showCasa()   // [REORDENAR-CASA-1b]
+            "link" -> askLinkAndPlay { SectionBar.open(this, SectionBar.BROWSER) }   // [REORDENAR-CASA-1d] al cancelar vuelve al Navegador
             SectionBar.MORE -> showMoreSheet()
         }
     }

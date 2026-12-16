@@ -848,6 +848,7 @@ class BrowserActivity : CastvActivity() {
         groups.add("Guardado" to saved)
         groups.add("Esta página" to listOf(
             Op(17, "Enviar al TV", "", R.drawable.ic_tv),   // [NAV-6]
+            Op(25, "Reproducir enlace", "", R.drawable.ic_vp_play),   // [REORDENAR-CASA-1d]
             Op(21, "Descargar video", "", R.drawable.ic_mn_download),   // [DESCARGA-30]
             Op(13, "Buscar en la página", "", R.drawable.ic_search),   // [NAV-4]
             Op(14, "Sitio de escritorio", if (t.desktop) "Sí" else "No", R.drawable.ic_vp_aspect),
@@ -898,6 +899,7 @@ class BrowserActivity : CastvActivity() {
                 15 -> elegirZoom()
                 16 -> showSitePerms()
                 17 -> enviarAlTv()
+                25 -> SectionBar.open(this, "link")   // [REORDENAR-CASA-1d] el recuadro de siempre, en la principal
                 18 -> guardarParaLeer(t)   // [LEER-28]
                 19 -> showLater()
                 20 -> modoLectura(t)   // [LECTURA-29]
