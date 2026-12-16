@@ -58,6 +58,7 @@ object FotosTv {
         autoIdx = 0
         synchronized(lock) { nextIdx = -1; nextBytes = null }
         appCtx = act.applicationContext
+        DebugLog.add("FOTOS-TV: cada foto se recodifica a JPEG nuevo, sin ubicación ni metadatos")   // [PRIVACIDAD-FOTOS-1]
         showPanel(act)
         sendCurrent(act.applicationContext)
         schedule()

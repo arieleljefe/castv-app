@@ -300,13 +300,13 @@ internal fun MainActivity.workImageMenu(im: Workshop.ImageDoc) {
             CastvIcons.item(icIm, R.drawable.ic_vp_delete, "Borrar"))) { _, which ->
             if (which == 2) { workImageRename(im); return@setItems }   // [TALLER-IMG-2]
             if (which == 3) { workImageDelete(im); return@setItems }   // [TALLER-IMG-3]
-            val i = if (which == 0) Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
-                    else Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, im.uri)
+            if (which == 1) { workImagesShareClean(listOf(im)); return@setItems }   // [PRIVACIDAD-FOTOS-1]
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(im.uri, "image/*")
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             try {
-                startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir"))
+                startActivity(i)
             } catch (e: Exception) {
-                toast(if (which == 0) "No hay una app para abrir la imagen" else "No se pudo compartir")
+                toast("No hay una app para abrir la imagen")
             }
         }
         .setNegativeButton("Cancelar", null)
@@ -410,21 +410,82 @@ internal fun MainActivity.workImagesShareMany() {
         .setTitle("Compartir imágenes")   // [PULIDO-TALLER-6]
         .setMultiChoiceItems(names, on) { _, i, checked -> on[i] = checked }
         .setPositiveButton("Compartir") { _, _ ->
-            val uris = ArrayList<Uri>()
-            for (i in list.indices) if (on[i]) uris.add(list[i].uri)
-            if (uris.isEmpty()) { toast("No marcaste ninguna imagen"); return@setPositiveButton }
-            if (uris.size > 50) { toast("Se pueden compartir hasta 50 a la vez"); return@setPositiveButton }
-            val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, uris[0])
-                       else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val picked = list.indices.filter { on[it] }.map { list[it] }
+            if (picked.isEmpty()) { toast("No marcaste ninguna imagen"); return@setPositiveButton }
+            if (picked.size > 50) { toast("Se pueden compartir hasta 50 a la vez"); return@setPositiveButton }
+            workImagesShareClean(picked)   // [PRIVACIDAD-FOTOS-1]
+        }
+        .setNegativeButton("Cancelar", null)
+        .show()
+}
+
+// ------------------------------------------- [PRIVACIDAD-FOTOS-1] compartir una copia limpia
+
+/** Comparte copias recodificadas (sin ubicación ni metadatos). Si una falla, no se comparte ningún original. */
+internal fun MainActivity.workImagesShareClean(list: List<Workshop.ImageDoc>) {
+    thread {
+        val uris = ArrayList<Uri>()
+        try {
+            val root = java.io.File(cacheDir, "share/fotos")
+            val old = System.currentTimeMillis() - 60L * 60 * 1000
+            root.listFiles()?.forEach { if (it.lastModified() < old) it.deleteRecursively() }
+            val batch = java.io.File(root, System.currentTimeMillis().toString())
+            list.forEachIndexed { n, im ->
+                val dir = java.io.File(batch, n.toString())
+                dir.mkdirs()
+                val out = workCleanCopy(im, dir)
+                uris.add(androidx.core.content.FileProvider.getUriForFile(this, packageName + ".shareprovider", out))
+            }
+        } catch (e: Exception) {
+            DebugLog.err("PRIVACIDAD-FOTOS copia limpia", e)
+            uris.clear()
+        } catch (e: OutOfMemoryError) {
+            DebugLog.add("PRIVACIDAD-FOTOS: sin memoria para la copia limpia")
+            uris.clear()
+        }
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+            if (uris.size != list.size) { toast("No se pudo preparar la copia sin metadatos"); return@runOnUiThread }
+            val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                       else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            send.setType("image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             try {
                 startActivity(Intent.createChooser(send, "Compartir"))
             } catch (e: Exception) {
                 toast("No se pudo compartir")
             }
         }
-        .setNegativeButton("Cancelar", null)
-        .show()
+    }
+}
+
+/** Vuelve a codificar la imagen (ya girada según EXIF, lado mayor 4096 como máximo). PNG sigue siendo PNG. */
+private fun MainActivity.workCleanCopy(im: Workshop.ImageDoc, dir: java.io.File): java.io.File {
+    fun open() = contentResolver.openInputStream(im.uri) ?: throw java.io.IOException("No se pudo leer")
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open().use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 4096) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    var bmp = open().use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        ?: throw java.io.IOException("Imagen ilegible")
+    val deg = if (Build.VERSION.SDK_INT < 24) 0 else open().use {
+        when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+            6 -> 90
+            3 -> 180
+            8 -> 270
+            else -> 0
+        }
+    }
+    if (deg != 0) {
+        val m = android.graphics.Matrix().apply { postRotate(deg.toFloat()) }
+        bmp = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+    }
+    val png = bounds.outMimeType == "image/png"
+    val out = java.io.File(dir, im.name.substringBeforeLast('.').replace('/', '_').take(80) + if (png) ".png" else ".jpg")
+    val format = if (png) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG
+    out.outputStream().use { if (!bmp.compress(format, 95, it)) throw java.io.IOException("No se pudo guardar") }
+    bmp.recycle()
+    return out
 }
 
 // ------------------------------------------- [TALLER-LIMPIA-1] limpiar proyectos antiguos
