@@ -56,6 +56,18 @@
             android:textSize="@dimen/tipo_secundario"
             android:textStyle="bold" />
 
+        <ImageButton
+            android:id="@+id/btnNowQueue"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Cola"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_nav_queue"
+            android:tint="@color/vlc_text"
+            android:visibility="gone" />
+
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnNowFav"
             android:layout_width="48dp"

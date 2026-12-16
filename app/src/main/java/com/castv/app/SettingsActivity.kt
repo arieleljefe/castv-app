@@ -328,9 +328,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             { pickSub("Fondo", subBgNames, stBg(), "style_bg") }))
         l.add(Entry("Subtítulos", "Idioma de los subtítulos con IA", WhisperModel.langName(this),
             { pickIaLang() }))   // [IA-4]
-        l.add(Entry("Subtítulos", "Modelo de voz (IA)", iaModelStatus(),
+        l.add(Entry("Guardián, reglas y voz IA", "Modelo de voz (IA)", iaModelStatus(),
             { pickIaModel() }))   // [IA-4]
-        l.add(Entry("Subtítulos", "Eliminar modelo de voz (IA)", iaUsedStatus(),
+        l.add(Entry("Guardián, reglas y voz IA", "Eliminar modelo de voz (IA)", iaUsedStatus(),
             { pickIaDelete() }))   // [IA-5]
         l.add(Entry("Subtítulos", "Restablecer estilo",
             "Tamaño mediano, texto blanco, fondo semitransparente", { resetSubStyle() }))
@@ -354,18 +354,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (netGuardOn()) "Sí: solo este teléfono y la TV elegida pueden pedir videos y canales (toca para cambiar)"
             else "No: cualquier equipo de tu Wi-Fi puede pedirlos, como antes (toca para cambiar)",
             { toggleNetGuard() }))
-        // [MANDO-WEB-1] mando web: apagado por defecto; clave de 6 dígitos de un solo uso y QR
-        l.add(Entry("Red", "Mando web", mandoSub(), { onMandoTap() }))
-        // [DLNA-1a] la biblioteca de videos del teléfono en el menú de la TV: apagada por defecto, se apaga sola a las 4 horas
-        l.add(Entry("Red", "Mostrar mi biblioteca en la TV", dlnaSub(), { onDlnaTap() }))
-
         // [GUARDIAN-26b] apagado por defecto
-        l.add(Entry("Red", "Guardián de batería y calor",
+        l.add(Entry("Guardián, reglas y voz IA", "Guardián de batería y calor",
             if (BatteryGuard.isOn(this)) "Sí: avisa con poca batería o calor al enviar; en el espejo baja la calidad"
             else "No (toca para encender)",
             { toggleGuardian() }))
         // [AUTOMAT-28] reglas «cuando pase esto, haz esto»: apagadas por defecto
-        l.add(Entry("Red", "Automatizaciones", Automations.summary(this), { Automations.dialog(this) { render() } }))
+        l.add(Entry("Guardián, reglas y voz IA", "Automatizaciones", Automations.summary(this), { Automations.dialog(this) { render() } }))
         l.add(Entry("Red", "Avisos locales", LocalNotices.summary(this), { LocalNotices.dialog(this) { render() } }))   // [AVISOS-46]
 
         // [GESTOS-16] interruptor general de los gestos del reproductor de video
@@ -379,7 +374,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Video", "Deslizar a la derecha: brillo", gState("g_bright"), { toggleG("g_bright", "Brillo") }))
         l.add(Entry("Video", "Deslizar a la izquierda: volumen", gState("g_vol"), { toggleG("g_vol", "Volumen") }))
         l.add(Entry("Video", "Deslizar al centro: cambiar de canal", gState("g_zap") + " (arriba = siguiente, abajo = anterior; solo con canales de una lista)", { toggleG("g_zap", "Cambiar de canal") }))   // [ZAP-3]
-        l.add(Entry("Video", "Guía de programación (EPG)", epgState() + " (muestra «Ahora» en Canales y en el reproductor; con datos móviles solo se actualiza a mano desde 📅)", { toggleEpg() }))   // [EPG-1]
+        l.add(Entry("Canales", "Guía de programación (EPG)", epgState() + " (muestra «Ahora» en Canales y en el reproductor; con datos móviles solo se actualiza a mano desde 📅)", { toggleEpg() }))   // [EPG-1]
         l.add(Entry("Video", "Doble toque", gState("g_dtap") + " (con el doble toque apagado, dos toques muestran u ocultan los controles)", { toggleG("g_dtap", "Doble toque") }))
         l.add(Entry("Video", "Mantener pulsado: acelerar", gState("g_hold"), { toggleG("g_hold", "Mantener pulsado") }))
         l.add(Entry("Video", "Velocidad al mantener pulsado", fastNames[fastIdx()], { pickFast() }))
@@ -402,6 +397,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (rescanOnResume()) "Sí: actualiza la lista si pasó más de un minuto"
             else "No: solo al abrir la app o cambiar de pestaña",
             { toggleRescan() }))
+        l.add(Entry("Biblioteca", "Re-escanear ahora", "Vuelve a leer los videos y la música del teléfono", { sendAction("rescan") }))   // [REORDENAR-CASA-1c]
         val hiddenF = hiddenFolders()   // [CARPETAS-1]
         val onHiddenF: (() -> Unit)? = if (hiddenF.isEmpty()) null else ({ pickHiddenFolders() })
         l.add(Entry("Biblioteca", "Carpetas ocultas",
@@ -409,7 +405,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             else "${hiddenF.size} ocultas (toca para elegir cuáles mostrar de nuevo)", onHiddenF))
         val hidden = Store.hiddenChannels().size
         val onHidden: (() -> Unit)? = if (hidden == 0) null else ({ confirmUnhideAll(hidden) })
-        l.add(Entry("Biblioteca", "Canales ocultos",
+        l.add(Entry("Canales", "Canales ocultos",
             if (hidden == 0) "Ninguno" else "$hidden ocultos (tocar para mostrarlos todos)", onHidden))
 
         l.add(Entry("Biblioteca", "Reparar biblioteca",   // [REPARAR-41]
@@ -513,16 +509,18 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [ORG-1] Cómo se agrupan las secciones en la portada de Ajustes. */
     private val homeBlocks = listOf(
         "Uso" to listOf("Interfaz", "Subtítulos", "Video", "Reproducción"),
-        "Contenido" to listOf("Biblioteca", "Historial", "Control parental"),
+        "Contenido" to listOf("Biblioteca", "Canales", "Historial", "Control parental"),
         "TV y red" to listOf("Emisión al TV", "Red"),
-        "Sistema" to listOf("Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
+        "Sistema" to listOf("Guardián, reglas y voz IA", "Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
 
     private fun sectionSummary(name: String): String? = when (name) {
         "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración y atajos del icono"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles, redes de uso medido, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
-        "Biblioteca" -> "Re-escanear al volver, carpetas y canales ocultos y eliminado (papelera o permanente)"
+        "Biblioteca" -> "Re-escanear al volver, carpetas ocultas, reparar y eliminado (papelera o permanente)"
+        "Canales" -> "Guía de programación y canales ocultos"
+        "Guardián, reglas y voz IA" -> "Batería y calor, automatizaciones y modelo de voz"
         "Reproducción" -> "Sin pausa, fundido y música parecida al acabar la lista"
         "Control parental" -> "PIN de bloqueo"
         "Emisión al TV" -> "Salida al abrir, calidad en TV, a qué TV enviar y TV detectada"
@@ -619,6 +617,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Red" -> R.drawable.ic_vp_phone
         "Video" -> R.drawable.ic_nav_video
         "Biblioteca" -> R.drawable.ic_mas_folder
+        "Canales" -> R.drawable.ic_nav_channels
+        "Guardián, reglas y voz IA" -> R.drawable.ic_vp_build
         "Reproducción" -> R.drawable.ic_vp_play
         "Control parental" -> R.drawable.ic_vp_lock
         "Emisión al TV" -> R.drawable.ic_tv
@@ -1556,119 +1556,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         NetGuard.setOn(this, now)
         toast(if (now) "🛡️ Servidor protegido: solo este teléfono y la TV elegida" else "🛡️ Servidor abierto, como antes")
         render()
-    }
-
-    // ------------------------------------------------- [DLNA-1a] Biblioteca del teléfono en la TV
-
-    private fun dlnaSub(): String {
-        if (!DlnaServer.isOn(this)) return "Apagado: la TV elegida podrá ver tus videos desde su propio menú (toca para encender)"
-        val hasta = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(DlnaServer.untilMs(this)))
-        return "Encendido hasta las $hasta, luego se apaga sola (toca para apagar)"
-    }
-
-    private fun onDlnaTap() {
-        if (DlnaServer.isOn(this)) {
-            DlnaServer.turnOff(this)
-            toast("📺 Biblioteca oculta de nuevo")
-            render()
-            return
-        }
-        if (!NetGuard.hasTvs(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Primero elige tu TV")
-                .setMessage("La biblioteca solo se muestra a la TV que ya elegiste en CASTV. Envía algo a tu TV una vez y vuelve a probar.")
-                .setPositiveButton("Entendido", null)
-                .show()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Mostrar mi biblioteca en la TV")
-            .setMessage("La TV que elegiste verá «CASTV» en su menú «Compartir contenido» (o «Medios») y podrá reproducir los videos de este teléfono con su control remoto. No se muestran las carpetas ocultas. Las demás TV y equipos de la red no la ven. Se apaga sola a las 4 horas.")
-            .setPositiveButton("Encender") { _, _ ->
-                DlnaServer.turnOn(this)
-                toast("📺 Biblioteca visible en la TV")
-                render()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    // ------------------------------------------------- [MANDO-WEB-1] Mando web
-
-    private fun mandoSub(): String =
-        if (!MandoWeb.isOn()) "Apagado: controla la TV desde otro celular o la PC (toca para encender)"
-        else "Encendido · " + MandoWeb.sessionCount() + " conectado(s) (toca para ver la clave y el QR)"
-
-    private fun onMandoTap() {
-        if (MandoWeb.isOn()) { showMando(); return }
-        AlertDialog.Builder(this)
-            .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
-            .setMessage("Abre una página en tu Wi-Fi para mandar órdenes a la TV (pausa, volumen, ±10 s, siguiente, reenviar y pegar un enlace) " +
-                "desde otro celular o la PC.\n\n" +
-                "• Hace falta una clave de 6 dígitos, de un solo uso, que caduca a los 10 minutos.\n" +
-                "• Solo se puede abrir /mando: videos, canales y el /log siguen protegidos.\n" +
-                "• Es HTTP sin cifrar dentro de tu Wi-Fi. No muestra la pantalla de la TV ni tus listas.\n" +
-                "• Se apaga al cerrar la app.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Encender") { _, _ -> startMando() }
-            .show()
-    }
-
-    /** Comprueba que haya Wi-Fi y que el servidor de CASTV responda; si sí, enciende el mando y muestra la clave y el QR. */
-    private fun startMando() {
-        val ip = CastvNet.localIpAddress(TvController.tvIp)
-        if (ip == null) { toast("Conéctate a un Wi-Fi para usar esto"); return }
-        Thread {
-            val ok = try {
-                java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", ServerPort.port), 700) }
-                true
-            } catch (e: Exception) { false }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (ok) { MandoWeb.turnOn(); render(); showMando() }
-                else toast("El servidor de CASTV no está activo. Abre la pantalla principal y vuelve a intentarlo.")
-            }
-        }.start()
-    }
-
-    /** Recuadro con el QR, la dirección y la clave (nunca va al /log, R9). Botones: clave nueva, apagar, cerrar. */
-    private fun showMando() {
-        val ip = CastvNet.localIpAddress(TvController.tvIp)
-        if (!MandoWeb.isOn() || ip == null) { render(); return }
-        val addr = "http://$ip:${ServerPort.port}/mando"
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        box.setPadding(dp(20), dp(8), dp(20), 0)
-        val bmp = QrImage.make(addr, dp(220))
-        if (bmp != null) {
-            val img = android.widget.ImageView(this)
-            img.setImageBitmap(bmp)
-            box.addView(img, LinearLayout.LayoutParams(dp(220), dp(220)))
-        }
-        val code = MandoWeb.currentCode()
-        val t = TextView(this)
-        t.text = "Con otro dispositivo del mismo Wi-Fi, escanea el QR o abre:\n$addr\n\n" +
-            (if (code != null) "Clave: $code  (caduca en ${(MandoWeb.codeLeftSec() + 59) / 60} min; sirve una sola vez)"
-             else "La clave ya se usó o caducó. Toca «Clave nueva».") +
-            "\n\nHasta ${MandoWeb.MAX_SESSIONS} dispositivos a la vez. Si el teléfono cambia de IP, escanea de nuevo."
-        t.textSize = Tipo.SECUNDARIO
-        t.setTextColor(mutedColor)
-        t.setPadding(0, dp(12), 0, 0)
-        t.setTextIsSelectable(true)
-        box.addView(t)
-        AlertDialog.Builder(this)
-            .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
-            .setView(box)
-            .setPositiveButton("Clave nueva") { _, _ -> MandoWeb.newCode(); showMando() }
-            .setNeutralButton("Apagar") { _, _ ->
-                MandoWeb.turnOff()
-                toast("🎮 Mando web apagado")
-                render()
-            }
-            .setNegativeButton("Cerrar", null)
-            .setOnDismissListener { render() }
-            .show()
     }
 
     private fun updateNotify(): Boolean = prefs().getBoolean("upd_notify", true)

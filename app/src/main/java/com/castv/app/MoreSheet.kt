@@ -76,13 +76,13 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 50, 52))
+    groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 50, 52, 60, 61))
     groups.add("Casa" to listOf(53, 34, 59, 54))
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
     groups.add("Reproducir" to listOf(25, 55))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
-    if (Guest.isOn(this)) titles.remove(59)
+    if (Guest.isOn(this)) listOf(59, 60, 61).forEach { titles.remove(it) }
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
@@ -148,6 +148,8 @@ internal fun MainActivity.showMoreSheet() {
         55 -> R.drawable.ic_vp_play   // [COCHE-42]
         52 -> R.drawable.ic_phone   // [JUNTOS-25]
         53 -> R.drawable.ic_tv   // [PANEL-CASA-31]
+        60 -> R.drawable.ic_phone   // [REORDENAR-CASA-1c]
+        61 -> R.drawable.ic_tv
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]
         15 -> R.drawable.ic_mas_link

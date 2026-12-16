@@ -2369,6 +2369,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 53, 11, "Panel de la casa")   // [PANEL-CASA-31]
         menu.add(0, 54, 11, "Enviar archivos por QR")   // [ENVIAR-QR-32]
         menu.add(0, 59, 11, "Mi red")   // [REORDENAR-CASA-1a]
+        menu.add(0, 60, 11, TvCompartir.estadoMando())   // [REORDENAR-CASA-1c]
+        menu.add(0, 61, 11, TvCompartir.estadoBiblioteca(this))   // [REORDENAR-CASA-1c]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2396,6 +2398,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [MAS-VOLVER-2] true solo mientras `runMenuAction` corre desde una fila de «Más»: las funciones que abren un diálogo
      *  lo leen al entrar (`moreBack()`) y, si se cierra con Atrás, Cancelar o Cerrar, se reabre «Más» (como MAS-VOLVER-1). */
     internal var fromMore = false
+    /** [REORDENAR-CASA-1c] Lo que vino de Ajustes sigue pidiendo el PIN; al cerrar vuelve a Más. */
+    private fun withSettingsPin(block: (() -> Unit) -> Unit) {
+        val back = moreBack()
+        val go = { block { back?.invoke() ?: Unit } }
+        if (ParentalPin.isSet(this)) ParentalPin.ask(this, "Ajustes bloqueados") { go() } else go()
+    }
+
     private fun reopenMore() { window.decorView.post { if (!isFinishing && !isDestroyed) showMoreSheet() } }
     internal fun moreBack(): (() -> Unit)? {
         val f: () -> Unit = { reopenMore() }
@@ -2469,6 +2478,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             9 -> showEqualizer()
             10 -> pickTv()
             58 -> showMandoTv()   // [MANDO-UNIVERSAL-1a]
+            60 -> withSettingsPin { done -> TvCompartir.mando(this, done) }   // [REORDENAR-CASA-1c]
+            61 -> withSettingsPin { done -> TvCompartir.biblioteca(this, done) }   // [REORDENAR-CASA-1c]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
@@ -5274,7 +5285,6 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             o.add(29 to ("Cuadrícula: " + (if (RowStyle.grid(this)) "Activada" else "Apagada")))
         }
         if (dupIds.isNotEmpty()) o.add(2 to "Duplicados")
-        o.add(31 to "Re-escanear biblioteca")
         pickActions("Organizar", o)
     }
 
@@ -5355,6 +5365,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun updateQueueBadge() {
         SectionBar.queueCount = queue.size   // [SECCIONES-2]
+        findViewById<View>(R.id.btnNowQueue)?.let { b ->   // [REORDENAR-CASA-1c] cola desde el mini reproductor
+            b.visibility = if (queue.isEmpty()) View.GONE else View.VISIBLE
+            b.setOnClickListener { showQueue() }
+        }
         navQueue.text = queueLabel()   // [INTERFAZ-2]
         val c = if (queue.isEmpty()) col(R.color.vlc_muted) else accentColor()
         navQueue.setTextColor(c)
@@ -6532,6 +6546,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     "socials" -> showSocials()
                     "rescan" -> loadMedia(showingMusic)   // [BIBLIO-1]
                     "equalizer" -> showEqualizer()   // [AUDIO-1]
+                    "rescan" -> runMenuAction(31)   // [REORDENAR-CASA-1c]
                     "tips" -> showGestureTips()   // [NOVEDADES-1]
                 }
             }
