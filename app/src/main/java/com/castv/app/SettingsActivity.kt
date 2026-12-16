@@ -1507,7 +1507,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 runOnUiThread {
                     msg.text = if (pct >= 0) "Avance: $pct % ($mb MB)" else "Descargado: $mb MB"
                 }
-            }, { cancel.get() })
+            }, { cancel.get() }, { st -> runOnUiThread { msg.text = st } })   // [ACTUALIZADOR-1] avisos de reanudar y reintentar
             val bad = if (d.ok && d.file != null) Updater.verify(act, d.file) else null
             try {
                 DebugLog.add("UPDATE-1: descarga ${rel.tag}: ${d.message}" +
@@ -1521,7 +1521,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                 try { if (dlg.isShowing) dlg.dismiss() } catch (e: Exception) { }
                 if (d.cancelled) {
-                    toast("Descarga cancelada")
+                    toast(d.message)   // [ACTUALIZADOR-1] «Descarga cancelada. Lo ya bajado se conserva.»
                 } else if (!d.ok || d.file == null) {
                     simpleDialog("⚠️ No se pudo descargar", d.message)
                 } else if (bad != null) {
