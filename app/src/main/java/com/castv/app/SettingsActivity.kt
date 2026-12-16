@@ -2692,8 +2692,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         b.setTitle("Calidad en TV")
             .setSingleChoiceItems(tvQualityNames, tvQualityIdx()) { d, which ->
                 prefs().edit().putInt("tv_quality", which).apply()
+                TvPrefs.guardar(this, TvPrefs.CALIDAD_TV, which)   // [PREF-TV-1]
                 d.dismiss()
-                toast(if (which == 3) "Mide la red de casa y aprende de cómo le va a tu TV a cada hora; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV")
+                toast((if (which == 3) "Mide la red de casa y aprende de cómo le va a tu TV a cada hora; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV") + TvPrefs.nota())
                 render()
             }
             .show()

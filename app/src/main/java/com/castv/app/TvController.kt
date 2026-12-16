@@ -148,6 +148,8 @@ object TvController {
             val ml = MediaServer.appContext()
             if (ml != null) TvLista.alElegir(ml, tv)
         } catch (e: Exception) { DebugLog.err("TV LISTA", e) }
+        // [PREF-TV-1] cada TV recuerda sus ajustes: al elegirla se ponen solos
+        try { MediaServer.appContext()?.let { TvPrefs.alElegir(it, tvName.ifEmpty { tv.name }) } } catch (e: Exception) { DebugLog.err("PREF-TV", e) }
         // [ENCENDER-TV-1] aprender la MAC de la TV elegida para poder encenderla después (en segundo plano, no frena la conexión)
         try {
             val me = MediaServer.appContext()

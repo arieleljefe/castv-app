@@ -160,7 +160,9 @@ object TvMemoria {
         val list = loadTvs(ctx)
         val keep = list.filter { it.ip != ip }
         if (keep.size != list.size) {
+            val nombre = list.firstOrNull { it.ip == ip }?.name
             saveTvs(ctx, keep)
+            if (keep.none { it.name == nombre }) TvPrefs.olvidar(ctx, nombre)   // [PREF-TV-1]
             DebugLog.add("TV MEMORIA: TV olvidada: $ip")
         }
     }

@@ -31,6 +31,7 @@ object ScreenMirror {
 
     fun setQuality(ctx: Context, q: Int) {
         ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("q", q.coerceIn(0, 2)).apply()
+        TvPrefs.guardar(ctx, TvPrefs.CALIDAD_ESPEJO, q.coerceIn(0, 2))   // [PREF-TV-1]
     }
 
     fun fillNames(): Array<String> = arrayOf("No", "Centro 16:9", "Automático")
@@ -38,12 +39,14 @@ object ScreenMirror {
     fun setFill(ctx: Context, mode: Int) {
         val m = mode.coerceIn(0, 2)
         ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("fm", m).putBoolean("fill", m != 0).apply()
+        TvPrefs.guardar(ctx, TvPrefs.LLENAR, m)   // [PREF-TV-1]
     }
 
     /** Pasa a la calidad siguiente (baja › media › alta › baja) y la recuerda. */
     fun cycleQuality(ctx: Context): Int {
         val q = (quality(ctx) + 1) % 3
         ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("q", q).apply()
+        TvPrefs.guardar(ctx, TvPrefs.CALIDAD_ESPEJO, q)   // [PREF-TV-1]
         return q
     }
 
@@ -64,6 +67,7 @@ object ScreenMirror {
     fun cycleFill(ctx: Context): Int {
         val m = (fillMode(ctx) + 1) % 3
         ctx.getSharedPreferences("castv_mirror", Context.MODE_PRIVATE).edit().putInt("fm", m).putBoolean("fill", m != 0).apply()
+        TvPrefs.guardar(ctx, TvPrefs.LLENAR, m)   // [PREF-TV-1]
         return m
     }
 
