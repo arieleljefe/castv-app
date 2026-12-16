@@ -3279,7 +3279,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val cur = playingItem
-        if (repeatMode == Repeat.ONE && cur != null) {
+        if (cur == null) {   // [ROKU-ERROR-FALSO-1c] se detuvo o cambió un canal o enlace (no una pista de la lista): nunca arranca la cola de música (en el log: poll < advanceAfterEnd < step < startPlayback)
+            DebugLog.add("ROKU-ERROR-FALSO-1c: terminó o cambió un canal o enlace; no se pasa a la cola de música")
+            return
+        }
+        if (repeatMode == Repeat.ONE) {
             startPlayback(cur)
             return
         }
