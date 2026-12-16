@@ -1324,12 +1324,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val me = all.first { it.id == cur }
         val labels = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
+        // [PERMISOS-1] salir de un perfil con permisos recortados pide el PIN (si hay)
+        val exitGuard: (() -> Unit) -> Unit = { go ->
+            if (cur != 0 && Perms.restricted(this, cur) && ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para salir de este perfil") { go() } else go()
+        }
         for (p in all) {
-            labels.add(tinted("● " + p.name + if (p.id == cur) "  ✓" else "", p.color))
-            acts.add { if (p.id != cur) changeProfile { Store.switchProfile(p.id) } }
+            labels.add(tinted("● " + p.name + (if (p.id == cur) "  ✓" else "") + (if (Perms.restricted(this, p.id)) "  🔒" else ""), p.color))
+            acts.add { if (p.id != cur) exitGuard { changeProfile { Store.switchProfile(p.id) } } }
         }
         labels.add("Nuevo perfil…")
-        acts.add { askProfile(null) { n, c -> changeProfile { Store.switchProfile(Store.addProfile(n, c)) } } }
+        acts.add { exitGuard { askProfile(null) { n, c -> changeProfile { Store.switchProfile(Store.addProfile(n, c)) } } } }
         labels.add("Editar «${me.name}»…")
         acts.add { askProfile(me) { n, c -> Store.editProfile(me.id, n, c); refreshHome() } }
         if (cur != 0) {
@@ -1337,13 +1341,49 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             acts.add {
                 AlertDialog.Builder(this).setTitle("¿Borrar «${me.name}»?")
                     .setMessage("Se borran sus favoritos, historial y «Continuar». Tus archivos no se tocan.")
-                    .setPositiveButton("Borrar") { _, _ -> changeProfile { Store.deleteProfile(me.id) } }
+                    .setPositiveButton("Borrar") { _, _ -> exitGuard { changeProfile { Store.deleteProfile(me.id) } } }
                     .setNegativeButton("Cancelar", null).show()
+            }
+        }
+        for (p in all) if (p.id != 0) {   // [PERMISOS-1]
+            val n = Perms.hidden(this, p.id).size
+            labels.add("🔒 Permisos de «${p.name}»…" + if (n > 0) "  ($n ocultos)" else "")
+            acts.add {
+                if (ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para cambiar permisos") { editPerms(p) } else editPerms(p)
             }
         }
         AlertDialog.Builder(this).setTitle("Perfiles")
             .setItems(labels.toTypedArray()) { _, w -> acts.getOrNull(w)?.invoke() }
             .setNegativeButton("Cerrar", null).show()
+    }
+
+    /** [PERMISOS-1] Casillas por grupo: lo marcado se ve; lo desmarcado se esconde en ese perfil. */
+    private fun editPerms(p: Profile) {
+        val hidden = Perms.hidden(this, p.id)
+        val names = Perms.GROUPS.map { it.label }.toTypedArray()
+        val checked = BooleanArray(names.size) { Perms.GROUPS[it].n !in hidden }
+        AlertDialog.Builder(this).setTitle("Permisos de «${p.name}» (lo marcado se ve)")
+            .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Guardar") { _, _ ->
+                savePerms(p, Perms.GROUPS.filterIndexed { i, _ -> !checked[i] }.map { it.n }.toSet())
+            }
+            .setNeutralButton("Atajos…") { _, _ -> pickPermsPreset(p) }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun pickPermsPreset(p: Profile) {
+        val names = arrayOf("Niño: sin cámaras, equipos, fotos, envíos ni Ajustes", "Familia: sin cámaras, equipos ni Ajustes", "Todo permitido")
+        AlertDialog.Builder(this).setTitle("Atajos para «${p.name}»")
+            .setItems(names) { _, i -> savePerms(p, when (i) { 0 -> Perms.NINO; 1 -> Perms.FAMILIA; else -> emptySet() }) }
+            .setNegativeButton("Atrás") { _, _ -> editPerms(p) }.show()
+    }
+
+    private fun savePerms(p: Profile, hidden: Set<Int>) {
+        Perms.set(this, p.id, hidden)
+        if (p.id == Store.activeProfile()) applyGuestChange()   // repinta pestañas e Inicio
+        toast(if (hidden.isEmpty()) "Permisos de «${p.name}»: todo permitido" else "🔒 Permisos de «${p.name}» guardados (${hidden.size} grupos ocultos)")
+        if (hidden.isNotEmpty() && !ParentalPin.isSet(this))
+            android.widget.Toast.makeText(this, "Sin PIN (Ajustes › Control parental) los permisos son solo una guía: cualquiera puede cambiar de perfil", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun tinted(text: String, color: Int): CharSequence = android.text.SpannableString(text).apply {
@@ -1354,7 +1394,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun changeProfile(change: () -> Unit) {
         if (localActive || playingItem != null || linkOnTv) { toast("Detén lo que está sonando para cambiar de perfil"); return }
         change()
+        if (Perms.blocks(this, 4) && viewMode == ViewMode.LISTS) viewMode = ViewMode.ALL   // [PERMISOS-1]
         applyFilters()
+        updateTabs()   // [PERMISOS-1] la pestaña LISTAS depende del perfil
         refreshHome()
         toast("Perfil: " + Store.profiles().first { it.id == Store.activeProfile() }.name)
     }
@@ -2097,7 +2139,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val strip = findViewById<android.widget.LinearLayout>(R.id.resumeStrip) ?: return
         val clean = !homeActive && !showingMusic && viewMode == ViewMode.ALL && query.isEmpty() && selectedFolder == null && selectedArtist == null &&
             selectedAlbum == null && selectedPlaylist == null && !onlyUnseen && !groupsShown && workTool == null && !selecting
-        val items = if (!clean || Guest.isOn(this)) emptyList() else allItems   // [INVITADO-17]
+        val items = if (!clean || Guest.isOn(this) || Perms.hidesLists(this)) emptyList() else allItems   // [INVITADO-17] [PERMISOS-1]
             .filter { Store.resumeAt(it) >= 10 && it.durationSec > 0 && (!Store.hideDups || it.id !in dupIds) }
             .sortedByDescending { Store.lastPlayed(it) }.take(8)
         strip.removeAllViews()
@@ -2172,7 +2214,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tabResume.text = "LISTAS"                                     // [TABS-1] antes CONTINUAR
         tab(tabFavs, viewMode == ViewMode.GROUPS)
         tab(tabResume, viewMode == ViewMode.LISTS)
-        tabResume.visibility = if (Guest.isOn(this)) View.GONE else View.VISIBLE   // [INVITADO-17]
+        tabResume.visibility = if (Guest.isOn(this) || Perms.blocks(this, 4)) View.GONE else View.VISIBLE   // [INVITADO-17] [PERMISOS-1]
         tabWork.text = "TALLER"   // [TALLER-1]
         tab(tabWork, viewMode == ViewMode.WORKSHOP)
         updateWorkChips()   // [TALLER-FILTRO-1] se oculta fuera del Taller
@@ -2475,6 +2517,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     internal fun runMenuAction(id: Int) {
         if (Guest.blocks(this, id)) { toast("🔒 Modo invitado: no disponible. Para salir: Más › Modo invitado"); return }   // [INVITADO-17] también cubre atajos y automatizaciones
+        if (Perms.blocks(this, id)) { toast("🔒 No disponible en este perfil"); return }   // [PERMISOS-1]
         when (id) {
             1 -> pickSort()
             2 -> if (dupIds.isNotEmpty()) {
@@ -5300,8 +5343,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Lista corta de opciones del menú; en modo invitado no salen las ocultas. */
     private fun pickActions(title: String, options: List<Pair<Int, String>>) {
-        val list = if (Guest.isOn(this)) options.filter { it.first !in Guest.HIDDEN && it.first != 59 } else options
-        if (list.isEmpty()) { toast("No disponible en modo invitado"); return }
+        val base = if (Guest.isOn(this)) options.filter { it.first !in Guest.HIDDEN && it.first != 59 } else options
+        val list = base.filter { !Perms.blocks(this, it.first) }   // [PERMISOS-1]
+        if (list.isEmpty()) { toast(if (Guest.isOn(this)) "No disponible en modo invitado" else "No disponible en este perfil"); return }
         AlertDialog.Builder(this)
             .setTitle(title)
             .setItems(list.map { it.second }.toTypedArray()) { _, i -> runMenuAction(list[i].first) }

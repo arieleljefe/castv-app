@@ -87,6 +87,7 @@ internal fun MainActivity.showMoreSheet() {
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
     if (Guest.isOn(this)) for (gid in Guest.HIDDEN) titles.remove(gid)   // [INVITADO-17]
+    for (pid in Perms.hiddenIds(this)) titles.remove(pid)   // [PERMISOS-1]
     // [SECCIONES-8] Entradas que repiten lo que ya tiene su sitio (favoritos, recientes, lo más visto…) o son hermanas (Radio y Mis radios)
     // se agrupan en UNA fila que abre su lista; ninguna función se quita y la búsqueda de Más sigue encontrando cada una.
     val subMenus = linkedMapOf(1001 to listOf(22, 23, 32, 33, 21, 26), 1002 to listOf(45, 46))
@@ -397,6 +398,7 @@ internal fun MainActivity.showMoreSheet() {
                 setPadding(dp(16), dp(8), dp(14), dp(8))
                 setBackgroundResource(sel.resourceId)
                 setOnClickListener {
+                    if (Perms.blocksSettings(this@showMoreSheet)) { toast("🔒 Ajustes no está disponible en este perfil"); return@setOnClickListener }   // [PERMISOS-1]
                     MainActivity.moreReturn = true   // [MAS-VOLVER-1]
                     sheet.dismiss()
                     startActivityForResult(Intent(this@showMoreSheet, SettingsActivity::class.java), reqSettings)

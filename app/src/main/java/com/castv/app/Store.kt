@@ -115,6 +115,7 @@ object Store {
     private fun wipeProfile(id: Int) {
         if (id == 0) return
         for (n in arrayOf(userFile(id), "castv_resume" + sfx(id), "castv_stats" + sfx(id), "castv_top" + sfx(id))) open(n).edit().clear().apply()
+        profPrefs.edit().remove("perm_$id").apply()   // [PERMISOS-1]
         prefs.edit().remove("dplay" + sfx(id)).remove("dsend" + sfx(id)).apply()   // [GRAFICAS-38] (por si quedó algo sin pasar a castv_daily)
         try {   // [GRAFICAS-38b]
             val ed = dailyPrefs.edit()

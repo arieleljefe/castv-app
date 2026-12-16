@@ -51,7 +51,7 @@ object Backup {
     internal fun keep(name: String, k: String): Boolean = if (name.startsWith("castv_stats_p")) k.startsWith("v|") else when (name) {
         "castv_daily" -> DAILY_KEY.matches(k)   // [GRAFICAS-38b] solo día y número
         "castv_lib" -> !(k.startsWith("dplay") || k.startsWith("dsend"))   // [GRAFICAS-38b] esos conteos ahora viven en castv_daily
-        "castv_profiles" -> k == "list" || k == "next"   // [PERFILES-14c] el perfil activo es de cada teléfono
+        "castv_profiles" -> k == "list" || k == "next" || k.startsWith("perm_")   // [PERFILES-14c] el perfil activo es de cada teléfono · [PERMISOS-1] permisos por perfil (solo números de grupo)
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")
         "castv_mando" -> k == "macros" || k.startsWith("orden_")   // [MANDO-UNIVERSAL-1d] mi mando y mis macros

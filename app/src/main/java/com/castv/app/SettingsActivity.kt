@@ -97,6 +97,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         applyThemeMode(savedTheme())
         super.onCreate(savedInstanceState)
         Store.init(this)   // [AJUSTES-2b] por si Android recrea Ajustes sin pasar por MainActivity
+        if (Perms.blocksSettings(this)) {   // [PERMISOS-1] este perfil no tiene Ajustes (cubre cualquier camino que los abra)
+            android.widget.Toast.makeText(this, "🔒 Ajustes no está disponible en este perfil", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         Themes.apply(this)   // [TEMAS-1]
 
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
