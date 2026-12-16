@@ -1105,6 +1105,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** Primera lectura de la lista (antes de contestarle al TV): lanza LiveUnsupported si no se puede. */
         fun prepare() {
             refresh()
+            // [LIVE-ATASCO-PLUTO-1c] marca en el registro: confirma qué APK generó el /log
+            if (audioListUrl != null) DebugLog.add("  LIVE audio aparte: diagnóstico 1c activo")
             // [NAV-TV-3b] con fMP4 se baja y revisa ya el archivo de inicio, para avisar antes de enviar si no es H.264 con AAC
             val fm = firstMap
             if (fm != null) initFor(fm)
@@ -1482,6 +1484,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return out.toByteArray()
         }
 
+        /** [LIVE-ATASCO-PLUTO-1c] Secuencias de audio conocidas ahora mismo (solo números, sin enlaces). */
+        private fun audioRange(): String {
+            audioLock.lock()
+            try {
+                val lo = audioBySeq.keys.minOrNull() ?: return "ninguna"
+                return "$lo a ${audioBySeq.keys.maxOrNull()}"
+            } finally { audioLock.unlock() }
+        }
+
         /** [MUS-1] Lee la lista de audio y apunta sus fragmentos por número de secuencia. */
         private fun refreshAudio() {
             val au = audioListUrl ?: return
@@ -1690,7 +1701,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 if (e is LiveUnsupported) audioListUrl = null
                 muxFails++
                 if (why == "audio aún no publicado") sumPub++ else if (why == "descarga lenta") sumSlow++
-                if (muxFails <= 5 || muxFails % 10 == 0) DebugLog.add("  LIVE mezcla falló en el fragmento $count (${e.message}; esperó $waited ms): se entrega solo video (van $muxFails)")
+                if (muxFails <= 5 || muxFails % 10 == 0) DebugLog.add("  LIVE mezcla falló en el fragmento $count (${e.message}; secuencia ${seq ?: "?"}, audio disponible ${audioRange()}; esperó $waited ms): se entrega solo video (van $muxFails)")
             }
             lastOutBytes = out.size
             cur = ByteArrayInputStream(out)
