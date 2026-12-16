@@ -476,6 +476,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [UPDATE-1] Actualizaciones desde GitHub
         l.add(Entry("Actualizaciones", "Buscar actualización",
             updateInstalledText() + " · se descarga de GitHub", { checkUpdate() }))
+        l.add(Entry("Actualizaciones", "Volver a la versión anterior",   // [VOLVER-1b]
+            "Recompila un build anterior en GitHub y lo instala encima", { volverAtras() }))
         l.add(Entry("Actualizaciones", "Canal de actualizaciones",   // [ACTUALIZACIONES-1]
             if (Updater.channel(this) == Updater.CHANNEL_LATEST) "Último parche: también ofrece los builds de prueba de main, sin etiqueta" else "Estable: solo las versiones con etiqueta",
             { chooseUpdateChannel() }))
@@ -1435,6 +1437,59 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 showUpdateResult(r)
             }
         }.start()
+    }
+
+    // ------------------------------------------------- [VOLVER-1b] Volver a la versión anterior
+
+    private fun volverAtras() {
+        val act = this@SettingsActivity
+        toast("Consultando GitHub…")
+        Thread {
+            val info = Updater.rollback(act)
+            runOnUiThread {
+                if (act.isFinishing || act.isDestroyed) return@runOnUiThread
+                val ready = info?.ready
+                if (info == null) {
+                    simpleDialog("⚠️ No se pudo consultar", "Revisa la conexión y prueba más tarde.")
+                } else if (ready != null) {
+                    AlertDialog.Builder(act)
+                        .setTitle("Vuelta lista")
+                        .setMessage(info.readyName + "\n\nHaz antes un respaldo: la versión vieja puede no entender ajustes nuevos.")
+                        .setPositiveButton("Descargar e instalar") { _, _ -> downloadUpdate(ready) }
+                        .setNeutralButton("Elegir otra") { _, _ -> elegirVuelta(info.previous) }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                } else {
+                    elegirVuelta(info.previous)
+                }
+            }
+        }.start()
+    }
+
+    private fun elegirVuelta(tags: List<String>) {
+        if (tags.isEmpty()) { simpleDialog("Sin versiones anteriores", "No encontré builds anteriores al instalado."); return }
+        AlertDialog.Builder(this)
+            .setTitle("¿A cuál volver?")
+            .setItems(tags.toTypedArray()) { _, which -> pasosVuelta(tags[which]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun pasosVuelta(tag: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Volver a " + tag)
+            .setMessage("1. Haz un respaldo.\n2. Abre GitHub (con tu sesión) y toca «Run workflow».\n3. En «volver_a» pega " + tag + " (se copia solo).\n4. Cuando salga en verde, vuelve a esta opción para instalar.")
+            .setPositiveButton("Copiar y abrir GitHub") { _, _ ->
+                try {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("volver_a", tag))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.WORKFLOW_URL)))
+                } catch (e: Exception) {
+                    toast("No se pudo abrir GitHub")
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun showUpdateResult(r: Updater.CheckResult) {

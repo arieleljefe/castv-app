@@ -246,6 +246,47 @@ object Updater {
         return false
     }
 
+    // ------------------------------------------------------------ [VOLVER-1b] Volver atrás
+
+    const val WORKFLOW_URL = "https://github.com/arieleljefe/castv-app/actions/workflows/build.yml"
+
+    /** [previous]: builds anteriores al instalado. [ready]: una «Vuelta a…» ya compilada y sin instalar. */
+    class Rollback(val previous: List<String>, val ready: Release?, val readyName: String)
+
+    /** Se ejecuta en un hilo. null = no se pudo consultar GitHub. */
+    fun rollback(ctx: Context): Rollback? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val installed = codeOf(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+            conn = URL("https://api.github.com/repos/arieleljefe/castv-app/releases?per_page=20").openConnection() as HttpURLConnection
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            conn.setRequestProperty("User-Agent", "CASTV-updater")
+            if (conn.responseCode != 200) return null
+            val arr = org.json.JSONArray(conn.inputStream.use { readLimited(it, MAX_JSON_BYTES) })
+            val previous = ArrayList<String>()
+            var ready: Release? = null
+            var readyName = ""
+            for (i in 0 until arr.length()) {
+                val j = arr.optJSONObject(i) ?: continue
+                val r = parseRelease(j) ?: continue
+                if (r.code <= 0L) continue
+                val name = j.optString("name", "")
+                if (name.startsWith("Vuelta a ")) {
+                    if (ready == null && r.code > installed) { ready = r; readyName = name }
+                } else if (r.code < installed && previous.size < 5) {
+                    previous.add(r.tag)
+                }
+            }
+            Rollback(previous, ready, readyName)
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { conn?.disconnect() } catch (e: Exception) { }
+        }
+    }
+
     // ------------------------------------------------------------ Descargar
 
     private fun allowedUrl(s: String): Boolean = try {
