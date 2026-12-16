@@ -132,6 +132,7 @@ private fun MainActivity.abrirMandoRoku(ip: String, nombre: String) {
     fila(tecla("7", "Lit_7"), tecla("8", "Lit_8"), tecla("9", "Lit_9"))
     fila(hueco(), tecla("0", "Lit_0"), hueco())
 
+    MandoMio.montar(this, "roku", root, estado) { false }
     sheet.setContentView(ScrollView(this).apply {
         addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     })
@@ -144,7 +145,7 @@ private fun MainActivity.abrirMandoRoku(ip: String, nombre: String) {
             }
         }
     }
-    sheet.setOnDismissListener { hilo.shutdown() }
+    sheet.setOnDismissListener { MandoMio.cortar(); hilo.shutdown() }
     sheet.show()
 }
 
@@ -204,7 +205,8 @@ private fun MainActivity.abrirMandoDlna(nombre: String, rokus: Map<String, Strin
          boton("⏹ Detener") { if (!mandoDetener()) toast("CASTV no está enviando nada a la TV") })
     if (rokus.isNotEmpty()) fila(boton("Mando del Roku") { sheet.dismiss(); elegirRoku(rokus) })
 
-    sheet.setContentView(root)
+    MandoMio.montar(this, "dlna", root, null) { false }
+    sheet.setContentView(ScrollView(this).apply { addView(root) })
     sheet.setOnShowListener {
         sheet.findViewById<android.view.View>(com.google.android.material.R.id.design_bottom_sheet)?.let {
             it.setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -214,5 +216,6 @@ private fun MainActivity.abrirMandoDlna(nombre: String, rokus: Map<String, Strin
             }
         }
     }
+    sheet.setOnDismissListener { MandoMio.cortar() }
     sheet.show()
 }

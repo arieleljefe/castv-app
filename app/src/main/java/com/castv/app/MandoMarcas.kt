@@ -215,6 +215,7 @@ internal fun MainActivity.abrirMandoMarca(via: TvLista.Via, ip: String, nombre: 
     for (desde in listOf(1, 4, 7)) fila(*(desde..desde + 2).map { k("$it", "$it", "KEY_$it") }.toTypedArray())
     fila(hueco(), k("0", "0", "KEY_0"), hueco())
 
+    MandoMio.montar(this, if (lg) "lg" else "samsung", root, estado) { mando.conectando }
     sheet.setContentView(ScrollView(this).apply {
         addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     })
@@ -228,6 +229,7 @@ internal fun MainActivity.abrirMandoMarca(via: TvLista.Via, ip: String, nombre: 
         }
     }
     sheet.setOnDismissListener {
+        MandoMio.cortar()
         if (!hilo.isShutdown) { hilo.execute { mando.cerrar() }; hilo.shutdown() }
     }
     sheet.show()
