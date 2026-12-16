@@ -101,6 +101,11 @@
             android:name=".M3uActivity"
             android:exported="false" />
 
+        <!-- [MODO-SEGURO-1] -->
+        <activity
+            android:name=".SafeModeActivity"
+            android:exported="false" />
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false" />

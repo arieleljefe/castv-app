@@ -376,6 +376,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (CrashLog.needsSafeMode(this)) {   // [MODO-SEGURO-1] antes de cargar nada que pueda volver a fallar
+            super.onCreate(savedInstanceState)
+            startActivity(Intent(this, SafeModeActivity::class.java))
+            finish()
+            return
+        }
         Themes.autoTick(this)   // [TEMAS-8d] tema de día o de noche según la hora
         Themes.dailyAccentTick(this)   // [TEMAS-8f] acento al azar una vez al día
         BgImage.galleryDailyTick(this)   // [FONDOS-1] fondo al azar una vez al día
@@ -904,7 +910,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         try { startActivity(Intent(this, VideoPlayerActivity::class.java).putExtra("url", url).putExtra("urlTitle", ch)) } catch (e: Exception) { DebugLog.err("MAIN abrir-video", e) }
     }
 
+    private val stableMark = Runnable { CrashLog.markStable(applicationContext) }   // [MODO-SEGURO-1]
+
     override fun onDestroy() {
+        if (!::listFiles.isInitialized) { super.onDestroy(); return }   // [MODO-SEGURO-1] no llegó a arrancar
         if (TvLista.cambio === capsHook) TvLista.cambio = null   // [TV-UNIVERSAL-1b]
         if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
         if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
@@ -4061,6 +4070,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onResume() {
+        window.decorView.postDelayed(stableMark, CrashLog.STABLE_MS)   // [MODO-SEGURO-1]
         super.onResume()
         recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
         recDotHandler.post(recDotTick)
@@ -5393,6 +5403,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [AVISO-COLA-1] Un aviso (ej. «La cola está vacía…») no se queda encima de otra pantalla (Ajustes, reproductor de video…). */
     override fun onPause() {
+        window.decorView.removeCallbacks(stableMark)   // [MODO-SEGURO-1]
         noteToast?.cancel()
         noteToast = null
         recDotHandler.removeCallbacks(recDotTick)   // [REC-5]

@@ -19,6 +19,9 @@ object CrashLog {
     private const val KEY = "list"
     const val MAX = 5
     private const val MAX_TEXT = 3500
+    private const val STREAK = "seguidos"   // [MODO-SEGURO-1] cierres sin un rato estable entre ellos
+    /** [MODO-SEGURO-1] Tiempo a la vista sin cerrarse para dar la app por sana. */
+    const val STABLE_MS = 30_000L
 
     data class Entry(val at: Long, val version: String, val thread: String, val text: String)
 
@@ -50,7 +53,7 @@ object CrashLog {
         val text = DebugLog.redact(shorten(sw.toString()))
         val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = push(decode(sp.getString(KEY, null)), Entry(System.currentTimeMillis(), version(ctx), thread, text), MAX)
-        sp.edit().putString(KEY, encode(now)).commit()
+        sp.edit().putString(KEY, encode(now)).putInt(STREAK, sp.getInt(STREAK, 0) + 1).commit()
     }
 
     @Suppress("DEPRECATION")
@@ -61,6 +64,15 @@ object CrashLog {
     fun list(ctx: Context): List<Entry> = try {
         decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
     } catch (e: Exception) { emptyList() }
+
+    /** [MODO-SEGURO-1] true si la app se cerró dos veces seguidas. */
+    fun needsSafeMode(ctx: Context): Boolean = try {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(STREAK, 0) >= 2
+    } catch (e: Exception) { false }
+
+    fun markStable(ctx: Context) {
+        try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(STREAK).apply() } catch (e: Exception) { }
+    }
 
     fun clear(ctx: Context) {
         try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply() } catch (e: Exception) { }
