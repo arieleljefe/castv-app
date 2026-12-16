@@ -2862,14 +2862,27 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun doExport(uri: Uri) {
         thread {
-            val ok = try {
+            var aviso = "❌ No se pudo guardar el respaldo"
+            try {
                 val json = Backup.build(this)
-                contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } != null
+                val rev = Backup.verify(json)   // [RESPALDO-VERIF-1] lo armado se revisa antes de escribirlo
+                if (!rev.ok) {
+                    DebugLog.add("RESPALDO: lo armado no pasó la revisión: ${rev.motivo}")
+                    aviso = "❌ El respaldo no pasó la revisión (${rev.motivo}): no se escribió"
+                } else if (contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } != null) {
+                    // [RESPALDO-VERIF-1] se vuelve a leer el archivo guardado y debe ser idéntico
+                    val back = try { contentResolver.openInputStream(uri)?.use { Backup.readLimited(it) } } catch (e: Exception) { null }
+                    aviso = when {
+                        back == null -> "✅ Respaldo guardado (no pude releerlo para verificarlo)"
+                        back == json -> "✅ Respaldo guardado y verificado (${rev.ajustes} ajustes)"
+                        else -> "⚠️ El respaldo salió dañado al guardarse: no lo uses, exporta otra vez"
+                    }
+                    if (back != null && back != json) DebugLog.add("RESPALDO: el archivo releído no coincide con lo armado")
+                }
             } catch (e: Exception) {
                 DebugLog.add("RESPALDO: error al exportar: ${e.javaClass.simpleName}: ${e.message}")
-                false
             }
-            runOnUiThread { toast(if (ok) "✅ Respaldo guardado" else "❌ No se pudo guardar el respaldo") }
+            runOnUiThread { toast(aviso) }
         }
     }
 
@@ -2953,7 +2966,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun autoBackupNow() {
         try {
             val before = LocalNotices.newestCopy(this)   // [AVISOS-46]
-            AutoBackup.runIfNeeded(applicationContext)?.let { DebugLog.add(it) }
+            AutoBackup.runIfNeeded(applicationContext)?.let {
+                DebugLog.add(it)
+                if (it.contains("dañada") || it.contains("no pasó la revisión")) runOnUiThread { toast("⚠️ La copia automática de hoy no salió bien; se intentará de nuevo al abrir") }   // [RESPALDO-VERIF-1]
+            }
             LocalNotices.backupDone(applicationContext, before)
         } catch (e: Exception) {
             DebugLog.add("RESPALDO-AUTO: error: ${e.javaClass.simpleName}: ${e.message}")
@@ -2966,7 +2982,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("Todavía no hay copias automáticas. Se crea una al abrir la app, una vez al día.")
             return
         }
-        val labels = copies.map { "${it.day} · ${it.kb} KB" }.toTypedArray()
+        val labels = copies.map { (if (AutoBackup.sana(it)) "" else "⚠️ dañada · ") + "${it.day} · ${it.kb} KB" }.toTypedArray()   // [RESPALDO-VERIF-1]
         AlertDialog.Builder(this)
             .setTitle(CastvIcons.emoji(this@MainActivity, "🔁 Copias automáticas"))
             .setItems(labels) { _, i -> loadAutoCopy(copies[i]) }
@@ -2979,7 +2995,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val text = try { c.file.readText(Charsets.UTF_8) } catch (e: Exception) { null }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (text == null) toast("❌ No se pudo leer la copia") else confirmImportText(text)
+                if (text == null) toast("❌ No se pudo leer la copia")
+                else if (!Backup.verify(text).ok) toast("⚠️ Esta copia está dañada: prueba con otra")   // [RESPALDO-VERIF-1]
+                else confirmImportText(text)
             }
         }
     }
@@ -3012,6 +3030,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun shareBackup(kind: String) {
         thread {
             var uri: Uri? = null
+            var malo = false   // [RESPALDO-VERIF-1]
             try {
                 val json = if (kind == "full") Backup.build(this) else Backup.buildPart(this, kind)
                 if (json != null) {
@@ -3026,7 +3045,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                     val f = java.io.File(dir, name)
                     f.writeText(json, Charsets.UTF_8)
-                    uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareprovider", f)
+                    if (!Backup.verify(json).ok || f.readText(Charsets.UTF_8) != json) {   // [RESPALDO-VERIF-1]
+                        DebugLog.add("RESPALDO: el archivo para compartir no pasó la revisión")
+                        f.delete()
+                        malo = true
+                    } else uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.shareprovider", f)
                 }
             } catch (e: Exception) {
                 DebugLog.add("RESPALDO: error al compartir: ${e.javaClass.simpleName}: ${e.message}")
@@ -3036,7 +3059,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (u == null) {
-                    toast("No hay nada para compartir")
+                    toast(if (malo) "⚠️ El respaldo salió dañado y no se compartió: vuelve a intentarlo" else "No hay nada para compartir")
                 } else {
                     try {
                         val send = Intent(Intent.ACTION_SEND)

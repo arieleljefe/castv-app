@@ -46,6 +46,9 @@ object AutoBackup {
 
     private fun dir(ctx: Context): File = File(ctx.filesDir, DIR)
 
+    /** [RESPALDO-VERIF-1] true si la copia se lee entera y pasa la revisión (lo mismo que hace «restaurar», sin cambiar nada). */
+    fun sana(c: Copy): Boolean = try { Backup.verify(c.file.readText(Charsets.UTF_8)).ok } catch (e: Exception) { false }
+
     /** Copias guardadas, la más reciente primero. */
     fun list(ctx: Context): List<Copy> {
         val files = dir(ctx).listFiles() ?: return emptyList()
@@ -65,9 +68,15 @@ object AutoBackup {
 
         val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         val target = File(d, "castv_auto_$day.json")
-        if (target.exists()) return null   // ya hay copia de hoy
+        if (target.exists()) {
+            if (sana(Copy(target, day, target.length()))) return null   // ya hay copia de hoy
+            target.delete()   // [RESPALDO-VERIF-1] la de hoy está dañada: se rehace
+            DebugLog.add("RESPALDO-AUTO: la copia de $day estaba dañada; se rehace")
+        }
 
         val bytes = Backup.build(ctx).toByteArray(Charsets.UTF_8)
+        val rev = Backup.verify(String(bytes, Charsets.UTF_8))   // [RESPALDO-VERIF-1] lo armado se revisa antes de guardarlo
+        if (!rev.ok) return "RESPALDO-AUTO: copia de $day NO guardada: no pasó la revisión (${rev.motivo})"
         val last = list(ctx).firstOrNull()
         if (last != null && last.size > 0 && bytes.size < last.size * MIN_RATIO) {
             val skipF = File(d, SKIP)
@@ -81,6 +90,7 @@ object AutoBackup {
 
         val tmp = File(d, "castv_auto.tmp")
         tmp.writeBytes(bytes)
+        if (!tmp.readBytes().contentEquals(bytes)) { tmp.delete(); return "RESPALDO-AUTO: la copia de $day salió dañada al guardarla y se descartó; se intentará de nuevo" }   // [RESPALDO-VERIF-1]
         if (!tmp.renameTo(target)) { tmp.delete(); return "RESPALDO-AUTO: no se pudo guardar la copia de $day" }
 
         File(d, SKIP).delete()   // [RESPALDO-VER-1]

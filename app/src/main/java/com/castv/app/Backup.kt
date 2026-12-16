@@ -186,6 +186,41 @@ object Backup {
         return root.toString(2)
     }
 
+    /** [RESPALDO-VERIF-1] Resultado de revisar un respaldo ya armado o guardado: [ajustes] = cuántos valores trae. */
+    class Verif(val ok: Boolean, val ajustes: Int, val motivo: String)
+
+    /** [RESPALDO-VERIF-1] Revisa un respaldo igual que lo lee [restore] (mismos tipos y claves) pero sin cambiar nada en la app. */
+    fun verify(text: String): Verif {
+        val root = try { JSONObject(text) } catch (e: Exception) { return Verif(false, 0, "no se puede leer") }
+        if (root.optString("app") != APP) return Verif(false, 0, "no es un respaldo de CASTV")
+        if (root.optInt("v", 0) < 1) return Verif(false, 0, "sin versión válida")
+        val prefs = root.optJSONObject("prefs") ?: return Verif(false, 0, "está vacío")
+        var n = 0
+        try {
+            val extra = prefs.keys().asSequence().filter { PROFILE_FILE.matches(it) }.toList()
+            for (name in FILES + extra) {
+                val o = prefs.optJSONObject(name) ?: continue
+                val keys = o.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    if (!keep(name, k)) continue
+                    val e = o.getJSONObject(k)
+                    when (e.getString("t")) {
+                        "s" -> e.getString("v")
+                        "i" -> e.getInt("v")
+                        "l" -> e.getLong("v")
+                        "f" -> e.getDouble("v")
+                        "b" -> e.getBoolean("v")
+                        "ss" -> { val a = e.getJSONArray("v"); for (i in 0 until a.length()) a.getString(i) }
+                        else -> return Verif(false, n, "tipo de dato desconocido")
+                    }
+                    n++
+                }
+            }
+        } catch (e: Exception) { return Verif(false, n, "una entrada está dañada") }
+        return Verif(true, n, "")
+    }
+
     /** Lee un archivo como texto UTF-8; devuelve null si pasa del límite (evita archivos gigantes por error). */
     fun readLimited(ins: InputStream, max: Int = 5_000_000): String? {
         val out = ByteArrayOutputStream()
