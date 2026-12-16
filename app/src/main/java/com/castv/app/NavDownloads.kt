@@ -116,7 +116,9 @@ object NavDownloads {
         if (items.any { it.url == url && (it.state == ST_BAJANDO || it.state == ST_PAUSADA) }) return "Ese archivo ya se está bajando"
         if (activas() >= MAX_ACTIVAS) return "Ya hay $MAX_ACTIVAS descargas en curso: espera a que termine alguna"
         val dir = carpeta(app)
-        if (size > 0 && dir.usableSpace < size + 50L * 1024 * 1024) return "No hay espacio suficiente en el teléfono"
+        val libre = dir.usableSpace   // [ESPACIO-1] el aviso dice cuánto pide y cuánto queda
+        if (size > 0 && libre < size + 50L * 1024 * 1024) return "No hay espacio suficiente: pide " + Espacio.texto(size) + " y quedan " + Espacio.texto(libre) + " libres"
+        if (size <= 0 && libre < 100L * 1024 * 1024) return "Queda poco espacio libre (" + Espacio.texto(libre) + ") y no se sabe cuánto pesa el archivo: libera espacio y vuelve a intentar"
         limpiarViejas(app)
         val id = nextId.getAndIncrement()
         val it = Item(id, url, referer, agent, name, mime, File(dir, id.toString() + "_" + System.currentTimeMillis() + ".part"))

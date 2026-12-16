@@ -57,7 +57,8 @@ object LiveRecorder {
         val radio = isRadio(context, url) && !path.endsWith(".m3u8")
         if (!radio && listOf(".mp4", ".mkv", ".avi", ".mp3", ".aac", ".m4a", ".flac", ".ogg", ".wav").any { path.endsWith(it) })
             return "Solo se pueden grabar canales en vivo"
-        if (freeBytes() < MIN_START) return "Queda poco espacio libre (menos de 300 MB)"
+        val libre = freeBytes()   // [ESPACIO-1]
+        if (libre < MIN_START) return "Queda poco espacio libre (" + Espacio.texto(libre) + "): para grabar hacen falta al menos " + Espacio.texto(MIN_START)
         val ctx = context.applicationContext
         val mins = if (minutes <= 0) MAX_MIN else minutes.coerceAtMost(MAX_MIN)
         val maxMs = mins * 60_000L
