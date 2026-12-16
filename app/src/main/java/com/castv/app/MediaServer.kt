@@ -615,6 +615,21 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val contentRange = c.getHeaderField("Content-Range")
             val acceptRanges = if (code == 206 || c.getHeaderField("Accept-Ranges")?.contains("bytes") == true) "bytes" else "none"
             val status = if (code == 206) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+            // [NAV-ANIME-1] algunos sitios esconden el fragmento de video detrás de una cabecera PNG
+            var inicio: ByteArray? = null
+            if (ext == "ts" && code == 200 && session.method != Method.HEAD) {
+                val cab = ByteArray(8)
+                var n = 0
+                while (n < cab.size) {
+                    val r = c.inputStream.read(cab, n, cab.size - n)
+                    if (r < 0) break
+                    n += r
+                }
+                if (n == 8 && cab[0] == 0x89.toByte() && cab[1] == 'P'.code.toByte() && cab[2] == 'N'.code.toByte() && cab[3] == 'G'.code.toByte()) {
+                    return serveDisfrazado(c, cab)
+                }
+                inicio = cab.copyOf(n)
+            }
             DebugLog.add("  -> RELAY $code $mime longitud=$len ${if (contentRange != null) "range=$contentRange" else ""}")
 
             val response: Response
@@ -623,7 +638,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 response = newFixedLengthResponse(status, mime, "")
                 if (len >= 0) response.addHeader("Content-Length", len.toString())
             } else {
-                val base: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
+                val crudo: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
+                val leido = inicio   // [NAV-ANIME-1] lo ya leído para mirar la cabecera vuelve delante
+                val base: InputStream = if (leido != null) java.io.SequenceInputStream(ByteArrayInputStream(leido), crudo) else crudo
                 val stream: InputStream = if (mime == "video/mp4" && len > 0L) CutLog(base, len, contentRange ?: "sin rango") else base   // [NAV-TV-3g]
                 response = if (len >= 0) newFixedLengthResponse(status, mime, stream, len)
                            else newChunkedResponse(status, mime, stream)
@@ -639,6 +656,45 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             DebugLog.add("  RELAY ERROR: ${e.javaClass.simpleName}: ${e.message}")
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
         }
+    }
+
+    /** [NAV-ANIME-1] Fragmento con cabecera PNG delante: se entrega solo el MPEG-TS que viene detrás. */
+    private fun serveDisfrazado(c: HttpURLConnection, cab: ByteArray): Response {
+        val out = ByteArrayOutputStream()
+        out.write(cab)
+        try {
+            val buf = ByteArray(64 * 1024)
+            val ins = c.inputStream
+            while (out.size() <= 20_000_000) {
+                val r = ins.read(buf)
+                if (r < 0) break
+                out.write(buf, 0, r)
+            }
+        } finally {
+            try { c.disconnect() } catch (_: Exception) {}
+        }
+        var b = out.toByteArray()
+        var desde = -1
+        var i = 8
+        while (i + 752 < b.size) {   // 5 paquetes seguidos con sincronía 0x47
+            if ((0..4).all { b[i + it * 188] == 0x47.toByte() }) { desde = i; break }
+            i++
+        }
+        if (desde < 0) {
+            if (b.size > 1000) {
+                DebugLog.add("  RELAY ANIME: imagen de ${b.size} bytes sin video dentro")
+                return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Sin video")
+            }
+            // imagen de relleno: un paquete TS vacío para que la TV siga
+            b = ByteArray(188) { 0xFF.toByte() }
+            b[0] = 0x47; b[1] = 0x1F; b[3] = 0x10
+            desde = 0
+        }
+        val largo = b.size - desde
+        DebugLog.add("  -> RELAY ANIME: quitados $desde bytes de disfraz, $largo de video")
+        val r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", ByteArrayInputStream(b, desde, largo), largo.toLong())
+        r.addHeader("transferMode.dlna.org", "Streaming")
+        return r
     }
 
     /** [NAV-TV-3h] Lo averiguado de cada enlace MP4. Se recuerda también el «no» para que todas las peticiones de la TV
@@ -963,7 +1019,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
             val ext = abs.substringBefore('#').substringBefore('?')
                 .substringAfterLast('/', "").substringAfterLast('.', "").lowercase()
-            val e = if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else "ts"
+            val e = if (ext in setOf("image", "png", "jpg", "jpeg")) "ts"   // [NAV-ANIME-1] en una lista HLS son fragmentos disfrazados
+                else if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else "ts"
             return "$prefix/relay/$tok.$e"
         }
         val uriAttr = Regex("URI=\"([^\"]*)\"")
