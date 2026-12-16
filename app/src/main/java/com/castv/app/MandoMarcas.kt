@@ -131,6 +131,93 @@ class MandoMarca(private val ctx: Context, private val via: TvLista.Via, private
 
     fun apagarLg(): String = pedirLg("ssap://system/turnOff", null)
 
+    // ------------------------------------------------- [APPS-TV-1] apps y entradas
+
+    /** Pide algo a la LG y devuelve lo que contesta (payload) o el motivo si no. */
+    private fun consultarLg(uri: String): Pair<JSONObject?, String?> {
+        var resp: JSONObject? = null
+        val error = conReintento {
+            val id = "m" + (++n)
+            val msg = JSONObject().put("type", "request").put("id", id).put("uri", uri)
+            val ws = canal
+            if (ws == null || !ws.enviar(msg.toString())) false
+            else { resp = esperar(ws, 6000) { it.optString("id") == id }; true }
+        }
+        if (error != null) return Pair(null, error)
+        val r = resp ?: return Pair(null, "la TV no contestó")
+        if (r.optString("type") == "error" || r.optJSONObject("payload")?.optBoolean("returnValue", true) == false) return Pair(null, "esta TV no lo admite")
+        return Pair(r.optJSONObject("payload"), null)
+    }
+
+    private fun listarLg(): Pair<List<AppTv>, String?> {
+        val out = ArrayList<AppTv>()
+        val ent = consultarLg("ssap://tv/getExternalInputList")
+        if (ent.first == null && ent.second != "esta TV no lo admite" && ent.second != "la TV no contestó") return Pair(emptyList(), ent.second)
+        val devs = ent.first?.optJSONArray("devices")
+        if (devs != null && devs.length() > 0) {
+            for (i in 0 until devs.length()) {
+                val o = devs.optJSONObject(i) ?: continue
+                val id = o.optString("id")
+                if (id.isEmpty()) continue
+                out.add(AppTv(id, o.optString("label", id).ifEmpty { id } + (if (o.optBoolean("connected", false)) " (conectada)" else ""), true))
+            }
+        } else {
+            for (i in 1..4) out.add(AppTv("HDMI_$i", "HDMI $i", true))   // la TV no dio su lista de entradas: las de siempre
+        }
+        val ap = consultarLg("ssap://com.webos.applicationManager/listLaunchPoints")
+        val lps = ap.first?.optJSONArray("launchPoints")
+        if (lps == null) return Pair(out, ap.second ?: "la TV no dio su lista de apps")
+        val apps = LinkedHashMap<String, String>()
+        for (i in 0 until lps.length()) {
+            val o = lps.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            val t = o.optString("title")
+            if (id.isNotEmpty() && t.isNotEmpty()) apps[id] = t
+        }
+        out.addAll(apps.entries.sortedBy { it.value.lowercase() }.map { AppTv(it.key, it.value) })
+        return Pair(out, null)
+    }
+
+    private fun lanzarSamsung(id: String): String = conReintento {
+        canal?.enviar(JSONObject().put("method", "ms.channel.emit").put("params", JSONObject()
+            .put("event", "ed.apps.launch").put("to", "host")
+            .put("data", JSONObject().put("appId", id).put("action_type", "DEEP_LINK"))).toString()) == true
+    } ?: "enviado"
+
+    private val SAMSUNG_CONOCIDAS = listOf(
+        AppTv("3201907018807", "Netflix"), AppTv("111299001912", "YouTube"), AppTv("3201910019365", "Prime Video"),
+        AppTv("3201901017640", "Disney+"), AppTv("3201606009684", "Spotify"))
+
+    private fun listarSamsung(): Pair<List<AppTv>, String?> {
+        var resp: JSONObject? = null
+        val error = conReintento {
+            val ws = canal
+            if (ws == null || !ws.enviar(JSONObject().put("method", "ms.channel.emit").put("params", JSONObject()
+                    .put("event", "ed.installedApp.get").put("to", "host")).toString())) false
+            else { resp = esperar(ws, 4000) { it.optString("event") == "ed.installedApp.get" }; true }
+        }
+        if (error != null) return Pair(emptyList(), error)
+        val arr = resp?.optJSONObject("data")?.optJSONArray("data")
+        val lista = ArrayList<AppTv>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("appId")
+            val nombre = o.optString("name")
+            if (id.isNotEmpty() && nombre.isNotEmpty()) lista.add(AppTv(id, nombre))
+        }
+        if (lista.isEmpty()) return Pair(SAMSUNG_CONOCIDAS, "Esta TV no da su lista de apps: va una corta de ejemplo (los ids varían según el modelo). Las entradas, con HDMI y Fuente")
+        return Pair(lista.sortedBy { it.nombre.lowercase() }, null)
+    }
+
+    /** Apps y entradas de la TV (LG: las dos; Samsung: apps). El segundo valor es un aviso o el motivo si falla. */
+    fun listar(): Pair<List<AppTv>, String?> = if (lg) listarLg() else listarSamsung()
+
+    fun abrir(a: AppTv): String = when {
+        lg && a.entrada -> pedirLg("ssap://tv/switchInput", JSONObject().put("inputId", a.id))
+        lg -> pedirLg("ssap://system.launcher/launch", JSONObject().put("id", a.id))
+        else -> lanzarSamsung(a.id)
+    }
+
     fun entradaLg(num: Int): String = pedirLg("ssap://tv/switchInput", JSONObject().put("inputId", "HDMI_$num"))
 
     fun app(netflix: Boolean): String {
@@ -212,6 +299,19 @@ internal fun MainActivity.abrirMandoMarca(via: TvLista.Via, ip: String, nombre: 
     fila(k("⏪", "REWIND", "KEY_REWIND"), k("▶", "PLAY", "KEY_PLAY"), k("⏸", "PAUSE", "KEY_PAUSE"), k("⏩", "FASTFORWARD", "KEY_FF"))
     fila(k("⏹ Detener", "STOP", "KEY_STOP"))
     fila(boton("Netflix") { mando.app(true) }, boton("YouTube") { mando.app(false) })
+    // [APPS-TV-1] lista de apps y entradas de esta TV (la lista corre en el hilo del mando; no usa «boton» porque abre un diálogo)
+    fila(TextView(this).apply {
+        text = "📱 Apps y entradas"
+        textSize = Tipo.FILA
+        gravity = Gravity.CENTER
+        setTextColor(col(R.color.vlc_text))
+        background = Tarjeta.fondo(this@abrirMandoMarca)
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (!mando.conectando && !hilo.isShutdown)
+                mostrarAppsTv(nombre, { b -> if (!hilo.isShutdown) hilo.execute { b() } }, { mando.listar() }) { a -> mando.abrir(a) }
+        }
+    })
     for (desde in listOf(1, 4, 7)) fila(*(desde..desde + 2).map { k("$it", "$it", "KEY_$it") }.toTypedArray())
     fila(hueco(), k("0", "0", "KEY_0"), hueco())
 

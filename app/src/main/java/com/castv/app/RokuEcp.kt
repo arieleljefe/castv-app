@@ -66,6 +66,18 @@ object RokuEcp {
     /** Apps instaladas (id y nombre), o null si el Roku no contestó. */
     fun apps(ip: String): List<App>? = appsDe(call(ip, "GET", "/query/apps"))
 
+    /** [APPS-TV-1] App o entrada tal como la lista el Roku: `tvin` = entrada (HDMI, antena), `appl` = app. */
+    class AppTipo(val id: String, val nombre: String, val tipo: String)
+
+    /** [APPS-TV-1] Igual que [apps] pero con el tipo, para separar las entradas (`tvinput.hdmi1`…) de las apps. */
+    fun appsConTipo(ip: String): List<AppTipo>? {
+        val r = call(ip, "GET", "/query/apps")
+        if (r.code != 200) return null
+        return Regex("<app id=\"([^\"]+)\"([^>]*)>([^<]*)</app>").findAll(r.body).map {
+            AppTipo(it.groupValues[1], unesc(it.groupValues[3]).trim(), Regex("type=\"([^\"]*)\"").find(it.groupValues[2])?.groupValues?.get(1) ?: "appl")
+        }.toList()
+    }
+
     private fun appsDe(r: Res): List<App>? {
         if (r.code != 200) return null
         return Regex("<app id=\"([^\"]+)\"[^>]*>([^<]*)</app>").findAll(r.body)
@@ -230,7 +242,7 @@ object RokuEcp {
 
     /** [MANDO-UNIVERSAL-1a] Abre una app instalada por su id (el que da [apps]). */
     fun lanzar(ip: String, id: String): Res {
-        if (!Regex("[0-9A-Za-z_]{1,20}").matches(id)) return Res(-2, "")
+        if (!Regex("[0-9A-Za-z_]{1,20}|tvinput\\.[a-z0-9]{1,12}").matches(id)) return Res(-2, "")   // [APPS-TV-1] también las entradas (`tvinput.hdmi1`)
         return call(ip, "POST", "/launch/$id")
     }
 

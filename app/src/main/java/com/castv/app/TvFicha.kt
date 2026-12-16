@@ -51,6 +51,17 @@ object TvFicha {
             return tipos.joinToString(" · ") { it + " " + (if (acepta(it)) "sí" else "NO") }
         }
 
+        /** [APPS-TV-1] ¿Puede CASTV abrir apps y entradas de esta TV? Solo por la marca que dice la ficha. */
+        fun appsDesdeCastv(): String {
+            val m = (fabricante + " " + modelo).lowercase()
+            return when {
+                m.contains("roku") -> "sí (lista real de apps y entradas)"
+                m.contains("samsung") -> "sí (apps, si el modelo da su lista; si no, una corta)"
+                Regex("\\blg\\b").containsMatchIn(m) -> "sí (apps y entradas; pide permiso la primera vez)"
+                else -> "no por DLNA: usa el mando de la TV"
+            }
+        }
+
         fun texto(): String {
             if (!leida) return "Ficha: no se pudo leer la descripción de la TV en $ip:$port"
             val sb = StringBuilder()
@@ -68,6 +79,7 @@ object TvFicha {
             if (perfiles.isNotEmpty()) sb.append("Perfiles DLNA: ").append(perfiles.joinToString(", ").take(200)).append('\n')
             if (!tieneAvt) sb.append("⚠ No publica AVTransport: no sirve para mandarle video por DLNA\n")
             if (!tieneVolumen) sb.append("ℹ No publica control de volumen\n")
+            sb.append("Apps y entradas desde CASTV: ").append(appsDesdeCastv()).append('\n')   // [APPS-TV-1]
             return sb.toString().trimEnd()
         }
     }

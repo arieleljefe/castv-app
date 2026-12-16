@@ -17,7 +17,7 @@ object Perms {
         Group(3, "Equipos y panel de la casa", setOf(36, 37, 53, 59)),
         Group(4, "Podcasts y radio", setOf(43, 44, 45, 46)),
         Group(5, "Fotos", setOf(42, 47)),
-        Group(6, "Enlaces, últimos envíos y QR", setOf(15, 49, 54)),
+        Group(6, "Enlaces, envíos, QR y mando de la TV", setOf(15, 49, 54, 58)),   // [APPS-TV-1] 58 = Mando de la TV (apps y entradas)
         Group(7, "Ajustes, respaldo e incógnito", setOf(17, 18, 19))
     )
 

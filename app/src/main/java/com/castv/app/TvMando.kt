@@ -127,6 +127,17 @@ private fun MainActivity.abrirMandoRoku(ip: String, nombre: String) {
     fila(tecla("Canal −", "ChannelDown"), tecla("↺ Repetir", "InstantReplay"), tecla("Canal +", "ChannelUp"))
     fila(tecla("⏪", "Rev"), tecla("⏯", "Play"), tecla("⏩", "Fwd"))
     fila(app("Netflix"), app("YouTube"))
+    // [APPS-TV-1] cualquier app instalada y las entradas reales de este Roku
+    fila(boton("📱 Apps y entradas") {
+        mostrarAppsTv(nombre, { b -> if (!hilo.isShutdown) hilo.execute { b() } }, {
+            val l = RokuEcp.appsConTipo(ip)
+            if (l == null) Pair(emptyList<AppTv>(), "no se pudo leer las apps (¿Roku apagado o en modo «Limitado»?)")
+            else Pair(
+                l.filter { it.tipo == "tvin" && it.nombre.isNotEmpty() }.map { AppTv(it.id, it.nombre, true) } +
+                    l.filter { it.tipo == "appl" && it.nombre.isNotEmpty() }.sortedBy { it.nombre.lowercase() }.map { AppTv(it.id, it.nombre) },
+                null)
+        }) { a -> resultado(RokuEcp.lanzar(ip, a.id)) }
+    })
     fila(tecla("1", "Lit_1"), tecla("2", "Lit_2"), tecla("3", "Lit_3"))
     fila(tecla("4", "Lit_4"), tecla("5", "Lit_5"), tecla("6", "Lit_6"))
     fila(tecla("7", "Lit_7"), tecla("8", "Lit_8"), tecla("9", "Lit_9"))
@@ -203,6 +214,7 @@ private fun MainActivity.abrirMandoDlna(nombre: String, rokus: Map<String, Strin
     fila(nivel(10), nivel(20), nivel(35))
     fila(boton("⏯ Pausa / Seguir") { if (!mandoPausa()) toast("CASTV no está enviando nada a la TV") },
          boton("⏹ Detener") { if (!mandoDetener()) toast("CASTV no está enviando nada a la TV") })
+    fila(boton("📱 Apps y entradas") { toast("Esta TV (solo DLNA) no deja abrir apps ni entradas desde CASTV: usa su mando") })   // [APPS-TV-1]
     if (rokus.isNotEmpty()) fila(boton("Mando del Roku") { sheet.dismiss(); elegirRoku(rokus) })
 
     MandoMio.montar(this, "dlna", root, null) { false }
