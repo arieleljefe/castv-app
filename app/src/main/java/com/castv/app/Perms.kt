@@ -14,8 +14,8 @@ object Perms {
     val GROUPS: List<Group> = listOf(
         Group(1, "Listas, favoritos y «Continuar»", setOf(4, 21, 22, 23, 26, 32, 33)),
         Group(2, "Cámaras", setOf(34, 35, 57)),
-        Group(3, "Equipos y panel de la casa", setOf(36, 37, 53, 59)),
-        Group(4, "Podcasts y radio", setOf(43, 44, 45, 46)),
+        Group(3, "Equipos y panel de la casa", setOf(36, 37, 53, 59, 60, 61)),   // [PERMISOS-1b] 60 y 61 = compartir mando y biblioteca
+        Group(4, "Podcasts, radio y paquete de viaje", setOf(43, 44, 45, 46, 62)),   // [PERMISOS-1b] 62 = Paquete de viaje
         Group(5, "Fotos", setOf(42, 47)),
         Group(6, "Enlaces, envíos, QR y mando de la TV", setOf(15, 49, 54, 58)),   // [APPS-TV-1] 58 = Mando de la TV (apps y entradas)
         Group(7, "Ajustes, respaldo e incógnito", setOf(17, 18, 19))
