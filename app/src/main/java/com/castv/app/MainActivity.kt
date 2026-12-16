@@ -997,8 +997,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Listo: toca «Cantar» otra vez" else "Sin permiso de micrófono no puedo puntuar")
             return
         }
-        if (requestCode == REQ_CAMTV) {   // [CAMTEL-1]
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleCamTv() else toast("Sin permiso de cámara no puedo transmitir")
+        if (requestCode == REQ_CAMTV || requestCode == REQ_CAMTV_MIC) {   // [CAMTEL-1] [CAMTEL-2]
+            onCamTvPermission(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             return
         }
         if (requestCode == reqMirrorAudio) { askMirrorCapture(); return }   // [ESPEJO-1b] el resultado (sí o no) solo decide si habrá sonido

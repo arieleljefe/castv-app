@@ -5,11 +5,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.TextView
 
 /** [CAMTEL-1] Entrada desde «Más» y aviso visible dentro de la app. */
 internal const val REQ_CAMTV = 4733
+internal const val REQ_CAMTV_MIC = 4734
+private var pendingFront = false
 private const val BADGE_TAG = "castv_camtv_badge"
 
 internal fun MainActivity.toggleCamTv() {
@@ -20,16 +23,37 @@ internal fun MainActivity.toggleCamTv() {
         requestPermissions(arrayOf(android.Manifest.permission.CAMERA), REQ_CAMTV)
         return
     }
+    val pad = (20 * resources.displayMetrics.density).toInt()
+    val check = CheckBox(this).apply { text = "Enviar también el micrófono" }
+    val box = FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(check) }
     AlertDialog.Builder(this)
         .setTitle("Cámara en la TV (teléfono en horizontal)")
-        .setItems(arrayOf("Cámara trasera", "Cámara frontal")) { _, which ->
-            if (ScreenMirror.active) return@setItems
-            stopCurrentPlayback()
-            stopLocal()
-            CamTvService.start(this, which == 1)
-        }
+        .setView(box)
+        .setPositiveButton("Trasera") { _, _ -> launchCamTv(false, check.isChecked) }
+        .setNeutralButton("Frontal") { _, _ -> launchCamTv(true, check.isChecked) }
         .setNegativeButton("Cancelar", null)
         .show()
+}
+
+private fun MainActivity.launchCamTv(front: Boolean, mic: Boolean) {
+    if (ScreenMirror.active) return
+    if (mic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        pendingFront = front
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_CAMTV_MIC)
+        return
+    }
+    stopCurrentPlayback()
+    stopLocal()
+    CamTvService.start(this, front, mic)
+}
+
+internal fun MainActivity.onCamTvPermission(requestCode: Int, granted: Boolean) {
+    when {
+        requestCode == REQ_CAMTV && granted -> toggleCamTv()
+        requestCode == REQ_CAMTV -> toast("Sin permiso de cámara no puedo transmitir")
+        granted -> launchCamTv(pendingFront, true)
+        else -> { toast("Sin permiso de micrófono: va solo la imagen"); launchCamTv(pendingFront, false) }
+    }
 }
 
 /** Franja roja mientras se transmite; tocarla apaga la cámara. */
@@ -52,6 +76,7 @@ internal fun MainActivity.showCamTvBadge() {
     badge.post(object : Runnable {
         override fun run() {
             badge.visibility = if (ScreenMirror.camera != null) View.VISIBLE else View.GONE
+            badge.text = if (CamTvService.micOn) "● Cámara y micrófono en la TV · Tocar para detener" else "● Cámara en la TV · Tocar para detener"
             if (badge.isAttachedToWindow) badge.postDelayed(this, 700L)
         }
     })

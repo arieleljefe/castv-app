@@ -16,6 +16,9 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -27,13 +30,14 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Range
 import android.util.Size
 import android.view.Surface
 import androidx.core.app.NotificationCompat
 
 /** [CAMTEL-1] La cámara del teléfono en vivo en la TV: Camera2 › H.264 › TS, por el mismo canal en memoria que
- *  «Duplicar pantalla» (/mirror). Solo video. No se graba nada. */
+ *  «Duplicar pantalla» (/mirror). [CAMTEL-2] Micrófono opcional (AAC). No se graba nada. */
 class CamTvService : Service() {
 
     companion object {
@@ -42,9 +46,14 @@ class CamTvService : Service() {
         const val EXTRA_FRONT = "front"
         private const val CHANNEL = "castv_camtv"
         private const val NOTIF_ID = 5707
+        private const val EXTRA_MIC = "mic"
 
-        fun start(ctx: Context, front: Boolean) {
-            val i = Intent(ctx, CamTvService::class.java).setAction(ACTION_START).putExtra(EXTRA_FRONT, front)
+        /** true mientras el micrófono está abierto. */
+        @Volatile var micOn = false
+            private set
+
+        fun start(ctx: Context, front: Boolean, mic: Boolean) {
+            val i = Intent(ctx, CamTvService::class.java).setAction(ACTION_START).putExtra(EXTRA_FRONT, front).putExtra(EXTRA_MIC, mic)
             androidx.core.content.ContextCompat.startForegroundService(ctx, i)
         }
 
@@ -65,6 +74,9 @@ class CamTvService : Service() {
     @Volatile private var running = false
     private var bitrate = 0
     private var low = false
+    private var mic: AudioRecord? = null
+    private var audioWorker: Thread? = null
+    private var ptsOffsetUs = 0L   // para que video y audio usen el mismo reloj
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,8 +86,12 @@ class CamTvService : Service() {
             return START_NOT_STICKY
         }
         try {
-            showForeground()
-            if (!running) begin(intent.getBooleanExtra(EXTRA_FRONT, false))
+            if (!running) {
+                val withMic = intent.getBooleanExtra(EXTRA_MIC, false) &&
+                    checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                showForeground(withMic)
+                begin(intent.getBooleanExtra(EXTRA_FRONT, false), withMic)
+            }
         } catch (e: Exception) {
             DebugLog.err("CAMTEL iniciar", e)
             toast("❌ No se pudo abrir la cámara: ${e.message ?: e.javaClass.simpleName}")
@@ -84,24 +100,25 @@ class CamTvService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun showForeground() {
+    private fun showForeground(withMic: Boolean) {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cámara en la TV", NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, NOTIF_ID,
             Intent(this, CamTvService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("● CASTV: la cámara se está viendo en la TV")
+            .setContentTitle(if (withMic) "● CASTV: cámara y micrófono en la TV" else "● CASTV: la cámara se está viendo en la TV")
             .setContentText("Toca «Detener» para apagar la cámara")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Detener", stop)
             .build()
-        if (Build.VERSION.SDK_INT >= 30) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        if (Build.VERSION.SDK_INT >= 30) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
+            (if (withMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0))
         else startForeground(NOTIF_ID, n)
     }
 
     @SuppressLint("MissingPermission")
-    private fun begin(front: Boolean) {
+    private fun begin(front: Boolean, withMic: Boolean) {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
             throw IllegalStateException("sin permiso de cámara")
         val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -132,11 +149,15 @@ class CamTvService : Service() {
         surface = s
         c.start()
 
-        val mux = MirrorTs(false) { chunk, key -> MirrorFile.append(chunk, key); MirrorHls.append(chunk, key); MirrorHub.publish(chunk, key) }
+        ptsOffsetUs = if (ch.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
+            (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1000L else 0L
+        val rec = if (withMic) openMic() else null
+        val mux = MirrorTs(rec != null) { chunk, key -> MirrorFile.append(chunk, key); MirrorHls.append(chunk, key); MirrorHub.publish(chunk, key) }
         running = true
         ScreenMirror.camera = this
         ScreenMirror.active = true
         worker = Thread { drain(c, mux) }.apply { isDaemon = true; start() }
+        if (rec != null) startAudio(rec, mux)
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "castv:camtv").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
@@ -193,13 +214,94 @@ class CamTvService : Service() {
                     val bytes = ByteArray(info.size)
                     buf.get(bytes)
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) mux.setConfig(bytes)
-                    else mux.writeFrame(bytes, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
+                    else mux.writeFrame(bytes, info.presentationTimeUs - ptsOffsetUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
                 }
                 c.releaseOutputBuffer(i, false)
             }
         } catch (e: Exception) {
             if (running) { DebugLog.err("CAMTEL codificador", e); fail("el codificador se detuvo") }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openMic(): AudioRecord? {
+        var r: AudioRecord? = null
+        return try {
+            val min = AudioRecord.getMinBufferSize(44100, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            r = AudioRecord(MediaRecorder.AudioSource.CAMCORDER, 44100, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 8192) * 2)
+            r.startRecording()
+            if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw IllegalStateException("ocupado")
+            mic = r
+            micOn = true
+            r
+        } catch (e: Exception) {
+            DebugLog.err("CAMTEL micrófono", e)
+            r?.release()
+            toast("⚠️ No se pudo usar el micrófono: va solo la imagen")
+            null
+        }
+    }
+
+    /** Micrófono › AAC › ADTS › TS, en memoria. */
+    private fun startAudio(rec: AudioRecord, mux: MirrorTs) {
+        audioWorker = Thread {
+            var aac: MediaCodec? = null
+            try {
+                val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 44100, 1)
+                f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                f.setInteger(MediaFormat.KEY_BIT_RATE, 96_000)
+                f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192)
+                val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                aac = enc
+                enc.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                enc.start()
+                val pcm = ByteArray(4096)
+                val info = MediaCodec.BufferInfo()
+                while (running) {
+                    val n = rec.read(pcm, 0, pcm.size)
+                    if (n < 0) break
+                    if (n == 0) continue
+                    val ts = System.nanoTime() / 1000L - (n / 2L) * 1_000_000L / 44100
+                    val ii = enc.dequeueInputBuffer(20_000L)
+                    if (ii >= 0) {
+                        val ib = enc.getInputBuffer(ii)
+                        if (ib != null) {
+                            ib.clear()
+                            ib.put(pcm, 0, n)
+                            enc.queueInputBuffer(ii, 0, n, ts, 0)
+                        }
+                    }
+                    while (running) {
+                        val oi = enc.dequeueOutputBuffer(info, 0L)
+                        if (oi < 0) break
+                        val ob = enc.getOutputBuffer(oi)
+                        if (ob != null && info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            val frame = ByteArray(7 + info.size)
+                            ob.position(info.offset)
+                            ob.limit(info.offset + info.size)
+                            ob.get(frame, 7, info.size)
+                            val len = frame.size
+                            frame[0] = 0xFF.toByte()
+                            frame[1] = 0xF1.toByte()
+                            frame[2] = 0x50.toByte()                        // LC, 44100 Hz
+                            frame[3] = (0x40 or (len shr 11)).toByte()      // 1 canal
+                            frame[4] = ((len shr 3) and 0xff).toByte()
+                            frame[5] = (((len and 7) shl 5) or 0x1F).toByte()
+                            frame[6] = 0xFC.toByte()
+                            mux.writeAudio(frame, info.presentationTimeUs)
+                        }
+                        enc.releaseOutputBuffer(oi, false)
+                    }
+                }
+            } catch (e: Exception) {
+                if (running) { DebugLog.err("CAMTEL sonido", e); toast("⚠️ El sonido se detuvo") }
+            } finally {
+                try { rec.release() } catch (e: Exception) { DebugLog.err("CAMTEL soltar micrófono", e) }
+                micOn = false
+                try { aac?.release() } catch (e: Exception) { DebugLog.err("CAMTEL soltar AAC", e) }
+            }
+        }.apply { isDaemon = true; start() }
     }
 
     fun keyFrame() {
@@ -264,6 +366,13 @@ class CamTvService : Service() {
             camera = null
             estaba
         }
+        // el micrófono también se suelta de una vez
+        try { mic?.stop() } catch (e: Exception) { DebugLog.err("CAMTEL parar micrófono", e) }
+        try { audioWorker?.join(600) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+        if (audioWorker == null) mic?.release()
+        audioWorker = null
+        mic = null
+        micOn = false
         ui.removeCallbacks(guard)
         if (wasRunning) {
             DebugLog.add("CAMTEL: detenida ($motivo)")
