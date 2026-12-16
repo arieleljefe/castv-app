@@ -573,6 +573,33 @@ class BrowserActivity : CastvActivity() {
         if (isTaskRoot) finish() else SectionBar.open(this, SectionBar.BACK)
     }
 
+    /** [NAV-ADS-1b] Esconde los huecos de anuncios de la página, si el bloqueo aplica aquí. */
+    private fun hideAds(t: Tab) {
+        val js = NavAds.hideScript(this, t.site, if (t.priv) privAllow else emptySet()) ?: return
+        t.web.evaluateJavascript(js, null)
+    }
+
+    /** [NAV-ADS-1b] Fecha de la lista, actualizar y volver atrás. */
+    private fun listaAnuncios(t: Tab) {
+        val b = AlertDialog.Builder(this)
+            .setTitle("Lista de anuncios")
+            .setMessage("En uso: " + NavAds.listDate(this))
+            .setPositiveButton("Actualizar") { _, _ ->
+                val app = applicationContext
+                toast("Bajando la lista…")
+                Thread {
+                    val msg = NavAds.update(app)
+                    runOnUiThread { if (!isFinishing && !isDestroyed) { toast(msg); if (t.pending == null && NavStore.isWeb(t.url)) t.web.reload() } }
+                }.start()
+            }
+            .setNegativeButton("Cerrar", null)
+        if (NavAds.hasDownloaded(this)) b.setNeutralButton("Volver atrás") { _, _ ->
+            toast(NavAds.rollback(this))
+            if (t.pending == null && NavStore.isWeb(t.url)) t.web.reload()
+        }
+        b.show()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun setup(t: Tab) {
         val w = t.web
@@ -639,12 +666,13 @@ class BrowserActivity : CastvActivity() {
                 }
             }
 
-            override fun onPageCommitVisible(view: WebView, url: String?) { desktopViewport(t) }   // [NAV-4]
+            override fun onPageCommitVisible(view: WebView, url: String?) { desktopViewport(t); hideAds(t) }   // [NAV-4] [NAV-ADS-1b]
 
             override fun onPageFinished(view: WebView, url: String?) {
                 t.loading = false
                 desktopViewport(t)   // [NAV-4]
                 t.url = url ?: t.url
+                hideAds(t)   // [NAV-ADS-1b]
                 if (t.errSkips > 0) t.errSkips--
                 else if (!t.priv) {
                     NavStore.visit(this@BrowserActivity, t.title.ifEmpty { view.title ?: "" }, t.url)   // [NAV-2]
@@ -829,7 +857,8 @@ class BrowserActivity : CastvActivity() {
         val adsAllowed = (NavAds.allowed(this) + privAllow).any { NavAds.under(t.site, it) }   // [NAV-ADS-1a]
         groups.add("Anuncios" to listOf(
             Op(22, "Bloquear anuncios", if (!NavAds.isOn(this)) "No" else "Sí · " + t.ads.get() + " aquí", R.drawable.ic_vp_lock),
-            Op(23, "Permitir en este sitio", if (adsAllowed) "Sí" else "No", R.drawable.ic_mas_globe)))
+            Op(23, "Permitir en este sitio", if (adsAllowed) "Sí" else "No", R.drawable.ic_mas_globe),
+            Op(24, "Lista de anuncios", NavAds.listDate(this), R.drawable.ic_mn_download)))
         groups.add("Compartir" to listOf(
             Op(4, "Compartir enlace", "", R.drawable.ic_mn_share),
             Op(5, "Copiar enlace", "", R.drawable.ic_mas_copy),
@@ -872,6 +901,7 @@ class BrowserActivity : CastvActivity() {
                 19 -> showLater()
                 20 -> modoLectura(t)   // [LECTURA-29]
                 21 -> descargarVideo(t)   // [DESCARGA-30]
+                24 -> listaAnuncios(t)   // [NAV-ADS-1b]
                 22 -> {   // [NAV-ADS-1a]
                     NavAds.setOn(this, !NavAds.isOn(this))
                     toast(if (NavAds.isOn(this)) "Bloqueo de anuncios activado" else "Bloqueo de anuncios desactivado")

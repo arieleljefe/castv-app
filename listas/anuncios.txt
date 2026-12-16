@@ -1,0 +1,71 @@
+# Lista de anuncios de CASTV. Cambia la fecha al editar.
+# fecha: 2026-12-16
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+adservice.google.com
+google-analytics.com
+googletagmanager.com
+googletagservices.com
+amazon-adsystem.com
+adnxs.com
+adsrvr.org
+rubiconproject.com
+pubmatic.com
+openx.net
+casalemedia.com
+criteo.com
+criteo.net
+taboola.com
+outbrain.com
+mgid.com
+revcontent.com
+smartadserver.com
+advertising.com
+adform.net
+bidswitch.net
+33across.com
+sharethrough.com
+triplelift.com
+indexww.com
+lijit.com
+sovrn.com
+teads.tv
+moatads.com
+scorecardresearch.com
+quantserve.com
+hotjar.com
+mixpanel.com
+popads.net
+popcash.net
+propellerads.com
+adsterra.com
+exoclick.com
+exosrv.com
+juicyads.com
+trafficjunky.net
+hilltopads.net
+clickadu.com
+adcash.com
+onclickads.net
+onclkds.com
+highperformanceformat.com
+profitablecpmrate.com
+connect.facebook.net
+analytics.tiktok.com
+ads-twitter.com
+static.ads-twitter.com
+## ins.adsbygoogle
+## .adsbygoogle
+## [id^="google_ads_iframe"]
+## [id^="div-gpt-ad"]
+## [data-ad-slot]
+## [data-ad-client]
+## .ad-banner
+## .ad-slot
+## .advertisement
+## [id^="taboola-"]
+## .trc_related_container
+## .OUTBRAIN
+## iframe[src*="doubleclick.net"]
+## iframe[src*="googlesyndication.com"]
