@@ -38,6 +38,12 @@
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- [CAMARAS-REMOTO-1] Android 11 o más: sin esto no se ven Tailscale ni WireGuard para abrirlos desde Más › Cámaras -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+        <package android:name="com.wireguard.android" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
