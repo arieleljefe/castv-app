@@ -104,6 +104,11 @@ object TvElegir {
         ip.textSize = Tipo.METADATO
         ip.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
         col.addView(ip)
+        val enc = TextView(ctx)   // [ENCENDER-TV-1] si esta TV se enciende sola al enviarle, si falta la MAC o por qué no se puede
+        enc.text = TvEncender.linea(ctx, f.tv)
+        enc.textSize = Tipo.METADATO
+        enc.setTextColor(ContextCompat.getColor(ctx, R.color.vlc_muted))
+        col.addView(enc)
         card.addView(col)
         val marco = FrameLayout(ctx)
         marco.setPadding(dp(16), dp(4), dp(16), dp(4))
@@ -188,25 +193,28 @@ object TvElegir {
         dialog.listView?.setOnItemLongClickListener { _, _, i, _ ->
             if (i in filas.indices) {
                 val tv = filas[i].tv
+                val opciones = mutableListOf("Probar esta TV", "Olvidar esta TV")   // [ENCENDER-TV-1] el menú se arma por texto, no por posición
+                if (TvLista.via(act, tv).let { it == TvLista.Via.LG || it == TvLista.Via.SAMSUNG || it == TvLista.Via.WEB }) opciones.add("Abrir el reproductor web (QR)")   // [TV-UNIVERSAL-4]
+                opciones.add("Encender al enviar…")
                 AlertDialog.Builder(act)   // [TV-UNIVERSAL-1] mantener pulsada: probar u olvidar
                     .setTitle(DevUi.nombre(tv.name, tv.ip))
-                    .setItems(if (TvLista.via(act, tv).let { it == TvLista.Via.LG || it == TvLista.Via.SAMSUNG || it == TvLista.Via.WEB })
-                        arrayOf("Probar esta TV", "Olvidar esta TV", "Abrir el reproductor web (QR)")   // [TV-UNIVERSAL-4]
-                        else arrayOf("Probar esta TV", "Olvidar esta TV")) { _, w ->
-                        if (w == 0) {
-                            TvLista.probar(act, tv)
-                        } else if (w == 2) {
-                            WebPlayer.dialogoQr(act, tv)   // [TV-UNIVERSAL-4]
-                        } else {
-                            if (tv.port == TvLista.WEB_PORT) {
-                                TvLista.quitarNavegador(act, tv.ip)   // [TV-UNIVERSAL-4b] solo la fila «Navegador»: la TV por DLNA, si la hay, queda como estaba
-                            } else {
-                                TvMemoria.forget(act, tv.ip)
-                                TvLista.olvidar(act, tv.ip)
+                    .setItems(opciones.toTypedArray()) { _, w ->
+                        when (opciones[w]) {
+                            "Probar esta TV" -> TvLista.probar(act, tv)
+                            "Abrir el reproductor web (QR)" -> WebPlayer.dialogoQr(act, tv)   // [TV-UNIVERSAL-4]
+                            "Encender al enviar…" -> TvEncender.dialogo(act, tv)   // [ENCENDER-TV-1]
+                            else -> {
+                                if (tv.port == TvLista.WEB_PORT) {
+                                    TvLista.quitarNavegador(act, tv.ip)   // [TV-UNIVERSAL-4b] solo la fila «Navegador»: la TV por DLNA, si la hay, queda como estaba
+                                } else {
+                                    TvMemoria.forget(act, tv.ip)
+                                    TvLista.olvidar(act, tv.ip)
+                                    TvEncender.olvidar(act, tv.ip)   // [ENCENDER-TV-1]
+                                }
+                                Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
+                                dialog.dismiss()
+                                mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                             }
-                            Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
-                            dialog.dismiss()
-                            mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                         }
                     }
                     .setNegativeButton("Cancelar", null)

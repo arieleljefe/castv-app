@@ -148,6 +148,13 @@ object TvController {
             val ml = MediaServer.appContext()
             if (ml != null) TvLista.alElegir(ml, tv)
         } catch (e: Exception) { DebugLog.err("TV LISTA", e) }
+        // [ENCENDER-TV-1] aprender la MAC de la TV elegida para poder encenderla después (en segundo plano, no frena la conexión)
+        try {
+            val me = MediaServer.appContext()
+            if (me != null) Thread {
+                try { TvEncender.aprender(me, tv) } catch (e: Exception) { DebugLog.err("ENCENDER-TV-1 aprender", e) }
+            }.apply { isDaemon = true }.start()
+        } catch (e: Exception) { DebugLog.err("ENCENDER-TV-1", e) }
     }
 
     /** Busca el TV en la red local por SSDP (igual que hicimos con el script ssdp.py),
@@ -695,7 +702,10 @@ $innerXml
      *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
-        val ok = try { enviarAlTv(mediaUrl, title, mime, isMusic, receta) } finally { inicioSeg = 0 }   // [TRASPASO-TV-1] el minuto de arranque vale para un solo envío
+        // [ENCENDER-TV-1] si la TV está apagada y hay camino para encenderla, se espera a que encienda (cancelable); las pruebas de receta no esperan. Si no enciende, el envío falla como siempre
+        val ok = try {
+            if (receta == null && !TvEncender.antesDeEnviar()) false else enviarAlTv(mediaUrl, title, mime, isMusic, receta)   // [TRASPASO-TV-1] el minuto de arranque vale para un solo envío
+        } finally { inicioSeg = 0 }
         // [GRAFICAS-38b] «Envíos a la TV» de Tu resumen: se suma aquí, en el momento de enviar (todo envío pasa por esta función, R15).
         // No cuenta las pruebas de receta (Doctor de TV) ni las fotos (una presentación mandaría decenas); en incógnito Store no suma.
         if (ok && receta == null && !mime.startsWith("image/")) Store.countSend()

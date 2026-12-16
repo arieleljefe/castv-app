@@ -66,6 +66,7 @@ Se quedan en `MainActivity.kt`: `onCreate`, `onActivityResult`, el ciclo de vida
 
 ## TV universal (15 dic, 🧪; TV-UNIVERSAL-1 a 5)
 - `TvLista.kt`: lista única de TV (SSDP + mDNS + sonda de puertos), `Via` (DLNA, Roku, Cast, LG, Samsung, AirPlay, Web), capacidades por TV, «Probar esta TV» y el aviso de las TV sin envío. Fire TV (`_amzn-wplay._tcp`) sale como `Via.WEB`; AirPlay se nombra y se explica, sin envío a propósito.
+- `TvEncender.kt` (ENCENDER-TV-1): `antesDeEnviar` (lo llama `TvController.setUriAndPlay`) enciende la TV elegida si no contesta: Roku por ECP (`PowerOn` si está en `Ready` o `DisplayOff`) y DLNA, LG y Samsung por Wake-on-LAN (`WakeOnLan.send`); espera hasta 40 s y se cancela con el botón del aviso (`LinkJobReceiver`) o con Detener. MAC y interruptor por TV en `castv_tvwake` (fuera del respaldo); `aprender` lee la MAC al elegir la TV (ECP del Roku o tabla ARP). Chromecast despierta la TV por CEC; navegador, Fire TV y AirPlay no tienen encendido. «Encender al enviar…» está en el menú de mantener pulsada una TV de `TvElegir`.
 - `TvElegir.kt` (selector, fila «Otra TV con navegador»), `TvController.kt` (reparte por camino: `esRoku`, `esCast`, `esWeb`), `TvMemoria.kt` (solo TV DLNA).
 - `CastTv.kt`, `CastOptionsProvider.kt`, `CastArt.kt`: Chromecast y Google TV con el SDK de Google Cast (subtítulos WebVTT, carátula, vivo por HLS).
 - `TvWebSocket.kt` (cliente WebSocket propio, solo direcciones privadas), `TvMarcas.kt` (emparejamiento LG y Samsung; claves en `castv_tvtoken`, fuera del respaldo; abre el navegador de la TV).

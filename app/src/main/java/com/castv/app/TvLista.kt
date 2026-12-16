@@ -598,6 +598,7 @@ object TvLista {
             }
             else -> { }
         }
+        ln("Encender sola al enviar: " + TvEncender.informe(ctx, tv))   // [ENCENDER-TV-1]
         val c = capsGuardadas(ctx, tv.ip)
         ln("Capacidades anotadas: " + (if (c != null) c.texto() else if (envia(ctx, v)) "aún no se anotan (elige la TV una vez)" else "sin envío directo todavía"))
         val otros = otras(ctx, tv.ip).filter { it != v.clave }.map { viaDeClave(it).etiqueta }

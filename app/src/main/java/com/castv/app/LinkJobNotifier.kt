@@ -109,5 +109,6 @@ object LinkJobNotifier {
 class LinkJobReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == LinkJobNotifier.ACT_CANCEL) LinkJobNotifier.cancel = true
+        else if (intent?.action == TvEncender.ACT_CANCEL) TvEncender.cancelar()   // [ENCENDER-TV-1] «Cancelar» del aviso «Encendiendo la TV…»
     }
 }

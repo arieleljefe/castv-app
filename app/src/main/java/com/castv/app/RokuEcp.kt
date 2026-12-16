@@ -56,6 +56,13 @@ object RokuEcp {
             tag(r.body, "ecp-setting-mode"), tag(r.body, "is-tv") == "true")
     }
 
+    /** [ENCENDER-TV-1] MAC de la Wi-Fi y del cable del Roku (las dice `device-info`), para encenderlo por Wake-on-LAN. Vacío si no contesta. */
+    fun macs(ip: String): List<String> {
+        val r = call(ip, "GET", "/query/device-info")
+        if (r.code != 200) return emptyList()
+        return listOf("wifi-mac", "ethernet-mac").map { WakeOnLan.format(tag(r.body, it)) }.filter { it.isNotEmpty() }.distinct()
+    }
+
     /** Apps instaladas (id y nombre), o null si el Roku no contestó. */
     fun apps(ip: String): List<App>? = appsDe(call(ip, "GET", "/query/apps"))
 

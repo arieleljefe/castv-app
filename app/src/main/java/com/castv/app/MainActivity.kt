@@ -643,6 +643,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         findViewById<View>(R.id.btnStop).setOnClickListener {
             manualStop = true
+            TvEncender.cancelar()   // [ENCENDER-TV-1] Detener también corta la espera de «Encendiendo la TV…»
             saveProgress()
             if (localActive) {
                 withLocal { it.pause(); it.seekTo(0) }
@@ -6273,6 +6274,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     internal fun stopCurrentPlayback() {
         manualStop = true
+        TvEncender.cancelar()   // [ENCENDER-TV-1]
         if (localActive) stopLocal() else thread { TvController.stop() }
         playingItem = null
         Zap.nowTitle = null; linkOnTv = false; linkDurSec = 0   // [PAUSA-1]
