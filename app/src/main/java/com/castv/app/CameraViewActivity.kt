@@ -62,6 +62,8 @@ class CameraViewActivity : CastvActivity() {
     private lateinit var pad: LinearLayout
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    private var alHaberImagen: (() -> Unit)? = null   // [CAMARAS-ALERTA-1c]
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Themes.apply(this)
@@ -176,6 +178,9 @@ class CameraViewActivity : CastvActivity() {
             }
         }
         bottom.addView(aTv, btnLp())
+        // [CAMARAS-ALERTA-1c] abierta desde «Ver en la TV» del aviso: se envía una sola vez, cuando ya hay imagen
+        if (savedInstanceState == null && intent.getBooleanExtra("a_tv", false))
+            alHaberImagen = { if (CamRelay.camId != c.id) aTv.performClick() }
         rootView.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         updateQualityLabel()
 
@@ -479,6 +484,8 @@ class CameraViewActivity : CastvActivity() {
             reloj.removeCallbacks(sinRespuesta)
             showStatus(null)
             liveTag.visibility = View.VISIBLE
+            alHaberImagen?.invoke()
+            alHaberImagen = null
             DebugLog.add("CAMARA: con imagen")
             val cv = cam   // [CAMARAS-HABLAR-0] una vez por apertura, con la imagen ya estable
             if (cv != null && !vozPreguntada) {

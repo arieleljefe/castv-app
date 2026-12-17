@@ -219,6 +219,10 @@ class CamAlertaService : Service() {
             val ver = PendingIntent.getActivity(this, ID_AVISO,
                 Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val tele = PendingIntent.getActivity(this, ID_AVISO + 1,
+                Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id).putExtra("a_tv", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(this, CANAL_AVISO)
                 .setContentTitle("Movimiento en " + c.name)
                 .setContentText(texto)
@@ -227,6 +231,7 @@ class CamAlertaService : Service() {
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(ver)
+                .addAction(android.R.drawable.ic_media_play, "Ver en la TV", tele)
                 .build()
             getSystemService(NotificationManager::class.java).notify(ID_AVISO, n)
         } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA aviso", e) }
