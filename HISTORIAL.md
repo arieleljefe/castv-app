@@ -1,6 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1225
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1226
 
-- **v1225 (17 dic):** sin puntos nuevos en ✅. AYUDA-REMOTA-1 queda 🧪 (ver CHANGELOG).
+- **v1226 (17 dic):** sin puntos nuevos en ✅. AYUDA-REMOTA-1 sigue 🧪; SIMULA-1, PRESENCIA-1, Centro de la casa y Reloj Wear OS en pausa (ver PENDIENTES).
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).

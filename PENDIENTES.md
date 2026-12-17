@@ -1,6 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 16 dic 2026 · v1225
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 17 dic 2026 · v1226
 
-- **v1225 (17 dic):** «Ayuda remota familiar» → 🧪 AYUDA-REMOTA-1 (falta probar). ⬜ Siguiente: Presencia en casa y simulación en vacaciones.
+- **v1226 (17 dic):** ⏸ PAUSADOS por Ariel (sin borrar): Presencia en casa y simulación en vacaciones (SIMULA-1 y PRESENCIA-1; no tiene teléfono para dejar en casa), Centro de la casa y Reloj Wear OS. «Dale» a Compatibilidad de TVs entre usuarios (COMPAT-TV-2). AYUDA-REMOTA-1 sigue 🧪.
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
 
@@ -667,10 +667,11 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
 - Biblioteca que se ordena sola: completar carátulas y datos de música, agrupar fotos por viaje o evento.
   - (v1224) 🧪 BIBLIO-ORDEN: datos y carátulas de música sin internet; fotos en eventos por fecha.
 - Ayuda remota familiar: acceso temporal con código para que un familiar guíe o configure CASTV sin estar en casa, con permiso y expiración.
-- Presencia en casa y simulación en vacaciones: quién llegó o salió, y luces/TV con horarios para simular presencia.
-- Centro de la casa: conectar Home Assistant/MQTT y Alexa/Google para mandar luces, cámaras y TV desde CASTV, con límites claros.
-- Reloj Wear OS como mando: pausa, volumen, canal y alertas de cámaras desde el reloj.
+- ⏸ PAUSADO (Ariel, 17 dic; SIMULA-1 y PRESENCIA-1: no tiene teléfono para dejar en casa; plan hecho, sin código) Presencia en casa y simulación en vacaciones: quién llegó o salió, y luces/TV con horarios para simular presencia.
+- ⏸ PAUSADO (Ariel, 17 dic) Centro de la casa: conectar Home Assistant/MQTT y Alexa/Google para mandar luces, cámaras y TV desde CASTV, con límites claros.
+- ⏸ PAUSADO (Ariel, 17 dic) Reloj Wear OS como mando: pausa, volumen, canal y alertas de cámaras desde el reloj.
 - Compatibilidad de TVs entre usuarios: perfiles por modelo con lo que funcionó, sin datos personales, para configurar una TV nueva sola.
+  - (v1226) «Dale» de Ariel. ⬜ COMPAT-TV-2 plan: tabla de modelos probados en la app, perfil aplicado solo al reconocer la TV, y compartir o importar el perfil por archivo o QR sin datos personales (sin servidor). Faltan los archivos de TV.
 - Lo más pesado, de último: jugar juegos de la PC en la TV con mando Bluetooth y baja latencia.
 - Lo más pesado, de último: mejorar imagen con inteligencia artificial al enviar a la TV, cuidando batería y calor.
 - Lo más pesado, de último: doblaje automático de videos, con calidad y límites dichos claros.
