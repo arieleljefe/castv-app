@@ -2431,6 +2431,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 63, 11, "Portapapeles de la casa: Texto y enlaces entre PC y teléfono")   // [PORTAPAPELES-1]
         menu.add(0, 64, 11, "Escenas: Cine, Música, Dormir y Salir")   // [ESCENAS-1]
         menu.add(0, 65, 11, "Autoprueba: comprobar que todo va bien")   // [AUTOPRUEBA-1]
+        menu.add(0, 66, 11, "Ordenar biblioteca: Datos de música y fotos por evento")   // [BIBLIO-ORDEN]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2545,6 +2546,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             63 -> mostrarPortapapeles()   // [PORTAPAPELES-1]
             64 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else mostrarEscenas()   // [ESCENAS-1]
             65 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else autoprueba()   // [AUTOPRUEBA-1]
+            66 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else showBiblioOrden()   // [BIBLIO-ORDEN]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
@@ -7537,7 +7539,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     /** [EDITAR-TAG-1] Pasa lo recién editado a la lista, la cola y la pista que suena. */
-    private fun retagLive() {
+    internal fun retagLive() {
         allItems = allItems.map { Store.applyTag(it) }
         playlist = playlist.map { Store.applyTag(it) }
         for (i in queue.indices) queue[i] = Store.applyTag(queue[i])
