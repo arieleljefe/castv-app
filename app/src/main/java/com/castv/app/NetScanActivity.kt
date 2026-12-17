@@ -115,6 +115,19 @@ class NetScanActivity : CastvActivity() {
         val invLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         invLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(pill("🏠 Aparatos por cuarto", false) { porCuarto() }, invLp)   // [INVENTARIO-RED-1]
+        fun rotuloInternet() = if (AvisoInternet.encendido(this)) "🌐 Avisar si se cae internet: sí" else "🌐 Avisar si se cae internet: no"
+        val netBtn = pill(rotuloInternet(), false) { }   // [INVENTARIO-RED-2]
+        netBtn.setOnClickListener {
+            val on = !AvisoInternet.encendido(this)
+            AvisoInternet.poner(this, on)
+            netBtn.text = rotuloInternet()
+            toast(if (!on) "Ya no avisa"
+                else if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) "Activa las notificaciones de CASTV para recibir el aviso"
+                else "Revisa este Wi-Fi cada 15 min o algo más")
+        }
+        val netLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        netLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(netBtn, netLp)
 
         progressView = TextView(this)
         progressView.textSize = Tipo.METADATO

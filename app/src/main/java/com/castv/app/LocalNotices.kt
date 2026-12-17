@@ -73,6 +73,9 @@ object LocalNotices {
         show(c, 4603, "Equipo nuevo en tu red", texto)
     }
 
+    /** [INVENTARIO-RED-2] La vuelta reemplaza a la caída. */
+    fun internet(c: Context, title: String, text: String) = show(c, 4604, title, text)
+
     private fun show(c: Context, id: Int, title: String, text: String) {
         try {
             val nm = c.getSystemService(NotificationManager::class.java)
