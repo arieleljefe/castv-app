@@ -831,6 +831,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun autoTvConnected() {
         if (isFinishing || isDestroyed) return
         val online = !outPhone && tvOnline && TvController.tvIp != null
+        if (online && actionMode == null) TvController.tvIp?.let { ofrecerTvNueva(it) }   // [AUTOPRUEBA-1]
         when (Automations.onTv(this, online, hasWindowFocus() && actionMode == null)) {
             "video" -> { viewMode = ViewMode.ALL; showMovies() }
             "music" -> { viewMode = ViewMode.ALL; showMusic() }
@@ -1099,6 +1100,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         thread { monitorLoop() }
         window.decorView.postDelayed({ warnIfPortBusy() }, 2000)
         window.decorView.postDelayed({ showWhatsNewOnce() }, 2600)   // [NOVEDADES-1]
+        window.decorView.postDelayed({ ofrecerTrasActualizar() }, 3400)   // [AUTOPRUEBA-1]
     }
 
     /** [Etapa 14-C] El diálogo vive en PortDialog.kt. */
@@ -2428,6 +2430,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 62, 12, "Paquete de viaje: Qué queda listo sin internet")   // [VIAJE-1]
         menu.add(0, 63, 11, "Portapapeles de la casa: Texto y enlaces entre PC y teléfono")   // [PORTAPAPELES-1]
         menu.add(0, 64, 11, "Escenas: Cine, Música, Dormir y Salir")   // [ESCENAS-1]
+        menu.add(0, 65, 11, "Autoprueba: comprobar que todo va bien")   // [AUTOPRUEBA-1]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2541,6 +2544,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             62 -> TravelPack.show(this, moreBack())   // [VIAJE-1]
             63 -> mostrarPortapapeles()   // [PORTAPAPELES-1]
             64 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else mostrarEscenas()   // [ESCENAS-1]
+            65 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else autoprueba()   // [AUTOPRUEBA-1]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
