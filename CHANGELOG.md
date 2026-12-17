@@ -1,4 +1,6 @@
-# CASTV: CHANGELOG (cerebro) · v1224
+# CASTV: CHANGELOG (cerebro) · v1225
+
+- **▶ AL RETOMAR (v1225, 17 dic):** **AYUDA-REMOTA-1 🧪 entregado** (`AYUDA-REMOTA-1.patch`: `AyudaRemota.kt` NUEVO, `MediaServer.kt`, `SettingsActivity.kt`; `git apply --check` OK sobre lo subido; sin compilar aquí, R4). Ajustes › Ayuda › «Que un familiar me ayude»: código de 6 dígitos, permiso en el teléfono, 15/30/60 min, página `/ayuda` solo desde casa o VPN; el familiar manda mensajes y, si se permite, cambia «Ocultar duplicados» y «Empezar en favoritos». **Probar:** entrar desde otro equipo, aceptar, mensaje, cambiar un ajuste, cortar; y desde fuera con VPN. Falta el «ya funciona». Sigue: Presencia en casa y simulación en vacaciones.
 
 **Para retomar: Ariel pasa los TRES archivos con el mismo número: `CHANGELOG_v<N>.md`, `HISTORIAL_v<N>.md` y `PENDIENTES_v<N>.md`.** La IA los lee completos y sigue sin preguntar datos fijos.
 Archivos hermanos (solo si hacen falta): `PENDIENTES_v<N>.md` (puntos a cambiar en la app; en el repo es `PENDIENTES.md`; pasarlo al retomar), `HISTORIAL.md` (lo ya ✅), `CHANGELOG_ARCHIVO.md` (bullets viejos del 24 al 28 nov), `MAPA.md` (arquitectura del código, se crea cuando Ariel pase el código).
