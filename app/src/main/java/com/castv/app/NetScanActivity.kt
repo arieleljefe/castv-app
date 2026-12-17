@@ -816,28 +816,51 @@ class NetScanActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ [JUEGOS-PC-1b] juegos de la PC en la TV
 
-    /** Prueba el puerto 47989 de Sunshine en [d] y explica qué hacer. Solo lee la red local; no cambia nada. */
+    /** Busca Sunshine en [d] con [JuegosPc.buscar] y explica qué hacer. Solo lee la red local. */
     private fun juegosPc(d: NetScan.Device) {
         toast("Buscando Sunshine en " + d.ip + "…")
         Thread {
-            val hay = try {
-                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(d.ip, 47989), 800); true }
-            } catch (e: Exception) { false }
-            DebugLog.add("JUEGOS-PC: " + d.ip + " Sunshine " + (if (hay) "sí" else "no"))
+            val pc = try { JuegosPc.buscar(d.ip) } catch (e: Exception) { null }
+            if (pc != null) JuegosPc.recordarMac(this, d.ip)   // [JUEGOS-PC-1c] con la PC encendida se aprende su MAC
+            DebugLog.add("JUEGOS-PC: " + d.ip + " Sunshine " + (if (pc != null) "sí" else "no"))
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val limite = "\n\nLímite: por DLNA el retraso es de segundos y no sirve para jugar. Para jugar con poca demora se usa Sunshine en la PC y Moonlight en una TV que lo admita (por ejemplo Google TV) o en el teléfono."
-                val texto = if (hay)
-                    "Esta PC tiene Sunshine (" + d.ip + ").\n\n1. Abre Moonlight en la TV o en el teléfono.\n2. Agrega la PC con la IP " + d.ip + ".\n3. Escribe el PIN que te pida en la página de Sunshine de la PC.\n4. Conecta un mando Bluetooth y elige el juego." + limite
+                val sabeMac = JuegosPc.macGuardada(this, d.ip).isNotEmpty()
+                val texto = if (pc != null)
+                    "Esta PC tiene Sunshine: " + pc.nombre + " (" + d.ip + "). " + (if (pc.ocupada) "Ahora hay alguien jugando en ella." else "Está libre.") +
+                        "\n\n1. Abre Moonlight en la TV o en el teléfono.\n2. Agrega la PC con la IP " + d.ip + ".\n3. Escribe el PIN que te pida en la página de Sunshine de la PC.\n4. Conecta un mando Bluetooth y elige el juego." + limite
                 else
-                    "No encontré Sunshine en " + d.ip + ".\n\nSi es una PC con juegos: instala Sunshine, déjala encendida en la misma Wi-Fi y vuelve a tocar este botón. Si Sunshine ya está, revisa que el firewall de Windows lo permita." + limite
-                AlertDialog.Builder(this).setTitle("Juegos de la PC").setMessage(texto)
+                    "No encontré Sunshine en " + d.ip + ".\n\n" +
+                        (if (sabeMac) "Si la PC está apagada, toca «Encender la PC»: CASTV la despierta por red (Wake-on-LAN) y espera a Sunshine.\n\n"
+                        else "Si es una PC con juegos: instala Sunshine y déjala encendida en la misma Wi-Fi. Toca este botón una vez con la PC encendida y CASTV aprende cómo despertarla después.\n\n") +
+                        "Si Sunshine ya está, revisa que el firewall de Windows lo permita." + limite
+                val b = AlertDialog.Builder(this).setTitle("Juegos de la PC").setMessage(texto)
                     .setPositiveButton("Copiar IP") { _, _ ->
                         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
                         toast("IP copiada")
                     }
-                    .setNegativeButton("Cerrar", null).show()
+                    .setNegativeButton("Cerrar", null)
+                if (pc == null && sabeMac) b.setNeutralButton("Encender la PC") { _, _ -> encenderPc(d) }
+                b.show()
+            }
+        }.start()
+    }
+
+    /** [JUEGOS-PC-1c] Despierta la PC por red y avisa cuando Sunshine contesta (hasta [JuegosPc.ESPERA_MS]). */
+    private fun encenderPc(d: NetScan.Device) {
+        Toast.makeText(this, "⏻ Encendiendo la PC… (hasta " + JuegosPc.ESPERA_MS / 1000 + " s)", Toast.LENGTH_LONG).show()
+        Thread {
+            val r = try { JuegosPc.encender(this, d.ip) } catch (e: Exception) { DebugLog.err("JUEGOS-PC-1c", e); false }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val msg = when (r) {
+                    true -> "La PC ya está lista: abre Moonlight"
+                    false -> "La PC no respondió en " + JuegosPc.ESPERA_MS / 1000 + " s. Revisa que tenga activado Wake-on-LAN (BIOS y tarjeta de red) y que esté por cable; algunas PC solo despiertan así."
+                    null -> "CASTV no tiene la MAC de esta PC"
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }
         }.start()
     }
