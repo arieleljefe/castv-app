@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1223
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1224
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
 Los commits exactos están en git; el detalle largo de cada parche vive en el changelog v261 antiguo (guardado como referencia).
@@ -559,3 +559,6 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 
 ## Roku sin error falso (16 dic; Ariel: confirmado con su `/log`)
 - ROKU-ERROR-FALSO-1 (1a, 1b, 1c) · 16 dic · la Hisense Roku ya no da error falso, no reenvía ni arranca música sola en el teléfono · `RokuEcp.kt`, `TvController.kt`, `LinkRescue.kt`, `MainActivity.kt`.
+
+## Subidos sin confirmar (anotado a pedido de Ariel)
+- BIBLIO-ORDEN · 17 dic · 🧪 subido al repo, sin probar · ordenar música y fotos por evento · `BiblioOrden.kt`, `BiblioReglas.kt`, `MainActivity.kt`, `MoreSheet.kt`, `Perms.kt`.
