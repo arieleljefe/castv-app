@@ -239,6 +239,16 @@
                 android:value="Vigilancia de movimiento de una camara de la red local, pedida por el usuario" />
         </service>
 
+        <!-- [PUENTE-1] grabación de cámaras en el teléfono -->
+        <service
+            android:name=".GrabacionService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Grabacion continua de camaras de la red local, pedida por el usuario" />
+        </service>
+
         <!-- [ESPEJO-1d] mosaico de ajustes rápidos «Duplicar pantalla» -->
         <service
             android:name=".MirrorTile"
@@ -330,6 +340,17 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
+        </provider>
+
+        <!-- [PUENTE-1] abrir o compartir una grabación de cámara (solo la carpeta de grabaciones) -->
+        <provider
+            android:name=".GrabProvider"
+            android:authorities="${applicationId}.grabaciones"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/grab_paths" />
         </provider>
 
     </application>

@@ -310,13 +310,20 @@ class CamerasActivity : CastvActivity() {
     /** [CAMARAS-PULIDO-2] Menú ⋮ de una cámara: Editar o Quitar (Quitar sigue pidiendo confirmación). */
     private fun opciones(c: Cameras.Cam) {
         val vigila = if (CamAlertaService.activa == c.id) "Dejar de vigilar" else "Vigilar movimiento"
-        val items = if (CamThumbs.has(this, c.id)) arrayOf(vigila, "Editar", "Borrar miniatura", "Quitar") else arrayOf(vigila, "Editar", "Quitar")
+        val graba = if (GrabacionService.graba(c.id)) "Dejar de grabar" else "Grabar en el teléfono"   // [PUENTE-1]
+        val base = arrayListOf(vigila, graba, "Ver grabaciones", "Editar")
+        if (CamThumbs.has(this, c.id)) base.add("Borrar miniatura")
+        base.add("Quitar")
+        val items = base.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(c.name)
             .setItems(items) { _, i ->
                 when (items[i]) {
                     "Vigilar movimiento" -> pedirVigilar(c)
                     "Dejar de vigilar" -> CamAlertaService.stop(this)
+                    "Grabar en el teléfono" -> pedirGrabar(c)
+                    "Dejar de grabar" -> { GrabacionService.stopCam(this, c.id); toast("Dejó de grabar") }
+                    "Ver grabaciones" -> verGrabaciones(c)
                     "Editar" -> editDialog(c, "", "")
                     "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
                     else -> askRemove(c)
@@ -382,6 +389,76 @@ class CamerasActivity : CastvActivity() {
     private fun vigilar(c: Cameras.Cam, sens: Int, modo: Int, zona: Int, desde: Int, hasta: Int) {
         try { CamAlertaService.start(this, c.id, sens, zona, desde, hasta, modo); toast("Vigilando; detenlo desde la notificación") }
         catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
+    }
+
+    /** [PUENTE-1] Calidad (por defecto el subflujo) y espacio máximo, y arranca la grabación en el teléfono. */
+    private fun pedirGrabar(c: Cameras.Cam) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7311)
+            toast("Permite los avisos y vuelve a tocar «Grabar en el teléfono»")
+            return
+        }
+        if (GrabacionService.cuenta() >= GrabacionService.MAX) { toast("Ya hay " + GrabacionService.MAX + " cámaras grabando"); return }
+        if (!Cameras.hasSub(c)) { pedirEspacio(c, true); return }
+        AlertDialog.Builder(this)
+            .setTitle("Grabar " + c.name)
+            .setItems(arrayOf("Subflujo (recomendada, ocupa poco)", "Principal (ocupa mucho espacio)")) { _, q -> pedirEspacio(c, q == 0) }
+            .show()
+    }
+
+    private fun pedirEspacio(c: Cameras.Cam, ligera: Boolean) {
+        val gb = intArrayOf(5, 10, 20, 50)
+        AlertDialog.Builder(this)
+            .setTitle("Espacio máximo (borra lo más viejo)")
+            .setItems(arrayOf("Hasta 5 GB", "Hasta 10 GB", "Hasta 20 GB", "Hasta 50 GB")) { _, i ->
+                try { GrabacionService.start(this, c.id, ligera, gb[i]); toast("Grabando; detenlo desde la notificación o este menú") }
+                catch (e: Exception) { DebugLog.err("GRABAR arrancar", e); toast("No se pudo empezar a grabar") }
+            }
+            .show()
+    }
+
+    /** [PUENTE-1] Lista de las grabaciones terminadas de una cámara (la más nueva primero). */
+    private fun verGrabaciones(c: Cameras.Cam) {
+        val lista = Grabaciones.listar(this, c.id)
+        if (lista.isEmpty()) { toast("Esta cámara no tiene grabaciones"); return }
+        val vistas = lista.take(100)
+        val nombres = vistas.map { it.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':') + " · " + GrabReglas.tamano(it.length()) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(c.name + " · " + lista.size + " trozos · " + GrabReglas.tamano(lista.sumOf { it.length() }))
+            .setItems(nombres) { _, i -> accionesGrabacion(c, vistas[i]) }
+            .setNeutralButton("Borrar todas") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("¿Borrar todas las grabaciones de " + c.name + "?")
+                    .setPositiveButton("Borrar") { _, _ -> toast("Borradas " + Grabaciones.borrarCamara(this, c.id)) }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun accionesGrabacion(c: Cameras.Cam, f: java.io.File) {
+        AlertDialog.Builder(this)
+            .setTitle(f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':'))
+            .setItems(arrayOf("Ver", "Compartir", "Borrar")) { _, i ->
+                when (i) {
+                    0 -> abrirGrabacion(f, false)
+                    1 -> abrirGrabacion(f, true)
+                    else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); verGrabaciones(c) }
+                }
+            }
+            .show()
+    }
+
+    private fun abrirGrabacion(f: java.io.File, compartir: Boolean) {
+        try {
+            val u = Grabaciones.uri(this, f)
+            val i = if (compartir) android.content.Intent(android.content.Intent.ACTION_SEND).setType("video/mp2t").putExtra(android.content.Intent.EXTRA_STREAM, u)
+            else android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, "video/mp2t")
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(android.content.Intent.createChooser(i, if (compartir) "Compartir grabación" else "Ver grabación"))
+        } catch (e: Exception) { DebugLog.err("GRABAR abrir", e); toast("No hay una app que abra este video") }
     }
 
     /**

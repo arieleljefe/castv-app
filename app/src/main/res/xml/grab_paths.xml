@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [PUENTE-1] carpeta de las grabaciones de cámaras que otras apps pueden abrir o compartir -->
+<paths>
+    <external-files-path name="grabaciones" path="Movies/Grabaciones/" />
+</paths>
