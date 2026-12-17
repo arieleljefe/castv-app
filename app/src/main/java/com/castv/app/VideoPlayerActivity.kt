@@ -1857,7 +1857,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_timer, "Retraso de subtítulos…"),
             CastvIcons.item(ic, R.drawable.ic_vp_block, "Quitar subtítulos"),
             CastvIcons.item(ic, R.drawable.ic_vp_palette, "Estilo del subtítulo…"),
-            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Generar subtítulos con IA…"))
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Generar subtítulos con IA…"),
+            CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"))   // [SUBS-AUTO-1]
         b
             .setTitle("Subtítulos")
             .setItems(labels) { _, which ->
@@ -1880,9 +1881,29 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                     3 -> { previewSub(); showStyleMenu() }
                     4 -> startAiSubs()   // [IA-3]
+                    5 -> ajustarSubs()   // [SUBS-AUTO-1]
                 }
             }
             .show()
+    }
+
+    // ------------------------------------------------------------ [SUBS-AUTO-1] retraso automático
+
+    private fun ajustarSubs() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        if (subs.isEmpty()) { toast("Primero carga o genera los subtítulos"); return }
+        val frases = subs
+        val empezo = SubsAjuste.empezar(this, Uri.parse(cur.uriString), IntArray(frases.size) { frases[it].start }, IntArray(frases.size) { frases[it].end }) { ms, motivo ->
+            runOnUiThread {
+                // si cambió el video o los subtítulos mientras analizaba, no se toca nada
+                if (isFinishing || isDestroyed || items.getOrNull(index)?.id != cur.id || subs !== frases) return@runOnUiThread
+                if (ms == null) { toast(motivo); return@runOnUiThread }
+                changeOffset(ms - subOffset)
+                toast("Subtítulos ajustados: " + offText())
+            }
+        }
+        toast(if (empezo) "Analizando el audio… puede tardar unos minutos" else "Ya se está analizando")
     }
 
     // ------------------------------------------------------------ [IA-3] Subtítulos con IA
