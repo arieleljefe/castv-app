@@ -47,6 +47,26 @@ class NetScanActivity : CastvActivity() {
     private val elegirFoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) ponerFoto(uri)
     }
+    // [COMPAT-TV-2] guardar y abrir perfiles de TV como archivo
+    private var perfilPendiente = ""
+    private val guardarPerfil = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try {
+            contentResolver.openOutputStream(uri)?.use { it.write(perfilPendiente.toByteArray(Charsets.UTF_8)) }
+            toast("Perfil guardado")
+        } catch (e: Exception) { DebugLog.err("TV COMPAT guardar", e); toast("No se pudo guardar") }
+    }
+    private val abrirPerfil = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) try {
+            val texto = contentResolver.openInputStream(uri)?.use { s ->
+                val b = CharArray(TvCompat.MAX_TEXTO + 1)
+                val r = s.reader(Charsets.UTF_8)
+                var n = 0
+                while (n < b.size) { val k = r.read(b, n, b.size - n); if (k < 0) break; n += k }
+                String(b, 0, n)
+            } ?: ""
+            revisarPerfil(texto)
+        } catch (e: Exception) { DebugLog.err("TV COMPAT abrir", e); toast("No se pudo abrir") }
+    }
     private val repintar = HashMap<String, MutableList<() -> Unit>>()
 
     private var gatewayIp: String? = null   // [FICHA-RED-1] el router: el que dice el DHCP (NetMeter.gateway)
@@ -636,6 +656,19 @@ class NetScanActivity : CastvActivity() {
                 plp.marginStart = dp(8)
                 row2.addView(probar, plp)
                 box.addView(row2)
+                // [COMPAT-TV-2]
+                val row3 = LinearLayout(this)
+                row3.orientation = LinearLayout.HORIZONTAL
+                row3.setPadding(0, dp(6), 0, 0)
+                val compartir = pill("Compartir perfil", false) { compartirPerfil(d) }
+                compartir.textSize = Tipo.SECUNDARIO
+                row3.addView(compartir, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val importar = pill("Importar perfil", false) { importarPerfil() }
+                importar.textSize = Tipo.SECUNDARIO
+                val ilp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                ilp.marginStart = dp(8)
+                row3.addView(importar, ilp)
+                box.addView(row3)
                 if (saved.isNotEmpty()) {
                     val ver = TextView(this)
                     ver.text = "▾ Ver u ocultar detalles"
@@ -1118,6 +1151,60 @@ class NetScanActivity : CastvActivity() {
     }
 
     /** Lee la ficha de la TV (UPnP + formatos que dice aceptar) y la deja en pantalla. No cambia la TV elegida. */
+    // ------------------------------------------------------------------ [COMPAT-TV-2] perfiles de TV
+
+    private fun compartirPerfil(d: NetScan.Device) {
+        toast("Leyendo el modelo de la TV…")
+        Thread {
+            val t = try { TvCompat.exportar(this, d.ip, d.dlnaPort, d.dlnaPath) } catch (e: Exception) { DebugLog.err("TV COMPAT", e); null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (t == null) { toast("La TV no dice su modelo: no hay perfil que compartir"); return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle("Esto es todo lo que se comparte").setMessage(t)
+                    .setPositiveButton("Guardar archivo") { _, _ -> perfilPendiente = t; guardarPerfil.launch("perfil-tv.json") }
+                    .setNeutralButton("Ver QR") { _, _ -> qrPerfil(t) }
+                    .setNegativeButton("Cerrar", null).show()
+            }
+        }.start()
+    }
+
+    private fun qrPerfil(t: String) {
+        val bmp = QrImage.make(t, dp(280))
+        if (bmp == null) { toast("No se pudo crear el QR"); return }
+        val img = android.widget.ImageView(this)
+        img.setImageBitmap(bmp)
+        img.adjustViewBounds = true
+        img.setPadding(dp(16), dp(16), dp(16), dp(8))
+        AlertDialog.Builder(this).setView(img)
+            .setMessage("El otro teléfono lo lee con su cámara, copia el texto y usa Importar perfil › Pegar texto.")
+            .setPositiveButton("Cerrar", null).show()
+    }
+
+    private fun importarPerfil() {
+        AlertDialog.Builder(this).setTitle("Importar perfil")
+            .setItems(arrayOf("Desde un archivo", "Pegar texto")) { _, i ->
+                if (i == 0) abrirPerfil.launch("*/*")
+                else {
+                    val campo = android.widget.EditText(this)
+                    campo.maxLines = 8
+                    AlertDialog.Builder(this).setTitle("Pega el perfil").setView(campo)
+                        .setPositiveButton("Revisar") { _, _ -> revisarPerfil(campo.text.toString()) }
+                        .setNegativeButton("Cancelar", null).show()
+                }
+            }.show()
+    }
+
+    private fun revisarPerfil(texto: String) {
+        val o = TvCompat.leer(texto)
+        if (o == null) { toast("Ese texto no es un perfil de TV válido"); return }
+        AlertDialog.Builder(this).setTitle("Guardar este perfil")
+            .setMessage("Marca: " + o.optString("marca") + "\nModelo: " + o.optString("modelo") +
+                "\nPerfil: " + o.optString("perfil") + "\nReceta: " + o.optString("receta") +
+                "\nPrueba: " + o.optString("prueba"))
+            .setPositiveButton("Guardar") { _, _ -> TvCompat.guardar(this, o); toast("Guardado. Vuelve a elegir la TV para aplicarlo") }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
     private fun readFicha(d: NetScan.Device, out: TextView) {
         showOut(out, d.ip, "Leyendo la ficha de ${d.ip}…")
         Thread {

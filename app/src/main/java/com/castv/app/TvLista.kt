@@ -195,6 +195,7 @@ object TvLista {
     @Synchronized
     fun olvidar(ctx: Context, ip: String) {
         quitarExtra(ctx, ip)
+        TvCompat.olvidar(ctx, ip)   // [COMPAT-TV-2]
         prefs(ctx).edit().remove("otras_$ip").remove("caps_$ip").remove("apmodelo_$ip").apply()
         TvMarcas.olvidar(ctx, ip)   // [TV-UNIVERSAL-3a] la clave de emparejamiento (LG, Samsung) también se olvida
     }
@@ -270,6 +271,7 @@ object TvLista {
                 } else if (via == Via.DLNA) {
                     val f = TvFicha.read(tv.ip, tv.port, tv.path)
                     if (f.leida && f.tieneAvt) caps = capsDeFicha(f)
+                    TvCompat.alElegir(ctx, tv, f)   // [COMPAT-TV-2]
                 }
                 guardarCaps(ctx, tv.ip, via, caps)
                 try { cambio?.invoke() } catch (e: Exception) { DebugLog.err("TV LISTA cambio", e) }   // [TV-UNIVERSAL-1b]

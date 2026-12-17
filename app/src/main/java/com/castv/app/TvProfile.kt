@@ -19,9 +19,10 @@ object TvProfile {
     fun current(): Profile {
         val port = TvController.tvPort
         val ctl = TvController.controlPath
-        return if (port == 38400 || ctl.contains("mingusavtr", ignoreCase = true))
-            classic("puerto $port, ruta de control $ctl")
-        else
-            quick("puerto $port, ruta de control $ctl")
+        if (port == 38400 || ctl.contains("mingusavtr", ignoreCase = true))
+            return classic("puerto $port, ruta de control $ctl")
+        // [COMPAT-TV-2] un perfil importado puede pedir el clásico para este modelo
+        return if (TvCompat.forzado(TvController.tvIp) == "clasico") classic("perfil guardado para este modelo")
+        else quick("puerto $port, ruta de control $ctl")
     }
 }
