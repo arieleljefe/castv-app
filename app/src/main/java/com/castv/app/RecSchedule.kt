@@ -36,7 +36,14 @@ object RecSchedule {
     const val REP_WEEKDAYS = 2   // lunes a viernes
     const val REP_WEEKLY = 3
 
-    class Item(val id: Int, val url: String, val name: String, val at: Long, val minutes: Int, val repeat: Int = REP_NONE)
+    /** [GRABA-PALABRAS-1] [word] y [prog] solo en las que puso «Seguir programas» (palabra e inicio del programa). */
+    class Item(val id: Int, val url: String, val name: String, val at: Long, val minutes: Int, val repeat: Int = REP_NONE,
+               val word: String = "", val prog: Long = 0L)
+
+    const val MAX_AUTO = 6   // [GRABA-PALABRAS-1] deja sitio para las puestas a mano
+
+    /** [GRABA-PALABRAS-1] ¿Se pisan dos grabaciones? (inicio en ms y duración en minutos). */
+    fun overlaps(a: Long, aMin: Int, b: Long, bMin: Int): Boolean = a < b + bMin * 60_000L && b < a + aMin * 60_000L
 
     /** [REC-REPETIR-1] Texto corto de la repetición para las listas (vacío si no se repite). */
     fun repeatLabel(r: Int): String = when (r) {
@@ -73,7 +80,7 @@ object RecSchedule {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t"), o.optInt("m", 30), o.optInt("r", REP_NONE)))
+                out.add(Item(o.getInt("i"), o.getString("u"), o.optString("n", "Canal"), o.getLong("t"), o.optInt("m", 30), o.optInt("r", REP_NONE), o.optString("w", ""), o.optLong("p", 0L)))
             }
         } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo leer la lista (" + e.javaClass.simpleName + ")") }
         return out
@@ -82,7 +89,7 @@ object RecSchedule {
     private fun write(ctx: Context, l: List<Item>) {
         try {
             val arr = JSONArray()
-            for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.name).put("t", x.at).put("m", x.minutes).put("r", x.repeat))
+            for (x in l) arr.put(JSONObject().put("i", x.id).put("u", x.url).put("n", x.name).put("t", x.at).put("m", x.minutes).put("r", x.repeat).put("w", x.word).put("p", x.prog))
             ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
         } catch (e: Exception) { DebugLog.add("GRABAR-HORA: no se pudo guardar la lista (" + e.javaClass.simpleName + ")") }
     }
@@ -98,7 +105,8 @@ object RecSchedule {
     @Synchronized
     fun find(ctx: Context, url: String): Item? {
         val now = System.currentTimeMillis()
-        return read(ctx).firstOrNull { it.url == url && it.at > now }
+        return read(ctx).filter { it.url == url && it.at > now }
+            .sortedWith(compareBy<Item>({ it.word.isNotEmpty() }, { it.at })).firstOrNull()   // [GRABA-PALABRAS-1] primero la de mano
     }
 
     /** [REC-5] Las grabaciones programadas que aún no vencen, la más próxima primero. */
@@ -115,8 +123,10 @@ object RecSchedule {
         try {
             val now = System.currentTimeMillis()
             val l = read(app).filter { it.at > now || it.repeat != REP_NONE }.toMutableList()   // [REC-REPETIR-1] una repetición atrasada se conserva
-            l.filter { it.url == url }.forEach { cancelAlarm(app, it.id) }
-            l.removeAll { it.url == url }
+            // [GRABA-PALABRAS-1] la de mano manda: reemplaza la de este canal y quita las automáticas que se pisen
+            val out = l.filter { (it.url == url && it.word.isEmpty()) || (it.word.isNotEmpty() && overlaps(at, minutes, it.at, it.minutes)) }
+            out.forEach { cancelAlarm(app, it.id) }
+            l.removeAll(out)
             if (l.size >= MAX) return false
             val id = ((now / 1000L) % 1_000_000_000L).toInt() + l.size
             val show = PendingIntent.getActivity(
@@ -132,6 +142,35 @@ object RecSchedule {
             return false
         }
     }
+
+    /** [GRABA-PALABRAS-1] Grabación de «Seguir programas»: no quita ni pisa ninguna otra. false si se pisa, no cabe o falla. */
+    @Synchronized
+    fun scheduleAuto(ctx: Context, url: String, name: String, at: Long, minutes: Int, word: String, prog: Long): Boolean {
+        val app = ctx.applicationContext
+        try {
+            val now = System.currentTimeMillis()
+            val l = read(app).filter { it.at > now || it.repeat != REP_NONE }.toMutableList()
+            if (l.size >= MAX || l.count { it.word.isNotEmpty() } >= MAX_AUTO) return false
+            if (l.any { overlaps(at, minutes, it.at, it.minutes) }) return false
+            var id = ((now / 1000L) % 1_000_000_000L).toInt() + l.size
+            while (l.any { it.id == id }) id++
+            val show = PendingIntent.getActivity(
+                app, 0, Intent(app, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), firePi(app, id))
+            l.add(Item(id, url, name, at, minutes, REP_NONE, word, prog))
+            write(app, l)
+            return true
+        } catch (e: Exception) {
+            DebugLog.err("GRABA-PALABRAS programar", e)
+            return false
+        }
+    }
+
+    /** [GRABA-PALABRAS-1] Las automáticas que aún no empiezan. */
+    fun autos(ctx: Context): List<Item> = pending(ctx).filter { it.word.isNotEmpty() }
 
     private fun cancelAlarm(app: Context, id: Int) {
         try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(firePi(app, id)) } catch (e: Exception) { }
@@ -163,11 +202,16 @@ object RecSchedule {
         if (moved || live.size != all.size) write(app, live)
     }
 
-    @Synchronized
-    fun cancel(ctx: Context, id: Int) {
+    fun cancel(ctx: Context, id: Int, byUser: Boolean = true) {
         val app = ctx.applicationContext
-        cancelAlarm(app, id)
-        write(app, read(app).filter { it.id != id })
+        val old = synchronized(this) {
+            val l = read(app)
+            cancelAlarm(app, id)
+            write(app, l.filter { it.id != id })
+            l.firstOrNull { it.id == id }
+        }
+        // fuera del candado: Follow.sync llama aquí con el suyo tomado. Lo que Ariel quita no se vuelve a poner.
+        if (byUser && old != null && old.word.isNotEmpty()) Follow.dismiss(app, "rec:" + old.url, old.prog)
     }
 
     /** [REC-REPETIR-1] Cambia la repetición de una grabación pendiente (la hora no cambia). false si ya no existe. */

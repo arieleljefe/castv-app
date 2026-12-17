@@ -209,7 +209,7 @@ object Recordings {
         val labels = Array<CharSequence>(l.size) { i ->
             val x = l[i]
             val dur = if (x.minutes >= 60 && x.minutes % 60 == 0) (x.minutes / 60).toString() + " h" else x.minutes.toString() + " min"
-            val rep = if (x.repeat != RecSchedule.REP_NONE) " · 🔁 " + RecSchedule.repeatLabel(x.repeat) else ""   // [REC-REPETIR-1]
+            val rep = if (x.repeat != RecSchedule.REP_NONE) " · 🔁 " + RecSchedule.repeatLabel(x.repeat) else if (x.word.isNotEmpty()) " · ⏰ " + x.word else ""   // [REC-REPETIR-1] [GRABA-PALABRAS-1]
             CastvIcons.item(ic, R.drawable.ic_ch_rec, x.name + " · " + whenLabel(x.at) + " · " + dur + rep)
         }
         val dlg = b.setTitle("Grabaciones programadas (" + l.size + ")")

@@ -25,6 +25,8 @@ object Follow {
     private const val K_ON = "on"
     private const val K_WORDS = "words"
     private const val K_SKIP = "skip"
+    private const val K_REC = "rec"      // [GRABA-PALABRAS-1]
+    private const val MIN_FREE = 1024L * 1048576L
     const val MAX_WORDS = 10
     const val MAX_AUTO = 30
     private const val HORIZON_MS = 24L * 3600_000L
@@ -40,6 +42,19 @@ object Follow {
     fun setEnabled(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_ON, on).apply()
         if (!on) clearAuto(ctx)
+    }
+
+    /** [GRABA-PALABRAS-1] «Grabar solos» los programas que coinciden. Apagado de fábrica. */
+    fun recording(ctx: Context): Boolean = sp(ctx).getBoolean(K_REC, false)
+
+    @Synchronized
+    fun setRecording(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean(K_REC, on).apply()
+        if (!on) clearRecs(ctx)
+    }
+
+    private fun clearRecs(ctx: Context, word: String? = null) {
+        for (x in RecSchedule.autos(ctx)) if (word == null || x.word == word) RecSchedule.cancel(ctx, x.id, false)
     }
 
     fun words(ctx: Context): List<String> {
@@ -77,12 +92,14 @@ object Follow {
     @Synchronized
     fun removeWord(ctx: Context, w: String) {
         saveWords(ctx, words(ctx).filter { it != w })
+        clearRecs(ctx, w)
         for (o in Reminders.autos(ctx)) {
             if (o.optString("w") == w) Reminders.remove(ctx, o.optString("url"), o.optLong("start", 0L), false)
         }
     }
 
     private fun clearAuto(ctx: Context) {
+        clearRecs(ctx)
         for (o in Reminders.autos(ctx)) Reminders.remove(ctx, o.optString("url"), o.optLong("start", 0L), false)
     }
 
@@ -127,6 +144,7 @@ object Follow {
         for (o in Reminders.autos(app)) {
             if (!ws.contains(o.optString("w"))) Reminders.remove(app, o.optString("url"), o.optLong("start", 0L), false)
         }
+        for (x in RecSchedule.autos(app)) if (!ws.contains(x.word)) RecSchedule.cancel(app, x.id, false)
         if (ws.isEmpty()) return "Añade una palabra para seguir"
         if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) {
             DebugLog.add("SEGUIR-26: notificaciones apagadas, no se ponen avisos")
@@ -176,12 +194,43 @@ object Follow {
         }
         DebugLog.add("SEGUIR-26: ${checked.size} favoritos revisados, ${wanted.size} coinciden, +$added −$removed, " +
             "$autoCount avisos automáticos" + (if (capped) " (tope $MAX_AUTO)" else ""))
+        val rec = if (recording(app)) syncRecs(app, checked, wanted, skip) else ""
         val tot = Reminders.autos(app).size
-        return when {
+        return rec + when {
             capped -> "⏰ $tot avisos puestos (tope de $MAX_AUTO)"
             tot == 0 -> "No hay programas con tus palabras en las próximas 24 h"
             added > 0 -> "⏰ +$added avisos nuevos ($tot en total)"
             else -> "⏰ $tot avisos al día"
         }
+    }
+
+    /** [GRABA-PALABRAS-1] Programa las grabaciones de lo que coincide, de lo más cercano a lo más lejano, sin pisar ninguna. */
+    private fun syncRecs(app: Context, checked: Set<String>, wanted: Map<String, Want>, skip: Set<String>): String {
+        // las que la guía nueva ya no trae
+        for (x in RecSchedule.autos(app)) {
+            if (checked.contains(x.url) && !wanted.containsKey(x.url + "|" + x.prog)) RecSchedule.cancel(app, x.id, false)
+        }
+        val free = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes }
+            catch (e: Exception) { Long.MAX_VALUE }
+        if (free < MIN_FREE) {
+            clearRecs(app)
+            DebugLog.add("GRABA-PALABRAS: poco espacio, no se programa")
+            return "⚠ Sin grabar: quedan ${Espacio.texto(free)} (hace falta 1 GB). "
+        }
+        var left = 0
+        for (w in wanted.values.sortedBy { it.p.start }) {
+            if (skip.contains(skipKey("rec:" + w.c.url, w.p.start))) continue
+            if (RecSchedule.autos(app).any { it.url == w.c.url && it.prog == w.p.start }) continue
+            val now = System.currentTimeMillis()
+            val at = if (w.p.start - 60_000L > now + 5_000L) w.p.start - 60_000L else w.p.start
+            if (at <= now) continue
+            // un minuto antes y dos después, máximo 4 horas
+            val end = w.p.stop + 120_000L
+            val mins = ((end - at + 59_999L) / 60_000L).toInt().coerceIn(1, 240)
+            if (!RecSchedule.scheduleAuto(app, w.c.url, w.c.name, at, mins, w.word, w.p.start)) left++
+        }
+        val n = RecSchedule.autos(app).size
+        DebugLog.add("GRABA-PALABRAS: $n programadas, $left sin sitio, libre ${Espacio.texto(free)}")
+        return "⏺ $n por grabar" + (if (left > 0) " ($left se pisan o no caben)" else "") + ". "
     }
 }

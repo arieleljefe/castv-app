@@ -790,6 +790,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         labels.add("➕ Añadir palabra…")
         for (w in ws) labels.add("✕ $w")
         labels.add("🔄 Revisar ahora")
+        labels.add(if (Follow.recording(this)) "⏺ Grabar solos: sí · tocar para apagar" else "⏺ Grabar solos: no · tocar para encender")   // [GRABA-PALABRAS-1]
         labels.add("ℹ Cómo funciona")
         AlertDialog.Builder(this)
             .setTitle("⏰ Seguir programas")
@@ -804,6 +805,14 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         followMenu()
                     }
                     i == 2 + ws.size -> followNow()
+                    i == 3 + ws.size -> {   // [GRABA-PALABRAS-1]
+                        val rec = !Follow.recording(this)
+                        Follow.setRecording(this, rec)
+                        if (rec && on) followNow() else {
+                            toast(if (rec) "Grabará solo cuando «Seguir programas» esté encendido" else "Ya no graba solo: se quitaron esas grabaciones")
+                            followMenu()
+                        }
+                    }
                     else -> AlertDialog.Builder(this)
                         .setTitle("⏰ Seguir programas")
                         .setMessage("Escribe palabras (por ejemplo «Champions» o «noticias»). Cuando la guía de tus canales ★ favoritos " +
@@ -811,6 +820,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             "• Se revisa cada vez que se carga o actualiza la guía en Canales (con datos móviles, solo con «Actualizar ya» en 📅).\n" +
                             "• Si quitas una palabra o lo apagas, se quitan los avisos que puso. Los que pusiste tú a mano no se tocan.\n" +
                             "• Si quitas un aviso, no vuelve a ponerse.\n" +
+                            "• «Grabar solos» graba esos programas (hasta ${RecSchedule.MAX_AUTO}, sin pisar otras grabaciones y con 1 GB libre). Deja el teléfono encendido y a CASTV sin ahorro de batería.\n" +
                             "• Los avisos pueden llegar con unos minutos de retraso si el teléfono ahorra batería. Máximo ${Follow.MAX_AUTO} avisos.")
                         .setPositiveButton("Entendido") { _, _ -> followMenu() }
                         .show()
