@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -42,6 +43,12 @@ class NetScanActivity : CastvActivity() {
     private var running = false
     private var report = ""
     private var testing = false   // [TV-DIAG-1b] una sola prueba de TV a la vez
+    // [INVENTARIO-RED-1] foto de un aparato; la clave se guarda por si Android recrea la pantalla mientras se elige
+    private val elegirFoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) ponerFoto(uri)
+    }
+    private val repintar = HashMap<String, MutableList<() -> Unit>>()
+
     private var gatewayIp: String? = null   // [FICHA-RED-1] el router: el que dice el DHCP (NetMeter.gateway)
     private val extras = LinkedHashMap<String, String>()   // [TV-DIAG-1] ficha y prueba que se ven en pantalla, por IP (van en Copiar/Compartir)
 
@@ -105,6 +112,9 @@ class NetScanActivity : CastvActivity() {
         val medLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         medLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(pill("Medidor de red", false) { openMeter() }, medLp)   // [MEDIDOR-RED-1]
+        val invLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        invLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(pill("🏠 Aparatos por cuarto", false) { porCuarto() }, invLp)   // [INVENTARIO-RED-1]
 
         progressView = TextView(this)
         progressView.textSize = Tipo.METADATO
@@ -188,6 +198,7 @@ class NetScanActivity : CastvActivity() {
         val news = if (hadBefore) shown.filter { !before.containsKey(it.ip) }.map { it.ip }.toSet() else emptySet()
         val gone = if (hadBefore) before.filter { !nowIps.contains(it.key) } else emptyMap()
         NetScan.save(this, res, news.size, gone.size)
+        try { InventarioRed.visto(this, res.devices) } catch (e: Exception) { DebugLog.err("INVENTARIO", e) }   // [INVENTARIO-RED-1]
         try { LocalNotices.redBarrido(this, res) } catch (e: Exception) { DebugLog.err("AVISO-NUEVO-1", e) }   // [AVISO-NUEVO-1] el primer barrido de cada red es la base
         try { TvMemoria.rememberScan(this, res) } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }   // [TV-MEMORIA-1] guardar todo el barrido
 
@@ -738,10 +749,127 @@ class NetScanActivity : CastvActivity() {
             }
         }
 
+        if (!d.isPhone) addInventario(box, d)   // [INVENTARIO-RED-1]
+
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(8)
         box.layoutParams = lp
         return box
+    }
+
+    // ------------------------------------------------------------------ [INVENTARIO-RED-1] nombre, cuarto y foto
+
+    private fun addInventario(box: LinearLayout, d: NetScan.Device) {
+        val zona = LinearLayout(this)
+        zona.orientation = LinearLayout.VERTICAL
+        fun pintar() {
+            zona.removeAllViews()
+            val f = InventarioRed.de(this, d.ip, d.udn)
+            val rotulo = listOf(f.cuarto, f.nombre).filter { it.isNotEmpty() }.joinToString(" · ")
+            if (rotulo.isNotEmpty()) {
+                val t = TextView(this)
+                t.text = "📍 " + rotulo
+                t.textSize = Tipo.SECUNDARIO
+                t.setTextColor(txtColor)
+                t.setPadding(dp(2), dp(6), dp(2), 0)
+                zona.addView(t)
+            }
+            if (f.foto.isNotEmpty()) {
+                val bmp = android.graphics.BitmapFactory.decodeFile(InventarioRed.archivoFoto(this, f.foto).path)
+                if (bmp != null) {
+                    val iv = android.widget.ImageView(this)
+                    iv.setImageBitmap(bmp)
+                    iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                    iv.contentDescription = "Foto de " + rotulo.ifEmpty { d.ip }
+                    val ilp = LinearLayout.LayoutParams(dp(96), dp(96))
+                    ilp.topMargin = dp(6)
+                    zona.addView(iv, ilp)
+                }
+            }
+            val b = pill("✏️ Nombre, cuarto y foto", false) { editarAparato(d.ip, d.udn) }
+            b.textSize = Tipo.SECUNDARIO
+            val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            blp.topMargin = dp(6)
+            zona.addView(b, blp)
+        }
+        pintar()
+        repintar.getOrPut(d.ip) { ArrayList() }.add { pintar() }
+        box.addView(zona)
+    }
+
+    private fun refrescar(ip: String) { repintar[ip]?.forEach { it() } }
+
+    private fun editarAparato(ip: String, udn: String) {
+        val f = InventarioRed.de(this, ip, udn)
+        fun poner(campo: String, valor: String) {
+            InventarioRed.anotar(this, f.key, ip, campo, valor)
+            refrescar(ip)
+            editarAparato(ip, udn)
+        }
+        Hojas.menu(this, f.nombre.ifEmpty { ip }, listOf(
+            "Nombre" to f.nombre.ifEmpty { "Sin nombre" },
+            "Cuarto" to f.cuarto.ifEmpty { "Sin cuarto" },
+            "Foto" to (if (f.foto.isEmpty()) "Sin foto" else "Cambiar"),
+            "Quitar la foto" to "",
+            "Historial" to historial(f))) { i ->
+            when (i) {
+                0 -> Hojas.input(this, "Nombre del aparato", f.nombre.ifEmpty { "Tele de la sala" }, "Guardar") { poner("n", it) }
+                1 -> {
+                    val cuartos = (InventarioRed.todas(this).map { it.cuarto }.filter { it.isNotEmpty() } +
+                        listOf("Sala", "Cocina", "Habitación")).distinct()
+                    Hojas.choice(this, "Cuarto", (cuartos + listOf("Otro…", "Sin cuarto")).toTypedArray(), cuartos.indexOf(f.cuarto)) { c ->
+                        when {
+                            c < cuartos.size -> poner("r", cuartos[c])
+                            c == cuartos.size -> Hojas.input(this, "Cuarto", "Patio", "Guardar") { poner("r", it) }
+                            else -> poner("r", "")
+                        }
+                    }
+                }
+                2 -> {
+                    getSharedPreferences("castv_inventario", MODE_PRIVATE).edit().putString("fotoPara", f.key + "\n" + ip).apply()
+                    try { elegirFoto.launch("image/*") } catch (e: Exception) { toast("No hay una app para elegir fotos") }
+                }
+                3 -> {
+                    if (f.foto.isNotEmpty()) InventarioRed.archivoFoto(this, f.foto).delete()
+                    poner("f", "")
+                }
+                else -> { }
+            }
+        }
+    }
+
+    private fun ponerFoto(uri: android.net.Uri) {
+        val sp = getSharedPreferences("castv_inventario", MODE_PRIVATE)
+        val para = (sp.getString("fotoPara", "") ?: "").split("\n")
+        if (para.size != 2) return
+        val app = applicationContext
+        Thread {
+            val nombre = InventarioRed.copiarFoto(app, uri)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (nombre == null) { toast("No se pudo usar esa foto"); return@runOnUiThread }
+                val antes = InventarioRed.todas(this).firstOrNull { it.key == para[0] }?.foto ?: ""
+                if (antes.isNotEmpty()) InventarioRed.archivoFoto(this, antes).delete()
+                InventarioRed.anotar(this, para[0], para[1], "f", nombre)
+                refrescar(para[1])
+                toast("Foto guardada")
+            }
+        }.start()
+    }
+
+    private fun historial(f: InventarioRed.Ficha): String =
+        if (f.ultimo == 0L) "Aparece tras el próximo barrido"
+        else "Visto " + f.veces + " veces · desde " + TvMemoria.fecha(f.primero) + " · última " + TvMemoria.ago(f.ultimo)
+
+    private fun porCuarto() {
+        val l = InventarioRed.todas(this).filter { it.nombre.isNotEmpty() || it.cuarto.isNotEmpty() }
+            .sortedWith(compareBy<InventarioRed.Ficha>({ it.cuarto.ifEmpty { "~" }.lowercase() }, { it.nombre.lowercase() }))
+        if (l.isEmpty()) { toast("Aún no has puesto nombre ni cuarto: barre la red y toca «✏️» en un aparato"); return }
+        val filas = l.map { (it.cuarto.ifEmpty { "Sin cuarto" } + " · " + it.nombre.ifEmpty { it.ip }) to (it.ip + " · " + historial(it)) }
+        Hojas.menu(this, "Aparatos por cuarto", filas) { i ->
+            val x = l[i]
+            editarAparato(x.ip, if (x.key == x.ip) "" else x.key)
+        }
     }
 
     /**
