@@ -77,12 +77,12 @@ internal fun MainActivity.showMoreSheet() {
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
     groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 50, 52, 60, 61))
-    groups.add("Casa" to listOf(53, 34, 59, 54, 63))   // [PORTAPAPELES-1]
+    groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
     groups.add("Reproducir" to listOf(25, 55, 62))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
-    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63).forEach { titles.remove(it) }
+    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64).forEach { titles.remove(it) }
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
@@ -117,7 +117,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
     val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-    val newIds = setOf(59, 58, 55, 34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 57, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
+    val newIds = setOf(64, 59, 58, 55, 34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 57, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
     val opens = sp.getInt("opens", 0)
     if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
     val showNew = opens < 3
@@ -153,6 +153,7 @@ internal fun MainActivity.showMoreSheet() {
         61 -> R.drawable.ic_tv
         62 -> R.drawable.ic_mas_list   // [VIAJE-1]
         63 -> R.drawable.ic_mas_link   // [PORTAPAPELES-1]
+        64 -> R.drawable.ic_mas_timer   // [ESCENAS-1]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]
         15 -> R.drawable.ic_mas_link

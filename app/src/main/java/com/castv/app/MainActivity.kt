@@ -2427,6 +2427,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 61, 11, TvCompartir.estadoBiblioteca(this))   // [REORDENAR-CASA-1c]
         menu.add(0, 62, 12, "Paquete de viaje: Qué queda listo sin internet")   // [VIAJE-1]
         menu.add(0, 63, 11, "Portapapeles de la casa: Texto y enlaces entre PC y teléfono")   // [PORTAPAPELES-1]
+        menu.add(0, 64, 11, "Escenas: Cine, Música, Dormir y Salir")   // [ESCENAS-1]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2539,6 +2540,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             61 -> withSettingsPin { done -> TvCompartir.biblioteca(this, done) }   // [REORDENAR-CASA-1c]
             62 -> TravelPack.show(this, moreBack())   // [VIAJE-1]
             63 -> mostrarPortapapeles()   // [PORTAPAPELES-1]
+            64 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else mostrarEscenas()   // [ESCENAS-1]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
@@ -5352,7 +5354,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Lista corta de opciones del menú; en modo invitado no salen las ocultas. */
     private fun pickActions(title: String, options: List<Pair<Int, String>>) {
-        val base = if (Guest.isOn(this)) options.filter { it.first !in Guest.HIDDEN && it.first != 59 } else options
+        val base = if (Guest.isOn(this)) options.filter { it.first !in Guest.HIDDEN && it.first != 59 && it.first != 64 } else options
         val list = base.filter { !Perms.blocks(this, it.first) }   // [PERMISOS-1]
         if (list.isEmpty()) { toast(if (Guest.isOn(this)) "No disponible en modo invitado" else "No disponible en este perfil"); return }
         AlertDialog.Builder(this)
@@ -5362,7 +5364,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             .show()
     }
 
-    private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 54 to "Enviar archivos por QR"))
+    private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 54 to "Enviar archivos por QR", 64 to "Escenas"))
 
     internal fun showFotosMenu() = pickActions("Fotos", listOf(47 to "Ver en el teléfono", 42 to "Pasar a la TV"))
 
