@@ -795,12 +795,51 @@ class NetScanActivity : CastvActivity() {
             }
         }
 
+        // [JUEGOS-PC-1b] equipos que no son TV, Roku ni cámara: ¿es una PC con Sunshine para jugar en la TV?
+        if (!d.isPhone && !d.dlna && !d.type.startsWith("Roku") && category(d) == "otro") {
+            val rowJ = LinearLayout(this)
+            rowJ.orientation = LinearLayout.HORIZONTAL
+            rowJ.setPadding(0, dp(6), 0, 0)
+            val juegos = pill("🎮 Juegos de la PC", false) { juegosPc(d) }
+            juegos.textSize = Tipo.SECUNDARIO
+            rowJ.addView(juegos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            box.addView(rowJ)
+        }
+
         if (!d.isPhone) addInventario(box, d)   // [INVENTARIO-RED-1]
 
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(8)
         box.layoutParams = lp
         return box
+    }
+
+    // ------------------------------------------------------------------ [JUEGOS-PC-1b] juegos de la PC en la TV
+
+    /** Prueba el puerto 47989 de Sunshine en [d] y explica qué hacer. Solo lee la red local; no cambia nada. */
+    private fun juegosPc(d: NetScan.Device) {
+        toast("Buscando Sunshine en " + d.ip + "…")
+        Thread {
+            val hay = try {
+                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(d.ip, 47989), 800); true }
+            } catch (e: Exception) { false }
+            DebugLog.add("JUEGOS-PC: " + d.ip + " Sunshine " + (if (hay) "sí" else "no"))
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val limite = "\n\nLímite: por DLNA el retraso es de segundos y no sirve para jugar. Para jugar con poca demora se usa Sunshine en la PC y Moonlight en una TV que lo admita (por ejemplo Google TV) o en el teléfono."
+                val texto = if (hay)
+                    "Esta PC tiene Sunshine (" + d.ip + ").\n\n1. Abre Moonlight en la TV o en el teléfono.\n2. Agrega la PC con la IP " + d.ip + ".\n3. Escribe el PIN que te pida en la página de Sunshine de la PC.\n4. Conecta un mando Bluetooth y elige el juego." + limite
+                else
+                    "No encontré Sunshine en " + d.ip + ".\n\nSi es una PC con juegos: instala Sunshine, déjala encendida en la misma Wi-Fi y vuelve a tocar este botón. Si Sunshine ya está, revisa que el firewall de Windows lo permita." + limite
+                AlertDialog.Builder(this).setTitle("Juegos de la PC").setMessage(texto)
+                    .setPositiveButton("Copiar IP") { _, _ ->
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
+                        toast("IP copiada")
+                    }
+                    .setNegativeButton("Cerrar", null).show()
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------------ [INVENTARIO-RED-1] nombre, cuarto y foto
