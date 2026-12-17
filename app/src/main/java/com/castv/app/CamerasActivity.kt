@@ -309,15 +309,36 @@ class CamerasActivity : CastvActivity() {
 
     /** [CAMARAS-PULIDO-2] Menú ⋮ de una cámara: Editar o Quitar (Quitar sigue pidiendo confirmación). */
     private fun opciones(c: Cameras.Cam) {
-        val items = if (CamThumbs.has(this, c.id)) arrayOf("Editar", "Borrar miniatura", "Quitar") else arrayOf("Editar", "Quitar")
+        val vigila = if (CamAlertaService.activa == c.id) "Dejar de vigilar" else "Vigilar movimiento"
+        val items = if (CamThumbs.has(this, c.id)) arrayOf(vigila, "Editar", "Borrar miniatura", "Quitar") else arrayOf(vigila, "Editar", "Quitar")
         AlertDialog.Builder(this)
             .setTitle(c.name)
             .setItems(items) { _, i ->
                 when (items[i]) {
+                    "Vigilar movimiento" -> pedirVigilar(c)
+                    "Dejar de vigilar" -> CamAlertaService.stop(this)
                     "Editar" -> editDialog(c, "", "")
                     "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
                     else -> askRemove(c)
                 }
+            }
+            .show()
+    }
+
+    /** [CAMARAS-ALERTA-1a] Pide la sensibilidad (y el permiso de avisos) y arranca la vigilancia de una cámara. */
+    private fun pedirVigilar(c: Cameras.Cam) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7311)
+            toast("Permite los avisos y vuelve a tocar «Vigilar movimiento»")
+            return
+        }
+        val niveles = arrayOf("Sensibilidad baja", "Sensibilidad media", "Sensibilidad alta")
+        AlertDialog.Builder(this)
+            .setTitle("Vigilar " + c.name)
+            .setItems(niveles) { _, i ->
+                try { CamAlertaService.start(this, c.id, i); toast("Vigilando; detenlo desde la notificación") }
+                catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
             }
             .show()
     }

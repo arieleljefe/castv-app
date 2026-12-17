@@ -18,6 +18,7 @@
     <!-- [ESPEJO-1] duplicar la pantalla en la TV: servicio en primer plano de captura -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -227,6 +228,16 @@
             android:name=".CamTvService"
             android:foregroundServiceType="camera|microphone"
             android:exported="false" />
+
+        <!-- [CAMARAS-ALERTA-1a] vigilancia de movimiento de una cámara -->
+        <service
+            android:name=".CamAlertaService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Vigilancia de movimiento de una camara de la red local, pedida por el usuario" />
+        </service>
 
         <!-- [ESPEJO-1d] mosaico de ajustes rápidos «Duplicar pantalla» -->
         <service
