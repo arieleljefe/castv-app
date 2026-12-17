@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 17 dic 2026 · v1226
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 17 dic 2026 · v1227
 
+- **v1227 (17 dic):** «Quiero todo» con juegos de la PC en la TV. 🧪 JUEGOS-PC-1a; ⬜ JUEGOS-PC-1b. **Límite (R25):** por DLNA el retraso es de segundos y no sirve para jugar; para baja latencia hace falta Sunshine en la PC y Moonlight en una TV que lo admita (p. ej. Google TV) o en el teléfono. **COMPAT-TV-2 ⬜ anotado («Dale»): tabla de modelos probados, perfil automático al reconocer la TV y compartir/importar perfil sin datos personales; sin código hasta ver los archivos de TV.**
 - **v1226 (17 dic):** ⏸ PAUSADOS por Ariel (sin borrar): Presencia en casa y simulación en vacaciones (SIMULA-1 y PRESENCIA-1; no tiene teléfono para dejar en casa), Centro de la casa y Reloj Wear OS. «Dale» a Compatibilidad de TVs entre usuarios (COMPAT-TV-2). AYUDA-REMOTA-1 sigue 🧪.
 
 Archivo hermano del `CHANGELOG.md`. Lleva versión como los otros dos (`PENDIENTES_v<N>.md` en Download, `PENDIENTES.md` en el repo). La IA lo lee al retomar, junto con el changelog, y sabe qué falta. Nada de esto se hace sin el «Dale» de Ariel (salvo «quiero todo», R2b). Antes de proponer algo, buscarlo en `HISTORIAL` y en el código (R13).
@@ -673,6 +674,7 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
 - Compatibilidad de TVs entre usuarios: perfiles por modelo con lo que funcionó, sin datos personales, para configurar una TV nueva sola.
   - (v1226) «Dale» de Ariel. ⬜ COMPAT-TV-2 plan: tabla de modelos probados en la app, perfil aplicado solo al reconocer la TV, y compartir o importar el perfil por archivo o QR sin datos personales (sin servidor). Faltan los archivos de TV.
 - Lo más pesado, de último: jugar juegos de la PC en la TV con mando Bluetooth y baja latencia.
+  - (v1227) 🧪 JUEGOS-PC-1a: reconoce Sunshine. ⬜ 1b: pantalla en la app.
 - Lo más pesado, de último: mejorar imagen con inteligencia artificial al enviar a la TV, cuidando batería y calor.
 - Lo más pesado, de último: doblaje automático de videos, con calidad y límites dichos claros.
 

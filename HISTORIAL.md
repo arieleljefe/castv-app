@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1226
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1227
 
+- **v1227 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1a 🧪; COMPAT-TV-2 ⬜ anotado (ver PENDIENTES).
 - **v1226 (17 dic):** sin puntos nuevos en ✅. AYUDA-REMOTA-1 sigue 🧪; SIMULA-1, PRESENCIA-1, Centro de la casa y Reloj Wear OS en pausa (ver PENDIENTES).
 
 Formato: `ID · fecha · qué · archivos principales`. Se consulta solo si algo falla o hay que revertir (`git log --oneline` + `git revert HASH`).
