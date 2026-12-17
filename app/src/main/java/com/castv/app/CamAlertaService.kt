@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -18,16 +19,23 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * [CAMARAS-ALERTA-1a] Vigila UNA cámara y avisa si hay movimiento. libvlc dibuja el flujo ligero en un ImageReader
- * (sin pantalla) y se comparan unas 2 imágenes por segundo. No guarda imágenes.
+ * (sin pantalla) y se comparan unas 2 imágenes por segundo.
+ * [CAMARAS-ALERTA-1b] Al haber movimiento guarda un clip de 20 s (solo imagen) con un segundo lector de libvlc.
  */
 class CamAlertaService : Service() {
     private val ui = Handler(Looper.getMainLooper())
@@ -39,6 +47,11 @@ class CamAlertaService : Service() {
     private var cam: Cameras.Cam? = null
     private var umbral = 0.04f
     private var turno = 0
+    private var ruta: Cameras.Route? = null
+    private var usada: Cameras.Cam? = null
+    private var grabador: MediaPlayer? = null
+    private var temporal: File? = null
+    private val finClip = Runnable { pararClip(true) }
 
     @Volatile private var ultimoCuadro = 0L
     private var antes: IntArray? = null
@@ -93,6 +106,8 @@ class CamAlertaService : Service() {
             rd.setOnImageAvailableListener({ mirar(it) }, Handler(h.looper))
             val lib = vlc ?: LibVLC(applicationContext, arrayListOf("--rtsp-tcp", "--vout=android-display",
                 "--android-display-chroma", "RV32")).also { vlc = it }
+            usada = c
+            ruta = r
             val p = MediaPlayer(lib)
             player = p
             val vout = p.vlcVout
@@ -162,7 +177,7 @@ class CamAlertaService : Service() {
             if (cambiados > luz.size * umbral && (ultimoAviso == 0L || ahora - ultimoAviso > 60_000L)) {
                 ultimoAviso = ahora
                 DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / luz.size) + " %)")
-                ui.post { avisar() }
+                ui.post { avisar("Toca para ver la cámara"); grabarClip() }
             }
         } catch (e: Throwable) {
             if (!falloAnotado) {
@@ -198,7 +213,7 @@ class CamAlertaService : Service() {
         getSystemService(NotificationManager::class.java).notify(ID_FIJA, fija(titulo, cam?.name ?: ""))
     }
 
-    private fun avisar() {
+    private fun avisar(texto: String) {
         val c = cam ?: return
         try {
             val ver = PendingIntent.getActivity(this, ID_AVISO,
@@ -206,15 +221,90 @@ class CamAlertaService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(this, CANAL_AVISO)
                 .setContentTitle("Movimiento en " + c.name)
-                .setContentText("Toca para ver la cámara")
+                .setContentText(texto)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
                 .setContentIntent(ver)
                 .build()
             getSystemService(NotificationManager::class.java).notify(ID_AVISO, n)
         } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA aviso", e) }
     }
+
+    /** [CAMARAS-ALERTA-1b] Copia 20 s del flujo a un archivo temporal, sin recodificar. */
+    private fun grabarClip() {
+        val c = usada ?: return
+        val r = ruta ?: return
+        val lib = vlc ?: return
+        if (grabador != null) return
+        try {
+            val f = File(cacheDir, "alerta_clip.ts")
+            f.delete()
+            temporal = f
+            val p = MediaPlayer(lib)
+            grabador = p
+            val m = Media(lib, Uri.parse(Cameras.urlFor(c, r)))
+            m.addOption(":sout=#std{access=file,mux=ts,dst=" + f.absolutePath + "}")
+            m.addOption(":no-audio")
+            m.addOption(":network-caching=600")
+            if (c.user.isNotEmpty()) {
+                m.addOption(":rtsp-user=" + c.user)
+                m.addOption(":rtsp-pwd=" + CamVault.open(c.pass))
+            }
+            p.media = m
+            m.release()
+            p.play()
+            ui.postDelayed(finClip, 20_000L)
+        } catch (e: Throwable) {
+            DebugLog.add("CAMARA-ALERTA clip: " + DebugLog.redact(e.javaClass.simpleName + ": " + (e.message ?: "")))
+            pararClip(false)
+        }
+    }
+
+    private fun pararClip(guardar: Boolean) {
+        ui.removeCallbacks(finClip)
+        val p = grabador ?: return
+        grabador = null
+        try { p.stop(); p.release() } catch (e: Throwable) { DebugLog.add("CAMARA-ALERTA clip cerrar: " + e.javaClass.simpleName) }
+        val f = temporal ?: return
+        temporal = null
+        if (!guardar) { f.delete(); return }
+        val nombre = (cam?.name ?: "Cámara").replace(Regex("[\\\\/:*?\"<>|]"), "_") +
+            " (alerta) " + SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date()) + ".ts"
+        Thread {
+            val ok = f.length() > 50_000L && publicar(f, nombre)
+            DebugLog.add("CAMARA-ALERTA: clip " + (if (ok) "guardado" else "no guardado") + " (" + (f.length() / 1024) + " KB)")
+            f.delete()
+            ui.post { if (cam != null) avisar(if (ok) "Clip guardado en Descargas/CASTV" else "No se pudo guardar el clip") }
+        }.start()
+    }
+
+    private fun publicar(f: File, nombre: String): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val v = ContentValues()
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp2t")
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CASTV/Clips de cámaras")
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1)
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+            if (uri == null) false else {
+                try {
+                    contentResolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+                    v.clear()
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    contentResolver.update(uri, v, null, null)
+                    true
+                } catch (e: Exception) {
+                    contentResolver.delete(uri, null, null)
+                    throw e
+                }
+            }
+        } else {
+            f.copyTo(File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), nombre), true)
+            true
+        }
+    } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA publicar", e); false }
 
     private fun cerrarVideo() {
         turno++
@@ -229,6 +319,7 @@ class CamAlertaService : Service() {
     }
 
     private fun soltar() {
+        pararClip(false)
         cerrarVideo()
         ui.removeCallbacksAndMessages(null)
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA wake", e) }
