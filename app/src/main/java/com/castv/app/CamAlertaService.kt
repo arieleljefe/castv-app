@@ -37,6 +37,8 @@ import java.util.Locale
  * [CAMARAS-ALERTA-1a] Vigila UNA cámara y avisa si hay movimiento. libvlc dibuja el flujo ligero en un ImageReader
  * (sin pantalla) y se comparan unas 2 imágenes por segundo.
  * [CAMARAS-ALERTA-1b] Al haber movimiento guarda un clip de 20 s (solo imagen) con un segundo lector de libvlc.
+ * [CAMARAS-ALERTA-2b] Modo «solo persona o vehículo»: al haber movimiento, [DetectorObjetos] mira el cuadro y solo se avisa
+ * si ve una persona o un vehículo. Si el detector no carga o falla, avisa todo movimiento (nunca calla por un fallo).
  */
 class CamAlertaService : Service() {
     private val ui = Handler(Looper.getMainLooper())
@@ -64,6 +66,15 @@ class CamAlertaService : Service() {
     private var ultimoAviso = 0L
     private var falloAnotado = false
     private var estado = ""
+    private var solo = false
+    private var ancho = W
+    private var alto = H
+    @Volatile private var detector: DetectorObjetos? = null
+    private var ultimaBusqueda = 0L
+    private var descartes = 0
+    private var falloDetector = false
+    @Volatile private var ultimoQue: String? = null
+    private val vigilando: String get() = if (solo && detector == null) "Vigilando (avisa todo movimiento)" else "Vigilando"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -88,6 +99,9 @@ class CamAlertaService : Service() {
         zona = intent.getIntExtra("zona", 0)
         desde = intent.getIntExtra("desde", 0)
         hasta = intent.getIntExtra("hasta", 0)
+        solo = intent.getIntExtra("modo", 0) == 1
+        ancho = if (solo) W_DET else W
+        alto = if (solo) H_DET else H
         conectar()
         return START_NOT_STICKY
     }
@@ -100,15 +114,24 @@ class CamAlertaService : Service() {
         Thread {
             val usar = if (Cameras.hasSub(c)) CamRemoto.conCalidad(c, true) else c
             val ruta = try { CamRemoto.ruta(app, usar, 1500).route } catch (e: Throwable) { Cameras.resolve(usar) }
+            if (solo && detector == null) detector = crearDetector(app)
             ui.post { if (mi == turno) abrir(usar, ruta) }
         }.start()
+    }
+
+    /** [CAMARAS-ALERTA-2b] Carga el modelo; si no se puede, null y la vigilancia avisa todo movimiento. */
+    private fun crearDetector(ctx: Context): DetectorObjetos? = try {
+        DetectorObjetos(ctx).also { DebugLog.add("CAMARA-ALERTA: detector listo") }
+    } catch (e: Throwable) {
+        DebugLog.add("CAMARA-ALERTA detector: " + DebugLog.redact(e.javaClass.simpleName + ": " + (e.message ?: "")))
+        null
     }
 
     private fun abrir(c: Cameras.Cam, r: Cameras.Route) {
         try {
             val h = HandlerThread("cam-alerta").also { it.start() }
             hilo = h
-            val rd = ImageReader.newInstance(W, H, PixelFormat.RGBA_8888, 3)
+            val rd = ImageReader.newInstance(ancho, alto, PixelFormat.RGBA_8888, 3)
             reader = rd
             rd.setOnImageAvailableListener({ mirar(it) }, Handler(h.looper))
             val lib = vlc ?: LibVLC(applicationContext, arrayListOf("--rtsp-tcp", "--vout=android-display",
@@ -119,7 +142,7 @@ class CamAlertaService : Service() {
             player = p
             val vout = p.vlcVout
             vout.setVideoSurface(rd.surface, null)
-            vout.setWindowSize(W, H)
+            vout.setWindowSize(ancho, alto)
             vout.attachViews()
             val m = Media(lib, Uri.parse(Cameras.urlFor(c, r)))
             m.setHWDecoderEnabled(false, false)
@@ -167,7 +190,7 @@ class CamAlertaService : Service() {
             val luz = IntArray(COLS * FILAS)
             var suma = 0L
             for (y in 0 until FILAS) for (x in 0 until COLS) {
-                val p = (y * H / FILAS) * plano.rowStride + (x * W / COLS) * plano.pixelStride
+                val p = (y * alto / FILAS) * plano.rowStride + (x * ancho / COLS) * plano.pixelStride
                 val v = ((buf.get(p).toInt() and 255) + 2 * (buf.get(p + 1).toInt() and 255) + (buf.get(p + 2).toInt() and 255)) / 4
                 luz[y * COLS + x] = v
                 suma += v
@@ -175,13 +198,13 @@ class CamAlertaService : Service() {
             val previa = antes
             antes = luz
             vistos++
-            if (vistos == 1) { DebugLog.add("CAMARA-ALERTA: primera imagen"); ui.post { poner("Vigilando") } }
+            if (vistos == 1) { DebugLog.add("CAMARA-ALERTA: primera imagen"); ui.post { poner(vigilando) } }
             if (previa == null || vistos < 8) return
             // se descuenta el cambio de luz general (nube, foco, modo noche)
             val media = (suma / luz.size).toInt() - previa.average().toInt()
             val reloj = Calendar.getInstance()
             val activo = AlertaReglas.enHorario(reloj.get(Calendar.HOUR_OF_DAY) * 60 + reloj.get(Calendar.MINUTE), desde, hasta)
-            ui.post { poner(if (activo) "Vigilando" else "En espera (fuera de horario)") }
+            ui.post { poner(if (activo) vigilando else "En espera (fuera de horario)") }
             if (!activo) return
             var cambiados = 0
             var total = 0
@@ -190,9 +213,34 @@ class CamAlertaService : Service() {
                 if (Math.abs(luz[i] - previa[i] - media) > 25) cambiados++
             }
             if (cambiados > total * umbral && (ultimoAviso == 0L || ahora - ultimoAviso > 60_000L)) {
+                var que: String? = null
+                if (solo) {
+                    // [CAMARAS-ALERTA-2b] mira el cuadro como mucho cada 2 s y solo avisa si ve persona o vehículo
+                    if (ahora - ultimaBusqueda < 2_000L) return
+                    ultimaBusqueda = ahora
+                    val det = detector
+                    if (det != null) {
+                        val clase = try { det.buscar(buf, plano.rowStride, plano.pixelStride, ancho, alto, zona, COLS, FILAS) }
+                        catch (e: Throwable) {
+                            if (!falloDetector) {
+                                falloDetector = true
+                                DebugLog.add("CAMARA-ALERTA detector falló, avisa todo movimiento: " + DebugLog.redact(e.javaClass.simpleName + ": " + (e.message ?: "")))
+                            }
+                            -2
+                        }
+                        if (clase == -1) {
+                            descartes++
+                            if (descartes == 1 || descartes % 50 == 0) DebugLog.add("CAMARA-ALERTA: movimiento sin persona ni vehículo (" + descartes + ")")
+                            return
+                        }
+                        if (clase >= 0) que = AlertaReglas.etiqueta(clase)
+                    }
+                }
+                val queFinal = que
+                ultimoQue = queFinal
                 ultimoAviso = ahora
-                DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / total) + " %)")
-                ui.post { avisar("Toca para ver la cámara"); grabarClip() }
+                DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / total) + " %)" + (if (queFinal != null) " · " + queFinal.lowercase() else ""))
+                ui.post { avisar("Toca para ver la cámara", queFinal); grabarClip() }
             }
         } catch (e: Throwable) {
             if (!falloAnotado) {
@@ -228,7 +276,7 @@ class CamAlertaService : Service() {
         getSystemService(NotificationManager::class.java).notify(ID_FIJA, fija(titulo, cam?.name ?: ""))
     }
 
-    private fun avisar(texto: String) {
+    private fun avisar(texto: String, que: String? = ultimoQue) {
         val c = cam ?: return
         try {
             val ver = PendingIntent.getActivity(this, ID_AVISO,
@@ -239,7 +287,7 @@ class CamAlertaService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(this, CANAL_AVISO)
-                .setContentTitle("Movimiento en " + c.name)
+                .setContentTitle((que ?: "Movimiento") + " en " + c.name)
                 .setContentText(texto)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -347,12 +395,18 @@ class CamAlertaService : Service() {
         estado = ""
         falloAnotado = false
         ultimoAviso = 0L
+        ultimaBusqueda = 0L
+        descartes = 0
+        falloDetector = false
+        ultimoQue = null
     }
 
     override fun onDestroy() {
         soltar()
         try { vlc?.release() } catch (e: Throwable) { DebugLog.add("CAMARA-ALERTA vlc: " + e.javaClass.simpleName) }
         vlc = null
+        try { detector?.cerrar() } catch (e: Throwable) { DebugLog.add("CAMARA-ALERTA detector: " + e.javaClass.simpleName) }
+        detector = null
         activa = null
         super.onDestroy()
     }
@@ -365,6 +419,8 @@ class CamAlertaService : Service() {
         private const val ID_AVISO = 7312
         private const val W = 320
         private const val H = 180
+        private const val W_DET = 640   // [CAMARAS-ALERTA-2b] con el detector el cuadro es más grande
+        private const val H_DET = 360
         private const val COLS = 64
         private const val FILAS = 36
 
@@ -372,10 +428,10 @@ class CamAlertaService : Service() {
         @Volatile var activa: String? = null
             private set
 
-        fun start(ctx: Context, camId: String, sens: Int, zona: Int, desde: Int, hasta: Int) {
+        fun start(ctx: Context, camId: String, sens: Int, zona: Int, desde: Int, hasta: Int, modo: Int = 0) {
             ContextCompat.startForegroundService(ctx,
                 Intent(ctx, CamAlertaService::class.java).putExtra("cam_id", camId).putExtra("sens", sens)
-                    .putExtra("zona", zona).putExtra("desde", desde).putExtra("hasta", hasta))
+                    .putExtra("zona", zona).putExtra("desde", desde).putExtra("hasta", hasta).putExtra("modo", modo))
         }
 
         fun stop(ctx: Context) {

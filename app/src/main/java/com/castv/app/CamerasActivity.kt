@@ -336,29 +336,37 @@ class CamerasActivity : CastvActivity() {
         val niveles = arrayOf("Sensibilidad baja", "Sensibilidad media", "Sensibilidad alta")
         AlertDialog.Builder(this)
             .setTitle("Vigilar " + c.name)
-            .setItems(niveles) { _, i -> pedirZona(c, i) }
+            .setItems(niveles) { _, i -> pedirModo(c, i) }
+            .show()
+    }
+
+    /** [CAMARAS-ALERTA-2b] Avisar con cualquier movimiento o solo si es persona o vehículo. */
+    private fun pedirModo(c: Cameras.Cam, sens: Int) {
+        AlertDialog.Builder(this)
+            .setTitle("Avisar con")
+            .setItems(AlertaReglas.modos) { _, m -> pedirZona(c, sens, m) }
             .show()
     }
 
     /** [CAMARAS-ALERTA-2a] Qué parte de la imagen cuenta. */
-    private fun pedirZona(c: Cameras.Cam, sens: Int) {
+    private fun pedirZona(c: Cameras.Cam, sens: Int, modo: Int) {
         AlertDialog.Builder(this)
             .setTitle("Zona")
-            .setItems(AlertaReglas.zonas) { _, z -> pedirHorario(c, sens, z) }
+            .setItems(AlertaReglas.zonas) { _, z -> pedirHorario(c, sens, modo, z) }
             .show()
     }
 
     /** [CAMARAS-ALERTA-2a] Cuándo avisa. */
-    private fun pedirHorario(c: Cameras.Cam, sens: Int, zona: Int) {
+    private fun pedirHorario(c: Cameras.Cam, sens: Int, modo: Int, zona: Int) {
         val opciones = arrayOf("Siempre", "De noche (19:00 a 06:00)", "De día (06:00 a 19:00)", "Elegir horas…")
         AlertDialog.Builder(this)
             .setTitle("Horario")
             .setItems(opciones) { _, i ->
                 when (i) {
-                    1 -> vigilar(c, sens, zona, 19 * 60, 6 * 60)
-                    2 -> vigilar(c, sens, zona, 6 * 60, 19 * 60)
-                    3 -> pedirHora("Avisar desde", 19) { d -> pedirHora("Avisar hasta", 6) { h -> vigilar(c, sens, zona, d, h) } }
-                    else -> vigilar(c, sens, zona, 0, 0)
+                    1 -> vigilar(c, sens, modo, zona, 19 * 60, 6 * 60)
+                    2 -> vigilar(c, sens, modo, zona, 6 * 60, 19 * 60)
+                    3 -> pedirHora("Avisar desde", 19) { d -> pedirHora("Avisar hasta", 6) { h -> vigilar(c, sens, modo, zona, d, h) } }
+                    else -> vigilar(c, sens, modo, zona, 0, 0)
                 }
             }
             .show()
@@ -371,8 +379,8 @@ class CamerasActivity : CastvActivity() {
         d.show()
     }
 
-    private fun vigilar(c: Cameras.Cam, sens: Int, zona: Int, desde: Int, hasta: Int) {
-        try { CamAlertaService.start(this, c.id, sens, zona, desde, hasta); toast("Vigilando; detenlo desde la notificación") }
+    private fun vigilar(c: Cameras.Cam, sens: Int, modo: Int, zona: Int, desde: Int, hasta: Int) {
+        try { CamAlertaService.start(this, c.id, sens, zona, desde, hasta, modo); toast("Vigilando; detenlo desde la notificación") }
         catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
     }
 

@@ -16,3 +16,6 @@
 # [CAMARAS-6] libvlc llama a sus clases desde código nativo: R8 no debe quitarlas ni renombrarlas.
 -keep class org.videolan.** { *; }
 -dontwarn org.videolan.**
+# [CAMARAS-ALERTA-2b] TensorFlow Lite llama a sus clases desde código nativo; sus clases opcionales de GPU no se usan.
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
