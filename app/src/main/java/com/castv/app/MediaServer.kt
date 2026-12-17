@@ -354,6 +354,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri.startsWith("/archivos/")) return EnviarQr.serve(context, session)
         // [MANDO-WEB-1] puerta del mando web: solo /mando y /mando/api/..., y solo con el mando encendido (si no, 404 sin pistas). Va antes del registro y de NetGuard; el resto de rutas sigue protegido
         if (session.uri == "/mando" || session.uri.startsWith("/mando/")) return serveMando(session)
+        // [AYUDA-REMOTA-1] solo /ayuda, apagada por defecto y solo desde casa o VPN. Antes del registro: ni el código ni los mensajes quedan en el /log
+        if (session.uri == "/ayuda" || session.uri.startsWith("/ayuda/")) return serveAyuda(session)
         // [PORTAPAPELES-1] puerta del portapapeles de la casa: solo /portapapeles y /portapapeles/api/..., apagada por defecto y solo desde la red de la casa (si no, 404 sin pistas). Antes del registro: ni el código ni los textos quedan en el /log
         if (session.uri == "/portapapeles" || session.uri.startsWith("/portapapeles/")) return servePortapapeles(session)
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
@@ -492,6 +494,23 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     }
 
     /** [MANDO-WEB-1] /mando (página) y /mando/api/... (login, estado, órdenes). Sin registro de la clave ni de los enlaces en el /log (R9). */
+    private fun serveAyuda(session: IHTTPSession): Response {
+        val r = try {
+            AyudaRemota.handle(session.method.name, session.uri, session.headers["remote-addr"] ?: "",
+                { name -> session.headers[name] }, { name -> session.parameters[name]?.firstOrNull() })
+        } catch (e: Exception) { DebugLog.err("AYUDA-REMOTA", e); null }
+            ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        val status = when (r.status) {
+            200 -> Response.Status.OK
+            401 -> Response.Status.UNAUTHORIZED
+            else -> Response.Status.BAD_REQUEST
+        }
+        val out = newFixedLengthResponse(status, r.mime, r.body)
+        out.addHeader("Cache-Control", "no-store")
+        out.addHeader("X-Content-Type-Options", "nosniff")
+        return out
+    }
+
     private fun serveMando(session: IHTTPSession): Response {
         val notFound = { newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado") }
         var reply: MandoWeb.Reply? = null

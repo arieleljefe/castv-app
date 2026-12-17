@@ -102,6 +102,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             finish()
             return
         }
+        if (intent.getBooleanExtra("ayuda_remota", false)) window.decorView.post { showAyudaRemota() }   // [AYUDA-REMOTA-1] al tocar el aviso
         Themes.apply(this)   // [TEMAS-1]
 
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
@@ -1714,13 +1715,57 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "Buscar actualización") { checkUpdate() },
             AyudaTema("Empezar de cero", listOf(
                 "La Guía de inicio explica en tres pantallas cómo mandar algo a la TV."),
-                "Abrir la guía") { StartGuide.show(this, 0) })
+                "Abrir la guía") { StartGuide.show(this, 0) },
+            AyudaTema("Que un familiar me ayude", listOf(
+                "Activa la ayuda y dale al familiar la dirección y el código.",
+                "Cuando escriba el código, tú decides si le dejas entrar.",
+                "Desde fuera de casa hace falta la VPN (Tailscale o WireGuard) en los dos equipos.",
+                "Deja CASTV abierto. Puedes cortar cuando quieras."),
+                "Ayuda remota") { showAyudaRemota() })
         val nombres = temas.map { it.titulo }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Ayuda")
             .setItems(nombres) { _, i -> showAyudaTema(temas[i]) { showAyuda() } }
             .setNegativeButton("Cerrar", null)
             .show()
+    }
+
+    /** [AYUDA-REMOTA-1] Encender, aceptar y cortar la ayuda remota. */
+    private fun showAyudaRemota() {
+        if (Guest.isOn(this) || Perms.blocksSettings(this)) {
+            AlertDialog.Builder(this).setMessage("No disponible en modo invitado ni en este perfil.").setPositiveButton("Cerrar", null).show()
+            return
+        }
+        if (!AyudaRemota.active()) {
+            val ops = arrayOf("15 min, solo guiar", "30 min, solo guiar", "30 min, guiar y cambiar ajustes", "60 min, guiar y cambiar ajustes")
+            AlertDialog.Builder(this).setTitle("Ayuda remota").setItems(ops) { _, i ->
+                AyudaRemota.start(intArrayOf(15, 30, 30, 60)[i], i >= 2)
+                showAyudaRemota()
+            }.setNegativeButton("Cancelar", null).show()
+            return
+        }
+        val port = MediaServer.port()
+        fun texto(): String {
+            val dir = if (port > 0) AyudaRemota.addresses(port).joinToString("\n") else ""
+            return (if (dir.isEmpty()) "Abre la pantalla principal y conéctate a la Wi-Fi o la VPN." else dir) + "\n\n" + AyudaRemota.describe()
+        }
+        val d = AlertDialog.Builder(this).setTitle("Ayuda remota").setMessage(texto())
+            .setPositiveButton("Permitir", null)
+            .setNeutralButton("Cortar ayuda") { _, _ -> AyudaRemota.stop() }
+            .setNegativeButton("Cerrar", null).create()
+        d.show()
+        val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() {
+                if (!d.isShowing) return
+                d.setMessage(texto())
+                ok.isEnabled = AyudaRemota.waiting()
+                h.postDelayed(this, 1000)
+            }
+        }
+        ok.setOnClickListener { AyudaRemota.approve() }
+        tick.run()
     }
 
     private fun showAyudaTema(t: AyudaTema, volver: () -> Unit) {
