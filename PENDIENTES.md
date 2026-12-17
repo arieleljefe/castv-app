@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 17 dic 2026 · v1227
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 17 dic 2026 · v1228
 
+- **v1228 (17 dic):** 🧪 JUEGOS-PC-1b (botón «🎮 Juegos de la PC» en «Mi red»: busca Sunshine y guía a Moonlight); ⬜ JUEGOS-PC-1c (encender la PC por red y aviso). 🧪 COMPAT-TV-2: ya está en el código (Compartir/Importar perfil, `TvCompat`); falta el «ya funciona». Se pidieron `JuegosPc.kt`, `TvCompat.kt`, `NetScan.kt` y `TvEncender.kt`.
 - **v1227 (17 dic):** «Quiero todo» con juegos de la PC en la TV. 🧪 JUEGOS-PC-1a; ⬜ JUEGOS-PC-1b. **Límite (R25):** por DLNA el retraso es de segundos y no sirve para jugar; para baja latencia hace falta Sunshine en la PC y Moonlight en una TV que lo admita (p. ej. Google TV) o en el teléfono. **COMPAT-TV-2 ⬜ anotado («Dale»): tabla de modelos probados, perfil automático al reconocer la TV y compartir/importar perfil sin datos personales; sin código hasta ver los archivos de TV.**
 - **v1226 (17 dic):** ⏸ PAUSADOS por Ariel (sin borrar): Presencia en casa y simulación en vacaciones (SIMULA-1 y PRESENCIA-1; no tiene teléfono para dejar en casa), Centro de la casa y Reloj Wear OS. «Dale» a Compatibilidad de TVs entre usuarios (COMPAT-TV-2). AYUDA-REMOTA-1 sigue 🧪.
 
@@ -672,9 +673,10 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
 - ⏸ PAUSADO (Ariel, 17 dic) Centro de la casa: conectar Home Assistant/MQTT y Alexa/Google para mandar luces, cámaras y TV desde CASTV, con límites claros.
 - ⏸ PAUSADO (Ariel, 17 dic) Reloj Wear OS como mando: pausa, volumen, canal y alertas de cámaras desde el reloj.
 - Compatibilidad de TVs entre usuarios: perfiles por modelo con lo que funcionó, sin datos personales, para configurar una TV nueva sola.
-  - (v1226) «Dale» de Ariel. ⬜ COMPAT-TV-2 plan: tabla de modelos probados en la app, perfil aplicado solo al reconocer la TV, y compartir o importar el perfil por archivo o QR sin datos personales (sin servidor). Faltan los archivos de TV.
+  - (v1226) «Dale» de Ariel. ⬜ COMPAT-TV-2 plan (v1228: ya hecho en el código, 🧪; ver abajo): tabla de modelos probados en la app, perfil aplicado solo al reconocer la TV, y compartir o importar el perfil por archivo o QR sin datos personales (sin servidor).
+  - (v1228) 🧪 COMPAT-TV-2: Compartir perfil e Importar perfil en la tarjeta de la TV (archivo `perfil-tv.json` y QR), perfil aplicado al elegir la TV (`TvLista` › `TvCompat.alElegir`). ⬜ Comprobar si `TvCompat.kt` trae la tabla de modelos probados; si no, añadirla.
 - Lo más pesado, de último: jugar juegos de la PC en la TV con mando Bluetooth y baja latencia.
-  - (v1227) 🧪 JUEGOS-PC-1a: reconoce Sunshine. ⬜ 1b: pantalla en la app.
+  - (v1227) 🧪 JUEGOS-PC-1a: reconoce Sunshine. (v1228) 🧪 1b: «🎮 Juegos de la PC» en «Mi red» (puerto 47989, pasos de Moonlight, Copiar IP). ⬜ 1c: encender la PC por red (R13: usar lo ya existente) y aviso si Sunshine no responde.
 - Lo más pesado, de último: mejorar imagen con inteligencia artificial al enviar a la TV, cuidando batería y calor.
 - Lo más pesado, de último: doblaje automático de videos, con calidad y límites dichos claros.
 
