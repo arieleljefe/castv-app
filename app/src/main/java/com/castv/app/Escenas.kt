@@ -108,8 +108,8 @@ private fun MainActivity.correrEscena(n: Int) {
     }
 
     when (e.seccion) {
-        "video" -> { viewMode = ViewMode.ALL; showMovies() }
-        "music" -> { viewMode = ViewMode.ALL; showMusic() }
+        "video" -> { viewMode = MainActivity.ViewMode.ALL; showMovies() }
+        "music" -> { viewMode = MainActivity.ViewMode.ALL; showMusic() }
         "channels" -> runMenuAction(16)
         "radio" -> runMenuAction(45)
     }
