@@ -45,6 +45,28 @@ object FotosTv {
     /** Los bytes de la foto que se acaba de mandar (solo vale el número actual; otro número = ya no existe). */
     fun bytesFor(n: Int): ByteArray? = if (n == seq) bytes else null
 
+    /** [PANEL-TV-1] ¿Hay una presentación de «Fotos a la TV» en marcha? (el panel de la casa no la pisa). */
+    fun enMarcha(): Boolean = dialog != null
+
+    /**
+     * [PANEL-TV-1] Manda a la TV elegida una imagen ya hecha (JPEG), por el mismo camino que una foto: `/foto/<n>.jpg` y `setUriAndPlay`.
+     * Se llama desde un hilo, nunca desde el principal. Devuelve el motivo si falla o `null` si la TV la aceptó. Solo hay una imagen en memoria.
+     */
+    @Synchronized fun mandarJpeg(data: ByteArray, titulo: String): String? {
+        if (dialog != null) return "«Fotos a la TV» está en marcha"
+        val tv = TvController.tvIp ?: return "No hay TV elegida (Más › Elegir TV)"
+        val phoneIp = CastvNet.localIpAddress(tv) ?: return "No se pudo determinar la red: conéctate al mismo Wi-Fi que la TV"
+        if (ServerState.error != null) return "Sin puerto libre (8000-8010): la TV no podrá leer la imagen"
+        val n = seq + 1
+        bytes = data
+        seq = n
+        val ok = TvController.setUriAndPlay(TvSend.fotoUrl(phoneIp, n), titulo, "image/jpeg", false)
+        return if (ok) null else "La TV no aceptó la imagen. ¿Está encendida?"
+    }
+
+    /** [PANEL-TV-1] Suelta la imagen que se mandó con [mandarJpeg] (no se guarda en el teléfono). */
+    fun soltarJpeg() { if (dialog == null) bytes = null }
+
     fun start(act: androidx.appcompat.app.AppCompatActivity, picked: List<Uri>) {
         if (picked.isEmpty()) return
         uris.clear()

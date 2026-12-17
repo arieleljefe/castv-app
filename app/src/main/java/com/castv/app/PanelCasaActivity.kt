@@ -34,6 +34,7 @@ class PanelCasaActivity : CastvActivity() {
     companion object {
         const val EXTRA_ELEGIR_TV = "panel_elegir_tv"   // MainActivity lo lee y abre «Elegir TV»
         private const val CADA_MS = 15_000L
+        private const val TV_CADA_MS = 30_000L   // [PANEL-TV-1]
         private const val TOPE_TVS = 6
     }
 
@@ -57,6 +58,9 @@ class PanelCasaActivity : CastvActivity() {
     @Volatile private var turno = 0
     @Volatile private var revisando = false
     private var vivo = false
+    private var enTv = false   // [PANEL-TV-1] el panel se está mostrando en la TV
+    @Volatile private var mandando = false
+    private var btnTv: Button? = null
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
@@ -77,6 +81,11 @@ class PanelCasaActivity : CastvActivity() {
             return
         }
         Store.init(this)
+        if (Perms.blocks(this, 53)) {   // [PERMISOS-1] [PANEL-TV-1] un perfil sin «Equipos y panel de la casa» tampoco entra por un atajo
+            Toast.makeText(this, "🔒 No disponible en este perfil", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         Themes.apply(this)
         val night = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -113,13 +122,19 @@ class PanelCasaActivity : CastvActivity() {
         DevUi.pill(b)
         b.setOnClickListener { revisar() }
         barra.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val bt = Button(this)   // [PANEL-TV-1]
+        bt.text = "📺 Ver en la TV"
+        DevUi.pill(bt)
+        bt.setOnClickListener { if (enTv) { pararTv(); aviso("Panel quitado de la TV") } else empezarTv() }
+        btnTv = bt
+        barra.addView(bt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(barra)
         setContentView(root)
     }
 
     override fun onResume() {
         super.onResume()
-        if (Guest.isOn(this)) return
+        if (Guest.isOn(this) || Perms.blocks(this, 53)) return
         vivo = true
         ui.removeCallbacks(repetir)
         pintar()
@@ -130,6 +145,7 @@ class PanelCasaActivity : CastvActivity() {
         vivo = false
         ui.removeCallbacks(repetir)
         turno++   // lo que esté revisando se descarta
+        if (enTv) { pararTv(); aviso("El panel dejó de mostrarse en la TV al salir de esta pantalla") }   // [PANEL-TV-1]
         super.onPause()
     }
 
@@ -308,6 +324,62 @@ class PanelCasaActivity : CastvActivity() {
                 if (caidos.isNotEmpty()) aviso("⚠ Dejó de responder: " + caidos.joinToString(", "))
             }
         }.start()
+    }
+
+    // ------------------------------------------------------------------ [PANEL-TV-1] el panel en la TV
+
+    private val tvTick = object : Runnable {
+        override fun run() {
+            if (!enTv || !vivo || isFinishing || isDestroyed) return
+            mandarATv()
+            ui.postDelayed(this, TV_CADA_MS)
+        }
+    }
+
+    private fun empezarTv() {
+        if (TvController.tvIp == null) { aviso("Primero elige una TV (Más › Elegir TV)"); return }
+        if (FotosTv.enMarcha()) { aviso("«Fotos a la TV» está en marcha: termínala primero"); return }
+        enTv = true
+        btnTv?.text = "⏹ Dejar de mostrar en la TV"
+        revisar()   // estados al día antes del primer dibujo
+        aviso("Mostrando el panel en la TV. Se renueva cada 30 s mientras esta pantalla esté abierta")
+        ui.removeCallbacks(tvTick)
+        ui.postDelayed(tvTick, 2500L)
+    }
+
+    /** Quita el panel de la TV y suelta la imagen. */
+    private fun pararTv() {
+        val estaba = enTv
+        enTv = false
+        ui.removeCallbacks(tvTick)
+        btnTv?.text = "📺 Ver en la TV"
+        if (estaba) {
+            FotosTv.soltarJpeg()
+            Thread { try { TvController.stop() } catch (e: Exception) { } }.apply { isDaemon = true }.start()
+        }
+    }
+
+    /** Dibuja con lo que se sabe ahora (solo nombres y estado; ninguna IP) y lo manda; si falla, se para con el motivo. */
+    private fun mandarATv() {
+        if (mandando) return
+        val lineas = actuales.map { f ->
+            PanelTv.Linea(when (f.clave.substringBefore(':')) { "tv", "tvm" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" },
+                f.icono, f.nombre, if (f.port > 0) antes[f.clave] else null)
+        }
+        mandando = true
+        Thread {
+            var motivo: String? = null
+            try {
+                motivo = FotosTv.mandarJpeg(PanelTv.dibujar(lineas, System.currentTimeMillis()), "Panel de la casa")
+            } catch (e: Exception) {
+                DebugLog.err("PANEL-TV", e)
+                motivo = "No se pudo dibujar el panel"
+            }
+            mandando = false
+            if (motivo != null) runOnUiThread {
+                if (!isFinishing && !isDestroyed && enTv) { pararTv(); aviso("⚠ Panel en la TV: $motivo") }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun encender(f: Fila) {
