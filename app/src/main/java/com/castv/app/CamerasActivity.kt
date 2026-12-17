@@ -95,6 +95,17 @@ class CamerasActivity : CastvActivity() {
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(txtColor)
         header.addView(title)
+        // [MAPA-CAMARAS-1] a la derecha del título
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val mapa = TextView(this)
+        mapa.text = "🗺 Plano"
+        mapa.textSize = Tipo.SECUNDARIO
+        mapa.setTextColor(txtColor)
+        mapa.gravity = Gravity.CENTER
+        mapa.minHeight = dp(48)
+        mapa.setPadding(dp(12), 0, dp(4), 0)
+        mapa.setOnClickListener { startActivity(Intent(this, MapaCamarasActivity::class.java)) }
+        header.addView(mapa)
         root.addView(header)
 
         val info = TextView(this)

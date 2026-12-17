@@ -175,6 +175,10 @@
             android:name=".CamerasActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- [MAPA-CAMARAS-1] plano de la casa -->
+        <activity
+            android:name=".MapaCamarasActivity"
+            android:exported="false" />
         <!-- [CAMARAS-GRID-1] todas las cámaras juntas -->
         <activity
             android:name=".CameraGridActivity"

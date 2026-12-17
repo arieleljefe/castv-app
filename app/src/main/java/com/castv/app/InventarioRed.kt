@@ -91,11 +91,11 @@ object InventarioRed {
     fun archivoFoto(ctx: Context, nombre: String) = File(File(ctx.filesDir, "inventario"), nombre)
 
     /** Copia la foto elegida, reducida. Devuelve el nombre del archivo o null. */
-    fun copiarFoto(ctx: Context, uri: Uri): String? = try {
+    fun copiarFoto(ctx: Context, uri: Uri, lado: Int = LADO): String? = try {
         val medir = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, medir) }
         var salto = 1
-        while (maxOf(medir.outWidth, medir.outHeight) / (salto * 2) >= LADO) salto *= 2
+        while (maxOf(medir.outWidth, medir.outHeight) / (salto * 2) >= lado) salto *= 2
         val op = BitmapFactory.Options().apply { inSampleSize = salto }
         val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, op) }
         if (bmp == null) null else {
