@@ -336,11 +336,44 @@ class CamerasActivity : CastvActivity() {
         val niveles = arrayOf("Sensibilidad baja", "Sensibilidad media", "Sensibilidad alta")
         AlertDialog.Builder(this)
             .setTitle("Vigilar " + c.name)
-            .setItems(niveles) { _, i ->
-                try { CamAlertaService.start(this, c.id, i); toast("Vigilando; detenlo desde la notificación") }
-                catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
+            .setItems(niveles) { _, i -> pedirZona(c, i) }
+            .show()
+    }
+
+    /** [CAMARAS-ALERTA-2a] Qué parte de la imagen cuenta. */
+    private fun pedirZona(c: Cameras.Cam, sens: Int) {
+        AlertDialog.Builder(this)
+            .setTitle("Zona")
+            .setItems(AlertaReglas.zonas) { _, z -> pedirHorario(c, sens, z) }
+            .show()
+    }
+
+    /** [CAMARAS-ALERTA-2a] Cuándo avisa. */
+    private fun pedirHorario(c: Cameras.Cam, sens: Int, zona: Int) {
+        val opciones = arrayOf("Siempre", "De noche (19:00 a 06:00)", "De día (06:00 a 19:00)", "Elegir horas…")
+        AlertDialog.Builder(this)
+            .setTitle("Horario")
+            .setItems(opciones) { _, i ->
+                when (i) {
+                    1 -> vigilar(c, sens, zona, 19 * 60, 6 * 60)
+                    2 -> vigilar(c, sens, zona, 6 * 60, 19 * 60)
+                    3 -> pedirHora("Avisar desde", 19) { d -> pedirHora("Avisar hasta", 6) { h -> vigilar(c, sens, zona, d, h) } }
+                    else -> vigilar(c, sens, zona, 0, 0)
+                }
             }
             .show()
+    }
+
+    private fun pedirHora(titulo: String, inicial: Int, listo: (Int) -> Unit) {
+        val d = android.app.TimePickerDialog(this, { _, h, m -> listo(h * 60 + m) }, inicial, 0, true)
+        d.setTitle(titulo)
+        d.setMessage(titulo)
+        d.show()
+    }
+
+    private fun vigilar(c: Cameras.Cam, sens: Int, zona: Int, desde: Int, hasta: Int) {
+        try { CamAlertaService.start(this, c.id, sens, zona, desde, hasta); toast("Vigilando; detenlo desde la notificación") }
+        catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
     }
 
     /**

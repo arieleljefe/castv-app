@@ -29,6 +29,7 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -46,6 +47,9 @@ class CamAlertaService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var cam: Cameras.Cam? = null
     private var umbral = 0.04f
+    private var zona = 0
+    private var desde = 0
+    private var hasta = 0
     private var turno = 0
     private var ruta: Cameras.Route? = null
     private var usada: Cameras.Cam? = null
@@ -81,6 +85,9 @@ class CamAlertaService : Service() {
             wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "castv:alerta").also { it.acquire(12 * 60 * 60 * 1000L) }
         } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA wake", e) }
+        zona = intent.getIntExtra("zona", 0)
+        desde = intent.getIntExtra("desde", 0)
+        hasta = intent.getIntExtra("hasta", 0)
         conectar()
         return START_NOT_STICKY
     }
@@ -172,11 +179,19 @@ class CamAlertaService : Service() {
             if (previa == null || vistos < 8) return
             // se descuenta el cambio de luz general (nube, foco, modo noche)
             val media = (suma / luz.size).toInt() - previa.average().toInt()
+            val reloj = Calendar.getInstance()
+            val activo = AlertaReglas.enHorario(reloj.get(Calendar.HOUR_OF_DAY) * 60 + reloj.get(Calendar.MINUTE), desde, hasta)
+            ui.post { poner(if (activo) "Vigilando" else "En espera (fuera de horario)") }
+            if (!activo) return
             var cambiados = 0
-            for (i in luz.indices) if (Math.abs(luz[i] - previa[i] - media) > 25) cambiados++
-            if (cambiados > luz.size * umbral && (ultimoAviso == 0L || ahora - ultimoAviso > 60_000L)) {
+            var total = 0
+            for (i in luz.indices) if (AlertaReglas.enZona(zona, i % COLS, i / COLS, COLS, FILAS)) {
+                total++
+                if (Math.abs(luz[i] - previa[i] - media) > 25) cambiados++
+            }
+            if (cambiados > total * umbral && (ultimoAviso == 0L || ahora - ultimoAviso > 60_000L)) {
                 ultimoAviso = ahora
-                DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / luz.size) + " %)")
+                DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / total) + " %)")
                 ui.post { avisar("Toca para ver la cámara"); grabarClip() }
             }
         } catch (e: Throwable) {
@@ -357,9 +372,10 @@ class CamAlertaService : Service() {
         @Volatile var activa: String? = null
             private set
 
-        fun start(ctx: Context, camId: String, sens: Int) {
+        fun start(ctx: Context, camId: String, sens: Int, zona: Int, desde: Int, hasta: Int) {
             ContextCompat.startForegroundService(ctx,
-                Intent(ctx, CamAlertaService::class.java).putExtra("cam_id", camId).putExtra("sens", sens))
+                Intent(ctx, CamAlertaService::class.java).putExtra("cam_id", camId).putExtra("sens", sens)
+                    .putExtra("zona", zona).putExtra("desde", desde).putExtra("hasta", hasta))
         }
 
         fun stop(ctx: Context) {
