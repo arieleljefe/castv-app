@@ -34,6 +34,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         /** [TV-DIAG-1 C] Contexto de la app mientras el servidor está en marcha (para leer las recetas guardadas desde TvController). */
         fun appContext(): Context? = try { instance?.context?.applicationContext } catch (e: Exception) { null }
 
+        /** [PORTAPAPELES-1] Puerto en el que escucha el servidor (o -1 si no está en marcha), para armar la dirección de la página del PC. */
+        fun port(): Int = try { instance?.listeningPort ?: -1 } catch (e: Exception) { -1 }
+
         /** [LIVE-FRESCO-1] Cierra el flujo guardado del canal [url] (si lo hay) para que la TV reciba uno nuevo en directo.
          *  Se llama al mandar un canal al TV; sin flujo abierto no hace nada. */
         fun dropLive(url: String) {
@@ -351,6 +354,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri.startsWith("/archivos/")) return EnviarQr.serve(context, session)
         // [MANDO-WEB-1] puerta del mando web: solo /mando y /mando/api/..., y solo con el mando encendido (si no, 404 sin pistas). Va antes del registro y de NetGuard; el resto de rutas sigue protegido
         if (session.uri == "/mando" || session.uri.startsWith("/mando/")) return serveMando(session)
+        // [PORTAPAPELES-1] puerta del portapapeles de la casa: solo /portapapeles y /portapapeles/api/..., apagada por defecto y solo desde la red de la casa (si no, 404 sin pistas). Antes del registro: ni el código ni los textos quedan en el /log
+        if (session.uri == "/portapapeles" || session.uri.startsWith("/portapapeles/")) return servePortapapeles(session)
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
         if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
@@ -481,6 +486,38 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             401 -> Response.Status.UNAUTHORIZED
             500 -> Response.Status.INTERNAL_ERROR
             else -> Response.Status.BAD_REQUEST   // 409, 429 y 503: la página lee el aviso del cuerpo JSON
+        }
+        val out = newFixedLengthResponse(status, r.mime, r.body)
+        out.addHeader("Cache-Control", "no-store")
+        out.addHeader("Referrer-Policy", "no-referrer")
+        out.addHeader("X-Content-Type-Options", "nosniff")
+        if (r.mime.startsWith("text/html")) {
+            out.addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'")
+        }
+        return out
+    }
+
+    /** [PORTAPAPELES-1] /portapapeles (página) y /portapapeles/api/... (código, lista, guardar, borrar, vaciar). Sin registro de textos ni códigos en el /log (R9). */
+    private fun servePortapapeles(session: IHTTPSession): Response {
+        val notFound = { newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado") }
+        if (session.method == Method.POST) {
+            try {
+                val len = session.headers["content-length"]?.toIntOrNull() ?: 0
+                if (len > 20000) return newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json; charset=utf-8", "{\"e\":\"Demasiado grande\"}")
+                session.parseBody(HashMap<String, String>())
+            } catch (e: Exception) { return notFound() }
+        }
+        var reply: Portapapeles.Reply? = null
+        try {
+            reply = Portapapeles.handle(context, session.method.name, session.uri, session.headers["remote-addr"] ?: "",
+                { name -> session.headers[name] },
+                { name -> session.parameters[name]?.firstOrNull() })
+        } catch (e: Exception) { DebugLog.err("PORTAPAPELES", e) }
+        val r = reply ?: return notFound()
+        val status = when (r.status) {
+            200 -> Response.Status.OK
+            401 -> Response.Status.UNAUTHORIZED
+            else -> Response.Status.BAD_REQUEST   // 400 y 429: la página lee el aviso del cuerpo JSON
         }
         val out = newFixedLengthResponse(status, r.mime, r.body)
         out.addHeader("Cache-Control", "no-store")

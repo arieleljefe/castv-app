@@ -918,6 +918,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (TvLista.cambio === capsHook) TvLista.cambio = null   // [TV-UNIVERSAL-1b]
         if (MandoWeb.bridge === mandoBridge) MandoWeb.bridge = null   // [MANDO-WEB-1]
         if (isFinishing) MandoWeb.turnOff()   // [MANDO-WEB-1] al cerrar la app el mando se apaga
+        if (isFinishing) Portapapeles.apagar()   // [PORTAPAPELES-1] y la página del portapapeles también
         if (Party.onAdded === partyAdded) Party.onAdded = null   // [FIESTA-27a]
         if (isFinishing) { Party.stop(); Juntos.stop() }   // [JUNTOS-25]
         cancelSleepFade()   // [FUNDIDO-1] que el reproductor no se quede con el volumen a medias al pasar a modo sin pantalla
@@ -2425,6 +2426,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 60, 11, TvCompartir.estadoMando())   // [REORDENAR-CASA-1c]
         menu.add(0, 61, 11, TvCompartir.estadoBiblioteca(this))   // [REORDENAR-CASA-1c]
         menu.add(0, 62, 12, "Paquete de viaje: Qué queda listo sin internet")   // [VIAJE-1]
+        menu.add(0, 63, 11, "Portapapeles de la casa: Texto y enlaces entre PC y teléfono")   // [PORTAPAPELES-1]
         menu.add(0, 36, 11, "Compartir con PC")   // [FTP-1]
         menu.add(0, 43, 11, "Podcasts")   // [PODCASTS-1a]
         menu.add(0, 44, 11, "Añadir podcast")   // [PODCASTS-1a]
@@ -2536,6 +2538,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             60 -> withSettingsPin { done -> TvCompartir.mando(this, done) }   // [REORDENAR-CASA-1c]
             61 -> withSettingsPin { done -> TvCompartir.biblioteca(this, done) }   // [REORDENAR-CASA-1c]
             62 -> TravelPack.show(this, moreBack())   // [VIAJE-1]
+            63 -> mostrarPortapapeles()   // [PORTAPAPELES-1]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
             41 -> {   // [ESPEJO-1]
@@ -4020,6 +4023,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             runOnUiThread { if (alive()) TvElegir.antesDeEnviar(this@MainActivity) { playLink(url, true, title) } }
             return true
         }
+    }
+
+    /** [PORTAPAPELES-1] Un enlace del portapapeles de la casa se reproduce en la TV por el mismo camino que «Reproducir enlace». */
+    internal fun portapapelesAlTv(url: String) {
+        val host = try { Uri.parse(url).host } catch (ex: Exception) { null }
+        TvElegir.antesDeEnviar(this) { playLink(url, true, if (host.isNullOrBlank()) "Enlace del portapapeles" else host) }
     }
 
     /** [ENVIOS-TV-1] Vuelve a mandar un envío del historial: enlaces por `playLink` y archivos del teléfono por `startPlayback`, los mismos caminos de siempre (R15). */
