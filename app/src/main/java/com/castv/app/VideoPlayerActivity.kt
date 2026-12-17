@@ -1669,6 +1669,64 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         try { dlg.listView?.setSelection(cur) } catch (e: Exception) { }
     }
 
+    // ------------------------------------------------------------ [TEMAS-1] Temas y resumen
+
+    private var temasPendiente = false   // true = al terminar de generar y cargar los subtítulos, abrir los temas
+
+    /** Temas y resumen del video, armados con los subtítulos cargados (ver [Temas]). Sin subtítulos, ofrece generarlos con IA. */
+    private fun openTemas() {
+        if (subs.isEmpty()) {
+            val cur = items.getOrNull(index)
+            if (cur == null || cur.id == 0L) { toast("Hacen falta subtítulos (.srt o .vtt) para armar los temas"); return }
+            AlertDialog.Builder(this)
+                .setTitle("Temas y resumen")
+                .setMessage("Se arman con los subtítulos y este video no tiene. ¿Generarlos con IA? Tarda un rato y se hace en el teléfono.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Generar") { _, _ ->
+                    if (SubtitleGen.running) { toast("Ya hay una generación en curso"); return@setPositiveButton }
+                    temasPendiente = true
+                    startAiSubs()
+                }
+                .show()
+            return
+        }
+        val lineas = subs.map { Temas.Linea(it.start.toLong(), it.text) }
+        val gen = index
+        thread {
+            val lista = try { Temas.calcular(lineas) } catch (e: Exception) { emptyList() }
+            runOnUiThread { if (!isFinishing && gen == index) mostrarTemas(lista) }
+        }
+    }
+
+    private fun mostrarTemas(lista: List<Temas.Tema>) {
+        if (lista.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Temas y resumen")
+                .setMessage("No hay texto suficiente para armar temas: hacen falta subtítulos con al menos 5 minutos de voz.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val pos = curPos()
+        var cur = 0
+        for (i in lista.indices) if (lista[i].startMs <= pos) cur = i
+        val labels = Array(lista.size) { i ->
+            val t = lista[i]
+            (if (i == cur) "▶ " else "") + fmt(t.startMs.toInt()) + " · " + t.titulo +
+                (if (t.resumen.isEmpty()) "" else "\n" + t.resumen.joinToString("\n") { "— " + it })
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Temas y resumen (" + lista.size + ")")
+            .setItems(labels) { _, which ->
+                val t = lista[which]
+                video.seekTo(t.startMs.toInt())
+                showHud("⏩ " + fmt(t.startMs.toInt()))
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+        try { dlg.listView?.setSelection(cur) } catch (e: Exception) { }
+    }
+
     private fun saveProgress() {
         val cur = items.getOrNull(index) ?: return
         if (cur.id == 0L) { savePodProgress(); return }   // [Etapa 13-A] los enlaces no guardan punto de reanudación [PODCASTS-1d] salvo los episodios de Podcasts
@@ -1905,6 +1963,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             runOnUiThread {
                 try { if (aiDialog === dlg) dlg.dismiss() } catch (e: Exception) { }
                 if (aiDialog === dlg) aiDialog = null
+                val quiereTemas = temasPendiente   // [TEMAS-1] se pidió desde «Temas y resumen»
+                temasPendiente = false
                 if (isFinishing || isDestroyed) {
                     try { srt.delete() } catch (e: Exception) { }
                     return@runOnUiThread
@@ -1922,6 +1982,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 } else {
                     val min = out.audioSec / 60.0
                     toast("✨ ${out.segments} frases (" + String.format(Locale.US, "%.1f", min) + " min de audio)")
+                    if (quiereTemas) temasPendiente = true   // [TEMAS-1]
                     loadSub(Uri.fromFile(srt), true)
                 }
             }
@@ -2035,7 +2096,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 parseSubs(text.removePrefix("﻿"))
             } catch (e: Exception) { emptyList() }
             runOnUiThread {
-                if (isFinishing || idx != index) return@runOnUiThread
+                if (isFinishing || idx != index) { temasPendiente = false; return@runOnUiThread }
+                val quiereTemas = temasPendiente   // [TEMAS-1]
+                temasPendiente = false
                 subs = cues
                 shownCue = null
                 if (cues.isEmpty()) {
@@ -2043,6 +2106,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 } else {
                     toast("💬 Subtítulos cargados (${cues.size} líneas)")
                     if (remember) subPrefs().edit().putString(subKey(items[idx]), uri.toString()).apply()
+                    if (quiereTemas) openTemas()   // [TEMAS-1]
                 }
             }
         }
@@ -2114,9 +2178,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val withChap = if (chapters.isNotEmpty()) baseLabels + CastvIcons.item(ic, R.drawable.ic_vp_list, "Capítulos (" + chapters.size + ")…") else baseLabels   // [CAPITULOS-1]
         val nAudio = audioTrackIdx().size   // [AUDIO-PISTA-1] solo si el video trae 2 o más pistas de audio
         val labels = if (nAudio >= 2) withChap + CastvIcons.item(ic, R.drawable.ic_vp_volume, "Pista de audio (" + nAudio + ")…") else withChap
+        val nBase = labels.size
+        val conTemas = labels + CastvIcons.item(ic, R.drawable.ic_vp_list, "Temas y resumen…")   // [TEMAS-1] al final: no mueve las posiciones de arriba
         b
             .setTitle("Herramientas · " + abText())
-            .setItems(labels) { _, which ->
+            .setItems(conTemas) { _, which ->
                 when (which) {
                     0 -> showJumpDialog()
                     1 -> markA()
@@ -2129,6 +2195,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     8 -> showSpeedDialog()   // [SPEED-1]
                     9 -> if (chapters.isNotEmpty()) showChapters() else showAudioTracks()   // [CAPITULOS-1] [AUDIO-PISTA-1]
                     10 -> showAudioTracks()   // [AUDIO-PISTA-1]
+                    else -> if (which == nBase) openTemas()   // [TEMAS-1]
                 }
             }
             .show()
