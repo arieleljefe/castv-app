@@ -441,14 +441,25 @@ class CamerasActivity : CastvActivity() {
     private fun accionesGrabacion(c: Cameras.Cam, f: java.io.File) {
         AlertDialog.Builder(this)
             .setTitle(f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':'))
-            .setItems(arrayOf("Ver", "Compartir", "Borrar")) { _, i ->
+            .setItems(arrayOf("Ver", "Compartir", "Mandar a la TV", "Borrar")) { _, i ->
                 when (i) {
                     0 -> abrirGrabacion(f, false)
                     1 -> abrirGrabacion(f, true)
+                    2 -> mandarGrabacionTv(f)   // [PUENTE-1b]
                     else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); verGrabaciones(c) }
                 }
             }
             .show()
+    }
+
+    /** [PUENTE-1b] Manda un trozo a la TV elegida; el envío corre en un hilo y el resultado se dice en un aviso. */
+    private fun mandarGrabacionTv(f: java.io.File) {
+        toast("Mandando a la TV…")
+        val app = applicationContext
+        Thread {
+            val err = try { Grabaciones.mandarALaTv(app, f) } catch (e: Exception) { DebugLog.err("GRABAR a la TV", e); "No se pudo mandar" }
+            runOnUiThread { toast(err ?: "Enviado a la TV") }
+        }.start()
     }
 
     private fun abrirGrabacion(f: java.io.File, compartir: Boolean) {

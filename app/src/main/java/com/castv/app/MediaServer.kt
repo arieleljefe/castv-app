@@ -332,7 +332,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
     private fun corsOk(session: IHTTPSession): Boolean {
         if (session.headers["origin"] == null) return false
         val p = session.uri.trim('/').substringBefore('/')
-        return p == "relay" || p == "live" || p == "mirror" || p == "foto" || p == "video" || p == "audio" || p == "sub" || p == "conv" || p == "art"
+        return p == "relay" || p == "live" || p == "grab" || p == "mirror" || p == "foto" || p == "video" || p == "audio" || p == "sub" || p == "conv" || p == "art"
     }
 
     /** [TV-UNIVERSAL-2] Respuesta a la pregunta previa («OPTIONS») del receptor web; pasa por la misma puerta RED-1. Las cabeceras las pone [serve]. */
@@ -366,6 +366,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         // [FTP-6] /equipo/<clave>.<ext>: archivo de «Mis equipos» leído al vuelo; va antes del registro para que la clave no quede en el /log
         if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
+        // [PUENTE-1b] /grab/<clave>.ts: un trozo de grabación de cámara para la TV. Antes del registro: la clave no queda en el /log (R9)
+        if (session.uri.startsWith("/grab/")) return serveGrab(session)
         // [TV-UNIVERSAL-4] /tv y /tv/api/state: el reproductor web de la TV. Ya pasó la puerta RED-1 (solo la TV elegida); va antes del registro para no llenar el /log con una línea por segundo
         if (session.uri == "/tv" || session.uri.startsWith("/tv/")) return serveTv(session)
         // [DLNA-1a] /dlna/...: la biblioteca del teléfono para la TV que la navega con su propio control. Apagada por defecto; solo TV elegidas (ver DlnaServer). Registra por su cuenta, sin nombres de archivo
@@ -414,6 +416,25 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         DebugLog.add("404 ${session.uri}")
         return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+    }
+
+    /** [PUENTE-1b] Entrega un trozo de grabación (video/mp2t, con Range) por su clave al azar. Ya pasó la puerta RED-1. Sin claves ni nombres en el /log (R9). */
+    private fun serveGrab(session: IHTTPSession): Response {
+        val nada = { newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado") }
+        return try {
+            val clave = session.uri.removePrefix("/grab/").substringBeforeLast('.')
+            val f = GrabEnvio.buscar(Grabaciones.raiz(context), clave)
+            if (f == null) {
+                DebugLog.add("GRABAR: la TV pidió un trozo que ya no está")
+                nada()
+            } else {
+                DebugLog.add("GRABAR: la TV pide un trozo ${session.method} range=${session.headers["range"] ?: "-"}")
+                serveFile(session, Uri.fromFile(f), "video/mp2t")
+            }
+        } catch (e: Exception) {
+            DebugLog.err("GRABAR servir", e)
+            nada()
+        }
     }
 
     /** [JUNTOS-25] /juntos (página), /juntos/api/... (login y estado) y /juntos/media/<token>/<n> (el video que se comparte, con Range). Sin claves ni tokens en el /log (R9). */

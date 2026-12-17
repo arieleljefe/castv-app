@@ -4,9 +4,76 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class GrabacionesTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun ts(raiz: File, cam: String, nombre: String): File {
+        val d = File(raiz, cam); d.mkdirs()
+        val f = File(d, nombre); f.writeText("datos"); return f
+    }
+
+    // [PUENTE-1b]
+    @Test fun trozoDentroDeLaCarpetaEsValido() {
+        val raiz = tmp.newFolder("Grabaciones")
+        val f = ts(raiz, "cam1", "2026-12-16_14.03.00.ts")
+        assertTrue(GrabEnvio.valido(raiz, f))
+        assertFalse(GrabEnvio.valido(null, f))
+    }
+
+    @Test fun nadaFueraDeLaCarpetaNiQueNoSeaTs() {
+        val raiz = tmp.newFolder("Grabaciones")
+        val fuera = tmp.newFile("otro.ts")
+        assertFalse(GrabEnvio.valido(raiz, fuera))
+        val camino = File(File(raiz, "cam1"), "../../otro.ts")
+        File(raiz, "cam1").mkdirs()
+        assertFalse(GrabEnvio.valido(raiz, camino))
+        val txt = ts(raiz, "cam1", "nota.txt")
+        assertFalse(GrabEnvio.valido(raiz, txt))
+        assertFalse(GrabEnvio.valido(raiz, File(raiz, "cam1/no_existe.ts")))
+    }
+
+    @Test fun laCarpetaVecinaConElMismoPrefijoNoCuenta() {
+        val raiz = tmp.newFolder("Grabaciones")
+        val vecina = tmp.newFolder("Grabaciones2")
+        val f = ts(vecina, "cam1", "a.ts")
+        assertFalse(GrabEnvio.valido(raiz, f))
+    }
+
+    @Test fun claveAlAzarSeBuscaYSeOlvida() {
+        val raiz = tmp.newFolder("Grabaciones")
+        val f = ts(raiz, "cam1", "2026-12-16_14.03.00.ts")
+        val k = GrabEnvio.registrar(raiz, f)!!
+        assertTrue(GrabEnvio.claveValida(k))
+        assertFalse(k.contains("cam1"))
+        assertEquals(k, GrabEnvio.registrar(raiz, f))
+        assertEquals(f.canonicalFile, GrabEnvio.buscar(raiz, k))
+        f.delete()
+        assertNull(GrabEnvio.buscar(raiz, k))
+        assertNull(GrabEnvio.buscar(raiz, k))
+    }
+
+    @Test fun clavesConFormaRaraNoSirven() {
+        val raiz = tmp.newFolder("Grabaciones")
+        assertNull(GrabEnvio.buscar(raiz, "../../etc"))
+        assertNull(GrabEnvio.buscar(raiz, "ABC"))
+        assertNull(GrabEnvio.buscar(raiz, "0123456789ab"))
+        assertFalse(GrabEnvio.claveValida("0123456789abc"))
+        assertFalse(GrabEnvio.claveValida("0123456789AB"))
+    }
+
+    @Test fun nuncaHayMasDeLasClavesDelTope() {
+        val raiz = tmp.newFolder("Grabaciones")
+        val claves = ArrayList<String>()
+        for (i in 0 until GrabEnvio.MAX + 4) claves.add(GrabEnvio.registrar(raiz, ts(raiz, "cam1", "t$i.ts"))!!)
+        assertNull(GrabEnvio.buscar(raiz, claves[0]))
+        assertTrue(GrabEnvio.buscar(raiz, claves.last()) != null)
+    }
+
     @Test fun topeBorraLoMasViejoPrimero() {
         assertEquals(listOf(0, 1), GrabReglas.cuales(listOf(40L, 40L, 40L), 0L, 70L))
         assertEquals(emptyList<Int>(), GrabReglas.cuales(listOf(40L, 40L), 0L, 100L))

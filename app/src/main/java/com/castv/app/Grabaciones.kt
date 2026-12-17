@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Environment
 import androidx.core.content.FileProvider
 import java.io.File
+import java.security.SecureRandom
 
 /** [PUENTE-1] Proveedor aparte para abrir o compartir una grabación (solo la carpeta de grabaciones). */
 class GrabProvider : FileProvider()
@@ -98,4 +99,87 @@ object Grabaciones {
     }
 
     fun uri(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".grabaciones", f)
+
+    /** [PUENTE-1b] Nombre de la carpeta de una cámara (el mismo que usa [dirDe]). */
+    fun carpetaDe(camId: String): String = camId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+
+    /** [PUENTE-1b] Fecha y hora legibles del nombre de un trozo: «2026-12-16 14:03:00». */
+    fun fechaDe(f: File): String = f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':')
+
+    /** [PUENTE-1b] Las [max] grabaciones terminadas más nuevas de todas las cámaras, con el nombre de su cámara. */
+    fun recientes(ctx: Context, max: Int): List<Pair<File, String>> {
+        val nombres = HashMap<String, String>()
+        try { for (c in Cameras.all(ctx)) nombres[carpetaDe(c.id)] = c.name } catch (e: Exception) { }
+        val enUso = GrabacionService.enUso
+        return todos(ctx).filter { it.absolutePath !in enUso }
+            .sortedByDescending { it.name }
+            .take(max)
+            .map { it to (nombres[it.parentFile?.name ?: ""] ?: "Cámara") }
+    }
+
+    /**
+     * [PUENTE-1b] Manda un trozo terminado a la TV elegida, por el mismo camino de siempre ([TvController.setUriAndPlay], R15).
+     * Bloquea: llamar desde un hilo. Devuelve null si salió bien o el aviso en palabras simples si no.
+     * El enlace lleva una clave al azar ([GrabEnvio]), nunca el nombre del archivo ni de la cámara (R9).
+     */
+    fun mandarALaTv(ctx: Context, f: File): String? {
+        if (TvController.tvIp == null && !TvController.esWeb) return "Primero elige una TV"
+        val puerto = MediaServer.port()
+        if (puerto <= 0) return "El servidor del teléfono no está encendido"
+        val clave = GrabEnvio.registrar(raiz(ctx), f) ?: return "Esa grabación ya no está"
+        val ip = (try { CastvNet.localIpAddress(TvController.tvIp) } catch (e: Exception) { null })
+            ?: return "No encuentro la dirección del teléfono en el Wi-Fi"
+        val url = "http://$ip:$puerto/grab/$clave.ts"
+        DebugLog.add("GRABAR: mando un trozo a la TV (" + GrabReglas.tamano(f.length()) + ")")
+        val ok = try {
+            TvController.setUriAndPlay(url, "Grabación " + fechaDe(f), "video/mp2t", false)
+        } catch (e: Exception) { DebugLog.err("GRABAR a la TV", e); false }
+        if (!ok) DebugLog.add("GRABAR: la TV no aceptó el trozo (algunas TV no abren .ts como archivo)")
+        return if (ok) null else "La TV no lo aceptó. Algunas TV no abren este formato"
+    }
+}
+
+/**
+ * [PUENTE-1b] Claves al azar para que la TV pida un trozo de grabación por `/grab/<clave>.ts`.
+ * Solo en memoria (se pierden al cerrar la app), máximo [MAX] a la vez; nunca llevan el nombre del archivo.
+ * Solo se sirven archivos `.ts` que están DENTRO de la carpeta de grabaciones (se compara la ruta real, sin `..` ni enlaces).
+ */
+object GrabEnvio {
+    const val MAX = 16
+    private val RE = Regex("[0-9a-f]{12}")
+    private val rnd = SecureRandom()
+    private val mapa = LinkedHashMap<String, File>()
+
+    fun claveValida(s: String): Boolean = RE.matches(s)
+
+    /** ¿Es un `.ts` que existe y cuya ruta real está dentro de [raiz]? */
+    fun valido(raiz: File?, f: File): Boolean {
+        if (raiz == null) return false
+        return try {
+            val r = raiz.canonicalFile
+            val c = f.canonicalFile
+            c.isFile && c.name.endsWith(".ts") && c.path.startsWith(r.path + File.separator)
+        } catch (e: Exception) { false }
+    }
+
+    /** Clave para [f] (la misma si ya tenía), o null si no es un trozo válido. */
+    @Synchronized fun registrar(raiz: File?, f: File): String? {
+        if (!valido(raiz, f)) return null
+        val c = try { f.canonicalFile } catch (e: Exception) { return null }
+        for ((k, v) in mapa) if (v == c) return k
+        val b = ByteArray(6)
+        rnd.nextBytes(b)
+        val k = b.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        mapa[k] = c
+        while (mapa.size > MAX) mapa.remove(mapa.keys.first())
+        return k
+    }
+
+    /** El archivo de una clave, o null si la clave no existe, no tiene forma de clave o el trozo ya no está. */
+    @Synchronized fun buscar(raiz: File?, clave: String): File? {
+        if (!claveValida(clave)) return null
+        val f = mapa[clave] ?: return null
+        if (!valido(raiz, f)) { mapa.remove(clave); return null }
+        return f
+    }
 }

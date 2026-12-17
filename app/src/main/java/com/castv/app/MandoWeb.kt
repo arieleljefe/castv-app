@@ -14,6 +14,7 @@ import java.security.SecureRandom
  *  - La clave se canjea por un token de sesión ligado a la IP (30 min sin uso, máximo 3 a la vez).
  *  - 5 claves malas desde una IP = esa IP bloqueada 5 min. Las órdenes tienen límite de ritmo.
  *  - Solo atiende `/mando` y `/mando/api/...`, y solo con el mando encendido. Nunca entrega archivos, listas, claves de Xtream ni el /log.
+ *  - [PUENTE-1b] Lista las últimas grabaciones de cámaras (cámara, fecha y tamaño) y deja MANDARLAS A LA TV; el video nunca sale por esta página. Ids opacos de [GrabEnvio].
  *  - Cada orden pasa por [Bridge] (MainActivity), que usa TvController y los mismos caminos de envío de siempre (R15).
  *  - Es HTTP en la red local, sin HTTPS.
  */
@@ -156,6 +157,7 @@ object MandoWeb {
                     for ((id, t) in br.recent()) arr.put(JSONObject().put("id", id).put("t", t))
                     json(200, true, "", JSONObject().put("list", arr))
                 } else null
+                "/mando/api/grabs" -> if (method == "GET") grabaciones() else null   // [PUENTE-1b]
                 "/mando/api/cmd" -> if (method == "POST") command(br, param("c") ?: "", param("v") ?: "") else null
                 else -> null
             }
@@ -220,6 +222,26 @@ object MandoWeb {
         return json(200, true, "", JSONObject().put("token", t))
     }
 
+    /** [PUENTE-1b] Las últimas 20 grabaciones terminadas: id opaco (clave de [GrabEnvio]) y texto «cámara · fecha · tamaño». */
+    private fun grabaciones(): Reply {
+        val ctx = MediaServer.appContext() ?: return json(503, false, "Abre CASTV en el teléfono.")
+        val raiz = Grabaciones.raiz(ctx)
+        val arr = JSONArray()
+        for ((f, cam) in Grabaciones.recientes(ctx, 20)) {
+            val id = GrabEnvio.registrar(raiz, f) ?: continue
+            arr.put(JSONObject().put("id", id).put("t", cam + " · " + Grabaciones.fechaDe(f) + " · " + GrabReglas.tamano(f.length())))
+        }
+        return json(200, true, "", JSONObject().put("list", arr))
+    }
+
+    /** [PUENTE-1b] Manda a la TV el trozo de esa clave. La clave no se anota en el /log. */
+    private fun mandarGrabacion(id: String): Boolean {
+        if (!GrabEnvio.claveValida(id)) return false
+        val ctx = MediaServer.appContext() ?: return false
+        val f = GrabEnvio.buscar(Grabaciones.raiz(ctx), id) ?: return false
+        return Grabaciones.mandarALaTv(ctx, f) == null
+    }
+
     private fun command(br: Bridge, c: String, v: String): Reply {
         val ok: Boolean = when (c) {
             "playpause" -> br.playPause()
@@ -231,6 +253,7 @@ object MandoWeb {
             "fwd10" -> br.seek(+10)
             "next" -> br.next()
             "resend" -> if (v.isEmpty() || v.length > 16) false else br.resend(v)
+            "grab" -> mandarGrabacion(v)   // [PUENTE-1b]
             "link" -> {
                 val u = v.trim()
                 if (u.length > MAX_URL || !(u.startsWith("http://") || u.startsWith("https://"))) return json(200, false, "Pega un enlace que empiece con http:// o https://")
@@ -284,6 +307,8 @@ input{width:100%;min-height:48px;border-radius:10px;border:1px solid #34405a;bac
 <div class="row"><input id="url" placeholder="https://..." autocomplete="off"></div>
 <div class="row small"><button id="send">Enviar a la TV</button></div></div>
 <div class="card"><div class="muted">Últimos envíos</div><div id="recent"></div></div>
+<div class="card"><div class="muted">Grabaciones de cámaras (se mandan a la TV; el video no sale de aquí)</div><div id="grabs"></div>
+<div class="row small"><button id="rg">Actualizar lista</button></div></div>
 </div>
 </main>
 <script>
@@ -325,20 +350,32 @@ function loadRecent(){
     });
   }).catch(function(){});
 }
+function loadGrabs(){
+  call('/mando/api/grabs','GET').then(function(j){
+    var box=document.getElementById('grabs');box.textContent='';
+    if(!j||!j.ok||!j.list||!j.list.length){box.textContent='No hay grabaciones.';box.className='muted';return;}
+    box.className='';
+    j.list.forEach(function(e){
+      var b=document.createElement('button');b.className='item';b.textContent='🎥 '+e.t;
+      b.onclick=function(){cmd('grab',e.id);};box.appendChild(b);
+    });
+  }).catch(function(){});
+}
 function cmd(c,v){
   var q='/mando/api/cmd?c='+encodeURIComponent(c)+(v?'&v='+encodeURIComponent(v):'');
   call(q,'POST').then(function(j){say('msg',j&&j.msg);setTimeout(refresh,600);setTimeout(function(){say('msg','');},2500);}).catch(function(){say('msg','Sin conexión con el teléfono.');});
 }
 document.querySelectorAll('button[data-c]').forEach(function(b){b.onclick=function(){cmd(b.getAttribute('data-c'));};});
+document.getElementById('rg').onclick=loadGrabs;
 document.getElementById('send').onclick=function(){var u=document.getElementById('url');if(u.value.trim()){cmd('link',u.value.trim());u.value='';setTimeout(loadRecent,1500);}};
 document.getElementById('go').onclick=function(){
   var c=document.getElementById('code').value.trim();
   fetch('/mando/api/login',{method:'POST',headers:{'x-mando-code':c},cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
-    if(j.ok){tok=j.token;try{sessionStorage.setItem('mt',tok);}catch(e){}say('lmsg','');show(true);refresh();loadRecent();}
+    if(j.ok){tok=j.token;try{sessionStorage.setItem('mt',tok);}catch(e){}say('lmsg','');show(true);refresh();loadRecent();loadGrabs();}
     else say('lmsg',j.msg);
   }).catch(function(){say('lmsg','No se pudo conectar con el teléfono.');});
 };
-if(tok){show(true);refresh();loadRecent();}
+if(tok){show(true);refresh();loadRecent();loadGrabs();}
 setInterval(refresh,2000);
 </script></body></html>"""
 }
