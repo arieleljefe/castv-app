@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1233
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1234
 
+- **v1234 (19 dic):** 🧪 JUEGOS-PC-1d («🌙 Abrir Moonlight» en la tarjeta de la PC; abre Moonlight en el teléfono y copia la IP; sin perder «Copiar IP» ni «Encender la PC»). ⛔ «CASTV cliente de Sunshine» descartado por Ariel. Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12).
 - **v1233 (19 dic):** 🧪 ROKU-AVISO-LIVE-1 (Roku sin receptor: canal en vivo o enlace de internet dan un aviso claro y no abren Roku Media Player). §0 corregido: MANDO-UNIVERSAL-1 y «Reordenar la casa» ya están entregados.
 - **v1232 (19 dic):** 🧪 DOBLAJE-1c (Subtítulos › «Guardar video doblado…»: copia con la voz mezclada en Descargas; lenta). DOBLAJE-1 entregado entero (1a, 1b, 1c), todo 🧪.
 - **v1231 (19 dic):** 🧪 DOBLAJE-1b (Subtítulos › «Doblaje con voz…»: voz del sistema, original bajo mientras habla; solo en el teléfono). ⬜ DOBLAJE-1c (copia doblada para la TV).
@@ -682,7 +683,7 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
   - (v1226) «Dale» de Ariel. ⬜ COMPAT-TV-2 plan (v1228: ya hecho en el código, 🧪; ver abajo): tabla de modelos probados en la app, perfil aplicado solo al reconocer la TV, y compartir o importar el perfil por archivo o QR sin datos personales (sin servidor).
   - (v1228) 🧪 COMPAT-TV-2: Compartir perfil e Importar perfil en la tarjeta de la TV (archivo `perfil-tv.json` y QR), perfil aplicado al elegir la TV (`TvLista` › `TvCompat.alElegir`). (v1229) Comprobado en el código: `TvCompat.kt` ya trae la tabla (por marca: TCL → rápido); no se añade tabla por modelo sin modelos probados (R25).
 - Lo más pesado, de último: jugar juegos de la PC en la TV con mando Bluetooth y baja latencia.
-  - (v1227) 🧪 JUEGOS-PC-1a: reconoce Sunshine. (v1228) 🧪 1b: «🎮 Juegos de la PC» en «Mi red» (puerto 47989, pasos de Moonlight, Copiar IP). (v1229) 🧪 1c: `JuegosPc.encender` (Wake-on-LAN de siempre, espera 45 s) y «Encender la PC» con aviso si no responde; ya subido (`6a5e574`, etiqueta `v4.08`). ⬜ «CASTV cliente de Sunshine» (Moonlight/GameStream entero: librería GPLv3, NDK, muchos parches): decisión aparte de Ariel, no empezar sin su «Dale» específico.
+  - (v1227) 🧪 JUEGOS-PC-1a: reconoce Sunshine. (v1228) 🧪 1b: «🎮 Juegos de la PC» en «Mi red» (puerto 47989, pasos de Moonlight, Copiar IP). (v1229) 🧪 1c: `JuegosPc.encender` (Wake-on-LAN de siempre, espera 45 s) y «Encender la PC» con aviso si no responde; ya subido (`6a5e574`, etiqueta `v4.08`). ⛔ «CASTV cliente de Sunshine» (Moonlight/GameStream entero: GPLv3, NDK): descartado por Ariel el 19 dic. (v1234) 🧪 1d: «🌙 Abrir Moonlight» en la tarjeta de la PC.
 - Lo más pesado, de último: mejorar imagen con inteligencia artificial al enviar a la TV, cuidando batería y calor.
   - (v1229) 🧪 MEJORA-FOTO-1: fotos de «Fotos a la TV», mejora clásica (No, Suave, Media), sin IA, con Guardián. ⬜ Video: por DLNA no se puede en vivo en el teléfono sin gastar batería y atrasar el envío; solo cabría convertir un archivo antes de mandarlo (Media3, como `VideoReduce`), lento. ⬜ Modelo de IA para fotos (escalado o ruido): solo si Ariel lo pide; añadiría un modelo al APK.
 - Lo más pesado, de último: doblaje automático de videos, con calidad y límites dichos claros.
