@@ -770,7 +770,13 @@ $innerXml
         val ok = RokuEcp.reproducir(ip, mediaUrl, title, mime, isMusic)
         DebugLog.add("ROKU-ERROR-FALSO-1: envío por Play on Roku (" + (if (isMusic) "audio" else if (mediaUrl.contains("/live/")) "canal" else "video") + ") -> " +
             (if (ok) "dado por enviado, sin aviso de error" else "fallo real (código ${RokuEcp.ultimoCodigo}), se avisa"))
-        if (!ok && RokuEcp.ultimoCodigo == 404) {   // [ROKU-34f] «Play on Roku» no existe en este Roku: se abre la biblioteca
+        val enVivoOEnlace = mediaUrl.contains("/live/") || mediaUrl.contains("/relay/")   // [ROKU-AVISO-LIVE-1]
+        if (!ok && RokuEcp.ultimoCodigo == 404 && enVivoOEnlace) {
+            // [ROKU-AVISO-LIVE-1] un canal en vivo o un enlace de internet no se pueden dar por la biblioteca (Roku Media Player): se dice claro y no se abre nada
+            DebugLog.add("ROKU-AVISO-LIVE-1: " + (if (mediaUrl.contains("/live/")) "canal en vivo" else "enlace de internet") + " no aceptado por Play on Roku (404); no se abre la biblioteca")
+            avisoRoku("Este Roku no recibe canales en vivo ni enlaces de internet por este camino." +
+                (if (receptor == RokuReceptor.Estado.NO_INSTALADO) " Instala el receptor CASTV desde la ficha de tu Roku, en el barrido de red, y sí podrá." else ""))
+        } else if (!ok && RokuEcp.ultimoCodigo == 404) {   // [ROKU-34f] «Play on Roku» no existe en este Roku: se abre la biblioteca
             val res = rokuBiblioteca(ip)
             val mc = MediaServer.appContext()
             var msg = "Este Roku no recibe enlaces. " + res.second
