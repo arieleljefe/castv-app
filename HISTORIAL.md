@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1231
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1232
 
 - **v1228 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1b 🧪 (botón «Juegos de la PC» en «Mi red»); COMPAT-TV-2 🧪 ya existe en el código, falta el «ya funciona».
 - **v1227 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1a 🧪; COMPAT-TV-2 ⬜ anotado (ver PENDIENTES).

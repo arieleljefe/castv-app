@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1231
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1232
 
+- **v1232 (19 dic):** 🧪 DOBLAJE-1c (Subtítulos › «Guardar video doblado…»: copia con la voz mezclada en Descargas; lenta). DOBLAJE-1 entregado entero (1a, 1b, 1c), todo 🧪.
 - **v1231 (19 dic):** 🧪 DOBLAJE-1b (Subtítulos › «Doblaje con voz…»: voz del sistema, original bajo mientras habla; solo en el teléfono). ⬜ DOBLAJE-1c (copia doblada para la TV).
 - **v1230 (19 dic):** 🧪 SUBS-TRADUCIR-1 (Subtítulos › «Traducir subtítulos…», ML Kit en el teléfono; no guarda archivo). ⬜ DOBLAJE-1b (voz del sistema con el original bajo) y 1c (copia doblada para la TV).
 - **v1229 (19 dic):** 🧪 JUEGOS-PC-1c (ya en el repo, `v4.08`: «Encender la PC» por red con aviso). 🧪 COMPAT-TV-2 cerrado: `TvCompat.kt` ya trae la tabla (por marca); no se inventan modelos. 🧪 MEJORA-FOTO-1 (Fotos a la TV › «✨ Mejorar foto»: contraste, color y nitidez clásicos, no IA). ⬜ Mejorar video y modelo de IA para fotos (límites en §1a). Siguiente: doblaje (depende de SUBS-TRADUCIR, que espera a Ariel).
