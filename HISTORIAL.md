@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1234
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1235
 
+- **v1235 (19 dic):** sin puntos nuevos en ✅. SUBS-GUARDAR-1, PREF-TV-2 y TEMAS-TV-1 🧪; FIRETV-ADB-1 ⛔ (sin Fire TV).
 - **v1234 (19 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1d 🧪 («🌙 Abrir Moonlight» en la tarjeta de la PC); cliente de Sunshine ⛔ descartado por Ariel.
 - **v1228 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1b 🧪 (botón «Juegos de la PC» en «Mi red»); COMPAT-TV-2 🧪 ya existe en el código, falta el «ya funciona».
 - **v1227 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1a 🧪; COMPAT-TV-2 ⬜ anotado (ver PENDIENTES).

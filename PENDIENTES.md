@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1234
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1235
 
+- **v1235 (19 dic):** 🧪 SUBS-GUARDAR-1 (Subtítulos › «Guardar subtítulos (.srt)…», con «usar aquí»), 🧪 PREF-TV-2 (ajustes por TV reconocidos por UDN y nombre) y 🧪 TEMAS-TV-1 (mantener «+10» con el video en la TV › «Temas y resumen…»). ⛔ FIRETV-ADB-1 (sin Fire TV). Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12).
 - **v1234 (19 dic):** 🧪 JUEGOS-PC-1d («🌙 Abrir Moonlight» en la tarjeta de la PC; abre Moonlight en el teléfono y copia la IP; sin perder «Copiar IP» ni «Encender la PC»). ⛔ «CASTV cliente de Sunshine» descartado por Ariel. Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12).
 - **v1233 (19 dic):** 🧪 ROKU-AVISO-LIVE-1 (Roku sin receptor: canal en vivo o enlace de internet dan un aviso claro y no abren Roku Media Player). §0 corregido: MANDO-UNIVERSAL-1 y «Reordenar la casa» ya están entregados.
 - **v1232 (19 dic):** 🧪 DOBLAJE-1c (Subtítulos › «Guardar video doblado…»: copia con la voz mezclada en Descargas; lenta). DOBLAJE-1 entregado entero (1a, 1b, 1c), todo 🧪.
@@ -630,7 +631,7 @@ El mecanismo raíz: en Más, cualquier fila cierra la hoja antes de ejecutar y n
 ### Tanda práctica extra (aprobada por Ariel, 15 dic; verificada en GitHub)
 Van detrás de las 71, en este orden de lo liviano a lo pesado, y se reordenan en conjunto sin borrar nada de CHANGELOG, HISTORIAL ni PENDIENTES.
 - Preferencias por TV: cada televisor recuerda volumen inicial, calidad, subtítulos, desfase, zoom/bordes y salida; al cambiar de TV se aplica solo.
-  - (v1198) ⬜ Reforzar la identidad de PREF-TV con el UDN cuando la TV lo dé (hoy es por nombre), reutilizando lo que ya exista. Siguen sin entrar: volumen inicial, subtítulos, desfase y salida.
+  - (v1198) 🧪 Identidad de PREF-TV con el UDN: entregada como PREF-TV-2 (v1235; UDN + nombre, con copia de lo que ya tenía por nombre). Siguen sin entrar: volumen inicial, subtítulos, desfase y salida.
 - Salud de fuentes y canales: revisar listas, marcar caídos o lentos, y si un canal falla cambiar solo a otra fuente que funcione, con informe simple.
   - (v1198) Dada por entregada salvo dos cosas: cambiar de fuente con el canal ya sonando (FUENTE-VIVO-1 ⏳) y marcar de forma visible los lentos ⬜. Lo demás ya existe: FUENTES-1, AUTO-FUENTE-1, FUENTE-ALT-1, FUENTES-FAV-1 y revisión semanal.
 - Zapping rápido: precargar canal anterior y siguiente de favoritos para cambiar casi al instante, solo en Wi-Fi y cuidando batería/datos.
@@ -653,7 +654,7 @@ Van detrás de las 71, en este orden de lo liviano a lo pesado, y se reordenan e
 - Puente CASTV Casa: teléfono viejo o PC encendido en casa como puente seguro para ver cámaras desde cualquier parte del mundo, grabar (NVR) y servir la biblioteca; bajo consumo, con guardián de batería/calor. Aclaración: el acceso remoto (idea 54) necesita este puente, una VPN en el router o la nube oficial de la cámara; sin algo encendido en casa no hay forma de llegar a las cámaras locales.
   - (v1214) 🧪 PUENTE-1b: mandar una grabación a la TV (`/grab/<clave>.ts`, clave al azar, solo dentro de la carpeta de grabaciones) y lista de grabaciones en el mando web con «mandar a la TV»; el video no sale por la web.
   - (v1213) 🧪 PUENTE-1: grabar cámaras en el teléfono (subflujo por defecto, trozos de 10 min, tope de espacio, pausa por batería, calor y espacio, ver y compartir). El acceso desde fuera ya existía (CAMARAS-REMOTO-1 y 1b). 🧪 PUENTE-1b entregado (v1214). ⬜ Servir la biblioteca desde fuera.
-- 🧪 Resumen y capítulos automáticos de videos largos: entregado como TEMAS-1 (v1215), a partir de los subtítulos, sin modelo de lenguaje. En grabaciones de cámara no aplica (sin audio). ⬜ Salto por temas con el video en la TV (con MARCADORES-24).
+- 🧪 Resumen y capítulos automáticos de videos largos: entregado como TEMAS-1 (v1215), a partir de los subtítulos, sin modelo de lenguaje. En grabaciones de cámara no aplica (sin audio). 🧪 Salto por temas con el video en la TV: entregado como TEMAS-TV-1 (v1235; mantener «+10» › «Temas y resumen…»; solo si el video salió con subtítulos).
 
 ### Detalle voz sin tocar (Ariel, 15 dic)
 - La idea 31 (control por voz manos libres) debe servir para dar órdenes sin tocar el teléfono: pausa, sigue, volumen, canal, enviar a la TV y terminar.
@@ -672,7 +673,7 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
 - Mapa de cámaras de la casa: cada cámara en el plano, toque para verla y enviarla a la TV.
   - (v1222) 🧪 MAPA-CAMARAS-1. ⬜ Varios pisos (no pedido).
 - Subtítulos que se ajustan solos: sincronizar con el audio y traducir sin salir del video.
-  - (v1223) 🧪 SUBS-AUTO-1: ajuste automático con el audio. ⬜ SUBS-TRADUCIR: espera decisión de Ariel. (v1230) 🧪 SUBS-TRADUCIR-1 entregado: traduce en el teléfono (ES, EN, PT, FR, IT, DE).
+  - (v1223) 🧪 SUBS-AUTO-1: ajuste automático con el audio. ⬜ SUBS-TRADUCIR: espera decisión de Ariel. (v1230) 🧪 SUBS-TRADUCIR-1 entregado: traduce en el teléfono (ES, EN, PT, FR, IT, DE). (v1235) 🧪 SUBS-GUARDAR-1: guarda el `.srt` traducido y puede dejarlo elegido para ese video.
 - Biblioteca que se ordena sola: completar carátulas y datos de música, agrupar fotos por viaje o evento.
   - (v1224) 🧪 BIBLIO-ORDEN: datos y carátulas de música sin internet; fotos en eventos por fecha.
 - Ayuda remota familiar: acceso temporal con código para que un familiar guíe o configure CASTV sin estar en casa, con permiso y expiración.
@@ -769,7 +770,7 @@ Dejado a propósito por R14 y R13: chips de la cabecera de Canales, ánimos y ch
 - **PULIDO-DIALOGOS-1:** ✅ terminado (VISUAL-5: «Grabar a una hora…» con acento).
 
 ## 4. Otras ideas anotadas (⬜)
-- **FIRETV-ADB-1 ⬜ (idea, v1139; sin «Dale»; R2):** abrir Silk en la Fire TV sin escribir la dirección, por ADB de red (puerto 5555; hay que activar «Depuración ADB» en la Fire TV y aceptar la clave en su pantalla). El protocolo ADB es abierto, pero hacen falta una clave RSA propia guardada fuera del respaldo y una Fire TV real para probarlo; Ariel no tiene. No se empieza sin su «Dale» y sin una Fire TV delante (R25).
+- **FIRETV-ADB-1 ⛔ (descartado por Ariel, v1235: sin Fire TV para probar; antes idea ⬜, v1139):** abrir Silk en la Fire TV sin escribir la dirección, por ADB de red (puerto 5555; hay que activar «Depuración ADB» en la Fire TV y aceptar la clave en su pantalla). El protocolo ADB es abierto, pero hacen falta una clave RSA propia guardada fuera del respaldo y una Fire TV real para probarlo; Ariel no tiene. No se empieza sin su «Dale» y sin una Fire TV delante (R25).
 - **ROKU-AVISO-LIVE-1 🧪 (entregado en v1233) (idea, 14 dic, sin «Dale»; R2):** al mandar a un Roku un canal en vivo (`/live/`) o un enlace de internet que «Play on Roku» no acepta (404), decir en pantalla «los canales en vivo no se pueden mandar a un Roku» y NO abrir Roku Media Player (hoy lo abre siempre que da 404). Toca solo `TvController.rokuEnviar`. Archivos: `TvController.kt`.
 - **ORDEN DE TRABAJO (Ariel, 4 dic):** pesados al final; ahora interfaz (UI-MAS-1 y UI-TALLER-1 🧪; siguen pantallas nuevas y PULIDO-TEXTOS-1 con capturas) › TV-DIAG-1 D, ESPEJO-1 (1a a 1e entregados 5 dic) › **IDIOMA-1 ⏳ al FINAL del proyecto, cuando no quede nada pendiente (Ariel, 4 dic)**. Para IDIOMA-1: `CastvActivity` no está en `CastvActivity.kt` (buscar con `grep -rn "class CastvActivity" app/src/main`); idea `Tr.t("texto")` en vez de mover ~2.200 textos a `strings.xml`.
 - **Pulido de Cámaras:** tarjetas y directo entregados como CAMARAS-PULIDO-1 🧪 (§1). Queda ⬜ solo lo que Ariel vea con capturas del APK nuevo; el aviso «La app se cerró sola» del video era del directo viejo (ExoPlayer): confirmar con el APK nuevo.
