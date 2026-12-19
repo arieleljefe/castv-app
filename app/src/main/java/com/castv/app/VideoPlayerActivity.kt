@@ -1862,7 +1862,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Generar subtítulos con IA…"),
             CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"),   // [SUBS-AUTO-1]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"),   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
-            CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"))   // [DOBLAJE-1b]
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"),   // [DOBLAJE-1b]
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Guardar video doblado…"))   // [DOBLAJE-1c]
         b
             .setTitle("Subtítulos")
             .setItems(labels) { _, which ->
@@ -1890,6 +1891,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     5 -> ajustarSubs()   // [SUBS-AUTO-1]
                     6 -> traducirSubs()   // [SUBS-TRADUCIR-1]
                     7 -> doblajeMenu()   // [DOBLAJE-1b]
+                    8 -> doblajeGuardar()   // [DOBLAJE-1c]
                 }
             }
             .show()
@@ -1928,6 +1930,26 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         AlertDialog.Builder(this)
             .setTitle("¿En qué idioma están las frases?")
             .setItems(ids.map { it.nombre }.toTypedArray<CharSequence>()) { _, i -> doblajeEncender(ids[i].codigo) }
+            .show()
+    }
+
+    /** [DOBLAJE-1c] Guarda una copia del video con la voz mezclada (ver [DoblajeVideo]). */
+    private fun doblajeGuardar() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        if (subs.isEmpty()) { toast("Primero carga o genera los subtítulos (y tradúcelos al idioma que quieres oír)"); return }
+        val frases = subs
+        val off = subOffset
+        fun lanzar(idioma: String) {
+            val lista = frases.map { DoblajeVideo.Frase((it.start + off).toLong().coerceAtLeast(0L), (it.end + off).toLong().coerceAtLeast(0L), it.text) }
+            DoblajeVideo.show(this, Uri.parse(cur.uriString), cur.name, lista, idioma)
+        }
+        val conocido = subsIdioma
+        if (conocido != null) { lanzar(conocido); return }
+        val ids = SubsTraducir.IDIOMAS
+        AlertDialog.Builder(this)
+            .setTitle("¿En qué idioma están las frases?")
+            .setItems(ids.map { it.nombre }.toTypedArray<CharSequence>()) { _, i -> lanzar(ids[i].codigo) }
             .show()
     }
 
