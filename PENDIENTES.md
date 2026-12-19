@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1229
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1230
 
+- **v1230 (19 dic):** 🧪 SUBS-TRADUCIR-1 (Subtítulos › «Traducir subtítulos…», ML Kit en el teléfono; no guarda archivo). ⬜ DOBLAJE-1b (voz del sistema con el original bajo) y 1c (copia doblada para la TV).
 - **v1229 (19 dic):** 🧪 JUEGOS-PC-1c (ya en el repo, `v4.08`: «Encender la PC» por red con aviso). 🧪 COMPAT-TV-2 cerrado: `TvCompat.kt` ya trae la tabla (por marca); no se inventan modelos. 🧪 MEJORA-FOTO-1 (Fotos a la TV › «✨ Mejorar foto»: contraste, color y nitidez clásicos, no IA). ⬜ Mejorar video y modelo de IA para fotos (límites en §1a). Siguiente: doblaje (depende de SUBS-TRADUCIR, que espera a Ariel).
 - **v1228 (17 dic):** 🧪 JUEGOS-PC-1b (botón «🎮 Juegos de la PC» en «Mi red»: busca Sunshine y guía a Moonlight); ⬜ JUEGOS-PC-1c (encender la PC por red y aviso). 🧪 COMPAT-TV-2: ya está en el código (Compartir/Importar perfil, `TvCompat`); falta el «ya funciona». Se pidieron `JuegosPc.kt`, `TvCompat.kt`, `NetScan.kt` y `TvEncender.kt`.
 - **v1227 (17 dic):** «Quiero todo» con juegos de la PC en la TV. 🧪 JUEGOS-PC-1a; ⬜ JUEGOS-PC-1b. **Límite (R25):** por DLNA el retraso es de segundos y no sirve para jugar; para baja latencia hace falta Sunshine en la PC y Moonlight en una TV que lo admita (p. ej. Google TV) o en el teléfono. **COMPAT-TV-2 ⬜ anotado («Dale»): tabla de modelos probados, perfil automático al reconocer la TV y compartir/importar perfil sin datos personales; sin código hasta ver los archivos de TV.**
@@ -667,7 +668,7 @@ Orden de Ariel: siempre de mayor prioridad y más liviano a menor prioridad y m�
 - Mapa de cámaras de la casa: cada cámara en el plano, toque para verla y enviarla a la TV.
   - (v1222) 🧪 MAPA-CAMARAS-1. ⬜ Varios pisos (no pedido).
 - Subtítulos que se ajustan solos: sincronizar con el audio y traducir sin salir del video.
-  - (v1223) 🧪 SUBS-AUTO-1: ajuste automático con el audio. ⬜ SUBS-TRADUCIR: espera decisión de Ariel.
+  - (v1223) 🧪 SUBS-AUTO-1: ajuste automático con el audio. ⬜ SUBS-TRADUCIR: espera decisión de Ariel. (v1230) 🧪 SUBS-TRADUCIR-1 entregado: traduce en el teléfono (ES, EN, PT, FR, IT, DE).
 - Biblioteca que se ordena sola: completar carátulas y datos de música, agrupar fotos por viaje o evento.
   - (v1224) 🧪 BIBLIO-ORDEN: datos y carátulas de música sin internet; fotos en eventos por fecha.
 - Ayuda remota familiar: acceso temporal con código para que un familiar guíe o configure CASTV sin estar en casa, con permiso y expiración.
