@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
  * /foto/<n>.jpg (ver `serveFoto`) y `TvController.setUriAndPlay` la manda como imagen. El número <n> cambia con cada foto
  * para que la TV no reutilice la anterior. La TV elegida ya está en NetGuard (R15): `TvController.tvIp` se anota solo.
  * Una sola foto en memoria a la vez. Solo hay una lista activa; elegir otra reemplaza la anterior.
+ * [MEJORA-FOTO-1] El botón «✨ Mejorar foto» del panel (No, Suave, Media) pasa cada foto por [ImagenMejora] antes de recodificarla.
  */
 object FotosTv {
     private const val MAX_SIDE = 1920
@@ -140,7 +141,24 @@ object FotosTv {
         autoBtn = b
         refreshAuto()
         box.addView(b)
+        // [MEJORA-FOTO-1] mejora clásica (contraste, color y nitidez) de cada foto antes de mandarla; de fábrica No
+        val m = android.widget.Button(act)
+        m.setOnClickListener {
+            Hojas.choice(act, "Mejorar foto al enviar", ImagenMejora.NOMBRES, ImagenMejora.nivel(act)) { i ->
+                ImagenMejora.guardar(act, i)
+                synchronized(lock) { nextIdx = -1; nextBytes = null }   // la foto preparada de antemano llevaba la mejora anterior
+                refreshMejora(act, m)
+                appCtx?.let { sendCurrent(it) }   // se ve el efecto en la TV de una vez
+            }
+        }
+        refreshMejora(act, m)
+        box.addView(m)
         return box
+    }
+
+    private fun refreshMejora(ctx: Context, b: android.widget.Button) {
+        val n = ImagenMejora.nivel(ctx)
+        b.text = if (n == 0) "✨ Mejorar foto: No" else "✨ Mejorar foto: " + ImagenMejora.NOMBRES[n] + " (tocar para cambiar)"
     }
 
     private fun refreshAuto() {
@@ -281,6 +299,7 @@ object FotosTv {
             bmp.recycle()
             bmp = flat
         }
+        bmp = ImagenMejora.aplicar(ctx, bmp, ImagenMejora.nivel(ctx), MAX_SIDE)   // [MEJORA-FOTO-1] No = no hace nada
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
         bmp.recycle()

@@ -88,6 +88,24 @@ object BatteryGuard {
         warn(c, "CASTV: $why", what)
     }
 
+    /**
+     * [MEJORA-FOTO-1] ¿Conviene no gastar más batería ahora? Solo si el Guardián está encendido: poca batería sin cargar o teléfono caliente.
+     * Lee el estado en el momento (no espera a la revisión de 30 s). No avisa ni cambia nada.
+     */
+    fun ahorrar(ctx: Context): Boolean {
+        if (!isOn(ctx)) return false
+        return try {
+            val b = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+            val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            val level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, scale) * 100 / scale
+            val charging = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            val temp = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10
+            val severe = Build.VERSION.SDK_INT >= 29 &&
+                (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            (!charging && level <= 20) || severe || temp >= 42
+        } catch (e: Exception) { false }
+    }
+
     private fun warn(c: Context, title: String, text: String) {
         try {
             val nm = c.getSystemService(NotificationManager::class.java)
