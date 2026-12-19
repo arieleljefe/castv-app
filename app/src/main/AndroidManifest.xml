@@ -45,6 +45,7 @@
     <queries>
         <package android:name="com.tailscale.ipn" />
         <package android:name="com.wireguard.android" />
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>   <!-- [DOBLAJE-1b] Android 11 o más: ver la voz del sistema -->
     </queries>
 
     <application

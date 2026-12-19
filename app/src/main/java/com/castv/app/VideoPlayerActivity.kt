@@ -1615,6 +1615,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val it = items[i]
         pendingStart = startAt
         subs = emptyList()
+        subsIdioma = null   // [DOBLAJE-1b] otro video: sin doblaje
+        doblajeApagar()
         subOffset = 0
         shownCue = null
         subText.visibility = View.GONE
@@ -1859,7 +1861,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_palette, "Estilo del subtítulo…"),
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Generar subtítulos con IA…"),
             CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"),   // [SUBS-AUTO-1]
-            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"))   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"),   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"))   // [DOBLAJE-1b]
         b
             .setTitle("Subtítulos")
             .setItems(labels) { _, which ->
@@ -1873,6 +1876,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     1 -> showDelayDialog()
                     2 -> {
                         subs = emptyList()
+                        subsIdioma = null   // [DOBLAJE-1b]
+                        doblajeApagar()
                         shownCue = null
                         subText.visibility = View.GONE
                         subPrefs().edit().remove(subKey(items[index])).apply()
@@ -1884,6 +1889,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     4 -> startAiSubs()   // [IA-3]
                     5 -> ajustarSubs()   // [SUBS-AUTO-1]
                     6 -> traducirSubs()   // [SUBS-TRADUCIR-1]
+                    7 -> doblajeMenu()   // [DOBLAJE-1b]
                 }
             }
             .show()
@@ -1906,6 +1912,45 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         toast(if (empezo) "Analizando el audio… puede tardar unos minutos" else "Ya se está analizando")
+    }
+
+    // ------------------------------------------------------------ [DOBLAJE-1b] doblaje con la voz del sistema
+
+    private var doblaje: DoblajeVoz? = null
+    private var subsIdioma: String? = null   // idioma de las frases tras traducir; null = no se sabe
+
+    private fun doblajeMenu() {
+        if (doblaje != null) { doblajeApagar(); toast("Doblaje con voz apagado"); return }
+        if (subs.isEmpty()) { toast("Primero carga o genera los subtítulos (y tradúcelos al idioma que quieres oír)"); return }
+        val conocido = subsIdioma
+        if (conocido != null) { doblajeEncender(conocido); return }
+        val ids = SubsTraducir.IDIOMAS
+        AlertDialog.Builder(this)
+            .setTitle("¿En qué idioma están las frases?")
+            .setItems(ids.map { it.nombre }.toTypedArray<CharSequence>()) { _, i -> doblajeEncender(ids[i].codigo) }
+            .show()
+    }
+
+    private fun doblajeEncender(idioma: String) {
+        doblajeApagar()
+        doblaje = DoblajeVoz(this, idioma, { habla -> duckOriginal(habla) }) { motivo ->
+            doblaje?.cerrar(); doblaje = null; duckOriginal(false); toast(motivo)
+        }
+        shownCue = null
+        toast("🗣 Doblaje con voz encendido (voz del sistema)")
+    }
+
+    private fun doblajeApagar() {
+        try { doblaje?.cerrar() } catch (e: Exception) { }
+        doblaje = null
+        duckOriginal(false)
+    }
+
+    /** Baja el volumen del audio original mientras habla la voz y lo devuelve al terminar (no pisa el fundido del temporizador). */
+    private fun duckOriginal(habla: Boolean) {
+        if (fadeStartAt != 0L) return
+        val v = if (habla) 0.15f else 1f
+        try { mpRef?.setVolume(v, v) } catch (e: Exception) { }
     }
 
     // ------------------------------------------------------------ [SUBS-TRADUCIR-1] traducir los subtítulos
@@ -1938,6 +1983,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (res == null) { toast(motivo); return@traducir }
             subs = frases.mapIndexed { i, c -> Cue(c.start, c.end, res.getOrElse(i) { c.text }) }
             shownCue = null
+            subsIdioma = a   // [DOBLAJE-1b]
             toast("💬 Subtítulos en $nombre (${res.size} líneas)")
         }
     }
@@ -2211,6 +2257,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } else {
             subText.text = cue.text
             subText.visibility = View.VISIBLE
+            if (doblaje != null && (try { video.isPlaying } catch (e: Exception) { false })) doblaje?.decir(cue.text, cue.end - cue.start)   // [DOBLAJE-1b]
         }
     }
 
@@ -2629,6 +2676,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onPause() {
+        try { doblaje?.callar() } catch (e: Exception) { }   // [DOBLAJE-1b]
         flushWatch()   // [TIEMPO-1]
         saveProgress()
         if (::video.isInitialized) {
@@ -2650,6 +2698,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     override fun onDestroy() {
+        try { doblaje?.cerrar() } catch (e: Exception) { }   // [DOBLAJE-1b]
+        doblaje = null
         Juntos.clearSource()   // [JUNTOS-25]
         flushWatch()   // [TIEMPO-1]
         if (SubtitleGen.running) { aiCancel = true; SubtitleGen.requestCancel() }   // [IA-3]
