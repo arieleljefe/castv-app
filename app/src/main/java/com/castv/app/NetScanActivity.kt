@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -24,6 +25,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
+
+/** [JUEGOS-PC-1d] Paquete de Android de Moonlight (el mismo en el teléfono y en Google TV). */
+private const val MOONLIGHT = "com.limelight"
 
 /**
  * [NETSCAN-1] Ajustes › Avanzado › «Barrido de red»: lista los equipos de tu Wi-Fi (TVs, router, Chromecast…), con sus
@@ -803,6 +807,12 @@ class NetScanActivity : CastvActivity() {
             val juegos = pill("🎮 Juegos de la PC", false) { juegosPc(d) }
             juegos.textSize = Tipo.SECUNDARIO
             rowJ.addView(juegos, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // [JUEGOS-PC-1d] atajo a Moonlight en la misma tarjeta (Copiar IP y Encender la PC siguen en el recuadro de Juegos de la PC)
+            val luna = pill("🌙 Abrir Moonlight", false) { abrirMoonlight(d) }
+            luna.textSize = Tipo.SECUNDARIO
+            val lpL = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            lpL.leftMargin = dp(8)
+            rowJ.addView(luna, lpL)
             box.addView(rowJ)
         }
 
@@ -843,9 +853,39 @@ class NetScanActivity : CastvActivity() {
                     }
                     .setNegativeButton("Cerrar", null)
                 if (pc == null && sabeMac) b.setNeutralButton("Encender la PC") { _, _ -> encenderPc(d) }
+                else if (pc != null) b.setNeutralButton("Abrir Moonlight") { _, _ -> abrirMoonlight(d) }   // [JUEGOS-PC-1d]
                 b.show()
             }
         }.start()
+    }
+
+    /**
+     * [JUEGOS-PC-1d] Abre Moonlight (com.limelight) en este teléfono. Antes copia la IP de la PC para pegarla al agregarla
+     * (Moonlight no recibe la IP desde otra app). Si no está instalado, abre su página de la tienda. No manda nada a la red.
+     */
+    private fun abrirMoonlight(d: NetScan.Device) {
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
+        } catch (e: Exception) { DebugLog.err("JUEGOS-PC-1d copiar IP", e) }
+        val abrir = packageManager.getLaunchIntentForPackage(MOONLIGHT)
+        if (abrir != null) {
+            try {
+                startActivity(abrir)
+                toast("IP copiada: pégala en Moonlight al agregar la PC")
+                DebugLog.add("JUEGOS-PC-1d: Moonlight abierto")
+                return
+            } catch (e: Exception) { DebugLog.err("JUEGOS-PC-1d abrir", e) }
+        }
+        DebugLog.add("JUEGOS-PC-1d: Moonlight no está instalado, se abre la tienda")
+        toast("Moonlight no está instalado. IP copiada; instálalo y agrégala.")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + MOONLIGHT)))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + MOONLIGHT)))
+            } catch (e2: Exception) { DebugLog.err("JUEGOS-PC-1d tienda", e2) }
+        }
     }
 
     /** [JUEGOS-PC-1c] Despierta la PC por red y avisa cuando Sunshine contesta (hasta [JuegosPc.ESPERA_MS]). */
