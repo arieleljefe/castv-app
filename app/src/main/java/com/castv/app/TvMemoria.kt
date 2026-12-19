@@ -160,9 +160,12 @@ object TvMemoria {
         val list = loadTvs(ctx)
         val keep = list.filter { it.ip != ip }
         if (keep.size != list.size) {
-            val nombre = list.firstOrNull { it.ip == ip }?.name
+            val quitada = list.firstOrNull { it.ip == ip }
+            val nombre = quitada?.name
+            val udn = quitada?.udn ?: ""
             saveTvs(ctx, keep)
-            if (keep.none { it.name == nombre }) TvPrefs.olvidar(ctx, nombre)   // [PREF-TV-1]
+            // [PREF-TV-1] [PREF-TV-2] sus preferencias se van, salvo las que otra TV guardada siga usando (mismo nombre, o mismo UDN y nombre)
+            TvPrefs.olvidar(ctx, nombre, udn, keep.none { it.name == nombre }, keep.none { it.udn == udn && it.name == nombre })
             DebugLog.add("TV MEMORIA: TV olvidada: $ip")
         }
     }
