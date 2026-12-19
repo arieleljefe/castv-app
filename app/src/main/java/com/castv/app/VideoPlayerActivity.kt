@@ -1858,7 +1858,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_block, "Quitar subtítulos"),
             CastvIcons.item(ic, R.drawable.ic_vp_palette, "Estilo del subtítulo…"),
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Generar subtítulos con IA…"),
-            CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"))   // [SUBS-AUTO-1]
+            CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"),   // [SUBS-AUTO-1]
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"))   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
         b
             .setTitle("Subtítulos")
             .setItems(labels) { _, which ->
@@ -1882,6 +1883,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     3 -> { previewSub(); showStyleMenu() }
                     4 -> startAiSubs()   // [IA-3]
                     5 -> ajustarSubs()   // [SUBS-AUTO-1]
+                    6 -> traducirSubs()   // [SUBS-TRADUCIR-1]
                 }
             }
             .show()
@@ -1904,6 +1906,40 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         toast(if (empezo) "Analizando el audio… puede tardar unos minutos" else "Ya se está analizando")
+    }
+
+    // ------------------------------------------------------------ [SUBS-TRADUCIR-1] traducir los subtítulos
+
+    private fun traducirSubs() {
+        if (subs.isEmpty()) { toast("Primero carga o genera los subtítulos"); return }
+        if (SubsTraducir.ocupado) { toast("Ya se está traduciendo"); return }
+        val ids = SubsTraducir.IDIOMAS
+        val nombres = ids.map { it.nombre }.toTypedArray<CharSequence>()
+        AlertDialog.Builder(this)
+            .setTitle("¿En qué idioma están ahora?")
+            .setItems(nombres) { _, de ->
+                AlertDialog.Builder(this)
+                    .setTitle("Traducir a…")
+                    .setItems(nombres) { _, a ->
+                        if (de == a) toast("Ya están en ese idioma") else traducirRun(ids[de].codigo, ids[a].codigo, ids[a].nombre)
+                    }
+                    .show()
+            }
+            .show()
+    }
+
+    private fun traducirRun(de: String, a: String, nombre: String) {
+        val cur = items.getOrNull(index) ?: return
+        val frases = subs
+        toast("Traduciendo… la primera vez baja el idioma (unos 30 MB, con Wi-Fi)")
+        SubsTraducir.traducir(frases.map { it.text }, de, a) { res, motivo ->
+            // si cambió el video o los subtítulos mientras traducía, no se toca nada
+            if (isFinishing || isDestroyed || items.getOrNull(index)?.id != cur.id || subs !== frases) return@traducir
+            if (res == null) { toast(motivo); return@traducir }
+            subs = frases.mapIndexed { i, c -> Cue(c.start, c.end, res.getOrElse(i) { c.text }) }
+            shownCue = null
+            toast("💬 Subtítulos en $nombre (${res.size} líneas)")
+        }
     }
 
     // ------------------------------------------------------------ [IA-3] Subtítulos con IA
