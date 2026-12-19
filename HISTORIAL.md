@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1228
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1229
 
 - **v1228 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1b 🧪 (botón «Juegos de la PC» en «Mi red»); COMPAT-TV-2 🧪 ya existe en el código, falta el «ya funciona».
 - **v1227 (17 dic):** sin puntos nuevos en ✅. JUEGOS-PC-1a 🧪; COMPAT-TV-2 ⬜ anotado (ver PENDIENTES).
@@ -566,3 +566,5 @@ Los commits exactos están en git; el detalle largo de cada parche vive en el ch
 
 ## Subidos sin confirmar (anotado a pedido de Ariel)
 - BIBLIO-ORDEN · 17 dic · 🧪 subido al repo, sin probar · ordenar música y fotos por evento · `BiblioOrden.kt`, `BiblioReglas.kt`, `MainActivity.kt`, `MoreSheet.kt`, `Perms.kt`.
+- JUEGOS-PC-1a, 1b y 1c · 17 dic · 🧪 subidos al repo (etiqueta `v4.08`), sin probar · reconocer Sunshine, botón «🎮 Juegos de la PC» en «Mi red» y «Encender la PC» por Wake-on-LAN con aviso · `JuegosPc.kt`, `JuegosPcTest.kt`, `NetScanActivity.kt`.
+- COMPAT-TV-2 · 17 dic · 🧪 subido al repo, sin probar · compartir e importar el perfil de una TV (`perfil-tv.json` y QR) y perfil aplicado al elegir la TV · `TvCompat.kt`, `TvLista.kt`.
