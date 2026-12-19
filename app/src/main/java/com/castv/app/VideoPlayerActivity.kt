@@ -1863,7 +1863,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_timer, "Ajustar solos con el audio"),   // [SUBS-AUTO-1]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"),   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
             CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"),   // [DOBLAJE-1b]
-            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Guardar video doblado…"))   // [DOBLAJE-1c]
+            CastvIcons.item(ic, R.drawable.ic_vp_ai, "Guardar video doblado…"),   // [DOBLAJE-1c]
+            CastvIcons.item(ic, R.drawable.ic_vp_folder, "Guardar subtítulos (.srt)…"))   // [SUBS-GUARDAR-1]
         b
             .setTitle("Subtítulos")
             .setItems(labels) { _, which ->
@@ -1892,6 +1893,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     6 -> traducirSubs()   // [SUBS-TRADUCIR-1]
                     7 -> doblajeMenu()   // [DOBLAJE-1b]
                     8 -> doblajeGuardar()   // [DOBLAJE-1c]
+                    9 -> guardarSubs()   // [SUBS-GUARDAR-1]
                 }
             }
             .show()
@@ -2007,6 +2009,62 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             shownCue = null
             subsIdioma = a   // [DOBLAJE-1b]
             toast("💬 Subtítulos en $nombre (${res.size} líneas)")
+        }
+    }
+
+    // ------------------------------------------------------------ [SUBS-GUARDAR-1] guardar los subtítulos en un .srt
+
+    /**
+     * Guarda los subtítulos en pantalla (traducidos, de IA o cargados) como `nombre (Idioma).srt` en Descargas, con el
+     * retraso ya aplicado. Pregunta si el video debe usar ese archivo al reabrirse; si sí, el retraso queda en 0 porque
+     * ya va dentro del archivo. No manda nada a la red; el /log lleva solo conteos.
+     */
+    private fun guardarSubs() {
+        val cur = items.getOrNull(index) ?: return
+        if (subs.isEmpty()) { toast("Primero carga o genera los subtítulos"); return }
+        val frases = subs
+        val off = subOffset
+        val idioma = SubsTraducir.IDIOMAS.firstOrNull { it.codigo == subsIdioma }?.nombre
+        val nombre = Mp3Converter.cleanTitle(cur.name).ifEmpty { "subtitulos" } + (if (idioma != null) " ($idioma)" else "") + ".srt"
+        val b = AlertDialog.Builder(this)
+            .setTitle("Guardar subtítulos")
+            .setMessage(nombre + "\n\n" + frases.size + " líneas" + (if (off != 0) ", con el retraso de " + offText() + " ya aplicado" else "") + ".")
+            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Solo guardar") { _, _ -> guardarSubsRun(cur, frases, off, nombre, false) }
+        if (cur.id != 0L) b.setPositiveButton("Guardar y usar aquí") { _, _ -> guardarSubsRun(cur, frases, off, nombre, true) }
+        b.show()
+    }
+
+    private fun guardarSubsRun(cur: MediaItem, frases: List<Cue>, off: Int, nombre: String, usar: Boolean) {
+        thread {
+            var sink: Mp3Converter.Sink? = null
+            try {
+                val srt = TvSubs.toSrt(frases.map { TvSubs.Cue(it.start, it.end, it.text) }, off)
+                if (srt.isEmpty()) { runOnUiThread { toast("No hay líneas que guardar") }; return@thread }
+                sink = Mp3Converter.openSink(this, nombre, "application/x-subrip")
+                sink.stream.write(srt.toByteArray(Charsets.UTF_8))
+                sink.stream.flush()
+                val guardado = sink.commit()
+                val uri = sink.savedUri()
+                DebugLog.add("SUBS-GUARDAR-1: " + frases.size + " líneas, usar=" + usar)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    // solo se recuerda si es el mismo video y Android dio el archivo (Android 10 o más)
+                    if (usar && uri != null && items.getOrNull(index)?.id == cur.id) {
+                        subPrefs().edit().putString(subKey(cur), uri.toString()).apply()
+                        subOffset = 0   // el retraso ya va dentro del archivo
+                        saveOffset()
+                        toast("Este video usará ese archivo al abrirse")
+                    } else if (usar && uri == null) {
+                        toast("Guardado, pero en este Android no se puede dejar elegido solo")
+                    }
+                    SavedFile.offer(this, "💬", guardado, uri)
+                }
+            } catch (e: Exception) {
+                try { sink?.abort() } catch (e2: Exception) { }
+                DebugLog.err("SUBS-GUARDAR-1", e)
+                runOnUiThread { toast("No se pudo guardar el archivo de subtítulos") }
+            }
         }
     }
 
