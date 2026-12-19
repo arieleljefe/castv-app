@@ -17,6 +17,10 @@ object TvSubs {
     }
 
     @Volatile private var pending: Pending? = null
+
+    /** [TEMAS-TV-1] Las líneas del último subtítulo ofrecido (sin el retraso), sin caducar, para armar los temas mientras el video suena en la TV. */
+    private class Guardado(val key: String, val cues: List<Cue>)
+    @Volatile private var guardado: Guardado? = null
     private var counter = 0
     private const val TTL_MS = 10 * 60_000L
     private const val MAX_BYTES = 2 * 1024 * 1024
@@ -84,6 +88,7 @@ object TvSubs {
         counter++
         val shifted = cues.map { Cue(it.start + offsetMs, it.end + offsetMs, it.text) }.filter { it.end > 0 }
         pending = Pending(key, counter, srt, System.currentTimeMillis(), shifted)
+        guardado = Guardado(key, cues)   // [TEMAS-TV-1]
         DebugLog.add("TV SUBS: subtítulo listo para la TV (" + cues.size + " líneas)")
         return true
     }
@@ -123,6 +128,12 @@ object TvSubs {
     fun cuesFor(key: String): List<Cue>? {
         val p = live() ?: return null
         return if (p.key == key) p.cues else null
+    }
+
+    /** [TEMAS-TV-1] Las líneas (tiempos del video, sin retraso) del último subtítulo ofrecido para el video de ruta [key], o null. No caducan a los 10 min. */
+    fun temasCues(key: String): List<Cue>? {
+        val g = guardado ?: return null
+        return if (g.key == key) g.cues else null
     }
 
     private fun stampVtt(v: Int): String {

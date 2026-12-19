@@ -4703,13 +4703,70 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = ArrayList<CharSequence>()
         labels.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(lastPos) + ")"))
         for (mk in list) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_bookmark, fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else "")))
+        labels.add(CastvIcons.item(ic, R.drawable.ic_vp_ai, "Temas y resumen…"))   // [TEMAS-TV-1] al final: no mueve las posiciones de arriba
         b
             .setTitle("Marcadores")
             .setItems(labels.toTypedArray()) { _, which ->
-                if (which == 0) askTvMarkName(cur, null, lastPos) else tvMarkActions(cur, list[which - 1])
+                if (which == 0) askTvMarkName(cur, null, lastPos)
+                else if (which == list.size + 1) showTvTemas(cur)
+                else tvMarkActions(cur, list[which - 1])
             }
             .setNegativeButton("Cerrar", null)
             .show()
+    }
+
+    // ------------------------------------------------------------ [TEMAS-TV-1] Temas y resumen con el video en la TV
+
+    /**
+     * Temas del video del teléfono que suena en la TV, armados con los subtítulos que salieron con él (ver [Temas]); tocar un tema
+     * salta ahí en la TV. Solo hay subtítulos si el video se mandó con 📺 desde el reproductor con subtítulos cargados.
+     */
+    private fun showTvTemas(cur: MediaItem) {
+        val cues = TvSubs.temasCues("/video/${cur.id}.")
+        if (cues.isNullOrEmpty()) {
+            toast("Para ver los temas, abre el video en el teléfono con subtítulos cargados y mándalo a la TV con 📺")
+            return
+        }
+        val lineas = cues.map { Temas.Linea(it.start.toLong(), it.text) }
+        toast("Armando los temas…")
+        thread {
+            val lista = try { Temas.calcular(lineas) } catch (e: Exception) { emptyList() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || playingItem?.id != cur.id) return@runOnUiThread
+                mostrarTvTemas(lista)
+            }
+        }
+    }
+
+    private fun mostrarTvTemas(lista: List<Temas.Tema>) {
+        if (lista.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Temas y resumen")
+                .setMessage("No hay texto suficiente para armar temas: hacen falta subtítulos con al menos 5 minutos de voz.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val pos = lastPos
+        var actual = 0
+        for (i in lista.indices) if (lista[i].startMs / 1000 <= pos) actual = i
+        val labels = Array(lista.size) { i ->
+            val t = lista[i]
+            (if (i == actual) "▶ " else "") + fmt((t.startMs / 1000).toInt()) + " · " + t.titulo +
+                (if (t.resumen.isEmpty()) "" else "\n" + t.resumen.joinToString("\n") { "— $it" })
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Temas y resumen (" + lista.size + ")")
+            .setItems(labels) { _, which ->
+                val sec = (lista[which].startMs / 1000).toInt()
+                thread {
+                    val ok = TvController.seek(sec)
+                    toast(if (ok) "⏩ " + fmt(sec) else "La TV no aceptó el salto")
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+        try { dlg.listView?.setSelection(actual) } catch (e: Exception) { }
     }
 
     /** [old] null = marcador nuevo en [sec]; si no, cambia el nombre de ese marcador. */
