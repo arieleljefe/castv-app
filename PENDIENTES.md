@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1230
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1231
 
+- **v1231 (19 dic):** 🧪 DOBLAJE-1b (Subtítulos › «Doblaje con voz…»: voz del sistema, original bajo mientras habla; solo en el teléfono). ⬜ DOBLAJE-1c (copia doblada para la TV).
 - **v1230 (19 dic):** 🧪 SUBS-TRADUCIR-1 (Subtítulos › «Traducir subtítulos…», ML Kit en el teléfono; no guarda archivo). ⬜ DOBLAJE-1b (voz del sistema con el original bajo) y 1c (copia doblada para la TV).
 - **v1229 (19 dic):** 🧪 JUEGOS-PC-1c (ya en el repo, `v4.08`: «Encender la PC» por red con aviso). 🧪 COMPAT-TV-2 cerrado: `TvCompat.kt` ya trae la tabla (por marca); no se inventan modelos. 🧪 MEJORA-FOTO-1 (Fotos a la TV › «✨ Mejorar foto»: contraste, color y nitidez clásicos, no IA). ⬜ Mejorar video y modelo de IA para fotos (límites en §1a). Siguiente: doblaje (depende de SUBS-TRADUCIR, que espera a Ariel).
 - **v1228 (17 dic):** 🧪 JUEGOS-PC-1b (botón «🎮 Juegos de la PC» en «Mi red»: busca Sunshine y guía a Moonlight); ⬜ JUEGOS-PC-1c (encender la PC por red y aviso). 🧪 COMPAT-TV-2: ya está en el código (Compartir/Importar perfil, `TvCompat`); falta el «ya funciona». Se pidieron `JuegosPc.kt`, `TvCompat.kt`, `NetScan.kt` y `TvEncender.kt`.
