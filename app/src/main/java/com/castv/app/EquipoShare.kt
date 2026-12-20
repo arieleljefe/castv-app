@@ -16,6 +16,11 @@ object EquipoShare {
     /** [sellada] es la clave tal como la guarda [CamVault], cifrada. */
     class Origen(val tipo: String, val host: String, val port: Int, val user: String, val sellada: String) {
         fun conectar(): RemoteFs {
+            if (PlexLogica.esPx(tipo)) {   // [PLEX-1]
+                val p = PlexClient(PlexLogica.baseUrl(host, port, tipo))
+                p.connect(user, CamVault.open(sellada))
+                return p
+            }
             if (JellyfinLogica.esJf(tipo)) {   // [JELLYFIN-1]
                 val j = JellyfinClient(JellyfinLogica.baseUrl(host, port, tipo))
                 j.connect(user, CamVault.open(sellada))

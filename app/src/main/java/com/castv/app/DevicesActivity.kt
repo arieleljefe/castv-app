@@ -231,7 +231,7 @@ class DevicesActivity : CastvActivity() {
         }
         if (equipos.isEmpty()) vacio()
         equipos.forEachIndexed { i, e ->
-            val dir = (if (e.tipo == "smb") "Windows · " else if (WebDavLogica.esDav(e.tipo)) "WebDAV · " else if (JellyfinLogica.esJf(e.tipo)) (if (JellyfinLogica.esEmby(e.tipo)) "Emby · " else "Jellyfin · ") else "") + e.host + ":" + e.port   // [WEBDAV-1]
+            val dir = (if (e.tipo == "smb") "Windows · " else if (WebDavLogica.esDav(e.tipo)) "WebDAV · " else if (JellyfinLogica.esJf(e.tipo)) (if (JellyfinLogica.esEmby(e.tipo)) "Emby · " else "Jellyfin · ") else if (PlexLogica.esPx(e.tipo)) "Plex · " else "") + e.host + ":" + e.port   // [WEBDAV-1]
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
             Thread {
                 val ok = try {
@@ -333,6 +333,21 @@ class DevicesActivity : CastvActivity() {
         jfHttps.text = "Usar https"
         jfHttps.isChecked = esJfAhora && JellyfinLogica.https(e!!.tipo)
         val jfRuta = campo("Ruta del proxy (casi siempre vacía; ej. /jellyfin)", if (esJfAhora) JellyfinLogica.ruta(e!!.tipo) else "", plano)
+        // [PLEX-1] servidor Plex: se guarda en el tipo (https y ruta del proxy); la clave es el TOKEN de Plex
+        val esPxAhora = e != null && PlexLogica.esPx(e.tipo)
+        val px = CheckBox(this)
+        px.text = "Servidor Plex (películas y series; la clave es el token)"
+        px.isChecked = esPxAhora
+        val pxHttps = CheckBox(this)
+        pxHttps.text = "Usar https"
+        pxHttps.isChecked = esPxAhora && PlexLogica.https(e!!.tipo)
+        val pxRuta = campo("Ruta del proxy (casi siempre vacía)", if (esPxAhora) PlexLogica.ruta(e!!.tipo) else "", plano)
+        if (esPxAhora) clave.hint = "Token de Plex (X-Plex-Token)"
+        fun verPx() {
+            val v = if (px.isChecked) View.VISIBLE else View.GONE
+            pxHttps.visibility = v
+            pxRuta.visibility = v
+        }
         fun verJf() {
             val v = if (jf.isChecked) View.VISIBLE else View.GONE
             jfEmby.visibility = v
@@ -345,7 +360,7 @@ class DevicesActivity : CastvActivity() {
             davRuta.visibility = v
         }
         dav.setOnCheckedChangeListener { _, on ->
-            if (on) { smb.isChecked = false; jf.isChecked = false }
+            if (on) { smb.isChecked = false; jf.isChecked = false; px.isChecked = false }
             val cur = puerto.text.toString()
             if (on && (cur == "2121" || cur == "445")) puerto.setText(if (davHttps.isChecked) "443" else "80")
             else if (!on && (cur == "443" || cur == "80")) puerto.setText("2121")
@@ -356,12 +371,12 @@ class DevicesActivity : CastvActivity() {
             if (on && cur == "80") puerto.setText("443") else if (!on && cur == "443") puerto.setText("80")
         }
         smb.setOnCheckedChangeListener { _, on ->
-            if (on) { dav.isChecked = false; jf.isChecked = false }
+            if (on) { dav.isChecked = false; jf.isChecked = false; px.isChecked = false }
             val cur = puerto.text.toString()
             if (on && (cur == "2121" || cur == "443" || cur == "80")) puerto.setText("445") else if (!on && cur == "445") puerto.setText("2121")
         }
         jf.setOnCheckedChangeListener { _, on ->   // [JELLYFIN-1]
-            if (on) { smb.isChecked = false; dav.isChecked = false }
+            if (on) { smb.isChecked = false; dav.isChecked = false; px.isChecked = false }
             val cur = puerto.text.toString()
             if (on && (cur == "2121" || cur == "445" || cur == "443" || cur == "80")) puerto.setText(if (jfHttps.isChecked) "8920" else "8096")
             else if (!on && (cur == "8096" || cur == "8920")) puerto.setText("2121")
@@ -371,13 +386,25 @@ class DevicesActivity : CastvActivity() {
             val cur = puerto.text.toString()
             if (on && cur == "8096") puerto.setText("8920") else if (!on && cur == "8920") puerto.setText("8096")
         }
+        px.setOnCheckedChangeListener { _, on ->   // [PLEX-1]
+            if (on) { smb.isChecked = false; dav.isChecked = false; jf.isChecked = false }
+            val cur = puerto.text.toString()
+            if (on && (cur == "2121" || cur == "445" || cur == "443" || cur == "80" || cur == "8096" || cur == "8920")) puerto.setText("32400")
+            else if (!on && cur == "32400") puerto.setText("2121")
+            clave.hint = if (on) "Token de Plex (X-Plex-Token)" else "Clave"
+            verPx()
+        }
         box.addView(dav)
         box.addView(davHttps)
         box.addView(jf)
         box.addView(jfHttps)
         box.addView(jfEmby)
+        box.addView(px)
+        box.addView(pxHttps)
+        box.addView(pxRuta)
         verDav()
         verJf()
+        verPx()
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
@@ -393,7 +420,8 @@ class DevicesActivity : CastvActivity() {
                 else {
                     if (sellada == null) aviso("No se pudo cifrar la clave; no se guardó")
                     val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m,
-                        if (jf.isChecked) JellyfinLogica.tipo(jfHttps.isChecked, jfEmby.isChecked, jfRuta.text.toString())   // [JELLYFIN-1]
+                        if (px.isChecked) PlexLogica.tipo(pxHttps.isChecked, pxRuta.text.toString())   // [PLEX-1]
+                        else if (jf.isChecked) JellyfinLogica.tipo(jfHttps.isChecked, jfEmby.isChecked, jfRuta.text.toString())   // [JELLYFIN-1]
                         else if (dav.isChecked) WebDavLogica.tipo(davHttps.isChecked, davRuta.text.toString()) else if (smb.isChecked) "smb" else "ftp")   // [WEBDAV-1]
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
@@ -565,6 +593,11 @@ class DevicesActivity : CastvActivity() {
     private fun unir(base: String, name: String) = if (base.endsWith("/")) base + name else "$base/$name"
 
     private fun conectar(e: Equipo): RemoteFs {
+        if (PlexLogica.esPx(e.tipo)) {   // [PLEX-1]
+            val p = PlexClient(PlexLogica.baseUrl(e.host, e.port, e.tipo))
+            p.connect(e.user, CamVault.open(e.pass))
+            return p
+        }
         if (JellyfinLogica.esJf(e.tipo)) {   // [JELLYFIN-1]
             val j = JellyfinClient(JellyfinLogica.baseUrl(e.host, e.port, e.tipo))
             j.connect(e.user, CamVault.open(e.pass))
@@ -625,6 +658,7 @@ class DevicesActivity : CastvActivity() {
         AlertDialog.Builder(this)
             .setTitle("Clave de " + e.name)
             .setMessage(if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
+                else if (PlexLogica.esPx(e.tipo)) "El token no sirve. Escribe de nuevo el token (X-Plex-Token) de tu servidor Plex."   // [PLEX-1]
                 else if (JellyfinLogica.esJf(e.tipo)) "Usuario o clave incorrectos. Escribe de nuevo los de tu servidor Jellyfin o Emby."   // [JELLYFIN-1]
                 else if (WebDavLogica.esDav(e.tipo)) "Usuario o clave incorrectos. En Nextcloud con verificación en dos pasos usa una «contraseña de aplicación»."
                 else "La clave no sirve. Escribe la que muestra el otro equipo ahora.")
@@ -676,7 +710,7 @@ class DevicesActivity : CastvActivity() {
             }
             boton(barra, "Cancelar la selección") { sel = null; mostrar(e, path, files) }
         } else {
-            val soloVer = JellyfinLogica.esJf(e.tipo)   // [JELLYFIN-1] no se sube nada a Jellyfin ni a Emby
+            val soloVer = JellyfinLogica.esJf(e.tipo) || PlexLogica.esPx(e.tipo)   // [JELLYFIN-1] [PLEX-1] no se sube nada a Jellyfin, Emby ni Plex
             if (compartidos.isNotEmpty() && !soloVer && !(e.tipo == "smb" && path == "/")) {   // [SHARE-1]
                 boton(barra, "📤 Enviar " + textoCompartidos() + " aquí") {
                     val u = compartidos
