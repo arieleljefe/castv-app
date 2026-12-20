@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1240
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1241
 
+- **v1241 (20 dic):** sin puntos nuevos en ✅. SONIDO-UI-1 🧪 (Ajustes › Interfaz › «Sonidos al tocar»: 4 estilos generados en la app).
 - **v1240 (20 dic):** sin puntos nuevos en ✅. ICONO-APP-1 🧪 (Ajustes › Interfaz › «Icono de la app»: Clásico y 8 colores).
 - **v1239 (19 dic):** sin puntos nuevos en ✅. SECCIONES-ORDEN-1 🧪 (Más › «Barra de secciones»: ordenar y ocultar las pestañas).
 - **v1238 (19 dic):** sin puntos nuevos en ✅. INTERFAZ-1d 🧪 (panel de niveles en Calidad al duplicar y Llenar la TV; Incógnito, cuadrícula y No vistos mantienen Más abierta). Idea 4 de la cola de potencia ya existía (SEEK-1).

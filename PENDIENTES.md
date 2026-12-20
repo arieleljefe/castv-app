@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1240
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1241
 
+- **v1241 (20 dic):** 🧪 SONIDO-UI-1 (idea 7b: Ajustes › Interfaz › «Sonidos al tocar», 4 estilos; suena donde ya vibra). Idea 7 entregada entera. Siguiente en orden: idea 8 (colecciones y etiquetas).
 - **v1240 (20 dic):** 🧪 ICONO-APP-1 (idea 7a: Ajustes › Interfaz › «Icono de la app», Clásico + 8 colores por `activity-alias`). ⬜ Idea 7b, «Sonidos al tocar» (siguiente, falta `MainActivity.kt`).
 - **v1239 (19 dic):** 🧪 SECCIONES-ORDEN-1 (idea 5 de la cola de potencia: Más › «Barra de secciones» ordena y oculta; «Más» siempre al final y a la vista, mínimo 3 secciones). Siguiente en orden: idea 7.
 - **v1238 (19 dic):** 🧪 INTERFAZ-1d (idea 1 de la cola de potencia: «Calidad al duplicar» y «Llenar la TV» con panel de niveles; Incógnito, cuadrícula y No vistos no cierran Más). ⬜ De la idea 1 queda: migrar los Toast y AlertDialog (no cabe sin ver todos los archivos). ✔ Idea 4 (vista previa al arrastrar la barra) ya existía como SEEK-1. Siguiente en orden: idea 5.
@@ -486,7 +487,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 4. ✔ **YA EXISTE (SEEK-1; miniatura con la hora en videos del teléfono).** **[Interfaz] Vista previa al arrastrar la barra de progreso**: miniatura flotante del fotograma de ese segundo antes de soltar, en el teléfono y al enviar a la TV.
 5. 🧪 **ENTREGADO (v1239, SECCIONES-ORDEN-1).** **[Interfaz] Barra de secciones a tu manera**: reordenar las secciones y ocultar las que no se usan, transparencia y estilo intactos.
 6. **[Interfaz] Deshacer en toda la app**: aviso con «Deshacer» tras borrar favorito, lista, canal o archivo, con papelera temporal.
-7. **[Interfaz] Sonidos de interfaz e icono de app alternativo**, a juego con los temas. 🧪 **7a ENTREGADO (v1240, ICONO-APP-1):** icono de la app. ⬜ **7b Sonidos al tocar** (apagado de fábrica; tonos generados, sin archivos; callan en silencio y mientras suena media).
+7. **[Interfaz] Sonidos de interfaz e icono de app alternativo**, a juego con los temas. 🧪 **7a ENTREGADO (v1240, ICONO-APP-1):** icono de la app. 🧪 **7b ENTREGADO (v1241, SONIDO-UI-1):** sonidos al tocar (apagado de fábrica; tonos generados, sin archivos; callan en silencio y mientras suena media en el teléfono).
 8. **[Interfaz] Colecciones y etiquetas propias**: crear colecciones («Cine en familia») y etiquetas que mezclan videos, canciones, canales, fotos y enlaces, con filtro en Buscar en todo.
 
 
