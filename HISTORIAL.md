@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1259
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1260
+- **v1260 (20 dic):** sin puntos nuevos en ✅. Papeles corregidos (idea 2: falta solo 2d).
 
 - **v1259 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-2c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2d 🧪 (Ajustes › Video: de 16 filas a 8, con Deslizar, Toques y zoom y Controles en su hoja). Idea 2 entregada entera.
 - **v1258 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-2b compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2c 🧪 (Navegador: el menú ⋮ pasa de 25 opciones a 7 filas, con «Enviar al TV» y «Descargar video» a la vista).
