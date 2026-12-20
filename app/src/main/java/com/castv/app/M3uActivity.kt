@@ -690,25 +690,28 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [FAV-INICIO-1] Mantener pulsado «Favs»: elegir si Canales abre directo en ★ Favs. */
     private fun favStartMenu() {
+        // [INTERFAZ-2b] 5 filas → 3: abrir en Favs, Mantener favoritos (nuevos y repetidos) e Importar y seguir
         val on = Store.favStart
-        Hojas.lista(this, "★ Favs", CastvIcons.emojis(this, listOf(   // [ICONOS-12]
-                if (on) "✓ Canales abre en ★ Favs · tocar para quitarlo" else "Abrir Canales siempre en ★ Favs",
-                "🆕 Días para «nuevo»: ${Store.favNewDays}…",   // [NUEVOS-DIAS-1]
-                "🔗 Unir repetidos (${dupFavGroups().size})…",   // [FAV-UNIR-1]
-                "📥 Importar .m3u como grupo…",   // [IMPORTAR-GRUPO-1]
-                "⏰ Seguir programas: " + (if (Follow.enabled(this)) "encendido" else "apagado") + "…"   // [SEGUIR-26]
-            ))) { i ->
-                when (i) {
-                    1 -> favNewDaysMenu()
-                    2 -> mergeDupFavs()
-                    3 -> pickImportFile()   // [IMPORTAR-GRUPO-1]
-                    4 -> followMenu()   // [SEGUIR-26]
-                    else -> {
-                        Store.favStart = !on
-                        toast(if (!on) "Canales abrirá en ★ Favs" else "Canales abrirá en la lista completa")
-                    }
-                }
+        val dup = dupFavGroups().size
+        val seguir = if (Follow.enabled(this)) "encendido" else "apagado"
+        hojaFilas("★ Favs", listOf(
+            fila(if (on) "✓ Canales abre en ★ Favs" else "Abrir Canales siempre en ★ Favs", if (on) "Tocar para quitarlo" else "") {
+                Store.favStart = !on
+                toast(if (!on) "Canales abrirá en ★ Favs" else "Canales abrirá en la lista completa")
+            },
+            fila("Mantener favoritos", "Días para «nuevo»: ${Store.favNewDays} · repetidos: $dup") {   // [NUEVOS-DIAS-1] [FAV-UNIR-1]
+                hojaFilas("Mantener favoritos", listOf(
+                    fila("Días para «nuevo»", "${Store.favNewDays}") { favNewDaysMenu() },
+                    fila("Unir repetidos", "$dup") { mergeDupFavs() }
+                ), { favStartMenu() })
+            },
+            fila("Importar y seguir", "Importar .m3u · Seguir programas: $seguir") {   // [IMPORTAR-GRUPO-1] [SEGUIR-26]
+                hojaFilas("Importar y seguir", listOf(
+                    fila("Importar .m3u como grupo…") { pickImportFile() },
+                    fila("Seguir programas", seguir) { followMenu() }
+                ), { favStartMenu() })
             }
+        ))
     }
 
     /** [FAV-UNIR-1] Grupos de favoritos con el mismo nombre (sin acentos ni mayúsculas, sin etiquetas) y distinto enlace. Los de Xtream no entran (llevan usuario y clave). */
@@ -2241,39 +2244,64 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [DESHACER-1] Ya no pregunta: quita el canal al momento y ofrece DESHACER unos segundos (también sigue el 👁). */
     /** [FAV-ORDEN-1] Con ★ Favs activo, mantener pulsado un canal ofrece ponerlo primero, subirlo, bajarlo u ocultarlo. */
     private fun favRowMenu(i: Int) {
+        // [INTERFAZ-2b] unas 13 filas → 4 o 5: Enviar al TV, Ordenar, Compartir y guardar, Ajustes del canal y Ocultar
         if (i !in shown.indices) return
         val c = shown[i]
-        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-2] iconos en las filas
-        val ic = b.context
-        val opts = ArrayList<CharSequence>()
-        val acts = ArrayList<() -> Unit>()
         fun moved(done: Boolean) { if (done) { reloadFavChannels(); applyFilter() } }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, "Enviar al TV")); acts.add { menuSendChannel(c) }   // [ENVIAR-TV-13b]
+        val orden = ArrayList<Triple<String, String, () -> Unit>>()
         if (i > 0 && !favTop && !favAz) {   // [FAV-TOP-1] con «Más vistos» el orden mostrado no es el guardado: no se mueve
             val prev = shown[i - 1].url
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_top, "Poner el primero")); acts.add { moved(Store.moveChFavFirst(c.url)) }
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_up, "Subir")); acts.add { moved(Store.moveChFavNear(c.url, prev, false)) }
+            orden.add(fila("Poner el primero") { moved(Store.moveChFavFirst(c.url)) })
+            orden.add(fila("Subir") { moved(Store.moveChFavNear(c.url, prev, false)) })
         }
         if (i < shown.size - 1 && !favTop && !favAz) {
             val next = shown[i + 1].url
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_down, "Bajar")); acts.add { moved(Store.moveChFavNear(c.url, next, true)) }
+            orden.add(fila("Bajar") { moved(Store.moveChFavNear(c.url, next, true)) })
         }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }   // [ENVIAR-CANAL-1]
-        if (Colecciones.disponible(this)) { opts.add(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")); acts.add { Colecciones.anadirDialog(this, 'c', c.url, c.name) } }   // [COLECCIONES-2]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinShortcut(c) }   // [ACCESO-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
-        if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, avSyncLabel(c))); acts.add { avSyncDialog(c) }   // [DESFASE-26a]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Respaldos (${Store.chAlts(c.url).size})…")); acts.add { showAlts(c) }   // [FUENTES-FAV-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mover a grupo…")); acts.add { pickFavGroup(c) }   // [FAV-GRUPOS-1]
-        addRecItem(ic, opts, acts, c)   // [REC-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
-        b
-            .setTitle(c.name)
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        val filas = ArrayList<Triple<String, String, () -> Unit>>()
+        filas.add(fila("Enviar al TV") { menuSendChannel(c) })   // [ENVIAR-TV-13b]
+        if (orden.isNotEmpty()) filas.add(fila("Ordenar", "Primero, subir o bajar") { hojaFilas(c.name, orden, { favRowMenu(i) }) })
+        filas.add(fila("Compartir y guardar", guardarResumen(true)) { hojaFilas(c.name, guardarRows(c, true), { favRowMenu(i) }) })
+        filas.add(fila("Ajustes del canal", "Aviso, otra fuente, audio en la TV, respaldos, grupo y grabar") { hojaFilas(c.name, ajustesRows(c, true), { favRowMenu(i) }) })
+        filas.add(fila("Ocultar…") { confirmHide(c) })
+        hojaFilas(c.name, filas)
+    }
+
+    /** [INTERFAZ-2b] Lo que dice la fila «Compartir y guardar» según lo que hay disponible. */
+    private fun guardarResumen(conInicio: Boolean): String =
+        "Compartir" + (if (Colecciones.disponible(this)) ", colección" else "") + (if (conInicio) ", inicio" else "") + " y nota"
+
+    /** [INTERFAZ-2b] Compartir canal, colección, atajo al inicio (solo en favoritos) y nota. */
+    private fun guardarRows(c: M3uChannel, conInicio: Boolean): List<Triple<String, String, () -> Unit>> {
+        val r = ArrayList<Triple<String, String, () -> Unit>>()
+        r.add(fila("Compartir canal") { shareChannel(c) })   // [ENVIAR-CANAL-1]
+        if (Colecciones.disponible(this)) r.add(fila("Añadir a colección…") { Colecciones.anadirDialog(this, 'c', c.url, c.name) })   // [COLECCIONES-2]
+        if (conInicio) r.add(fila("Añadir al inicio") { pinShortcut(c) })   // [ACCESO-1]
+        r.add(fila(noteLabel(c)) { editNote(c) })   // [NOTA-CANAL-1]
+        return r
+    }
+
+    /** [INTERFAZ-2b] Aviso a una hora, otra fuente, audio en la TV, respaldos y grupo (solo en favoritos) y grabación. */
+    private fun ajustesRows(c: M3uChannel, favorito: Boolean): List<Triple<String, String, () -> Unit>> {
+        val r = ArrayList<Triple<String, String, () -> Unit>>()
+        if (alarmAllowed(c)) r.add(fila(alarmLabel(c)) { alarmMenu(c) })   // [CANAL-HORA-1]
+        r.add(fila("Buscar otra fuente…") { findAltSource(c) })   // [FUENTE-ALT-1]
+        r.add(fila(avSyncLabel(c)) { avSyncDialog(c) })   // [DESFASE-26a]
+        if (favorito) {
+            r.add(fila("Respaldos…", "${Store.chAlts(c.url).size}") { showAlts(c) })   // [FUENTES-FAV-1]
+            r.add(fila("Mover a grupo…") { pickFavGroup(c) })   // [FAV-GRUPOS-1]
+        }
+        r.addAll(recRows(c))   // [REC-1]
+        return r
+    }
+
+    /** [INTERFAZ-2b] Fila de una hoja: texto, estado (puede ir vacío) y lo que hace al tocarla. */
+    private fun fila(texto: String, estado: String = "", accion: () -> Unit): Triple<String, String, () -> Unit> = Triple(texto, estado, accion)
+
+    /** [INTERFAZ-2b] Hoja con filas hechas con [fila]; Atrás o tocar fuera llama a [volver]. */
+    private fun hojaFilas(titulo: String, filas: List<Triple<String, String, () -> Unit>>, volver: (() -> Unit)? = null) {
+        if (filas.isEmpty()) return
+        Hojas.menu(this, titulo, filas.map { it.first to it.second }, volver) { i -> if (i in filas.indices) filas[i].third() }
     }
 
     /** [VOZ-1] Abre el dictado de Android y pone lo que se dijo en el buscador (sin permisos propios: lo hace la app de voz del teléfono). */
@@ -2292,24 +2320,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun channelMenu(c: M3uChannel) {
-        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-2]
-        val ic = b.context
-        val opts = ArrayList<CharSequence>()
-        val acts = ArrayList<() -> Unit>()
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, "Enviar al TV")); acts.add { menuSendChannel(c) }   // [ENVIAR-TV-13b]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }
-        if (Colecciones.disponible(this)) { opts.add(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")); acts.add { Colecciones.anadirDialog(this, 'c', c.url, c.name) } }   // [COLECCIONES-2]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
-        if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, avSyncLabel(c))); acts.add { avSyncDialog(c) }   // [DESFASE-26a]
-        addRecItem(ic, opts, acts, c)   // [REC-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_visibility, "Ocultar…")); acts.add { confirmHide(c) }
-        b
-            .setTitle(c.name)
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        // [INTERFAZ-2b] unas 10 filas → 4: Enviar al TV, Compartir y guardar, Ajustes del canal y Ocultar
+        hojaFilas(c.name, listOf(
+            fila("Enviar al TV") { menuSendChannel(c) },   // [ENVIAR-TV-13b]
+            fila("Compartir y guardar", guardarResumen(false)) { hojaFilas(c.name, guardarRows(c, false), { channelMenu(c) }) },
+            fila("Ajustes del canal", "Aviso, otra fuente, audio en la TV y grabar") { hojaFilas(c.name, ajustesRows(c, false), { channelMenu(c) }) },
+            fila("Ocultar…") { confirmHide(c) }
+        ))
     }
 
     /** [ENVIAR-TV-13b] El mismo camino que tocar el canal y elegir «Al TV» (revisa el canal antes de enviar). */
@@ -2551,22 +2568,18 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [ENVIAR-CANAL-1] Manda el nombre y el enlace del canal por el menú de compartir de Android. Los de Xtream (llevan usuario y clave) no se comparten. */
     /** [REC-1] Entrada del menú de un canal: «Grabar este canal…», o «Parar la grabación» si ya hay una en curso. */
-    private fun addRecItem(ic: Context, opts: ArrayList<CharSequence>, acts: ArrayList<() -> Unit>, c: M3uChannel) {
-        if (LiveRecorder.running) {
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_stop, "Parar la grabación (${LiveRecorder.name})"))
-            acts.add { LiveRecorder.stop(); toast("Parando y guardando…") }
-        } else {
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, "Grabar este canal…"))
-            acts.add { recordDialog(c) }
-        }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, "Mis grabaciones…")); acts.add { Recordings.show(this) }   // [REC-3]
+    private fun recRows(c: M3uChannel): List<Triple<String, String, () -> Unit>> {   // [INTERFAZ-2b] antes addRecItem (filas con icono)
+        val r = ArrayList<Triple<String, String, () -> Unit>>()
+        if (LiveRecorder.running) r.add(fila("Parar la grabación", "${LiveRecorder.name}") { LiveRecorder.stop(); toast("Parando y guardando…") })
+        else r.add(fila("Grabar este canal…") { recordDialog(c) })
+        r.add(fila("Mis grabaciones…") { Recordings.show(this) })   // [REC-3]
         val nPend = RecSchedule.pending(this).size   // [REC-5]
-        if (nPend > 0) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, "Grabaciones programadas ($nPend)")); acts.add { Recordings.showScheduled(this) } }
+        if (nPend > 0) r.add(fila("Grabaciones programadas", "$nPend") { Recordings.showScheduled(this) })
         if (alarmAllowed(c)) {   // [REC-4]
             val rs = RecSchedule.find(this, c.url)
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_rec, if (rs == null) "Grabar a una hora…" else "Grabación a las ${alarmHhmm(rs.at)} (quitar)"))
-            acts.add { recAtMenu(c) }
+            r.add(fila(if (rs == null) "Grabar a una hora…" else "Grabación a las ${alarmHhmm(rs.at)} (quitar)") { recAtMenu(c) })
         }
+        return r
     }
 
     /** [REC-1] Pregunta cuánto grabar y empieza. Se guarda un .ts en Descargas; «Cancelar» de la notificación para y guarda. */
