@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1238
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1239
 
+- **v1239 (19 dic):** sin puntos nuevos en ✅. SECCIONES-ORDEN-1 🧪 (Más › «Barra de secciones»: ordenar y ocultar las pestañas).
 - **v1238 (19 dic):** sin puntos nuevos en ✅. INTERFAZ-1d 🧪 (panel de niveles en Calidad al duplicar y Llenar la TV; Incógnito, cuadrícula y No vistos mantienen Más abierta). Idea 4 de la cola de potencia ya existía (SEEK-1).
 - **v1237 (19 dic):** sin puntos nuevos en ✅. Clima ⛔ descartado por Ariel (solo papeles).
 - **v1236 (19 dic):** sin puntos nuevos en ✅. ROKU-RELAY-DIAG-1 y VIGILAR-RECORDAR-1 🧪.
