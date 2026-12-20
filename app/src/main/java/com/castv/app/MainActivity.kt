@@ -2440,6 +2440,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 46, 11, "Mis radios")   // [RADIO-1b]
         menu.add(0, 51, 11, "Modo invitado: " + (if (Guest.isOn(this)) "Activado · tocar para salir con el PIN" else "Desactivado"))   // [INVITADO-17]
         menu.add(0, 67, 11, "Barra de secciones: ordenar y ocultar")   // [SECCIONES-ORDEN-1]
+        menu.add(0, 68, 11, "Colecciones: " + Colecciones.nombres(this).size.let { if (it == 0) "ninguna aún" else "$it" })   // [COLECCIONES-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2579,6 +2580,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
+            68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -6916,6 +6918,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         actions.add { toggleFav(item) }
         labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_queue_music, "Añadir a lista…"))
         actions.add { addToListDialog(item) }
+        if (!Guest.isOn(this) && !Perms.blocks(this, 68)) {   // [COLECCIONES-1]
+            labels.add(CastvIcons.item(icIt, R.drawable.ic_mas_list, "Añadir a colección…"))
+            actions.add { Colecciones.anadirDialog(this, item) }
+        }
         if (item.isMusic) {   // [EDITAR-TAG-1]
             labels.add(CastvIcons.item(icIt, R.drawable.ic_mn_edit, "Editar título, artista y álbum…"))
             actions.add { editTagDialog(item) }

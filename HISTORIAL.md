@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1241
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1242
 
+- **v1242 (20 dic):** sin puntos nuevos en ✅. COLECCIONES-1 🧪 (Más › «Colecciones» con videos y canciones; «Añadir a colección…» en el ⋮).
 - **v1241 (20 dic):** sin puntos nuevos en ✅. SONIDO-UI-1 🧪 (Ajustes › Interfaz › «Sonidos al tocar»: 4 estilos generados en la app).
 - **v1240 (20 dic):** sin puntos nuevos en ✅. ICONO-APP-1 🧪 (Ajustes › Interfaz › «Icono de la app»: Clásico y 8 colores).
 - **v1239 (19 dic):** sin puntos nuevos en ✅. SECCIONES-ORDEN-1 🧪 (Más › «Barra de secciones»: ordenar y ocultar las pestañas).
