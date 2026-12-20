@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -43,6 +44,18 @@ class NetScanActivity : CastvActivity() {
     private lateinit var list: LinearLayout
     private lateinit var filterBar: LinearLayout   // [DEV-PRO-3] Todos, TVs, Cámaras, Otros
     private var filter = "todos"
+    // [INTERFAZ-4] tres páginas a pantalla completa: principal, resultado del barrido y dispositivos vinculados
+    private val PAG_MAIN = 0
+    private val PAG_RES = 1
+    private val PAG_VINC = 2
+    private var pagActual = 0
+    private lateinit var pagMain: View
+    private lateinit var pagRes: View
+    private lateinit var pagVinc: View
+    private lateinit var resBtn: TextView
+    private lateinit var vincBtn: TextView
+    private lateinit var listVinc: LinearLayout
+    private lateinit var volverCb: OnBackPressedCallback
 
     @Volatile private var cancelled = false
     private var running = false
@@ -93,6 +106,52 @@ class NetScanActivity : CastvActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    /** [INTERFAZ-4] Muestra una de las tres páginas; Atrás vuelve a la principal desde las otras dos. */
+    private fun irA(n: Int) {
+        pagActual = n
+        pagMain.visibility = if (n == PAG_MAIN) View.VISIBLE else View.GONE
+        pagRes.visibility = if (n == PAG_RES) View.VISIBLE else View.GONE
+        pagVinc.visibility = if (n == PAG_VINC) View.VISIBLE else View.GONE
+        volverCb.isEnabled = n != PAG_MAIN
+    }
+
+    /** [INTERFAZ-4] Márgenes de los botones de arriba: 2 dp por encima y por debajo (antes 4). */
+    private fun lpBoton(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(dp(12), dp(2), dp(12), dp(2))
+        return lp
+    }
+
+    /** [INTERFAZ-4] Una fila con uno o dos botones del mismo alto; si es uno solo, ocupa todo el ancho. */
+    private fun fila(a: TextView, b: TextView?): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.isBaselineAligned = false
+        for ((i, t) in listOfNotNull(a, b).withIndex()) {
+            t.setPadding(dp(8), 0, dp(8), 0)
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            if (i == 1) lp.marginStart = dp(4)
+            row.addView(t, lp)
+        }
+        row.layoutParams = lpBoton()
+        return row
+    }
+
+    /** [INTERFAZ-4] Barra de arriba de las páginas a pantalla completa: «← Volver» y el título. */
+    private fun barraVolver(titulo: String): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(8), dp(4), dp(8), dp(2))
+        val back = pill("← Volver", false) { irA(PAG_MAIN) }
+        back.setPadding(dp(14), 0, dp(14), 0)
+        row.addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val t = sectionTitle(titulo)
+        t.setPadding(dp(12), 0, dp(4), 0)
+        row.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
     /** [ROKU-34e] El Roku manda su nombre con entidades XML («40&quot; Hisense Roku TV»): se convierten a texto normal. */
     private fun limpio(s: String): String =
         s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
@@ -131,29 +190,29 @@ class NetScanActivity : CastvActivity() {
         infoView.textSize = Tipo.METADATO
         infoView.setTextColor(mutedColor)
         DevUi.onImage(infoView)   // [DESARROLLO-TRANSP-1]
-        infoView.setPadding(dp(16), 0, dp(16), dp(8))
+        infoView.setPadding(dp(16), 0, dp(16), dp(6))
         infoView.text = "Busca los equipos de tu Wi-Fi. Tarda unos 10 segundos y solo mira tu red local. Todo lo que ve se guarda: una TV que se va y vuelve reaparece sola."
-        root.addView(infoView)
 
+        // [INTERFAZ-4] página principal: botones compactos (herramientas de 2 en 2) y los dos accesos a pantalla completa
+        val mainCol = LinearLayout(this)
+        mainCol.orientation = LinearLayout.VERTICAL
+        mainCol.setPadding(0, 0, 0, dp(8))
+        mainCol.addView(infoView)
         scanBtn = pill("Barrer la red", true) { startScan() }
-        val blp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        blp.setMargins(dp(12), 0, dp(12), dp(4))
-        root.addView(scanBtn, blp)
-        val docLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        docLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(pill("¿No aparece tu TV?", false) { TvDoctor.open(this) { } }, docLp)   // [DOCTOR-TV-1]
-        val medLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        medLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(pill("Medidor de red", false) { openMeter() }, medLp)   // [MEDIDOR-RED-1]
-        val invLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        invLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(pill("🏠 Aparatos por cuarto", false) { porCuarto() }, invLp)   // [INVENTARIO-RED-1]
-        val cobLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        cobLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(pill("📶 Mapa de cobertura", false) { coberturaWifi() }, cobLp)   // [COBERTURA-1]
-        val btLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        btLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(pill("📡 Radar Bluetooth", false) { radarBt() }, btLp)   // [RADAR-BT-1]
+        mainCol.addView(scanBtn, lpBoton())
+
+        progressView = TextView(this)
+        progressView.textSize = Tipo.METADATO
+        progressView.setTextColor(mutedColor)
+        DevUi.onImage(progressView)   // [DESARROLLO-TRANSP-1]
+        progressView.setPadding(dp(16), dp(2), dp(16), dp(2))
+        mainCol.addView(progressView)
+
+        resBtn = pill("📋 Resultado del barrido", false) { irA(PAG_RES) }   // [INTERFAZ-4]
+        mainCol.addView(resBtn, lpBoton())
+        vincBtn = pill("🔗 Dispositivos vinculados", false) { irA(PAG_VINC) }   // [INTERFAZ-4]
+        mainCol.addView(vincBtn, lpBoton())
+
         fun rotuloInternet() = if (AvisoInternet.encendido(this)) "🌐 Avisar si se cae internet: sí" else "🌐 Avisar si se cae internet: no"
         val netBtn = pill(rotuloInternet(), false) { }   // [INVENTARIO-RED-2]
         netBtn.setOnClickListener {
@@ -164,40 +223,62 @@ class NetScanActivity : CastvActivity() {
                 else if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) "Activa las notificaciones de CASTV para recibir el aviso"
                 else "Revisa este Wi-Fi cada 15 min o algo más")
         }
-        val netLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        netLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        root.addView(netBtn, netLp)
-        val vigLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        vigLp.setMargins(dp(12), dp(4), dp(12), dp(4))
-        vigBtn = pill(if (VigilanteRed.encendido(this)) "🛡 Vigilante de red: sí" else "🛡 Vigilante de red: no", false) { vigilanteRed() }   // [VIGILANTE-RED-1]
-        root.addView(vigBtn, vigLp)
+        val vig = pill(if (VigilanteRed.encendido(this)) "🛡 Vigilante de red: sí" else "🛡 Vigilante de red: no", false) { vigilanteRed() }   // [VIGILANTE-RED-1]
+        vigBtn = vig
+        mainCol.addView(fila(pill("¿No aparece tu TV?", false) { TvDoctor.open(this) { } }, pill("Medidor de red", false) { openMeter() }))   // [DOCTOR-TV-1] [MEDIDOR-RED-1]
+        mainCol.addView(fila(pill("🏠 Aparatos por cuarto", false) { porCuarto() }, pill("📶 Mapa de cobertura", false) { coberturaWifi() }))   // [INVENTARIO-RED-1] [COBERTURA-1]
+        mainCol.addView(fila(pill("📡 Radar Bluetooth", false) { radarBt() }, netBtn))   // [RADAR-BT-1]
+        mainCol.addView(fila(vig, null))
+        val mainScroll = ScrollView(this)
+        mainScroll.addView(mainCol)
+        pagMain = mainScroll
+        root.addView(mainScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        progressView = TextView(this)
-        progressView.textSize = Tipo.METADATO
-        progressView.setTextColor(mutedColor)
-        DevUi.onImage(progressView)   // [DESARROLLO-TRANSP-1]
-        progressView.setPadding(dp(16), dp(2), dp(16), dp(4))
-        root.addView(progressView)
-
+        // [INTERFAZ-4] página «Resultado del barrido»: filtros, lista a pantalla completa y barra de informe
+        val resPage = LinearLayout(this)
+        resPage.orientation = LinearLayout.VERTICAL
+        resPage.addView(barraVolver("Resultado del barrido"))
         filterBar = LinearLayout(this)   // [DEV-PRO-3]
         filterBar.orientation = LinearLayout.HORIZONTAL
         filterBar.setPadding(dp(8), dp(2), dp(8), dp(2))
         filterBar.visibility = View.GONE
-        root.addView(filterBar)
+        resPage.addView(filterBar)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
         list.setPadding(dp(12), dp(4), dp(12), dp(8))
         val scroll = ScrollView(this)
         scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        resPage.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setPadding(dp(8), dp(6), dp(8), dp(6))
         addBarButton(bar, pill("Copiar informe", false) { copyReport() })
         addBarButton(bar, pill("Compartir informe", false) { shareReport() })
-        root.addView(bar)
+        resPage.addView(bar)
+        resPage.visibility = View.GONE
+        pagRes = resPage
+        root.addView(resPage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // [INTERFAZ-4] página «Dispositivos vinculados»
+        listVinc = LinearLayout(this)
+        listVinc.orientation = LinearLayout.VERTICAL
+        listVinc.setPadding(dp(12), dp(4), dp(12), dp(8))
+        val vincScroll = ScrollView(this)
+        vincScroll.addView(listVinc)
+        val vincPage = LinearLayout(this)
+        vincPage.orientation = LinearLayout.VERTICAL
+        vincPage.addView(barraVolver("Dispositivos vinculados"))
+        vincPage.addView(vincScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        vincPage.visibility = View.GONE
+        pagVinc = vincPage
+        root.addView(vincPage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        volverCb = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() { irA(PAG_MAIN) }
+        }
+        onBackPressedDispatcher.addCallback(this, volverCb)
 
         setContentView(root)
         showHistoryOnly()
@@ -275,7 +356,7 @@ class NetScanActivity : CastvActivity() {
         val sinVincular = ordered.filter { it.isPhone || !(tvsVinculadas.contains(it.ip) || eqIps.contains(it.ip)) }
         val cuenta = sinVincular.count { !it.isPhone }
         list.addView(sectionTitle("Sin vincular · $cuenta"))
-        if (cuenta == 0) list.addView(plain("Todo lo que apareció ya está vinculado (ver abajo).", mutedColor))
+        if (cuenta == 0) list.addView(plain("Todo lo que apareció ya está vinculado (ver «Dispositivos vinculados»).", mutedColor))
         for (d in sinVincular) {
             val v = card(d, news.contains(d.ip))
             v.tag = if (d.isPhone) null else category(d)
@@ -303,10 +384,13 @@ class NetScanActivity : CastvActivity() {
         }
         for ((ip, label) in gone) sb.append(ip).append(" · YA NO APARECE · ").append(label).append('\n')
         report = sb.toString()
+        resBtn.text = "📋 Resultado del barrido · ${shown.size}"   // [INTERFAZ-4]
+        if (pagActual == PAG_MAIN) irA(PAG_RES)   // [INTERFAZ-4] al terminar el barrido se abre el resultado a pantalla completa
     }
 
     private fun showHistoryOnly() {
         filterBar.visibility = View.GONE   // [DEV-PRO-3] los filtros salen al barrer
+        resBtn.text = "📋 Resultado del barrido"   // [INTERFAZ-4]
         list.removeAllViews()
         list.addView(plain("Aún no has barrido en esta sesión. Toca «Barrer la red».", mutedColor))
         addVinculados(null, emptySet())   // [TV-MEMORIA-1] + [VINCULADOS-1]
@@ -337,41 +421,31 @@ class NetScanActivity : CastvActivity() {
      * (null = aún sin barrer); [skip] = IPs que ya se muestran arriba como nuevas.
      */
     private fun addVinculados(nowIps: Set<String>?, skip: Set<String>) {
+        listVinc.removeAllViews()   // [INTERFAZ-4] la lista vive en su propia página a pantalla completa
         val tvs = try { TvMemoria.all(this).filter { !skip.contains(it.ip) } } catch (e: Exception) { emptyList<TvMemoria.Conocida>() }
         val eqs = equiposGuardados()
-        if (tvs.isEmpty() && eqs.isEmpty()) return
-        // [RED-TV-1] sección plegable; cada tarjeta queda compacta y su punto se pone verde si responde ahora
-        vinc.clear()
         val total = tvs.size + eqs.size
-        val head = sectionTitle("")
-        fun rotulo() { head.text = (if (vincPlegado()) "▸ " else "▾ ") + "Dispositivos vinculados · " + total }
-        rotulo()
-        head.minHeight = dp(48)
-        head.gravity = Gravity.CENTER_VERTICAL
-        head.setOnClickListener {
-            getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("vinc_plegado", !vincPlegado()).apply()
-            rotulo()
-            for (v in vinc) v.visibility = if (!vincPlegado() && (filterBar.visibility != View.VISIBLE || filter == "todos" || v.tag == filter)) View.VISIBLE else View.GONE
+        vincBtn.text = if (total == 0) "🔗 Dispositivos vinculados" else "🔗 Dispositivos vinculados · $total"
+        if (total == 0) {
+            listVinc.addView(plain("Aún no tienes dispositivos vinculados. Aquí salen las TVs que guardes y los equipos de Más › Mis equipos.", mutedColor))
+            return
         }
-        list.addView(head)
+        // [RED-TV-1] cada tarjeta queda compacta y su punto se pone verde si responde ahora
         for (k in tvs) {
             val v = knownCard(k, nowIps?.contains(k.ip) == true)
             v.tag = "tv"   // [DEV-PRO-3]
             compactar(v, k.ip, k.port)
-            list.addView(v)
+            listVinc.addView(v)
         }
         for (e in eqs) {
             val v = equipoCard(e, nowIps?.contains(e.host) == true)
             v.tag = "otro"
             compactar(v, e.host, e.port)
-            list.addView(v)
+            listVinc.addView(v)
         }
     }
 
     // ------------------------------------------------------------------ [RED-TV-1]
-
-    private val vinc = HashSet<View>()
-    private fun vincPlegado(): Boolean = getSharedPreferences("castv", MODE_PRIVATE).getBoolean("vinc_plegado", false)
 
     /** Deja a la vista el nombre y el tipo; lo demás sale al tocar la tarjeta. */
     private fun compactar(v: View, ip: String, port: Int) {
@@ -386,8 +460,6 @@ class NetScanActivity : CastvActivity() {
         extra.visibility = View.GONE
         box.addView(extra)
         box.setOnClickListener { extra.visibility = if (extra.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        vinc.add(box)
-        if (vincPlegado()) box.visibility = View.GONE
         val title = box.getChildAt(0) as TextView
         Thread {
             val vivo = try {
@@ -500,7 +572,7 @@ class NetScanActivity : CastvActivity() {
             filterBar.addView(chip, lp)
         }
         filterBar.visibility = View.VISIBLE
-        for (v in views) v.visibility = if ((filter == "todos" || v.tag == filter) && !(v in vinc && vincPlegado())) View.VISIBLE else View.GONE
+        for (v in views) v.visibility = if (filter == "todos" || v.tag == filter) View.VISIBLE else View.GONE
     }
 
     /** Una TV guardada: mismas acciones que una del barrido (Usar como TV, Ficha, Probar), más «Olvidar». */
@@ -518,6 +590,8 @@ class NetScanActivity : CastvActivity() {
             TvMemoria.forget(this, k.ip)
             toast("TV olvidada: " + k.name.ifEmpty { k.ip })
             (v.parent as? ViewGroup)?.removeView(v)
+            if (listVinc.childCount == 0) addVinculados(null, emptySet())   // [INTERFAZ-4]
+            else vincBtn.text = "🔗 Dispositivos vinculados · " + listVinc.childCount
             if (filterBar.visibility == View.VISIBLE) applyFilter()   // [DEV-PRO-3]
         }
         forget.textSize = Tipo.SECUNDARIO
