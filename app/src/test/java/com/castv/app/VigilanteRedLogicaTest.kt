@@ -1,4 +1,6 @@
 package com.castv.app
+import com.castv.app.VigilanteRedLogica.Estado
+import com.castv.app.VigilanteRedLogica.Evento
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
