@@ -715,7 +715,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 response = newFixedLengthResponse(status, mime, "")
                 if (len >= 0) response.addHeader("Content-Length", len.toString())
             } else {
-                val crudo: InputStream = relayDiag(c, mime, token, contentRange, len) ?: RelayStream(c)   // [NAV-TV-3c]
+                // [NAV-TV-3c] [ROKU-RELAY-DIAG-1] el diagnóstico del MP4 solo va en enlaces .mp4; los trozos .m4s/.ts de una lista HLS no lo repiten en el /log
+                val crudo: InputStream = (if (ext == "mp4") relayDiag(c, mime, token, contentRange, len) else null) ?: RelayStream(c)
                 val leido = inicio   // [NAV-ANIME-1] lo ya leído para mirar la cabecera vuelve delante
                 val base: InputStream = if (leido != null) java.io.SequenceInputStream(ByteArrayInputStream(leido), crudo) else crudo
                 val stream: InputStream = if (mime == "video/mp4" && len > 0L) CutLog(base, len, contentRange ?: "sin rango") else base   // [NAV-TV-3g]
