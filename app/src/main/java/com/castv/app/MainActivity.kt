@@ -2588,45 +2588,50 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [MAS-AUDIO-1] Menú del ⋮ de arriba: todo lo que tiene que ver con el audio (orden, filtros, ecualizador,
      *  volumen extra, velocidad y temporizador). Cada fila llama a la misma acción que antes tenía Más (`runMenuAction`). */
     private fun showAudioMenu() {
-        val ids = ArrayList<Int>()
-        val rows = ArrayList<Pair<Int, String>>()
-        fun add(id: Int, icon: Int, text: String) { ids.add(id); rows.add(icon to text) }
-        add(1, R.drawable.ic_mas_sort, "Ordenar: " + sortMode.label.removePrefix("↕ "))
-        if (showingMusic) {
-            add(5, R.drawable.ic_mas_person, "Filtrar por artista")
-            add(6, R.drawable.ic_mas_album, "Filtrar por álbum")
-        }
-        add(9, R.drawable.ic_mas_eq, "Ecualizador (teléfono)")
-        if (showingMusic) add(28, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
-        add(8, R.drawable.ic_mas_speed, "Velocidad: " + speedShort() + " (teléfono)")
-        add(7, R.drawable.ic_mas_timer, sleepLabel())
-        val bld = AlertDialog.Builder(this)
-        val ic = bld.context
-        // [SECCIONES-9] «Volumen extra» cicla niveles: el menú se queda abierto y solo cambia su texto; se cierra con «Cerrar», tocando fuera o al elegir otra opción
-        val labels = ArrayList<CharSequence>(rows.size)
-        for (r in rows) labels.add(CastvIcons.item(ic, r.first, r.second))
-        val adapter = android.widget.ArrayAdapter<CharSequence>(ic, androidx.appcompat.R.layout.select_dialog_item_material, android.R.id.text1, labels)
-        val dlg = bld
-            .setTitle("Audio")
-            .setAdapter(adapter, null)
-            .setNegativeButton("Cerrar", null)
-            .create()
-        dlg.show()
-        dlg.listView.setOnItemClickListener { _, _, pos, _ ->
-            if (ids[pos] == 28) {
-                // [INTERFAZ-1a] se elige el nivel en un panel y el menú de Audio sigue abierto
-                val levels = arrayOf("Apagado", "+3 dB", "+6 dB", "+9 dB", "Parejo (cada pista)")
-                Hojas.choice(this, "Volumen extra", levels, gainSteps.indexOf(musicGain()).coerceAtLeast(0)) { i ->
-                    overSheet = true
-                    try { setGain(gainSteps[i]) } finally { overSheet = false }
-                    labels[pos] = CastvIcons.item(ic, R.drawable.ic_vol_on, "Volumen extra: " + gainLabel())
-                    adapter.notifyDataSetChanged()
-                }
-            } else {
-                runMenuAction(ids[pos])
-                dlg.dismiss()
+        // [INTERFAZ-2a] 7 filas → 3: Sonido, Ordenar y filtrar y Temporizador; cada grupo abre su hoja y al cerrar vuelve aquí
+        fun partir(t: String): Pair<String, String> { val c = t.indexOf(": "); return if (c > 0) t.substring(0, c) to t.substring(c + 2) else t to "" }
+        val sonido = "Ecualizador" + (if (showingMusic) " · Volumen extra: " + gainLabel() else "") + " · Velocidad: " + speedShort()
+        val orden = "Orden: " + sortMode.label.removePrefix("↕ ") + (if (showingMusic) " · artista y álbum" else "")
+        val dormir = partir(sleepLabel())
+        val items = listOf("Sonido" to sonido, "Ordenar y filtrar" to orden, dormir.first to dormir.second)
+        Hojas.menu(this, "Audio", items) { i ->
+            when (i) {
+                0 -> showAudioSound()
+                1 -> showAudioSort()
+                else -> runMenuAction(7)
             }
         }
+    }
+
+    /** [INTERFAZ-2a] ⋮ › Audio › Sonido: ecualizador, volumen extra (se elige en un panel y se vuelve aquí) y velocidad. */
+    private fun showAudioSound() {
+        val ids = ArrayList<Int>()
+        val items = ArrayList<Pair<String, String>>()
+        ids.add(9); items.add("Ecualizador" to "Teléfono")
+        if (showingMusic) { ids.add(28); items.add("Volumen extra" to gainLabel()) }
+        ids.add(8); items.add("Velocidad" to speedShort() + " (teléfono)")
+        Hojas.menu(this, "Sonido", items, { showAudioMenu() }) { i ->
+            if (ids[i] == 28) {
+                val levels = arrayOf("Apagado", "+3 dB", "+6 dB", "+9 dB", "Parejo (cada pista)")
+                Hojas.choice(this, "Volumen extra", levels, gainSteps.indexOf(musicGain()).coerceAtLeast(0), { showAudioSound() }) { j ->
+                    overSheet = true
+                    try { setGain(gainSteps[j]) } finally { overSheet = false }
+                    showAudioSound()
+                }
+            } else runMenuAction(ids[i])
+        }
+    }
+
+    /** [INTERFAZ-2a] ⋮ › Audio › Ordenar y filtrar: orden de la lista y, en música, filtros por artista y álbum. */
+    private fun showAudioSort() {
+        val ids = ArrayList<Int>()
+        val items = ArrayList<Pair<String, String>>()
+        ids.add(1); items.add("Ordenar" to sortMode.label.removePrefix("↕ "))
+        if (showingMusic) {
+            ids.add(5); items.add("Filtrar por artista" to "")
+            ids.add(6); items.add("Filtrar por álbum" to "")
+        }
+        Hojas.menu(this, "Ordenar y filtrar", items, { showAudioMenu() }) { i -> runMenuAction(ids[i]) }
     }
 
     // ------------------------------------------- Hoja "Más" [UI-1]

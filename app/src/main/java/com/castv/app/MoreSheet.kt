@@ -76,7 +76,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 40, 57, 41, 48, 50, 52, 60, 61, 65))
+    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65))   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
@@ -90,9 +90,10 @@ internal fun MainActivity.showMoreSheet() {
     for (pid in Perms.hiddenIds(this)) titles.remove(pid)   // [PERMISOS-1]
     // [SECCIONES-8] Entradas que repiten lo que ya tiene su sitio (favoritos, recientes, lo más visto…) o son hermanas (Radio y Mis radios)
     // se agrupan en UNA fila que abre su lista; ninguna función se quita y la búsqueda de Más sigue encontrando cada una.
-    val subMenus = linkedMapOf(1001 to listOf(22, 23, 32, 33, 21, 26), 1002 to listOf(45, 46))
-    val subNames = mapOf(1001 to "Mi biblioteca", 1002 to "Radio")
-    val subStates = mapOf(1001 to "Favoritos, continuar, recientes, lo más visto y resumen", 1002 to "Emisoras y Mis radios")
+    val subMenus = linkedMapOf(1001 to listOf(22, 23, 32, 33, 21, 26), 1002 to listOf(45, 46), 1003 to listOf(40, 41, 48))
+    val subNames = mapOf(1001 to "Mi biblioteca", 1002 to "Radio", 1003 to "Duplicar pantalla")
+    val subStates = mapOf(1001 to "Favoritos, continuar, recientes, lo más visto y resumen", 1002 to "Emisoras y Mis radios",
+        1003 to (if (ScreenMirror.active && ScreenMirror.camera == null) "Activada" else "Apagada") + " · calidad " + ScreenMirror.qualityLabel(this) + " · llenar " + ScreenMirror.fillLabel(this))   // [INTERFAZ-2a]
     for ((vid, mem) in subMenus) if (mem.any { titles.containsKey(it) }) titles[vid] = subNames[vid] + ": " + subStates[vid]
     // [REORDENAR-CASA-1b] ahora viven en Video/Audio e Inicio; se quitan de Más para no repetirlos
     listOf(1001, 1002, 22, 23, 32, 33, 21, 26, 45, 46, 43, 4, 18, 20, 29, 2, 31, 15, 42, 47).forEach { titles.remove(it) }
@@ -128,6 +129,7 @@ internal fun MainActivity.showMoreSheet() {
     fun iconFor(id: Int): Int = when (id) {
         1001 -> R.drawable.ic_mas_list   // [SECCIONES-8]
         1002 -> R.drawable.ic_mas_eq   // [SECCIONES-8]
+        1003 -> R.drawable.ic_mas_mirror   // [INTERFAZ-2a]
         1 -> R.drawable.ic_mas_sort
         2 -> R.drawable.ic_mas_copy
         3 -> if (outPhone) R.drawable.ic_phone else R.drawable.ic_tv
@@ -186,54 +188,6 @@ internal fun MainActivity.showMoreSheet() {
         else -> R.drawable.ic_nav_more
     }
 
-    // [SECCIONES-8] Lista de una entrada agrupada: elegir una hace lo mismo que antes; cancelar vuelve a Más.
-    fun showSub(vid: Int) {
-        val ids = (subMenus[vid] ?: emptyList()).filter { titles.containsKey(it) }
-        var picked = false
-        val box = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-        }
-        val dlg = AlertDialog.Builder(this).setTitle(subNames[vid]).setView(box)
-            .setOnCancelListener { if (!picked) showMoreSheet() }.create()
-        for (sid in ids) {
-            val full = (titles[sid] ?: "").removePrefix("📁 ")
-            val cut = full.indexOf(": ")
-            val label = if (cut > 0) full.substring(0, cut) else full
-            val state = if (cut > 0) full.substring(cut + 2) else ""
-            val rw = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                minimumHeight = dp(52)
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                setBackgroundResource(sel.resourceId)
-                setOnClickListener {
-                    picked = true
-                    dlg.dismiss()
-                    fromMore = true
-                    try { runMenuAction(sid) } finally { fromMore = false }
-                }
-            }
-            rw.addView(android.widget.ImageView(this).apply {
-                setImageResource(iconFor(sid))
-                setColorFilter(col(R.color.vlc_muted))
-                layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
-            })
-            val tx = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
-            }
-            tx.addView(TextView(this).apply { text = label; textSize = Tipo.FILA; setTextColor(col(R.color.vlc_text)) })
-            if (state.isNotEmpty()) tx.addView(TextView(this).apply {
-                text = state; textSize = Tipo.METADATO; maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(col(R.color.vlc_muted))
-            })
-            rw.addView(tx)
-            box.addView(rw, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        dlg.show()
-    }
-
     var render: (String) -> Unit = { _ -> }
     var lastQuery = ""
     // [INTERFAZ-1a] Vuelve a leer el texto de una fila y repinta sin cerrar la hoja.
@@ -249,6 +203,37 @@ internal fun MainActivity.showMoreSheet() {
         try { block() } finally { overSheet = false }
     }
     fun mirrorNote() = if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""
+    // [SECCIONES-8] [INTERFAZ-2a] Lista de una entrada agrupada en una hoja: elegir una hace lo mismo que antes; Atrás o tocar fuera vuelve a Más.
+    // Calidad y llenar la TV se eligen en su panel y, al terminar, se vuelve a esta lista con el estado al día.
+    fun showSub(vid: Int) {
+        val ids = (subMenus[vid] ?: emptyList()).filter { titles.containsKey(it) }
+        val items = ids.map { sid ->
+            val full = (titles[sid] ?: "").removePrefix("📁 ")
+            val cut = full.indexOf(": ")
+            (if (cut > 0) full.substring(0, cut) else full) to (if (cut > 0) full.substring(cut + 2) else "")
+        }
+        Hojas.menu(this, subNames[vid] ?: "", items, { showMoreSheet() }) { i ->
+            val sid = ids[i]
+            if (sid == 41) {
+                Hojas.choice(this@showMoreSheet, "Calidad al duplicar", ScreenMirror.qualityNames(), ScreenMirror.quality(this@showMoreSheet), { showSub(vid) }) { q ->
+                    ScreenMirror.setQuality(this@showMoreSheet, q)
+                    if (ScreenMirror.active) overMore { toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this@showMoreSheet) + mirrorNote()) }
+                    refresh(41)
+                    showSub(vid)
+                }
+            } else if (sid == 48) {
+                Hojas.choice(this@showMoreSheet, "Llenar la TV al duplicar", ScreenMirror.fillNames(), ScreenMirror.fillMode(this@showMoreSheet), { showSub(vid) }) { q ->
+                    ScreenMirror.setFill(this@showMoreSheet, q)
+                    if (ScreenMirror.active) overMore { toast("Llenar la TV: " + ScreenMirror.fillLabel(this@showMoreSheet) + mirrorNote()) }
+                    refresh(48)
+                    showSub(vid)
+                }
+            } else {
+                fromMore = true
+                try { runMenuAction(sid) } finally { fromMore = false }
+            }
+        }
+    }
     render = { query: String ->
         lastQuery = query
         content.removeAllViews()
