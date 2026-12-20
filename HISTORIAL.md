@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1256
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1257
 
+- **v1257 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-2b 🧪 (Canales: el menú de un canal pasa a 4 filas, el de un favorito a 4 o 5 y el de «Favs» a 3, con grupos que abren su hoja).
 - **v1256 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-1e-fix 🧪 (el build de INTERFAZ-1e salió rojo por un comentario que se comió el cierre de la llamada de «Unir»; corregido). Subida junto con INTERFAZ-2a 🧪.
 - **v1255 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-1e compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2a 🧪 (⋮ de Audio en 3 filas; Más › TV con «Duplicar pantalla» en una sola fila con calidad y llenar la TV).
 - **v1254 (20 dic):** sin puntos nuevos en ✅ (Ariel: PORTADAS-14c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-1e 🧪 (cierre de la idea 1: 125 diálogos y 12 avisos pasan a hoja inferior y aviso propio; quedan 133 diálogos con vista propia, tercer botón, casillas o progreso).
