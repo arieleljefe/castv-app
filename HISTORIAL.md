@@ -1,5 +1,7 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1254
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1256
 
+- **v1256 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-1e-fix 🧪 (el build de INTERFAZ-1e salió rojo por un comentario que se comió el cierre de la llamada de «Unir»; corregido). Subida junto con INTERFAZ-2a 🧪.
+- **v1255 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-1e compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2a 🧪 (⋮ de Audio en 3 filas; Más › TV con «Duplicar pantalla» en una sola fila con calidad y llenar la TV).
 - **v1254 (20 dic):** sin puntos nuevos en ✅ (Ariel: PORTADAS-14c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-1e 🧪 (cierre de la idea 1: 125 diálogos y 12 avisos pasan a hoja inferior y aviso propio; quedan 133 diálogos con vista propia, tercer botón, casillas o progreso).
 - **v1253 (20 dic):** sin puntos nuevos en ✅ (Ariel: PLEX-1b compila en verde, sigue 🧪 hasta su prueba). PORTADAS-14c 🧪 (Mis equipos › servidor Jellyfin, Emby o Plex: portada en cada tarjeta, carpeta «▶ Continuar viendo» y, al mantener pulsado un archivo, «Marcar como visto»). Idea 14 entregada entera.
 - **v1252 (20 dic):** sin puntos nuevos en ✅ (Ariel: JELLYFIN-1a-fix compila en verde, sigue 🧪 hasta su prueba; WEBDAV-1 y VIGILANTE-RED-1-fix2 también en verde). PLEX-1b 🧪 (Mis equipos › «Servidor Plex»: biblioteca como carpetas, descargar y ver en la TV el archivo original; se entra con el token, solo ver y bajar).
