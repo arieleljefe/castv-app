@@ -839,7 +839,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // [TEMAS-8d] Tema automático por hora: un tema de día, otro de noche y las dos horas
     // [TEMA-HORA-2] pantalla con interruptor arriba y cuatro filas: tema de día, tema de noche y la hora en que empieza cada uno
     private fun autoThemeMenu() {
-        var dlg: AlertDialog? = null
+        var dlg: com.google.android.material.bottomsheet.BottomSheetDialog? = null
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(24), dp(8), dp(24), dp(8))
@@ -902,13 +902,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         note.setPadding(0, dp(12), 0, 0)
         box.addView(note)
 
-        val sv = ScrollView(this)
-        sv.addView(box)
-        dlg = AlertDialog.Builder(this)
-            .setTitle("Tema automático por hora")
-            .setView(sv)
-            .setNegativeButton("Cerrar", null)
-            .show()
+        dlg = Hojas.panel(this, "Tema automático por hora", view = box, botones = listOf(Hojas.Boton("Cerrar")))   // [INTERFAZ-1f]
     }
 
     private fun toggleDailyAccent() {   // [TEMAS-8f]
@@ -1035,13 +1029,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun showFondosBackup() {
         val n = FondosBackup.count(this)
         // [DIALOGOS-12] Exportar e Importar dentro del recuadro y solo «Cerrar» abajo (antes, tres botones apilados)
-        val b = AlertDialog.Builder(this)
         val d = resources.displayMetrics.density
-        val box = android.widget.LinearLayout(b.context)
+        val box = android.widget.LinearLayout(this)
         box.orientation = android.widget.LinearLayout.VERTICAL
         box.setPadding((24 * d).toInt(), (12 * d).toInt(), (24 * d).toInt(), 0)
         fun action(label: String): android.widget.Button {
-            val bt = android.widget.Button(b.context)
+            val bt = android.widget.Button(this)
             bt.text = label
             DevUi.pill(bt)
             box.addView(bt, android.widget.LinearLayout.LayoutParams(
@@ -1051,13 +1044,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val export = action("Exportar…")
         val bImport = action("Importar…")
-        val dlg = b
-            .setTitle("Respaldo de mis fondos")
-            .setMessage("Guarda «Mi imagen» y «Mis fondos» ($n imágenes) en un archivo .zip aparte, porque pesan demasiado para ir dentro del respaldo normal.\n\n" +
-                "Al importar se AÑADEN a lo que ya tienes: no se quita ni se cambia nada y las repetidas se saltan.")
-            .setView(box)
-            .setNegativeButton("Cerrar", null)
-            .create()
+        val dlg = Hojas.panel(this, "Respaldo de mis fondos",   // [INTERFAZ-1f]
+            "Guarda «Mi imagen» y «Mis fondos» ($n imágenes) en un archivo .zip aparte, porque pesan demasiado para ir dentro del respaldo normal.\n\n" +
+                "Al importar se AÑADEN a lo que ya tienes: no se quita ni se cambia nada y las repetidas se saltan.",
+            box, listOf(Hojas.Boton("Cerrar")))
         export.setOnClickListener {
             dlg.dismiss()
             if (n == 0) toast("Aún no hay imágenes que guardar")
@@ -1068,38 +1058,37 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             })
         }
         bImport.setOnClickListener { dlg.dismiss(); fondosImport.launch(arrayOf("*/*")) }
-        dlg.show()
     }
 
     /** [RESPALDOPC-33] Estado del respaldo automático a un equipo de Mis equipos: subir ahora o dejar de enviar. */
     private fun showRespaldoPc() {
         val d = RespaldoPc.destino(this)
-        val b = AlertDialog.Builder(this).setTitle("Respaldo automático a la PC")
-        if (d == null) {
-            b.setMessage("Una vez al día, con Wi-Fi sin límite de datos, CASTV sube solo una copia de tus favoritos, listas y ajustes a un equipo de Mis equipos.\n\n" +
-                "Para activarlo: Más › Mis equipos › entra a una carpeta › «💾 Guardar mi respaldo aquí».")
-                .setNegativeButton("Cerrar", null)
+        if (d == null) {   // [INTERFAZ-1f]
+            Hojas.aviso(this, "Respaldo automático a la PC",
+                "Una vez al día, con Wi-Fi sin límite de datos, CASTV sube solo una copia de tus favoritos, listas y ajustes a un equipo de Mis equipos.\n\n" +
+                "Para activarlo: Más › Mis equipos › entra a una carpeta › «💾 Guardar mi respaldo aquí».", "Cerrar")
         } else {
-            b.setMessage(RespaldoPc.resumen(this) + "\n\nSe sube una copia por día (castv_AAAA-MM-DD.json). Nunca reemplaza una que ya esté y no lleva claves. " +
-                "Las copias viejas del equipo no se borran.")
-                .setPositiveButton("Subir ahora") { _, _ ->
-                    toast("Subiendo el respaldo…")
-                    val app = applicationContext
-                    Thread {
-                        val r = try { RespaldoPc.correr(app, true) } catch (e: Exception) {
-                            DebugLog.err("RESPALDO-PC ahora", e)
-                            RespaldoPc.Resultado(false, "No se pudo subir el respaldo")
-                        }
-                        runOnUiThread { if (!isFinishing && !isDestroyed) toast(r.texto) }
-                    }.start()
-                }
-                .setNeutralButton("Dejar de enviar") { _, _ ->
-                    RespaldoPc.quitar(this)
-                    toast("El respaldo ya no se envía a la PC")
-                }
-                .setNegativeButton("Cerrar", null)
+            Hojas.panel(this, "Respaldo automático a la PC",
+                RespaldoPc.resumen(this) + "\n\nSe sube una copia por día (castv_AAAA-MM-DD.json). Nunca reemplaza una que ya esté y no lleva claves. " +
+                    "Las copias viejas del equipo no se borran.",
+                botones = listOf(
+                    Hojas.Boton("Subir ahora") {
+                        toast("Subiendo el respaldo…")
+                        val app = applicationContext
+                        Thread {
+                            val r = try { RespaldoPc.correr(app, true) } catch (e: Exception) {
+                                DebugLog.err("RESPALDO-PC ahora", e)
+                                RespaldoPc.Resultado(false, "No se pudo subir el respaldo")
+                            }
+                            runOnUiThread { if (!isFinishing && !isDestroyed) toast(r.texto) }
+                        }.start()
+                    },
+                    Hojas.Boton("Dejar de enviar") {
+                        RespaldoPc.quitar(this)
+                        toast("El respaldo ya no se envía a la PC")
+                    },
+                    Hojas.Boton("Cerrar")))
         }
-        b.show()
     }
 
     // [FONDOS-1] Mis fondos: galería de varias imágenes
@@ -1263,12 +1252,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         WhisperModel.setModel(this, sp.id)
                         render()
                     } else {
-                        AlertDialog.Builder(this)
-                            .setTitle("Falta el modelo ${sp.label}")
-                            .setMessage("Hay que bajar el modelo de voz (${sp.shortName}, ${sp.sizeText}, una sola vez). Conviene estar con Wi-Fi. ¿Descargarlo ahora?")
-                            .setPositiveButton("Descargar") { _, _ -> downloadWhisperModel(sp, false) }
-                            .setNegativeButton("Cancelar", null)
-                            .show()
+                        Hojas.confirm(this, "Falta el modelo ${sp.label}",   // [INTERFAZ-1f]
+                            "Hay que bajar el modelo de voz (${sp.shortName}, ${sp.sizeText}, una sola vez). Conviene estar con Wi-Fi. ¿Descargarlo ahora?",
+                            "Descargar") { downloadWhisperModel(sp, false) }
                     }
                 }
             }
@@ -1302,14 +1288,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val names = present.map {
             it.fullLabel + " · " + mbText(WhisperModel.file(this, it).length())
         }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Eliminar modelo de voz (IA)")
-            .setItems(names) { d, which ->
-                d.dismiss()
-                confirmIaDelete(present[which])
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.lista(this, "Eliminar modelo de voz (IA)", names) { which -> confirmIaDelete(present[which]) }   // [INTERFAZ-1f]
     }
 
     private fun confirmIaDelete(sp: WhisperModel.Spec) {
@@ -1388,12 +1367,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         msg.text = "Consultando GitHub…"
         msg.setTextColor(txtColor)
         msg.setPadding(dp(24), dp(16), dp(24), dp(8))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Buscar actualización")
-            .setView(msg)
-            .setCancelable(false)
-            .create()
-        dlg.show()
+        val dlg = Hojas.panel(this, "Buscar actualización", view = msg, cancelable = false)   // [INTERFAZ-1f]
         Thread {
             try { Updater.tidy(act) } catch (e: Exception) { }
             val r = Updater.check(act)
@@ -1419,13 +1393,12 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (info == null) {
                     simpleDialog("⚠️ No se pudo consultar", "Revisa la conexión y prueba más tarde.")
                 } else if (ready != null) {
-                    AlertDialog.Builder(act)
-                        .setTitle("Vuelta lista")
-                        .setMessage(info.readyName + "\n\nHaz antes un respaldo: la versión vieja puede no entender ajustes nuevos.")
-                        .setPositiveButton("Descargar e instalar") { _, _ -> downloadUpdate(ready) }
-                        .setNeutralButton("Elegir otra") { _, _ -> elegirVuelta(info.previous) }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+                    Hojas.panel(act, "Vuelta lista",   // [INTERFAZ-1f]
+                        info.readyName + "\n\nHaz antes un respaldo: la versión vieja puede no entender ajustes nuevos.",
+                        botones = listOf(
+                            Hojas.Boton("Descargar e instalar") { downloadUpdate(ready) },
+                            Hojas.Boton("Elegir otra") { elegirVuelta(info.previous) },
+                            Hojas.Boton("Cancelar")))
                 } else {
                     elegirVuelta(info.previous)
                 }
@@ -1470,19 +1443,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sb.append("\n\n⚠️ Estás con datos móviles: la descarga gastará ").append(mb).append(" MB.")
         }
         if (notes.isNotBlank()) sb.append("\n\n").append(notes.trim())
-        val sv = ScrollView(this)
         val tv = TextView(this)
         tv.text = sb.toString()
         tv.textSize = Tipo.SECUNDARIO
         tv.setTextColor(txtColor)
         tv.setPadding(dp(24), dp(12), dp(24), dp(8))
-        sv.addView(tv)
-        AlertDialog.Builder(this)
-            .setTitle(if (rel.test) "Build de prueba disponible" else "Nueva versión disponible")   // [ACTUALIZACIONES-1]
-            .setView(sv)
-            .setPositiveButton("Descargar e instalar") { _, _ -> downloadUpdate(rel) }
-            .setNegativeButton("Ahora no", null)
-            .show()
+        Hojas.panel(this, if (rel.test) "Build de prueba disponible" else "Nueva versión disponible", view = tv,   // [ACTUALIZACIONES-1] [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Descargar e instalar") { downloadUpdate(rel) }, Hojas.Boton("Ahora no")))
     }
 
     /** [ACTUALIZACIONES-1] Estable (solo etiquetas v*) o Último parche (también los builds de prueba de main). */
@@ -1502,13 +1469,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         msg.text = "Conectando…"
         msg.setTextColor(txtColor)
         msg.setPadding(dp(24), dp(16), dp(24), dp(8))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Descargando " + rel.tag)
-            .setView(msg)
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancel.set(true) }
-            .create()
-        dlg.show()
+        val dlg = Hojas.panel(this, "Descargando " + rel.tag, view = msg, cancelable = false,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Cancelar") { cancel.set(true) }))
         dlg.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Thread {
             val d = Updater.download(act, rel, { pct, mb ->
@@ -1586,14 +1548,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
         tv.setPadding(dp(16), dp(8), dp(16), dp(8))
-        val sv = ScrollView(this)
-        sv.addView(tv)
-        AlertDialog.Builder(this)
-            .setTitle("Registro")
-            .setView(sv)
-            .setPositiveButton("Cerrar", null)
-            .setNeutralButton("Copiar") { _, _ -> copyLog(full) }
-            .show()
+        Hojas.panel(this, "Registro", view = tv,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Copiar") { copyLog(full) }, Hojas.Boton("Cerrar")))
     }
 
     private fun copyLog(text: String) {
@@ -1618,14 +1574,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
         tv.setPadding(dp(16), dp(8), dp(16), dp(8))
-        val sv = ScrollView(this)
-        sv.addView(tv)
-        AlertDialog.Builder(this)
-            .setTitle("Red y servidor")
-            .setView(sv)
-            .setPositiveButton("Cerrar", null)
-            .setNeutralButton("Copiar") { _, _ -> copyLog(txt) }
-            .show()
+        Hojas.panel(this, "Red y servidor", view = tv,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Copiar") { copyLog(txt) }, Hojas.Boton("Cerrar")))
     }
 
     /** [AYUDA-1] Un tema de la ayuda: título, pasos cortos y (opcional) un botón que lleva a donde se arregla. */
@@ -1708,13 +1658,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showAyudaTema(t: AyudaTema, volver: () -> Unit) {
-        val b = AlertDialog.Builder(this)
-            .setTitle(t.titulo)
-            .setMessage(t.pasos.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n\n"))
-            .setNegativeButton("Atrás") { _, _ -> volver() }
-        val a = t.accion
-        if (t.boton != null && a != null) b.setPositiveButton(t.boton) { _, _ -> a() }
-        b.show()
+        val a = t.accion   // [INTERFAZ-1f]
+        val botones = ArrayList<Hojas.Boton>()
+        if (t.boton != null && a != null) botones.add(Hojas.Boton(t.boton) { a() })
+        botones.add(Hojas.Boton("Atrás") { volver() })
+        Hojas.panel(this, t.titulo, t.pasos.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n\n"), botones = botones)
     }
 
     /** [DIAGNOSTICO-1] El informe completo (con las IP de la casa, sin claves) a la vista, para leerlo, copiarlo o compartirlo igual que se ve. */
@@ -1727,26 +1675,21 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
         tv.setPadding(dp(16), dp(8), dp(16), dp(8))
-        val sv = ScrollView(this)
-        sv.addView(tv)
-        AlertDialog.Builder(this)
-            .setTitle("Diagnóstico")
-            .setView(sv)
-            .setPositiveButton("Compartir") { _, _ ->
+        Hojas.panel(this, "Diagnóstico", view = tv, botones = listOf(   // [INTERFAZ-1f]
+            Hojas.Boton("Compartir") {
                 try {
                     startActivity(Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Compartir diagnóstico"))
                 } catch (e: Exception) { toast("No se pudo abrir el selector para compartir") }
-            }
-            .setNeutralButton("Copiar") { _, _ ->
+            },
+            Hojas.Boton("Copiar") {
                 try {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnóstico CASTV", txt))
                     toast("📋 Diagnóstico copiado")
                 } catch (e: Exception) { toast("No se pudo copiar el diagnóstico") }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+            },
+            Hojas.Boton("Cerrar")))
     }
 
     private fun copyDevReport() {
@@ -1796,13 +1739,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         msg.text = "Preparando…"
         msg.setTextColor(txtColor)
         msg.setPadding(dp(24), dp(16), dp(24), dp(8))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Extrayendo audio")
-            .setView(msg)
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancel.set(true) }
-            .create()
-        dlg.show()
+        val dlg = Hojas.panel(this, "Extrayendo audio", view = msg, cancelable = false,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Cancelar") { cancel.set(true) }))
         val act = this@SettingsActivity
         Thread {
             val r = AudioExtractor.extract(act, uri, outFile, { pct ->
@@ -1837,11 +1775,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     title = "⚠️ No se pudo extraer el audio"
                     text = r.message
                 }
-                AlertDialog.Builder(act)
-                    .setTitle(title)
-                    .setMessage(text)
-                    .setPositiveButton("Cerrar", null)
-                    .show()
+                Hojas.aviso(act, title, text, "Cerrar")   // [INTERFAZ-1f]
             }
         }.start()
     }
@@ -1880,11 +1814,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tv.setTextColor(txtColor)
         tv.setTextIsSelectable(true)
         tv.setPadding(dp(24), dp(16), dp(24), dp(8))
-        AlertDialog.Builder(this)
-            .setTitle("✅ Whisper cargó")
-            .setView(tv)
-            .setPositiveButton("Cerrar", null)
-            .show()
+        Hojas.panel(this, "✅ Whisper cargó", view = tv, botones = listOf(Hojas.Boton("Cerrar")))   // [INTERFAZ-1f]
     }
 
     // ------------------------------------------------- [IA-2b] Modelo y transcripción de prueba
@@ -1918,13 +1848,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         msg.text = "Conectando…"
         msg.setTextColor(txtColor)
         msg.setPadding(dp(24), dp(16), dp(24), dp(8))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Descargando modelo")
-            .setView(msg)
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancel.set(true) }
-            .create()
-        dlg.show()
+        val dlg = Hojas.panel(this, "Descargando modelo", view = msg, cancelable = false,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Cancelar") { cancel.set(true) }))
         dlg.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val act = this@SettingsActivity
         Thread {
@@ -1948,11 +1873,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 } else if (r.cancelled) {
                     toast("Descarga cancelada")
                 } else {
-                    AlertDialog.Builder(act)
-                        .setTitle("⚠️ No se pudo bajar el modelo")
-                        .setMessage(r.message)
-                        .setPositiveButton("Cerrar", null)
-                        .show()
+                    Hojas.aviso(act, "⚠️ No se pudo bajar el modelo", r.message, "Cerrar")   // [INTERFAZ-1f]
                 }
             }
         }.start()
@@ -1972,16 +1893,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         msg.text = "Preparando…"
         msg.setTextColor(txtColor)
         msg.setPadding(dp(24), dp(16), dp(24), dp(8))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Transcribiendo")
-            .setView(msg)
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ ->
+        val dlg = Hojas.panel(this, "Transcribiendo", view = msg, cancelable = false,   // [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Cancelar") {
                 cancel.set(true)
                 try { WhisperLib.setCancel(true) } catch (e: Throwable) { }
-            }
-            .create()
-        dlg.show()
+            }))
         dlg.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val act = this@SettingsActivity
         Thread {
@@ -2120,11 +2036,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                     dBody = sb.toString()
                 }
-                AlertDialog.Builder(act)
-                    .setTitle(dTitle)
-                    .setMessage(dBody)
-                    .setPositiveButton("Cerrar", null)
-                    .show()
+                Hojas.aviso(act, dTitle, dBody, "Cerrar")   // [INTERFAZ-1f]
             }
         }.start()
     }
@@ -2139,22 +2051,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val all = IconShortcuts.all
         val current = IconShortcuts.selected(this).map { it.id }
         val checked = BooleanArray(all.size) { all[it].id in current }
-        AlertDialog.Builder(this)
-            .setTitle("Atajos del icono (hasta ${IconShortcuts.MAX})")
-            .setMultiChoiceItems(all.map { it.name }.toTypedArray(), checked) { d, i, on ->
-                checked[i] = on
-                if (on && checked.count { it } > IconShortcuts.MAX) {
-                    checked[i] = false
-                    (d as AlertDialog).listView.setItemChecked(i, false)
-                    toast("Máximo ${IconShortcuts.MAX}: quita uno primero")
-                }
-            }
-            .setPositiveButton("Guardar") { _, _ ->
-                IconShortcuts.save(this, all.indices.filter { checked[it] }.map { all[it].id })
-                render()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.casillas(this, "Atajos del icono (hasta ${IconShortcuts.MAX})", all.map { it.name }, checked,   // [INTERFAZ-1f]
+            max = IconShortcuts.MAX, onMax = { toast("Máximo ${IconShortcuts.MAX}: quita uno primero") }) {
+            IconShortcuts.save(this, all.indices.filter { checked[it] }.map { all[it].id })
+            render()
+        }
     }
 
     /** [ICONO-APP-1] Elegir el icono del lanzador (alias del manifest). El launcher puede tardar unos segundos en mostrarlo. */
@@ -2265,16 +2166,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showForgotPin(exitAfter: Boolean) {
-        AlertDialog.Builder(this)
-            .setTitle("Olvidé el PIN")
-            .setMessage(
-                "CASTV no puede recuperar el PIN. Para quitarlo: Ajustes de Android › Apps › CASTV › " +
+        Hojas.panel(this, "Olvidé el PIN",   // [INTERFAZ-1f]
+            "CASTV no puede recuperar el PIN. Para quitarlo: Ajustes de Android › Apps › CASTV › " +
                 "Almacenamiento › Borrar datos. Se pierden favoritos, listas e historial " +
-                "(si tienes un respaldo exportado, impórtalo después)."
-            )
-            .setCancelable(false)
-            .setPositiveButton("Entendido") { _, _ -> if (exitAfter) finish() }
-            .show()
+                "(si tienes un respaldo exportado, impórtalo después).",
+            botones = listOf(Hojas.Boton("Entendido") { if (exitAfter) finish() }), cancelable = false)
     }
 
     private fun onPinRow() {
@@ -2305,11 +2201,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         box.setPadding(dp(20), dp(8), dp(20), 0)
         box.addView(a)
         box.addView(b)
-        AlertDialog.Builder(this)
-            .setTitle("Crear PIN")
-            .setMessage("CASTV no puede recuperar un PIN olvidado. Anótalo en un lugar seguro y, si quieres, exporta antes un respaldo.")
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+        Hojas.panel(this, "Crear PIN",   // [INTERFAZ-1f]
+            "CASTV no puede recuperar un PIN olvidado. Anótalo en un lugar seguro y, si quieres, exporta antes un respaldo.",
+            box, foco = a, botones = listOf(
+                Hojas.Boton("Guardar") {
                 val p1 = a.text.toString()
                 val p2 = b.text.toString()
                 when {
@@ -2321,9 +2216,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         render()
                     }
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+                },
+                Hojas.Boton("Cancelar")))
     }
 
     // ------------------------------------------------- [PARENTAL-2] Qué protege el PIN
@@ -2345,18 +2239,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val hidden = hiddenFolders().sorted()
         if (hidden.isEmpty()) return
         val checked = BooleanArray(hidden.size) { true }
-        AlertDialog.Builder(this)
-            .setTitle("Carpetas ocultas")
-            .setMultiChoiceItems(hidden.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("Guardar") { _, _ ->
-                val keep = HashSet<String>()
-                hidden.forEachIndexed { i, f -> if (checked[i]) keep.add(f) }
-                prefs().edit().putStringSet("hidden_folders", keep).apply()
-                toast(if (keep.size < hidden.size) "📁 Carpetas mostradas de nuevo" else "Sin cambios")
-                render()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.casillas(this, "Carpetas ocultas", hidden, checked) {   // [INTERFAZ-1f]
+            val keep = HashSet<String>()
+            hidden.forEachIndexed { i, f -> if (checked[i]) keep.add(f) }
+            prefs().edit().putStringSet("hidden_folders", keep).apply()
+            toast(if (keep.size < hidden.size) "📁 Carpetas mostradas de nuevo" else "Sin cambios")
+            render()
+        }
     }
 
     // ------------------------------------------------- [GESTO-1] Vídeo
@@ -2645,17 +2534,19 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickTvQuality() {
         val n = NetLearn.count(this)   // [APRENDE-27]
-        val b = AlertDialog.Builder(this)
-        if (n > 0) b.setNeutralButton("Borrar lo aprendido ($n)") { _, _ -> NetLearn.reset(this); toast("Lo aprendido se borró"); render() }
-        b.setTitle("Calidad en TV")
-            .setSingleChoiceItems(tvQualityNames, tvQualityIdx()) { d, which ->
+        val items = ArrayList<Pair<String, String>>()   // [INTERFAZ-1f] «Borrar lo aprendido» pasa de tercer botón a última fila
+        for (i in 0 until tvQualityNames.size) items.add((if (i == tvQualityIdx()) "✓ " else "") + tvQualityNames[i] to "")
+        if (n > 0) items.add("Borrar lo aprendido ($n)" to "")
+        Hojas.menu(this, "Calidad en TV", items) { which ->
+            if (which >= tvQualityNames.size) {
+                NetLearn.reset(this); toast("Lo aprendido se borró"); render()
+            } else {
                 prefs().edit().putInt("tv_quality", which).apply()
                 TvPrefs.guardar(this, TvPrefs.CALIDAD_TV, which)   // [PREF-TV-1]
-                d.dismiss()
                 toast((if (which == 3) "Mide la red de casa y aprende de cómo le va a tu TV a cada hora; sin medida reciente usa Media" else "Se aplica al abrir el próximo canal en el TV") + TvPrefs.nota())
                 render()
             }
-            .show()
+        }
     }
 
     private fun btnSecPref(): Int = prefs().getInt("btn_sec", 0).let { if (it in btnOptions) it else 0 }
@@ -2696,7 +2587,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [QR-2b] Recuadro con el QR y la dirección. Se cierra solo al entregar el respaldo, a los 5 minutos o con «Cerrar». */
     private fun showBackupQr(ip: String) {
-        var dlg: AlertDialog? = null
+        var dlg: com.google.android.material.bottomsheet.BottomSheetDialog? = null
         val tok = QrSend.openBackup({ Backup.build(applicationContext) }) {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -2724,12 +2615,8 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
         box.addView(t)
-        dlg = AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this, "📤 Enviar respaldo"))   // [ICONOS-13]
-            .setView(box)
-            .setNegativeButton("Cerrar", null)
-            .setOnDismissListener { QrSend.close("recuadro cerrado") }
-            .show()
+        dlg = Hojas.panel(this, CastvIcons.emoji(this, "📤 Enviar respaldo"), view = box,   // [ICONOS-13] [INTERFAZ-1f]
+            botones = listOf(Hojas.Boton("Cerrar")), onDismiss = { QrSend.close("recuadro cerrado") })
         val d = dlg
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (d != null && d.isShowing) d.dismiss() }, 5L * 60_000L)
     }

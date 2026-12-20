@@ -18,8 +18,9 @@ object Hojas {
         if (detail.isEmpty()) ((row.getChildAt(0) as? LinearLayout)?.getChildAt(1))?.visibility = android.view.View.GONE
     }
 
-    internal fun mostrar(a: Activity, root: LinearLayout, expand: Boolean = false): BottomSheetDialog {   // [INTERFAZ-3] también la usa `Envios`
+    internal fun mostrar(a: Activity, root: LinearLayout, expand: Boolean = false, cancelable: Boolean = true): BottomSheetDialog {   // [INTERFAZ-3] también la usa `Envios`
         val sheet = BottomSheetDialog(a)
+        if (!cancelable) sheet.setCancelable(false)   // [INTERFAZ-1f] ni Atrás ni tocar fuera la cierran
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
         (sv.parent as? android.view.View)?.setBackgroundColor(0)   // [INTERFAZ-1c] sin marco opaco detrás: solo el fondo del panel
@@ -84,6 +85,15 @@ object Hojas {
         return sheet
     }
 
+    /** [INTERFAZ-1f] Abre el teclado sobre un campo de texto de una hoja (igual que [input]). */
+    internal fun teclado(a: Activity, et: EditText) {
+        et.requestFocus()
+        et.postDelayed({
+            (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }, 200)
+    }
+
     /** [INTERFAZ-1e] Texto de mensaje dentro de una hoja (el cuerpo de un antiguo `setMessage`). */
     private fun texto(a: Activity, msg: CharSequence): android.view.View {
         val tv = TextView(a)
@@ -120,6 +130,71 @@ object Hojas {
     /** [INTERFAZ-1e] Aviso con un solo botón; [onClose] corre al tocar el botón, Atrás o fuera. */
     fun aviso(a: Activity, title: CharSequence, message: CharSequence, okText: CharSequence = "OK", onClose: (() -> Unit)? = null) {
         confirm(a, title, message, okText, cancelText = null, onCancel = onClose) { onClose?.invoke() }
+    }
+
+    /** [INTERFAZ-1f] Un botón de [panel]: una fila al pie de la hoja. [cierra] = false deja la hoja abierta (p. ej. para revisar algo antes). */
+    class Boton(val texto: CharSequence, val cierra: Boolean = true, val accion: () -> Unit = {})
+
+    /**
+     * [INTERFAZ-1f] Sustituye a un `AlertDialog` con vista propia, tercer botón o que no se cierra tocando fuera: título, mensaje y [view]
+     * opcionales y una fila por botón (el principal primero, «Cancelar» o «Cerrar» al final). La [view] va tal cual dentro de la hoja,
+     * que ya se desliza: no meter otro `ScrollView`. [cancelable] = false: ni Atrás ni tocar fuera la cierran. [foco] abre el teclado
+     * sobre ese campo. [onCancel] corre con Atrás o tocar fuera; [onDismiss] corre siempre al cerrarse. Devuelve la hoja ya abierta.
+     */
+    fun panel(a: Activity, title: CharSequence, message: CharSequence = "", view: android.view.View? = null,
+              botones: List<Boton> = emptyList(), cancelable: Boolean = true, foco: EditText? = null,
+              onCancel: (() -> Unit)? = null, onDismiss: (() -> Unit)? = null): BottomSheetDialog {
+        val root = Podcasts.sheetRoot(a)
+        if (title.isNotEmpty()) root.addView(Podcasts.title(a, "").also { it.text = title })   // el título puede llevar icono
+        if (message.isNotEmpty()) root.addView(texto(a, message))
+        if (view != null) root.addView(view)
+        lateinit var sheet: BottomSheetDialog
+        for (b in botones) {
+            val row = Podcasts.action(a, b.texto.toString(), "") {
+                if (b.cierra) sheet.dismiss()
+                b.accion()
+            }
+            hide(row, "")
+            root.addView(row)
+        }
+        sheet = mostrar(a, root, expand = foco != null, cancelable = cancelable)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+        if (onDismiss != null) sheet.setOnDismissListener { onDismiss() }
+        if (foco != null) teclado(a, foco)
+        return sheet
+    }
+
+    /**
+     * [INTERFAZ-1f] Varias opciones con casilla (sustituye a `setMultiChoiceItems`). [checked] se modifica al tocar y [onOk] lo lee al
+     * «Guardar». Con [max] casillas marcadas, marcar otra no hace nada y llama a [onMax].
+     */
+    fun casillas(a: Activity, title: CharSequence, names: List<String>, checked: BooleanArray, max: Int = Int.MAX_VALUE,
+                 onMax: (() -> Unit)? = null, okText: CharSequence = "Guardar", onCancel: (() -> Unit)? = null, onOk: () -> Unit) {
+        val root = Podcasts.sheetRoot(a)
+        if (title.isNotEmpty()) root.addView(Podcasts.title(a, title.toString()))
+        lateinit var sheet: BottomSheetDialog
+        names.forEachIndexed { i, n ->
+            fun marca(): String = (if (checked[i]) "☑ " else "☐ ") + n
+            lateinit var row: LinearLayout
+            row = Podcasts.action(a, marca(), "") {
+                if (!checked[i] && checked.count { it } >= max) {
+                    onMax?.invoke()
+                } else {
+                    checked[i] = !checked[i]
+                    ((row.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).text = marca()
+                }
+            }
+            hide(row, "")
+            root.addView(row)
+        }
+        val ok = Podcasts.action(a, okText.toString(), "") { sheet.dismiss(); onOk() }
+        hide(ok, "")
+        root.addView(ok)
+        val c = Podcasts.action(a, "Cancelar", "") { sheet.cancel() }
+        hide(c, "")
+        root.addView(c)
+        sheet = mostrar(a, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
     }
 
     /** [INTERFAZ-1e] Como [menu] pero con textos sueltos (sustituye a `setItems` de un `AlertDialog`). */
