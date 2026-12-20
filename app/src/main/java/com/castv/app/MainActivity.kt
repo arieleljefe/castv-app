@@ -6147,7 +6147,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val order = sel.mapIndexed { i, m -> "${i + 1}. ${m.name}" }.joinToString("\n")
         Hojas.confirm(this, CastvIcons.emoji(this@MainActivity, "🔗 Unir " + sel.size + (if (allVid) " videos" else " audios")), "Se unirán en este orden (el de la lista; cámbialo con «Ordenar»):\n\n" + order +
                 (if (allVid) "\n\nSi todos son iguales (mismo códec, tamaño y giro) se unen sin recodificar y sin perder calidad. Si no lo son, se recodifican a MP4 (H.264): tarda más, se ajustan al tamaño del primero y se pierde algo de calidad."   // [UNIR-3]
-                 else "\n\nSi todos son .m4a (AAC) iguales se unen sin recodificar y sin perder calidad. Si no (MP3, WAV, FLAC, OGG…), se recodifican a M4A (AAC): tarda más y se pierde algo de calidad.")   // [UNIR-4], "Unir") { askJoinName(sel[0], allVid) { nm -> runJoin(sel, allVid, nm) } }
+                 else "\n\nSi todos son .m4a (AAC) iguales se unen sin recodificar y sin perder calidad. Si no (MP3, WAV, FLAC, OGG…), se recodifican a M4A (AAC): tarda más y se pierde algo de calidad."), "Unir") { askJoinName(sel[0], allVid) { nm -> runJoin(sel, allVid, nm) } }   // [UNIR-4] [UNIR-NOMBRE-1]
     }
 
     /** [UNIR-6] Cuánto dura cada foto en el video unido. Cancelar no une nada. */
