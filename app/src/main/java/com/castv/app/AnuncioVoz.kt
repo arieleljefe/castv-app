@@ -7,10 +7,14 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
 
 /**
  * [ANUNCIO-TV-1b] Más › TV › «Mensaje de voz a la TV»: se graba un mensaje con el micrófono del teléfono (hasta 60 s) y se manda
@@ -174,6 +178,11 @@ object AnuncioVoz {
     }
 
     private fun mandar(act: MainActivity, pcm: ByteArray) {
+        enviarWav(act, envolverWav(normalizar(pcm)), "ANUNCIO-TV-1b", "🎙 Mensaje en la TV", segundos(pcm.size))
+    }
+
+    /** Manda a la TV un WAV ya hecho por `/voz/<n>.wav`. Lo usan la grabación (1b) y la voz del sistema (1c). Avisa al terminar; nada del contenido va al `/log` (R9). */
+    private fun enviarWav(act: MainActivity, datos: ByteArray, etiqueta: String, aviso: String, seg: Double) {
         Thread {
             val motivo: String? = try {
                 val tv = TvController.tvIp
@@ -183,7 +192,6 @@ object AnuncioVoz {
                     phoneIp == null -> "No se pudo determinar la red: conéctate al mismo Wi-Fi que la TV"
                     ServerState.error != null -> "Sin puerto libre (8000-8010): la TV no podrá leer el audio"
                     else -> {
-                        val datos = envolverWav(normalizar(pcm))
                         val n = synchronized(this) {
                             wav = datos
                             seq += 1
@@ -195,15 +203,72 @@ object AnuncioVoz {
                     }
                 }
             } catch (e: Exception) {
-                DebugLog.err("ANUNCIO-TV-1b mandar", e)
+                DebugLog.err("$etiqueta mandar", e)
                 "No se pudo mandar el mensaje"
             }
-            if (motivo == null) DebugLog.add("ANUNCIO-TV-1b: mandado (%.0f s)".format(segundos(pcm.size)))
+            if (motivo == null) DebugLog.add("$etiqueta: mandado (%.0f s)".format(seg))
             ui.post {
                 if (act.isFinishing) return@post
-                act.toast(if (motivo != null) "⚠️ $motivo" else "🎙 Mensaje en la TV")
+                act.toast(if (motivo != null) "⚠️ $motivo" else aviso)
             }
         }.apply { isDaemon = true }.start()
+    }
+
+    private var tts: TextToSpeech? = null
+    @Volatile private var leyendo = false
+
+    /**
+     * [ANUNCIO-TV-1c] Lee [texto] en voz alta con la voz del sistema (`TextToSpeech.synthesizeToFile`, un WAV temporal en la caché que se borra
+     * al momento) y lo manda a la TV por el mismo camino que la grabación. El texto no se guarda ni va al `/log` (R9).
+     */
+    fun leer(act: MainActivity, texto: String) {
+        if (leyendo) { act.toast("Ya estoy preparando la voz"); return }
+        leyendo = true
+        act.toast("🔊 Preparando la voz…")
+        val app = act.applicationContext
+        val archivo = File(app.cacheDir, "anuncio_voz_tts.wav")
+        fun cerrar(motivo: String?, datos: ByteArray?) {
+            leyendo = false
+            try { archivo.delete() } catch (e: Exception) { }
+            try { tts?.shutdown() } catch (e: Exception) { }
+            tts = null
+            ui.post {
+                if (act.isFinishing) return@post
+                if (datos == null) act.toast("⚠️ " + (motivo ?: "No se pudo preparar la voz"))
+                else enviarWav(act, datos, "ANUNCIO-TV-1c", "🔊 Leyendo en la TV", maxOf(0.0, (datos.size - 44) / 32000.0))
+            }
+        }
+        try {
+            var motor: TextToSpeech? = null
+            motor = TextToSpeech(app) { st ->
+                val m = motor
+                if (st != TextToSpeech.SUCCESS || m == null) { cerrar("Este teléfono no tiene voz del sistema (Ajustes › Idioma › Texto a voz)", null); return@TextToSpeech }
+                try {
+                    val r = m.setLanguage(Locale.getDefault())
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        cerrar("La voz del sistema no tiene este idioma (Ajustes › Idioma › Texto a voz)", null); return@TextToSpeech
+                    }
+                    m.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) { }
+                        override fun onDone(utteranceId: String?) {
+                            val datos = try { if (archivo.length() > 44) archivo.readBytes() else null } catch (e: Exception) { null }
+                            cerrar(if (datos == null) "La voz salió vacía" else null, datos)
+                        }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) { cerrar("La voz del sistema falló", null) }
+                    })
+                    val q = m.synthesizeToFile(texto, android.os.Bundle(), archivo, "anuncio_voz")
+                    if (q != TextToSpeech.SUCCESS) cerrar("La voz del sistema no pudo empezar", null)
+                } catch (e: Exception) {
+                    DebugLog.err("ANUNCIO-TV-1c voz", e)
+                    cerrar("La voz del sistema falló", null)
+                }
+            }
+            tts = motor
+        } catch (e: Exception) {
+            DebugLog.err("ANUNCIO-TV-1c", e)
+            cerrar("No se pudo abrir la voz del sistema", null)
+        }
     }
 
     /** Suelta el mensaje de la memoria (se llama al grabar otro o desde quien quiera limpiar). */

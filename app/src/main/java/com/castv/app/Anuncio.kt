@@ -106,6 +106,7 @@ object Anuncio {
         }
         val bColor = android.widget.Button(act)
         val bDur = android.widget.Button(act)
+        val bVoz = android.widget.Button(act).apply { text = "🔊 Leer en voz alta en la TV" }   // [ANUNCIO-TV-1c]
         fun refresh() {
             bColor.text = "🎨 Color: " + COLORES[colorIdx(act)]
             bDur.text = "⏱ Se quita: " + DURACIONES[durIdx(act)].replaceFirstChar { it.lowercase() }
@@ -126,6 +127,7 @@ object Anuncio {
         box.addView(inp)
         box.addView(bColor)
         box.addView(bDur)
+        box.addView(bVoz)
         val dlg = AlertDialog.Builder(act)
             .setTitle("📢 Anuncio en la TV")
             .setView(box)
@@ -140,6 +142,11 @@ object Anuncio {
             if (t.isEmpty()) { act.toast("Escribe el mensaje"); return@setOnClickListener }
             try { dlg.dismiss() } catch (e: Exception) { }
             mostrar(act, t)
+        }
+        bVoz.setOnClickListener {   // [ANUNCIO-TV-1c] solo audio: la TV reproduce una cosa a la vez, así que reemplaza al anuncio que hubiera
+            val t = limpiar(inp.text.toString())
+            if (t.isEmpty()) { act.toast("Escribe el mensaje"); return@setOnClickListener }
+            AnuncioVoz.leer(act, t)
         }
         dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             if (activo) { quitarYa(); act.toast("Anuncio quitado de la TV") } else act.toast("No hay un anuncio puesto")
