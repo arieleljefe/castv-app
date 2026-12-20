@@ -231,7 +231,7 @@ class DevicesActivity : CastvActivity() {
         }
         if (equipos.isEmpty()) vacio()
         equipos.forEachIndexed { i, e ->
-            val dir = (if (e.tipo == "smb") "Windows · " else if (WebDavLogica.esDav(e.tipo)) "WebDAV · " else "") + e.host + ":" + e.port   // [WEBDAV-1]
+            val dir = (if (e.tipo == "smb") "Windows · " else if (WebDavLogica.esDav(e.tipo)) "WebDAV · " else if (JellyfinLogica.esJf(e.tipo)) (if (JellyfinLogica.esEmby(e.tipo)) "Emby · " else "Jellyfin · ") else "") + e.host + ":" + e.port   // [WEBDAV-1]
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
             Thread {
                 val ok = try {
@@ -321,13 +321,31 @@ class DevicesActivity : CastvActivity() {
         davHttps.text = "Usar https (recomendado)"
         davHttps.isChecked = !esDavAhora || WebDavLogica.https(e!!.tipo)
         val davRuta = campo("Ruta (Nextcloud: /remote.php/dav/files/TU_USUARIO)", if (esDavAhora) WebDavLogica.ruta(e!!.tipo) else "", plano)
+        // [JELLYFIN-1] servidor Jellyfin o Emby: se guarda en el tipo (https, cuál de los dos y ruta del proxy)
+        val esJfAhora = e != null && JellyfinLogica.esJf(e.tipo)
+        val jf = CheckBox(this)
+        jf.text = "Servidor Jellyfin / Emby (películas y series)"
+        jf.isChecked = esJfAhora
+        val jfEmby = CheckBox(this)
+        jfEmby.text = "Es Emby (no Jellyfin)"
+        jfEmby.isChecked = esJfAhora && JellyfinLogica.esEmby(e!!.tipo)
+        val jfHttps = CheckBox(this)
+        jfHttps.text = "Usar https"
+        jfHttps.isChecked = esJfAhora && JellyfinLogica.https(e!!.tipo)
+        val jfRuta = campo("Ruta del proxy (casi siempre vacía; ej. /jellyfin)", if (esJfAhora) JellyfinLogica.ruta(e!!.tipo) else "", plano)
+        fun verJf() {
+            val v = if (jf.isChecked) View.VISIBLE else View.GONE
+            jfEmby.visibility = v
+            jfHttps.visibility = v
+            jfRuta.visibility = v
+        }
         fun verDav() {
             val v = if (dav.isChecked) View.VISIBLE else View.GONE
             davHttps.visibility = v
             davRuta.visibility = v
         }
         dav.setOnCheckedChangeListener { _, on ->
-            if (on) smb.isChecked = false
+            if (on) { smb.isChecked = false; jf.isChecked = false }
             val cur = puerto.text.toString()
             if (on && (cur == "2121" || cur == "445")) puerto.setText(if (davHttps.isChecked) "443" else "80")
             else if (!on && (cur == "443" || cur == "80")) puerto.setText("2121")
@@ -338,13 +356,28 @@ class DevicesActivity : CastvActivity() {
             if (on && cur == "80") puerto.setText("443") else if (!on && cur == "443") puerto.setText("80")
         }
         smb.setOnCheckedChangeListener { _, on ->
-            if (on) dav.isChecked = false
+            if (on) { dav.isChecked = false; jf.isChecked = false }
             val cur = puerto.text.toString()
             if (on && (cur == "2121" || cur == "443" || cur == "80")) puerto.setText("445") else if (!on && cur == "445") puerto.setText("2121")
         }
+        jf.setOnCheckedChangeListener { _, on ->   // [JELLYFIN-1]
+            if (on) { smb.isChecked = false; dav.isChecked = false }
+            val cur = puerto.text.toString()
+            if (on && (cur == "2121" || cur == "445" || cur == "443" || cur == "80")) puerto.setText(if (jfHttps.isChecked) "8920" else "8096")
+            else if (!on && (cur == "8096" || cur == "8920")) puerto.setText("2121")
+            verJf()
+        }
+        jfHttps.setOnCheckedChangeListener { _, on ->
+            val cur = puerto.text.toString()
+            if (on && cur == "8096") puerto.setText("8920") else if (!on && cur == "8920") puerto.setText("8096")
+        }
         box.addView(dav)
         box.addView(davHttps)
+        box.addView(jf)
+        box.addView(jfHttps)
+        box.addView(jfEmby)
         verDav()
+        verJf()
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
@@ -360,7 +393,8 @@ class DevicesActivity : CastvActivity() {
                 else {
                     if (sellada == null) aviso("No se pudo cifrar la clave; no se guardó")
                     val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m,
-                        if (dav.isChecked) WebDavLogica.tipo(davHttps.isChecked, davRuta.text.toString()) else if (smb.isChecked) "smb" else "ftp")   // [WEBDAV-1]
+                        if (jf.isChecked) JellyfinLogica.tipo(jfHttps.isChecked, jfEmby.isChecked, jfRuta.text.toString())   // [JELLYFIN-1]
+                        else if (dav.isChecked) WebDavLogica.tipo(davHttps.isChecked, davRuta.text.toString()) else if (smb.isChecked) "smb" else "ftp")   // [WEBDAV-1]
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
                     tarjetas()
@@ -531,6 +565,11 @@ class DevicesActivity : CastvActivity() {
     private fun unir(base: String, name: String) = if (base.endsWith("/")) base + name else "$base/$name"
 
     private fun conectar(e: Equipo): RemoteFs {
+        if (JellyfinLogica.esJf(e.tipo)) {   // [JELLYFIN-1]
+            val j = JellyfinClient(JellyfinLogica.baseUrl(e.host, e.port, e.tipo))
+            j.connect(e.user, CamVault.open(e.pass))
+            return j
+        }
         if (WebDavLogica.esDav(e.tipo)) {   // [WEBDAV-1]
             val w = WebDavClient(WebDavLogica.baseUrl(e.host, e.port, e.tipo))
             w.connect(e.user, CamVault.open(e.pass))
@@ -586,6 +625,7 @@ class DevicesActivity : CastvActivity() {
         AlertDialog.Builder(this)
             .setTitle("Clave de " + e.name)
             .setMessage(if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
+                else if (JellyfinLogica.esJf(e.tipo)) "Usuario o clave incorrectos. Escribe de nuevo los de tu servidor Jellyfin o Emby."   // [JELLYFIN-1]
                 else if (WebDavLogica.esDav(e.tipo)) "Usuario o clave incorrectos. En Nextcloud con verificación en dos pasos usa una «contraseña de aplicación»."
                 else "La clave no sirve. Escribe la que muestra el otro equipo ahora.")
             .setView(campo)
@@ -636,17 +676,18 @@ class DevicesActivity : CastvActivity() {
             }
             boton(barra, "Cancelar la selección") { sel = null; mostrar(e, path, files) }
         } else {
-            if (compartidos.isNotEmpty() && !(e.tipo == "smb" && path == "/")) {   // [SHARE-1]
+            val soloVer = JellyfinLogica.esJf(e.tipo)   // [JELLYFIN-1] no se sube nada a Jellyfin ni a Emby
+            if (compartidos.isNotEmpty() && !soloVer && !(e.tipo == "smb" && path == "/")) {   // [SHARE-1]
                 boton(barra, "📤 Enviar " + textoCompartidos() + " aquí") {
                     val u = compartidos
                     compartidos = emptyList()
                     subir(u, true)   // [SHARE-2]
                 }
             }
-            if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
-            if (!(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
-            if (!(e.tipo == "smb" && path == "/")) boton(barra, "💾 Guardar mi respaldo aquí") { destinoRespaldo(e, path) }   // [RESPALDOPC-33]
-            if (!(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
+            if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
+            if (!soloVer && !(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
+            if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "💾 Guardar mi respaldo aquí") { destinoRespaldo(e, path) }   // [RESPALDOPC-33]
+            if (!soloVer && !(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
     }

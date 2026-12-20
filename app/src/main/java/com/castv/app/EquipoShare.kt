@@ -16,6 +16,11 @@ object EquipoShare {
     /** [sellada] es la clave tal como la guarda [CamVault], cifrada. */
     class Origen(val tipo: String, val host: String, val port: Int, val user: String, val sellada: String) {
         fun conectar(): RemoteFs {
+            if (JellyfinLogica.esJf(tipo)) {   // [JELLYFIN-1]
+                val j = JellyfinClient(JellyfinLogica.baseUrl(host, port, tipo))
+                j.connect(user, CamVault.open(sellada))
+                return j
+            }
             if (WebDavLogica.esDav(tipo)) {   // [WEBDAV-1]
                 val w = WebDavClient(WebDavLogica.baseUrl(host, port, tipo))
                 w.connect(user, CamVault.open(sellada))
