@@ -62,7 +62,7 @@ class VigilanteRedLogicaTest {
     }
 
     @Test fun eventosSeGuardanYSeLeen() {
-        val l = listOf(V.Evento(10L, true, "uuid:1", "Sala\tTV", "192.168.1.5"), V.Evento(20L, false, "192.168.1.9", "", "192.168.1.9"))
+        val l = listOf(Evento(10L, true, "uuid:1", "Sala\tTV", "192.168.1.5"), Evento(20L, false, "192.168.1.9", "", "192.168.1.9"))
         val r = V.leerEventos(V.codificarEventos(l))
         assertEquals(2, r.size)
         assertEquals("Sala TV", r[0].nombre)
@@ -77,7 +77,7 @@ class VigilanteRedLogicaTest {
     }
 
     @Test fun elHistorialTieneTope() {
-        val muchos = (1..400).map { V.Evento(it.toLong(), true, "k$it", "", "ip") }
+        val muchos = (1..400).map { Evento(it.toLong(), true, "k$it", "", "ip") }
         val r = V.agregar(emptyList(), muchos)
         assertEquals(V.MAX_EVENTOS, r.size)
         assertEquals(400L, r.last().t)
@@ -85,7 +85,7 @@ class VigilanteRedLogicaTest {
     }
 
     @Test fun estadoSeGuardaYSeLee() {
-        val e = V.Estado(setOf("b", "a"), mapOf("b" to 1))
+        val e = Estado(setOf("b", "a"), mapOf("b" to 1))
         val r = V.leerEstado(V.codificarEstado(e))
         assertNotNull(r)
         assertEquals(setOf("a", "b"), r!!.presentes)
@@ -95,7 +95,7 @@ class VigilanteRedLogicaTest {
     }
 
     @Test fun textoDelHistorial() {
-        val l = listOf(V.Evento(1L, true, "k", "TV sala", "10.0.0.2"), V.Evento(2L, false, "k", "", "10.0.0.3"))
+        val l = listOf(Evento(1L, true, "k", "TV sala", "10.0.0.2"), Evento(2L, false, "k", "", "10.0.0.3"))
         val t = V.historial(l) { "h" + it }
         val lineas = t.split('\n')
         assertEquals("▼ se fue  10.0.0.3 · 10.0.0.3 · h2", lineas[0])
@@ -104,7 +104,7 @@ class VigilanteRedLogicaTest {
     }
 
     @Test fun resumenDeUnDia() {
-        val l = listOf(V.Evento(1L, true, "a", "", ""), V.Evento(100L, true, "b", "", ""), V.Evento(101L, false, "c", "", ""))
+        val l = listOf(Evento(1L, true, "a", "", ""), Evento(100L, true, "b", "", ""), Evento(101L, false, "c", "", ""))
         assertEquals("Últimas 24 h: ▲ 1 · ▼ 1", V.resumen(l, 50L))
         assertEquals("Sin movimientos en las últimas 24 h", V.resumen(l, 500L))
     }
