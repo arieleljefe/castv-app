@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1249
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1250
 
+- **v1250 (20 dic):** 🧪 VIGILANTE-RED-1-fix2 (arregla la prueba de VIGILANTE-RED-1: build rojo por `V.Evento` y `V.Estado`). WEBDAV-1 subido, falta ver su build. Siguiente en orden: idea 14 (cliente Jellyfin / Plex / Emby).
 - **v1249 (20 dic):** 🧪 WEBDAV-1 (idea 13: cliente WebDAV / Nextcloud en «Mis equipos» con explorar, bajar, subir, ver en la TV y respaldo diario; OkHttp nuevo). ⬜ WEBDAV-2: grabaciones y sincronización de carpetas hacia WebDAV (faltan `RecUpload.kt` y `FolderSync.kt`; con «Dale»). Siguiente en orden: idea 14 (cliente Jellyfin / Plex / Emby; revisar antes `RemoteFs` y `DevicesActivity`).
 - **v1248 (20 dic):** 🧪 VIGILANTE-RED-1 (idea 12: Mi red › «🛡 Vigilante de red» con barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de entradas y salidas; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2, solo se añadió lo que faltaba). Siguiente en orden: idea 13 (cliente WebDAV / Nextcloud en «Mis equipos»; revisar antes `RemoteFs`, `FtpClient`, `SmbClient` y `RespaldoPc`).
 - **v1247 (20 dic):** 🧪 RADAR-BT-1 (idea 11: Mi red › «📡 Radar Bluetooth» con zonas, seguimiento caliente/frío y permiso de «Dispositivos cercanos»; solo BLE, la señal no es distancia). Siguiente en orden: idea 12 (Vigilante de red; revisar antes lo que ya cubren AVISO-NUEVO-1 e INVENTARIO-RED-1/2).
