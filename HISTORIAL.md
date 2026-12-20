@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1244
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1245
 
+- **v1245 (20 dic):** sin puntos nuevos en ✅ (Ariel: ETIQ-SUELTAS-1 compila en verde, sigue 🧪 hasta su prueba). FILTRO-BUSCAR-1 🧪 («Buscar en todo» con chips de colección y etiqueta, y búsqueda por etiqueta).
 - **v1244 (20 dic):** sin puntos nuevos en ✅. ETIQ-SUELTAS-1 🧪 (etiquetas sueltas en el diálogo «Colecciones y etiquetas»; Más › Colecciones › «🏷 Etiquetas»).
 - **v1243 (20 dic):** sin puntos nuevos en ✅ (Ariel: COLECCIONES-1 compila en verde, sigue 🧪 hasta su prueba). COLECCIONES-2 🧪 («Añadir a colección…» en canales, enlaces y visor de fotos).
 - **v1242 (20 dic):** sin puntos nuevos en ✅. COLECCIONES-1 🧪 (Más › «Colecciones» con videos y canciones; «Añadir a colección…» en el ⋮).
