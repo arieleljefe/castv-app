@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1252
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1253
 
+- **v1253 (20 dic):** sin puntos nuevos en ✅ (Ariel: PLEX-1b compila en verde, sigue 🧪 hasta su prueba). PORTADAS-14c 🧪 (Mis equipos › servidor Jellyfin, Emby o Plex: portada en cada tarjeta, carpeta «▶ Continuar viendo» y, al mantener pulsado un archivo, «Marcar como visto»). Idea 14 entregada entera.
 - **v1252 (20 dic):** sin puntos nuevos en ✅ (Ariel: JELLYFIN-1a-fix compila en verde, sigue 🧪 hasta su prueba; WEBDAV-1 y VIGILANTE-RED-1-fix2 también en verde). PLEX-1b 🧪 (Mis equipos › «Servidor Plex»: biblioteca como carpetas, descargar y ver en la TV el archivo original; se entra con el token, solo ver y bajar).
 - **v1251 (20 dic):** sin puntos nuevos en ✅. JELLYFIN-1a 🧪 (Mis equipos › «Servidor Jellyfin / Emby»: biblioteca como carpetas, descargar y ver en la TV el archivo original, solo ver y bajar).
 - **v1250 (20 dic):** sin puntos nuevos en ✅. VIGILANTE-RED-1-fix2 🧪 (solo la prueba: `V.Evento` y `V.Estado` pasan a `Evento` y `Estado`; el build de VIGILANTE-RED-1 salió rojo por eso). WEBDAV-1 subido, sigue 🧪.
