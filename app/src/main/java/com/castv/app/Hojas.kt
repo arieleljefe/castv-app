@@ -83,4 +83,52 @@ object Hojas {
         }, 200)
         return sheet
     }
+
+    /** [INTERFAZ-1e] Texto de mensaje dentro de una hoja (el cuerpo de un antiguo `setMessage`). */
+    private fun texto(a: Activity, msg: CharSequence): android.view.View {
+        val tv = TextView(a)
+        tv.text = msg
+        tv.setTextColor(Podcasts.colr(a, R.color.vlc_text))
+        tv.textSize = Tipo.SECUNDARIO
+        val p = Podcasts.dp(a, 20)
+        tv.setPadding(p, Podcasts.dp(a, 4), p, Podcasts.dp(a, 12))
+        return tv
+    }
+
+    /**
+     * [INTERFAZ-1e] Sustituye a `AlertDialog` con mensaje y botones: [okText] confirma y [cancelText] cierra (null = sin botón de cancelar).
+     * [onCancel] corre con «Cancelar», Atrás o tocar fuera (no al confirmar). Título o mensaje vacíos no se pintan.
+     */
+    fun confirm(a: Activity, title: CharSequence, message: CharSequence, okText: CharSequence,
+                cancelText: CharSequence? = "Cancelar", onCancel: (() -> Unit)? = null, onOk: () -> Unit) {
+        val root = Podcasts.sheetRoot(a)
+        if (title.isNotEmpty()) root.addView(Podcasts.title(a, title.toString()))
+        if (message.isNotEmpty()) root.addView(texto(a, message))
+        lateinit var sheet: BottomSheetDialog
+        val ok = Podcasts.action(a, okText.toString(), "") { sheet.dismiss(); onOk() }
+        hide(ok, "")
+        root.addView(ok)
+        if (cancelText != null) {
+            val c = Podcasts.action(a, cancelText.toString(), "") { sheet.cancel() }
+            hide(c, "")
+            root.addView(c)
+        }
+        sheet = mostrar(a, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+    }
+
+    /** [INTERFAZ-1e] Aviso con un solo botón; [onClose] corre al tocar el botón, Atrás o fuera. */
+    fun aviso(a: Activity, title: CharSequence, message: CharSequence, okText: CharSequence = "OK", onClose: (() -> Unit)? = null) {
+        confirm(a, title, message, okText, cancelText = null, onCancel = onClose) { onClose?.invoke() }
+    }
+
+    /** [INTERFAZ-1e] Como [menu] pero con textos sueltos (sustituye a `setItems` de un `AlertDialog`). */
+    fun lista(a: Activity, title: CharSequence, items: Array<out CharSequence>, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
+        menu(a, title.toString(), items.map { it.toString() to "" }, onCancel, onPick)
+    }
+
+    /** [INTERFAZ-1e] Como [choice] pero con textos sueltos (sustituye a `setSingleChoiceItems`). */
+    fun una(a: Activity, title: CharSequence, names: Array<out CharSequence>, current: Int, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
+        choice(a, title.toString(), names.map { it.toString() }.toTypedArray(), current, onCancel, onPick)
+    }
 }

@@ -489,14 +489,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showSpeedDialog() {
         val cur = speedVals.indexOfFirst { it == curSpeed }.let { if (it < 0) 2 else it }   // [SPEED-1b] FloatArray no tiene indexOf
-        AlertDialog.Builder(this)
-            .setTitle("⏩ Velocidad del video")
-            .setSingleChoiceItems(speedLabels, cur) { d, which ->
-                d.dismiss()
+        Hojas.una(this, "⏩ Velocidad del video", speedLabels, cur) { which ->
                 applySpeed(speedVals[which])
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     private fun seekBy(sec: Int) {
@@ -1082,14 +1077,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Desactivado", "En 15 minutos", "En 30 minutos", "En 45 minutos", "En 60 minutos",
             "Al terminar este video")
         val cur = if (sleepEnd) 5 else if (sleepAt > 0L) -1 else 0
-        AlertDialog.Builder(this)
-            .setTitle(if (sleepAt > 0L) "Se detiene en ${sleepLeftMin()} min" else "Temporizador de apagado")   // [PULIDO-VIDEO-1]
-            .setSingleChoiceItems(labels, cur) { d, which ->
-                d.dismiss()
+        Hojas.una(this, if (sleepAt > 0L) "Se detiene en ${sleepLeftMin()} min" else "Temporizador de apagado", labels, cur) { which ->
                 setSleep(which)
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     private fun setSleep(which: Int) {
@@ -1421,23 +1411,19 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val front = !isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
                 if (dlg == null) {
                     when {
-                        res.cancelled -> { LinkJobNotifier.clear(app); Toast.makeText(app, "Conversión cancelada", Toast.LENGTH_SHORT).show() }
+                        res.cancelled -> { LinkJobNotifier.clear(app); castvAviso("Conversión cancelada") }
                         res.ok && front -> { LinkJobNotifier.clear(app); SavedFile.offer(this, "🎵", res.savedAs, res.uri) }
                         res.ok -> LinkJobNotifier.done(app, "🎵 Guardado en Descargas", res.savedAs, res.uri)
                         else -> {
                             LinkJobNotifier.done(app, "🎵 No se pudo completar", res.message, null)
-                            Toast.makeText(app, "No se pudo convertir: " + res.message, Toast.LENGTH_LONG).show()
+                            castvAviso("No se pudo convertir: " + res.message)
                         }
                     }
                 } else when {
-                    res.cancelled -> Toast.makeText(app, "Conversión cancelada", Toast.LENGTH_SHORT).show()
+                    res.cancelled -> castvAviso("Conversión cancelada")
                     res.ok -> SavedFile.offer(this, "🎵", res.savedAs, res.uri)   // [MP3-ABRIR-1] Abrir / Compartir
-                    !isFinishing && !isDestroyed -> AlertDialog.Builder(this)
-                        .setTitle(CastvIcons.emoji(this, "🎵 Convertir a MP3"))   // [ICONOS-14]
-                        .setMessage("No se pudo convertir: " + res.message)
-                        .setPositiveButton("OK", null)
-                        .show()
-                    else -> Toast.makeText(app, "No se pudo convertir: " + res.message, Toast.LENGTH_LONG).show()
+                    !isFinishing && !isDestroyed -> Hojas.aviso(this, CastvIcons.emoji(this, "🎵 Convertir a MP3"), "No se pudo convertir: " + res.message, "OK")
+                    else -> castvAviso("No se pudo convertir: " + res.message)
                 }
             }
         }
@@ -1480,11 +1466,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = progs.map { p ->
             (if (Reminders.has(this, c.url, p.start)) "⏰ " else "      ") + Epg.hhmm(p.start) + "  " + p.title
         }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("⏰ Avisarme · " + c.name)
-            .setItems(labels) { _, which -> remindToggle(c, progs[which]) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.lista(this, "⏰ Avisarme · " + c.name, labels) { which -> remindToggle(c, progs[which]) }
         keepControls()
     }
 
@@ -1504,11 +1486,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val mark = if (p.start <= nowMs) "▶ " else if (sched != null && sched.at == p.start) "⏺ " else "      "
             mark + Epg.hhmm(p.start) + "  " + p.title
         }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("⏺ Grabar · " + c.name)
-            .setItems(labels) { _, which -> recPick(c, progs[which]) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.lista(this, "⏺ Grabar · " + c.name, labels) { which -> recPick(c, progs[which]) }
         keepControls()
     }
 
@@ -1680,16 +1658,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (subs.isEmpty()) {
             val cur = items.getOrNull(index)
             if (cur == null || cur.id == 0L) { toast("Hacen falta subtítulos (.srt o .vtt) para armar los temas"); return }
-            AlertDialog.Builder(this)
-                .setTitle("Temas y resumen")
-                .setMessage("Se arman con los subtítulos y este video no tiene. ¿Generarlos con IA? Tarda un rato y se hace en el teléfono.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Generar") { _, _ ->
-                    if (SubtitleGen.running) { toast("Ya hay una generación en curso"); return@setPositiveButton }
+            Hojas.confirm(this, "Temas y resumen", "Se arman con los subtítulos y este video no tiene. ¿Generarlos con IA? Tarda un rato y se hace en el teléfono.", "Generar") {
+                    if (SubtitleGen.running) { toast("Ya hay una generación en curso"); return@confirm }
                     temasPendiente = true
                     startAiSubs()
                 }
-                .show()
             return
         }
         val lineas = subs.map { Temas.Linea(it.start.toLong(), it.text) }
@@ -1702,11 +1675,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun mostrarTemas(lista: List<Temas.Tema>) {
         if (lista.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Temas y resumen")
-                .setMessage("No hay texto suficiente para armar temas: hacen falta subtítulos con al menos 5 minutos de voz.")
-                .setPositiveButton("OK", null)
-                .show()
+            Hojas.aviso(this, "Temas y resumen", "No hay texto suficiente para armar temas: hacen falta subtítulos con al menos 5 minutos de voz.", "OK")
             return
         }
         val pos = curPos()
@@ -1929,10 +1898,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val conocido = subsIdioma
         if (conocido != null) { doblajeEncender(conocido); return }
         val ids = SubsTraducir.IDIOMAS
-        AlertDialog.Builder(this)
-            .setTitle("¿En qué idioma están las frases?")
-            .setItems(ids.map { it.nombre }.toTypedArray<CharSequence>()) { _, i -> doblajeEncender(ids[i].codigo) }
-            .show()
+        Hojas.lista(this, "¿En qué idioma están las frases?", ids.map { it.nombre }.toTypedArray<CharSequence>()) { i -> doblajeEncender(ids[i].codigo) }
     }
 
     /** [DOBLAJE-1c] Guarda una copia del video con la voz mezclada (ver [DoblajeVideo]). */
@@ -1949,10 +1915,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val conocido = subsIdioma
         if (conocido != null) { lanzar(conocido); return }
         val ids = SubsTraducir.IDIOMAS
-        AlertDialog.Builder(this)
-            .setTitle("¿En qué idioma están las frases?")
-            .setItems(ids.map { it.nombre }.toTypedArray<CharSequence>()) { _, i -> lanzar(ids[i].codigo) }
-            .show()
+        Hojas.lista(this, "¿En qué idioma están las frases?", ids.map { it.nombre }.toTypedArray<CharSequence>()) { i -> lanzar(ids[i].codigo) }
     }
 
     private fun doblajeEncender(idioma: String) {
@@ -1984,9 +1947,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (SubsTraducir.ocupado) { toast("Ya se está traduciendo"); return }
         val ids = SubsTraducir.IDIOMAS
         val nombres = ids.map { it.nombre }.toTypedArray<CharSequence>()
-        AlertDialog.Builder(this)
-            .setTitle("¿En qué idioma están ahora?")
-            .setItems(nombres) { _, de ->
+        Hojas.lista(this, "¿En qué idioma están ahora?", nombres) { de ->
                 AlertDialog.Builder(this)
                     .setTitle("Traducir a…")
                     .setItems(nombres) { _, a ->
@@ -1994,7 +1955,6 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                     .show()
             }
-            .show()
     }
 
     private fun traducirRun(de: String, a: String, nombre: String) {
@@ -2075,23 +2035,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
         if (SubtitleGen.running) { toast("Ya hay una generación en curso"); return }
         if (subs.isNotEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Este video ya tiene subtítulos")
-                .setMessage("¿Reemplazarlos por los generados con IA?")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Reemplazar") { _, _ -> aiAskModel(cur) }
-                .show()
+            Hojas.confirm(this, "Este video ya tiene subtítulos", "¿Reemplazarlos por los generados con IA?", "Reemplazar") { aiAskModel(cur) }
         } else aiAskModel(cur)
     }
 
     private fun aiAskModel(cur: MediaItem) {
         if (WhisperModel.isReady(this)) { aiRun(cur); return }
-        AlertDialog.Builder(this)
-            .setTitle("Falta el modelo de voz")
-            .setMessage("Hay que bajar el modelo de Whisper (${WhisperModel.selected(this).sizeText}, una sola vez). Conviene estar con Wi-Fi.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Descargar y generar") { _, _ -> aiRun(cur) }
-            .show()
+        Hojas.confirm(this, "Falta el modelo de voz", "Hay que bajar el modelo de Whisper (${WhisperModel.selected(this).sizeText}, una sola vez). Conviene estar con Wi-Fi.", "Descargar y generar") { aiRun(cur) }
     }
 
     private fun aiRun(cur: MediaItem) {
@@ -2155,11 +2105,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (out.cancelled) {
                     toast("Generación cancelada")
                 } else if (!out.ok) {
-                    AlertDialog.Builder(this)
-                        .setTitle("Subtítulos con IA")   // [PULIDO-VIDEO-1]
-                        .setMessage(out.message)
-                        .setPositiveButton("OK", null)
-                        .show()
+                    Hojas.aviso(this, "Subtítulos con IA", out.message, "OK")
                 } else if (idx != index) {
                     try { srt.delete() } catch (e: Exception) { }   // cambió de video: no se aplica
                 } else {
@@ -2216,14 +2162,10 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun pickStyle(title: String, names: Array<String>, current: Int, key: String) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(names, current) { d, which ->
+        Hojas.una(this, title, names, current) { which ->
                 subPrefs().edit().putInt(key, which).apply()
-                d.dismiss()
                 styleChanged()
             }
-            .show()
     }
 
     private fun showStyleMenu() {
@@ -2407,9 +2349,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (lang.isEmpty()) "Pista de audio " + (n + 1) else lang.replaceFirstChar { it.uppercase() } + " (" + (n + 1) + ")"
         }
         val labels = Array<CharSequence>(idx.size) { n -> (if (idx[n] == cur) "✓ " else "") + names[n] }
-        AlertDialog.Builder(this)
-            .setTitle("Pista de audio")   // [PULIDO-VIDEO-1]
-            .setItems(labels) { _, which ->
+        Hojas.lista(this, "Pista de audio", labels) { which ->
                 try {
                     mp.selectTrack(idx[which])
                     toast("🔊 " + names[which])
@@ -2417,8 +2357,6 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("Este teléfono no permite cambiar la pista de este video")
                 }
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     // [INFO-1] información del video (versión sencilla de "estadísticas")
@@ -2453,11 +2391,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "\nTiempo total visto: " + fmtWatch(Store.watchSec(cur)) +
                 "\nVisto: " + (if (Store.isSeen(cur)) "Sí" else "No")
         }
-        AlertDialog.Builder(this)
-            .setTitle("ℹ️ Información del video")
-            .setMessage(txt)
-            .setPositiveButton("Cerrar", null)
-            .show()
+        Hojas.aviso(this, "ℹ️ Información del video", txt, "Cerrar")
     }
 
     /** [STATS-2] Tamaño en bytes de un video del teléfono, o -1 si no se pudo leer. */
@@ -2500,16 +2434,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showBoostDialog() {
         val labels = Array(boostVals.size) { i -> if (boostVals[i] == 100) "100 % (normal)" else boostVals[i].toString() + " %" }
-        AlertDialog.Builder(this)
-            .setTitle("Volumen extra (puede distorsionar)")   // [PULIDO-VIDEO-1]
-            .setSingleChoiceItems(labels, boostVals.indexOf(boostPct())) { d, which ->
-                d.dismiss()
+        Hojas.una(this, "Volumen extra (puede distorsionar)", labels, boostVals.indexOf(boostPct())) { which ->
                 getSharedPreferences("castv", MODE_PRIVATE).edit().putInt("vboost", boostVals[which]).apply()
                 applyBoost(mpRef)
                 showHud("🔊 Volumen extra: " + boostVals[which] + " %")
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     // [AB-1] repetición A-B: al llegar a B vuelve a A

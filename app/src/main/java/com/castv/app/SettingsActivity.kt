@@ -98,7 +98,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         super.onCreate(savedInstanceState)
         Store.init(this)   // [AJUSTES-2b] por si Android recrea Ajustes sin pasar por MainActivity
         if (Perms.blocksSettings(this)) {   // [PERMISOS-1] este perfil no tiene Ajustes (cubre cualquier camino que los abra)
-            android.widget.Toast.makeText(this, "🔒 Ajustes no está disponible en este perfil", android.widget.Toast.LENGTH_LONG).show()
+            castvAviso("🔒 Ajustes no está disponible en este perfil")
             finish()
             return
         }
@@ -815,15 +815,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickTheme() {
         val labels = arrayOf("Sistema", "Claro", "Oscuro")
-        AlertDialog.Builder(this)
-            .setTitle("Modo")
-            .setSingleChoiceItems(labels, savedTheme()) { d, which ->
+        Hojas.una(this, "Modo", labels, savedTheme()) { which ->
                 prefs().edit().putInt("theme", which).apply()
-                d.dismiss()
                 render()
                 applyThemeMode(which)   // recrea las pantallas con el tema elegido
             }
-            .show()
     }
 
     // [TEMAS-8d] Tema automático por hora: un tema de día, otro de noche y las dos horas
@@ -908,14 +904,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun autoThemePick(title: String, current: String, save: (String) -> Unit) {
         val names = Themes.autoChoices(this).toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(names, names.indexOf(current)) { d, which ->
+        Hojas.una(this, title, names, names.indexOf(current)) { which ->
                 save(names[which])
-                d.dismiss()
                 autoThemeApplied()
             }
-            .show()
     }
 
     private fun autoThemeTime(current: Int, save: (Int) -> Unit) {
@@ -991,10 +983,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             items.add("Desenfoque: ${BgImage.blurNames[BgImage.blur(this)]}"); acts.add { pickBgBlur() }   // [TEMAS-8b]
             items.add("Quitar la imagen"); acts.add { BgImage.clear(this); recreate() }
         }
-        AlertDialog.Builder(this)
-            .setTitle("Imagen de fondo")
-            .setItems(items.toTypedArray()) { _, which -> acts[which]() }
-            .show()
+        Hojas.lista(this, "Imagen de fondo", items.toTypedArray()) { which -> acts[which]() }
     }
 
 
@@ -1151,12 +1140,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (BgImage.useGallery(this, f)) recreate() else toast("No pude usar esa imagen")   // MainActivity se redibuja al volver (styleKey)
             }
             iv.setOnLongClickListener {
-                AlertDialog.Builder(this)
-                    .setTitle("Quitar esta imagen")
-                    .setMessage("Se quita de Mis fondos (el fondo que ya está puesto no cambia).")
-                    .setPositiveButton("Quitar") { _, _ -> BgImage.removeFromGallery(this, f); render(); showGallery() }
-                    .setNegativeButton("Cancelar", null)
-                    .show()
+                Hojas.confirm(this, "Quitar esta imagen", "Se quita de Mis fondos (el fondo que ya está puesto no cambia).", "Quitar") { BgImage.removeFromGallery(this, f); render(); showGallery() }
                 true
             }
             row?.addView(iv)
@@ -1176,39 +1160,27 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun pickBgBlur() {   // [TEMAS-8b]
-        AlertDialog.Builder(this)
-            .setTitle("Desenfoque de la imagen")
-            .setSingleChoiceItems(BgImage.blurNames, BgImage.blur(this)) { d, which ->
+        Hojas.una(this, "Desenfoque de la imagen", BgImage.blurNames, BgImage.blur(this)) { which ->
                 BgImage.setBlur(this, which)
-                d.dismiss()
                 recreate()   // MainActivity se redibuja al volver (styleKey)
             }
-            .show()
     }
 
     private fun pickBgDim() {   // [FONDO-IMG-1]
         val vals = intArrayOf(30, 50, 70)
         val names = arrayOf("Poco · 30 %", "Medio · 50 %", "Mucho · 70 %")
         val cur = vals.indexOf(BgImage.dim(this))
-        AlertDialog.Builder(this)
-            .setTitle("Oscurecer la imagen")
-            .setSingleChoiceItems(names, cur) { d, which ->
+        Hojas.una(this, "Oscurecer la imagen", names, cur) { which ->
                 BgImage.setDim(this, vals[which])
-                d.dismiss()
                 recreate()
             }
-            .show()
     }
 
     private fun pickPanel() {   // [FONDO-PANEL-1]
-        AlertDialog.Builder(this)
-            .setTitle("Transparencia de paneles")
-            .setSingleChoiceItems(Themes.panelNames, BgImage.panel(this)) { d, which ->
+        Hojas.una(this, "Transparencia de paneles", Themes.panelNames, BgImage.panel(this)) { which ->
                 BgImage.setPanel(this, which)
-                d.dismiss()
                 recreate()   // MainActivity se redibuja al volver (styleKey)
             }
-            .show()
     }
 
     private fun pickShape() {   // [TEMAS-3a]
@@ -1237,14 +1209,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun stBold() = subPrefs().getBoolean("style_bold", false)
 
     private fun pickSub(title: String, names: Array<String>, current: Int, key: String) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(names, current) { d, which ->
+        Hojas.una(this, title, names, current) { which ->
                 subPrefs().edit().putInt(key, which).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     private fun toggleSubBold() {
@@ -1263,14 +1231,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun pickIaLang() {
         val names = WhisperModel.LANGS.map { it.second }.toTypedArray()
         val cur = WhisperModel.LANGS.indexOfFirst { it.first == WhisperModel.lang(this) }.coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle("Idioma de los subtítulos con IA")
-            .setSingleChoiceItems(names, cur) { d, which ->
+        Hojas.una(this, "Idioma de los subtítulos con IA", names, cur) { which ->
                 WhisperModel.setLang(this, WhisperModel.LANGS[which].first)
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     private fun pickIaModel() {
@@ -1278,10 +1242,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val names = specs.map {
             it.fullLabel + if (WhisperModel.isReady(this, it)) "" else " · falta bajarlo, ${it.sizeText}"
         }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Modelo de voz (IA)")
-            .setSingleChoiceItems(names, WhisperModel.selected(this).id) { d, which ->
-                d.dismiss()
+        Hojas.una(this, "Modelo de voz (IA)", names, WhisperModel.selected(this).id) { which ->
                 val sp = specs[which]
                 if (sp.id != WhisperModel.selected(this).id) {
                     if (WhisperModel.isReady(this, sp)) {
@@ -1297,7 +1258,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
-            .show()
     }
 
     // ------------------------------------------------- [IA-5] Borrar modelos de voz
@@ -1340,10 +1300,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun confirmIaDelete(sp: WhisperModel.Spec) {
         val size = WhisperModel.file(this, sp).length()
-        AlertDialog.Builder(this)
-            .setTitle("¿Eliminar el modelo ${sp.label}?")
-            .setMessage("Se liberan ${mbText(size)}. Si lo necesitas otra vez, habrá que bajarlo de nuevo (${sp.sizeText}).")
-            .setPositiveButton("Eliminar") { _, _ ->
+        Hojas.confirm(this, "¿Eliminar el modelo ${sp.label}?", "Se liberan ${mbText(size)}. Si lo necesitas otra vez, habrá que bajarlo de nuevo (${sp.sizeText}).", "Eliminar") {
                 if (SubtitleGen.running) {
                     toast("Se están generando subtítulos; espera a que terminen")
                 } else {
@@ -1354,8 +1311,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     render()
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun resetSubStyle() {
@@ -1368,42 +1323,27 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------------- [AJUSTES-2b] Historial
 
     private fun confirmClearLinks(n: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Eliminar historial de enlaces")
-            .setMessage("Se borrarán $n enlaces recientes. Los favoritos se conservan.")
-            .setPositiveButton("Eliminar") { _, _ ->
+        Hojas.confirm(this, "Eliminar historial de enlaces", "Se borrarán $n enlaces recientes. Los favoritos se conservan.", "Eliminar") {
                 Store.clearRecentLinks()
                 toast("🕘 Historial de enlaces borrado")
                 render()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun confirmClearResume(n: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Eliminar puntos de reanudación")
-            .setMessage("Se olvidará dónde lo dejaste en $n videos y canciones; volverán a empezar desde el principio.")
-            .setPositiveButton("Eliminar") { _, _ ->
+        Hojas.confirm(this, "Eliminar puntos de reanudación", "Se olvidará dónde lo dejaste en $n videos y canciones; volverán a empezar desde el principio.", "Eliminar") {
                 Store.clearAllResume()
                 toast("⏱ Puntos de reanudación borrados")
                 render()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun confirmUnhideAll(n: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Mostrar canales ocultos")
-            .setMessage("Volverán a verse los $n canales que ocultaste.")
-            .setPositiveButton("Mostrar") { _, _ ->
+        Hojas.confirm(this, "Mostrar canales ocultos", "Volverán a verse los $n canales que ocultaste.", "Mostrar") {
                 Store.unhideChannels(Store.hiddenUrls())
                 toast("👁 Canales ocultos devueltos a la vista")
                 render()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     // ------------------------------------------------- [UPDATE-1] Actualizar desde la app
@@ -1425,11 +1365,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun simpleDialog(title: String, text: String) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(text)
-            .setPositiveButton("Cerrar", null)
-            .show()
+        Hojas.aviso(this, title, text, "Cerrar")
     }
 
     private fun checkUpdate() {
@@ -1485,18 +1421,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun elegirVuelta(tags: List<String>) {
         if (tags.isEmpty()) { simpleDialog("Sin versiones anteriores", "No encontré builds anteriores al instalado."); return }
-        AlertDialog.Builder(this)
-            .setTitle("¿A cuál volver?")
-            .setItems(tags.toTypedArray()) { _, which -> pasosVuelta(tags[which]) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.lista(this, "¿A cuál volver?", tags.toTypedArray()) { which -> pasosVuelta(tags[which]) }
     }
 
     private fun pasosVuelta(tag: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Volver a " + tag)
-            .setMessage("1. Haz un respaldo.\n2. Abre GitHub (con tu sesión) y toca «Run workflow».\n3. En «volver_a» pega " + tag + " (se copia solo).\n4. Cuando salga en verde, vuelve a esta opción para instalar.")
-            .setPositiveButton("Copiar y abrir GitHub") { _, _ ->
+        Hojas.confirm(this, "Volver a " + tag, "1. Haz un respaldo.\n2. Abre GitHub (con tu sesión) y toca «Run workflow».\n3. En «volver_a» pega " + tag + " (se copia solo).\n4. Cuando salga en verde, vuelve a esta opción para instalar.", "Copiar y abrir GitHub") {
                 try {
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("volver_a", tag))
@@ -1505,8 +1434,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("No se pudo abrir GitHub")
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun showUpdateResult(r: Updater.CheckResult) {
@@ -1547,16 +1474,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [ACTUALIZACIONES-1] Estable (solo etiquetas v*) o Último parche (también los builds de prueba de main). */
     private fun chooseUpdateChannel() {
         val names = arrayOf("Estable (solo versiones con etiqueta)", "Último parche (cada build de main, sin probar)")
-        AlertDialog.Builder(this)
-            .setTitle("Canal de actualizaciones")
-            .setSingleChoiceItems(names, Updater.channel(this)) { d, which ->
+        Hojas.una(this, "Canal de actualizaciones", names, Updater.channel(this)) { which ->
                 Updater.setChannel(this, which)
-                d.dismiss()
                 toast(if (which == Updater.CHANNEL_LATEST) "Se ofrecerán también los builds de prueba" else "Solo versiones estables")
                 render()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun downloadUpdate(rel: Updater.Release) {
@@ -1730,25 +1652,21 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "Deja CASTV abierto. Puedes cortar cuando quieras."),
                 "Ayuda remota") { showAyudaRemota() })
         val nombres = temas.map { it.titulo }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Ayuda")
-            .setItems(nombres) { _, i -> showAyudaTema(temas[i]) { showAyuda() } }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.lista(this, "Ayuda", nombres) { i -> showAyudaTema(temas[i]) { showAyuda() } }
     }
 
     /** [AYUDA-REMOTA-1] Encender, aceptar y cortar la ayuda remota. */
     private fun showAyudaRemota() {
         if (Guest.isOn(this) || Perms.blocksSettings(this)) {
-            AlertDialog.Builder(this).setMessage("No disponible en modo invitado ni en este perfil.").setPositiveButton("Cerrar", null).show()
+            Hojas.aviso(this, "", "No disponible en modo invitado ni en este perfil.", "Cerrar")
             return
         }
         if (!AyudaRemota.active()) {
             val ops = arrayOf("15 min, solo guiar", "30 min, solo guiar", "30 min, guiar y cambiar ajustes", "60 min, guiar y cambiar ajustes")
-            AlertDialog.Builder(this).setTitle("Ayuda remota").setItems(ops) { _, i ->
+            Hojas.lista(this, "Ayuda remota", ops) { i ->
                 AyudaRemota.start(intArrayOf(15, 30, 30, 60)[i], i >= 2)
                 showAyudaRemota()
-            }.setNegativeButton("Cancelar", null).show()
+            }
             return
         }
         val port = MediaServer.port()
@@ -1838,15 +1756,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun confirmClearLog() {
-        AlertDialog.Builder(this)
-            .setTitle("Limpiar registro")
-            .setMessage("Se borrará el registro actual. Después solo se anotará lo nuevo.")
-            .setPositiveButton("Limpiar") { _, _ ->
+        Hojas.confirm(this, "Limpiar registro", "Se borrará el registro actual. Después solo se anotará lo nuevo.", "Limpiar") {
                 try { DebugLog.clear() } catch (e: Exception) { }
                 toast("🧹 Registro limpio")
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     // ------------------------------------------------- [IA-1] Prueba de extracción de audio
@@ -1922,17 +1835,13 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [AVANZADO-1] Menú con las tres pruebas de IA que antes ocupaban tres filas de Avanzado. */
     private fun showIaTests() {
         val items = arrayOf("Probar extracción de audio", "Probar Whisper", "Probar transcripción")
-        AlertDialog.Builder(this)
-            .setTitle("Pruebas de IA")
-            .setItems(items) { _, which ->
+        Hojas.lista(this, "Pruebas de IA", items) { which ->
                 when (which) {
                     0 -> pickIaVideo.launch(arrayOf("video/*"))   // [IA-1]
                     1 -> runWhisperTest()                          // [IA-2a]
                     else -> startIaTranscribe()                    // [IA-2b]
                 }
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     // ------------------------------------------------- [IA-2a] Prueba de Whisper
@@ -1946,11 +1855,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         } catch (t: Throwable) {
             val msg = "${t.javaClass.simpleName}: ${t.message}"
             try { DebugLog.add("IA-2a: no cargó Whisper: $msg") } catch (e: Exception) { }
-            AlertDialog.Builder(this)
-                .setTitle("⚠️ Whisper no cargó")
-                .setMessage(msg)
-                .setPositiveButton("Cerrar", null)
-                .show()
+            Hojas.aviso(this, "⚠️ Whisper no cargó", msg, "Cerrar")
             return
         }
         try { DebugLog.add("IA-2a: Whisper cargó. ${info.trim()}") } catch (e: Exception) { }
@@ -1986,12 +1891,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             pickIaTranscribe.launch(arrayOf("video/*"))
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle("Falta el modelo de voz")
-            .setMessage("Para transcribir hace falta bajar el modelo de voz (${WhisperModel.selected(this).shortName}, ${WhisperModel.selected(this).sizeText}, una sola vez). Conviene estar con Wi-Fi. ¿Descargarlo ahora?")
-            .setPositiveButton("Descargar") { _, _ -> downloadWhisperModel() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.confirm(this, "Falta el modelo de voz", "Para transcribir hace falta bajar el modelo de voz (${WhisperModel.selected(this).shortName}, ${WhisperModel.selected(this).sizeText}, una sola vez). Conviene estar con Wi-Fi. ¿Descargarlo ahora?", "Descargar") { downloadWhisperModel() }
     }
 
     /** [IA-4] [spec] = modelo a bajar; [pickAfter] = abrir el selector de video al terminar (la prueba de Avanzado). */
@@ -2368,9 +2268,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             createPin()
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle("PIN de bloqueo")
-            .setItems(arrayOf("Cambiar PIN", "Quitar PIN")) { _, which ->
+        Hojas.lista(this, "PIN de bloqueo", arrayOf("Cambiar PIN", "Quitar PIN")) { which ->
                 askPin(if (which == 0) "Cambiar PIN" else "Quitar PIN") {
                     if (which == 0) {
                         createPin()
@@ -2381,8 +2279,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun createPin() {
@@ -2457,14 +2353,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickDtap() {
         val labels = dtapOptions.map { "$it segundos" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Salto con doble toque")
-            .setSingleChoiceItems(labels, dtapOptions.indexOf(dtapSec())) { d, which ->
+        Hojas.una(this, "Salto con doble toque", labels, dtapOptions.indexOf(dtapSec())) { which ->
                 prefs().edit().putInt("dtap_sec", dtapOptions[which]).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     // [GESTO-2] Recordar el brillo que se ajusta deslizando en el video
@@ -2541,27 +2433,19 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun fastIdx(): Int = prefs().getInt("fast_i", 1).coerceIn(0, 2)
 
     private fun pickFast() {
-        AlertDialog.Builder(this)
-            .setTitle("Velocidad al mantener pulsado")
-            .setSingleChoiceItems(fastNames, fastIdx()) { d, which ->
+        Hojas.una(this, "Velocidad al mantener pulsado", fastNames, fastIdx()) { which ->
                 prefs().edit().putInt("fast_i", which).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     private fun hideIdx(): Int = hideOptions.indexOf(prefs().getInt("hide_ms", 3500)).let { if (it < 0) 1 else it }
 
     private fun pickHide() {
-        AlertDialog.Builder(this)
-            .setTitle("Tiempo de los controles")
-            .setSingleChoiceItems(hideLabels, hideIdx()) { d, which ->
+        Hojas.una(this, "Tiempo de los controles", hideLabels, hideIdx()) { which ->
                 prefs().edit().putInt("hide_ms", hideOptions[which]).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     // [SALIDA-INI-1] Salida al abrir la app: 0 = Teléfono, 1 = TV, 2 = recordar la última
@@ -2582,50 +2466,34 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [TEXTO-TAM-1] Pequeño / Normal / Grande: multiplica el tamaño de letra del sistema en todas las pantallas de CASTV. */
     private fun pickTextSize() {
-        AlertDialog.Builder(this)
-            .setTitle("Tamaño del texto")
-            .setSingleChoiceItems(CastvTextSize.names, CastvTextSize.saved(this)) { d, which ->
+        Hojas.una(this, "Tamaño del texto", CastvTextSize.names, CastvTextSize.saved(this)) { which ->
                 prefs().edit().putInt("text_size", which).apply()
-                d.dismiss()
                 recreate()   // esta pantalla se redibuja con el nuevo tamaño; MainActivity lo hace al volver
             }
-            .show()
     }
 
     /** [INTERFAZ-1] Color de los iconos de los menús: del texto / del acento / suave. Se nota al abrir el siguiente menú. */
     private fun pickIconColor() {
-        AlertDialog.Builder(this)
-            .setTitle("Color de los iconos")
-            .setSingleChoiceItems(CastvIconStyle.colorNames, CastvIconStyle.color(this)) { d, which ->
+        Hojas.una(this, "Color de los iconos", CastvIconStyle.colorNames, CastvIconStyle.color(this)) { which ->
                 prefs().edit().putInt("icon_color", which).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     /** [INTERFAZ-1] Tamaño de los iconos de los menús: pequeño / normal / grande. */
     private fun pickIconSize() {
-        AlertDialog.Builder(this)
-            .setTitle("Tamaño de los iconos")
-            .setSingleChoiceItems(CastvIconStyle.sizeNames, CastvIconStyle.size(this)) { d, which ->
+        Hojas.una(this, "Tamaño de los iconos", CastvIconStyle.sizeNames, CastvIconStyle.size(this)) { which ->
                 prefs().edit().putInt("icon_size", which).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     /** [INTERFAZ-2] Barra inferior: iconos y texto / solo iconos / solo texto (MainActivity lo aplica al volver). */
     private fun pickNavStyle() {
-        AlertDialog.Builder(this)
-            .setTitle("Barra inferior")
-            .setSingleChoiceItems(CastvNavStyle.names, CastvNavStyle.saved(this)) { d, which ->
+        Hojas.una(this, "Barra inferior", CastvNavStyle.names, CastvNavStyle.saved(this)) { which ->
                 prefs().edit().putInt("nav_style", which).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     private fun hapticOn(): Boolean = prefs().getBoolean("haptic", true)   // [VIBRA-1]
@@ -2635,10 +2503,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
      * No toca «Mis temas», «Mis colores», las horas del tema automático (solo lo apaga) ni nada que no sea aspecto.
      */
     private fun confirmResetLook() {
-        AlertDialog.Builder(this)
-            .setTitle("Restablecer apariencia")
-            .setMessage("Vuelven al aspecto de fábrica: tema, color de acento, fondo, imagen, forma, letra, tamaño del texto, iconos, barra inferior, miniaturas, filas compactas y botones grandes. Tus temas y colores guardados no se borran.")
-            .setPositiveButton("Restablecer") { _, _ ->
+        Hojas.confirm(this, "Restablecer apariencia", "Vuelven al aspecto de fábrica: tema, color de acento, fondo, imagen, forma, letra, tamaño del texto, iconos, barra inferior, miniaturas, filas compactas y botones grandes. Tus temas y colores guardados no se borran.", "Restablecer") {
                 val e = prefs().edit()
                 for (k in arrayOf("theme", "accent", "accent_hex", "bgstyle", "shape", "font", "bgart",
                     "text_size", "icon_color", "icon_size", "nav_style", "rowwide", "compact", "sofa",
@@ -2650,8 +2515,6 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 applyThemeMode(2)   // el modo de fábrica es Oscuro; si cambia, Android recrea las pantallas
                 recreate()   // esta pantalla se redibuja; MainActivity lo hace al volver (styleKey)
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     /** [COMPACTO-1] Filas más bajas en Pistas, Videos y Canales (MainActivity y Canales lo leen al volver). */
@@ -2730,14 +2593,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun pickXfade() {
-        AlertDialog.Builder(this)
-            .setTitle("Fundido entre canciones")
-            .setSingleChoiceItems(xfadeLabels, xfadeIdx()) { d, which ->
+        Hojas.una(this, "Fundido entre canciones", xfadeLabels, xfadeIdx()) { which ->
                 prefs().edit().putInt("xfade", xfadeValues[which]).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     private fun toggleHaptic() {
@@ -2749,16 +2608,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [BUSQ-RECIENTES-1] Confirma antes de borrar las búsquedas guardadas. */
     private fun confirmClearSearches(n: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Borrar búsquedas recientes")
-            .setMessage("Se borran las $n búsquedas guardadas.")
-            .setPositiveButton("Borrar") { _, _ ->
+        Hojas.confirm(this, "Borrar búsquedas recientes", "Se borran las $n búsquedas guardadas.", "Borrar") {
                 Store.clearRecentSearches()
                 toast("Búsquedas borradas")
                 render()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     // [CALIDAD-1] Calidad de los canales en vivo al TV: 0 = Baja (la de siempre), 1 = Media, 2 = Alta, 3 = Automática [CALIDAD-2]
@@ -2792,26 +2646,17 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickBtn() {
         val labels = btnOptions.map { btnLabel(it) }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Salto de los botones")
-            .setSingleChoiceItems(labels, btnOptions.indexOf(btnSecPref())) { d, which ->
+        Hojas.una(this, "Salto de los botones", labels, btnOptions.indexOf(btnSecPref())) { which ->
                 prefs().edit().putInt("btn_sec", btnOptions[which]).apply()
-                d.dismiss()
                 render()
             }
-            .show()
     }
 
     /** [QR-2b] Pide confirmación antes de abrir la puerta: el respaldo es lo más delicado que sale del teléfono. */
     private fun confirmBackupQr() {
-        AlertDialog.Builder(this)
-            .setTitle("¿Enviar tu respaldo a otro teléfono?")
-            .setMessage("Se abre una dirección con QR, solo para tu Wi-Fi y de un solo uso (5 minutos). " +
+        Hojas.confirm(this, "¿Enviar tu respaldo a otro teléfono?", "Se abre una dirección con QR, solo para tu Wi-Fi y de un solo uso (5 minutos). " +
                 "Quien la abra podrá bajar tus favoritos, listas M3U, historial y ajustes (sin claves Xtream). " +
-                "Úsalo solo con un teléfono tuyo o de confianza.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Continuar") { _, _ -> startBackupQr() }
-            .show()
+                "Úsalo solo con un teléfono tuyo o de confianza.", "Continuar") { startBackupQr() }
     }
 
     /** [QR-2b] Comprueba que haya Wi-Fi y que el servidor de CASTV responda; si sí, abre el recuadro con el QR. */

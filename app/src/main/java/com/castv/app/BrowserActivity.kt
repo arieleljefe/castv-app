@@ -811,9 +811,7 @@ class BrowserActivity : CastvActivity() {
     // ------------------------------------------------------------------ Menús
 
     private fun linkMenu(link: String) {
-        AlertDialog.Builder(this)
-            .setTitle(hostOf(link).ifEmpty { "Enlace" })
-            .setItems(arrayOf("Abrir en pestaña nueva", "Abrir en pestaña privada", "Copiar enlace", "Compartir enlace")) { _, w ->
+        Hojas.lista(this, hostOf(link).ifEmpty { "Enlace" }, arrayOf("Abrir en pestaña nueva", "Abrir en pestaña privada", "Copiar enlace", "Compartir enlace")) { w ->
                 when (w) {
                     0 -> newTab(link, false)
                     1 -> newTab(link, true)
@@ -821,7 +819,6 @@ class BrowserActivity : CastvActivity() {
                     else -> compartir(link)
                 }
             }
-            .show()
     }
 
     /** [NAV-7] El menú ⋮ es una hoja inferior con iconos, 2 opciones por fila y 4 grupos (antes una lista de 17 filas). */
@@ -1166,13 +1163,9 @@ class BrowserActivity : CastvActivity() {
         bar.addView(chip("A−") { size = (size - 2).coerceAtLeast(NavStore.READER_MIN); NavStore.setReaderSize(this, size); applySize() })
         bar.addView(chip("A+") { size = (size + 2).coerceAtMost(NavStore.READER_MAX); NavStore.setReaderSize(this, size); applySize() })
         bar.addView(chip("📺") {
-            AlertDialog.Builder(this)
-                .setTitle("Verlo en la TV")
-                .setMessage((if (ScreenMirror.active) "📺 Ya estás duplicando la pantalla: la TV muestra este lector.\n\n" else
+            Hojas.aviso(this, "Verlo en la TV", (if (ScreenMirror.active) "📺 Ya estás duplicando la pantalla: la TV muestra este lector.\n\n" else
                     "Activa «Duplicar pantalla» (el mosaico de ajustes rápidos de Android o el menú de la pantalla principal de CASTV) y vuelve a este lector: la TV muestra lo mismo que el teléfono.\n\n") +
-                    "Usa A+ para que el texto se lea bien desde lejos. Lo que se ve en el lector está en esta pantalla; al cerrarlo, la TV vuelve a mostrar lo que haya.")
-                .setPositiveButton("Entendido", null)
-                .show()
+                    "Usa A+ para que el texto se lea bien desde lejos. Lo que se ve en el lector está en esta pantalla; al cerrarlo, la TV vuelve a mostrar lo que haya.", "Entendido")
         })
         bar.addView(chip("↗") {
             val full = title + "\n" + site + "\n\n" + doc.blocks.joinToString("\n\n") { it.second }
@@ -1211,12 +1204,7 @@ class BrowserActivity : CastvActivity() {
 
     private fun showLater() = showEntries("Leer después", { NavStore.later(this) }, true,
         { NavStore.removeLater(this, it) }, { openLater(it) }) {
-        AlertDialog.Builder(this)
-            .setTitle("¿Borrar todo lo guardado?")
-            .setMessage("Se borran las páginas guardadas de este teléfono. No se puede deshacer.")
-            .setPositiveButton("Borrar") { _, _ -> NavStore.clearLater(this); toast("Lo guardado se borró") }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.confirm(this, "¿Borrar todo lo guardado?", "Se borran las páginas guardadas de este teléfono. No se puede deshacer.", "Borrar") { NavStore.clearLater(this); toast("Lo guardado se borró") }
     }
 
     /** Abre una página guardada en un lector aparte: sin JavaScript y sin red (solo lo que quedó en el archivo). Es una
@@ -1272,12 +1260,7 @@ class BrowserActivity : CastvActivity() {
 
     private fun showHistory() = showEntries("Historial", { NavStore.history(this) }, true,
         { NavStore.removeHistory(this, it.url, it.time) }) {
-        AlertDialog.Builder(this)
-            .setTitle("¿Borrar todo el historial?")
-            .setMessage("No se puede deshacer. Los favoritos no se tocan.")
-            .setPositiveButton("Borrar") { _, _ -> NavStore.clearHistory(this); toast("Historial borrado") }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.confirm(this, "¿Borrar todo el historial?", "No se puede deshacer. Los favoritos no se tocan.", "Borrar") { NavStore.clearHistory(this); toast("Historial borrado") }
     }
 
     /** Lista con buscador: tocar abre en esta pestaña, mantener pulsado da más opciones, ✕ quita la entrada. */
@@ -1574,9 +1557,7 @@ class BrowserActivity : CastvActivity() {
 
     /** Mantener pulsado un mosaico. */
     private fun sitioMenu(e: NavStore.Entry, done: () -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(siteTitle(e))
-            .setItems(arrayOf("Abrir en pestaña nueva", "Abrir en pestaña privada", "Renombrar", "Quitar de Mis sitios", "Añadir al inicio del teléfono")) { _, w ->
+        Hojas.lista(this, siteTitle(e), arrayOf("Abrir en pestaña nueva", "Abrir en pestaña privada", "Renombrar", "Quitar de Mis sitios", "Añadir al inicio del teléfono")) { w ->
                 when (w) {
                     0 -> { sitiosDlg?.dismiss(); newTab(e.url, false) }
                     1 -> { sitiosDlg?.dismiss(); newTab(e.url, true) }
@@ -1585,7 +1566,6 @@ class BrowserActivity : CastvActivity() {
                     else -> accesoSitio(e)
                 }
             }
-            .show()
     }
 
     private fun renombrarSitio(e: NavStore.Entry, done: () -> Unit) {
@@ -1657,16 +1637,13 @@ class BrowserActivity : CastvActivity() {
     private var askDlg: AlertDialog? = null
 
     private fun imageMenu(t: Tab, img: String) {
-        AlertDialog.Builder(this)
-            .setTitle(hostOf(img).ifEmpty { "Imagen" })
-            .setItems(arrayOf("Descargar imagen", "Abrir imagen en pestaña nueva", "Copiar dirección de la imagen")) { _, w ->
+        Hojas.lista(this, hostOf(img).ifEmpty { "Imagen" }, arrayOf("Descargar imagen", "Abrir imagen en pestaña nueva", "Copiar dirección de la imagen")) { w ->
                 when (w) {
                     0 -> askDownload(t, img, null, null, null, -1L)
                     1 -> newTab(img, t.priv)
                     else -> copiar(img)
                 }
             }
-            .show()
     }
 
     /** Antes de bajar nada se pregunta: una página no puede guardarte archivos sin que lo veas. */
@@ -1988,22 +1965,14 @@ class BrowserActivity : CastvActivity() {
             val masters = cleaned.filter { rank(it) == 0 }.map { folderOf(it) }
             val list = cleaned.filter { rank(it) != 1 || folderOf(it) !in masters }.sortedBy { rank(it) }.take(10)
             when {
-                list.isEmpty() -> AlertDialog.Builder(this)
-                    .setTitle("No encontré un video para enviar")
-                    .setMessage("La página no está cargando ningún video que se pueda mandar. Si el video aún no empezó, ponlo a reproducir y vuelve a intentarlo. Si la página tiene varios servidores, prueba otro (Mega, YouTube, Netflix y similares cifran el video en el navegador y no se pueden enviar).")
-                    .setPositiveButton("Entendido", null)
-                    .show()
+                list.isEmpty() -> Hojas.aviso(this, "No encontré un video para enviar", "La página no está cargando ningún video que se pueda mandar. Si el video aún no empezó, ponlo a reproducir y vuelve a intentarlo. Si la página tiene varios servidores, prueba otro (Mega, YouTube, Netflix y similares cifran el video en el navegador y no se pueden enviar).", "Entendido")
                 list.size == 1 -> sendToTv(list[0], nameOf(t), t.priv)
                 else -> {
                     val labels = Array(list.size) { i ->
                         val u = list[i]
                         hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40) + (if (DashDiag.isDash(u)) " (DASH)" else if (isHls(u)) (if (rank(u) == 0) " (lista HLS maestra)" else " (lista HLS)") else if (!mediaLike(u)) " (video probable)" else "")
                     }
-                    AlertDialog.Builder(this)
-                        .setTitle("¿Cuál video?")
-                        .setItems(labels) { _, w -> sendToTv(list[w], nameOf(t), t.priv) }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+                    Hojas.lista(this, "¿Cuál video?", labels) { w -> sendToTv(list[w], nameOf(t), t.priv) }
                 }
             }
         }
@@ -2034,20 +2003,11 @@ class BrowserActivity : CastvActivity() {
             when {
                 files.isEmpty() && cleaned.isNotEmpty() -> {
                     DebugLog.add("DESCARGA-30: solo hay listas por partes")
-                    AlertDialog.Builder(this)
-                        .setTitle("Este video va por partes")
-                        .setMessage("La página lo reparte en pedacitos (HLS o DASH), no es un archivo que se pueda bajar con un toque. Sí se puede mandar a la TV.")
-                        .setNegativeButton("Cerrar", null)
-                        .setPositiveButton("Enviar al TV") { _, _ -> enviarAlTv() }
-                        .show()
+                    Hojas.confirm(this, "Este video va por partes", "La página lo reparte en pedacitos (HLS o DASH), no es un archivo que se pueda bajar con un toque. Sí se puede mandar a la TV.", "Enviar al TV", cancelText = "Cerrar") { enviarAlTv() }
                 }
                 files.isEmpty() -> {
                     DebugLog.add("DESCARGA-30: no se encontró video")
-                    AlertDialog.Builder(this)
-                        .setTitle("No encontré un video para descargar")
-                        .setMessage("La página no está cargando ningún video. Si aún no empezó, ponlo a reproducir y vuelve a intentarlo.")
-                        .setPositiveButton("Entendido", null)
-                        .show()
+                    Hojas.aviso(this, "No encontré un video para descargar", "La página no está cargando ningún video. Si aún no empezó, ponlo a reproducir y vuelve a intentarlo.", "Entendido")
                 }
                 files.size == 1 -> prepararDescarga(t, files[0])
                 else -> {
@@ -2055,11 +2015,7 @@ class BrowserActivity : CastvActivity() {
                         val u = files[i]
                         hostOf(u).ifEmpty { "video" } + " · " + u.substringBefore('?').substringAfterLast('/').take(40)
                     }
-                    AlertDialog.Builder(this)
-                        .setTitle("¿Cuál video descargar?")
-                        .setItems(labels) { _, w -> prepararDescarga(t, files[w]) }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+                    Hojas.lista(this, "¿Cuál video descargar?", labels) { w -> prepararDescarga(t, files[w]) }
                 }
             }
         }
@@ -2082,16 +2038,11 @@ class BrowserActivity : CastvActivity() {
                 sb.append("\n\nSe guarda en Descargas/CASTV.\n\n")
                 if (aviso != null) sb.append("🟡 Puede que tu TV no lo reproduzca:\n").append(aviso.texto)
                 else sb.append("Sin avisos de compatibilidad para tu TV.")
-                AlertDialog.Builder(this)
-                    .setTitle("¿Descargar este video?")
-                    .setMessage(sb.toString())
-                    .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Descargar") { _, _ ->
+                Hojas.confirm(this, "¿Descargar este video?", sb.toString(), "Descargar") {
                         val err = NavDownloads.encolar(this, url, referer ?: "", ua ?: "", name, "video/mp4", 0L, origin)
                         DebugLog.add("DESCARGA-30: " + (err ?: "empezó") + (if (aviso != null) " (con aviso)" else ""))
                         toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
                     }
-                    .show()
             }
         }.start()
     }
@@ -2141,17 +2092,12 @@ class BrowserActivity : CastvActivity() {
     }
 
     private fun askSendAnyway(url: String, title: String, priv: Boolean, why: String, phoneIp: String) {
-        AlertDialog.Builder(this)
-            .setTitle("No se pudo preparar")
-            .setMessage(why)
-            .setPositiveButton("Enviar igual") { _, _ ->
+        Hojas.confirm(this, "No se pudo preparar", why, "Enviar igual") {
                 Thread {
                     try { sendNow(url, title, priv, phoneIp) }
                     catch (e: Exception) { DebugLog.err("NAV enviar-tv", e); runOnUiThread { toast("No se pudo enviar al TV") } }
                 }.start()
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     /** Corre en un hilo. Al aceptarlo la TV deja el traspaso para la pantalla principal (título, controles y duración). */
@@ -2197,12 +2143,8 @@ class BrowserActivity : CastvActivity() {
             DebugLog.add("TV SUBS: la TV no pidió el subtítulo del enlace en 14 s")
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                AlertDialog.Builder(this)
-                    .setTitle("La TV no mostró los subtítulos")
-                    .setMessage("Esta TV no los pide por DLNA. Puedo hacer una copia con los subtítulos pegados a la imagen y mandarla en su lugar " +
-                        "(descarga el video entero y lo convierte en el teléfono: tarda y gasta batería).")
-                    .setNegativeButton("Así está bien", null)
-                    .setPositiveButton("Quemar y enviar") { _, _ ->
+                Hojas.confirm(this, "La TV no mostró los subtítulos", "Esta TV no los pide por DLNA. Puedo hacer una copia con los subtítulos pegados a la imagen y mandarla en su lugar " +
+                        "(descarga el video entero y lo convierte en el teléfono: tarda y gasta batería).", "Quemar y enviar", cancelText = "Así está bien") {
                         TvConvert.showLinkBurn(this, Uri.parse(sendUrl), title, cues) { n ->
                             kotlin.concurrent.thread {
                                 val copy = TvSend.convUrl(phoneIp, n)
@@ -2217,7 +2159,6 @@ class BrowserActivity : CastvActivity() {
                             }
                         }
                     }
-                    .show()
             }
         }
     }
@@ -2398,11 +2339,7 @@ class BrowserActivity : CastvActivity() {
         t.blocked.clear()
         if (list.isEmpty()) return
         if (list.size == 1) { newTab(list[0], t.priv); return }
-        AlertDialog.Builder(this)
-            .setTitle("Ventanas bloqueadas")
-            .setItems(Array(list.size) { hostOf(list[it]).ifEmpty { list[it] } }) { _, w -> newTab(list[w], t.priv) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.lista(this, "Ventanas bloqueadas", Array(list.size) { hostOf(list[it]).ifEmpty { list[it] } }) { w -> newTab(list[w], t.priv) }
     }
 
     // ------------------------------------------------------------------ [NAV-4] Buscar, escritorio y tamaño del texto
@@ -2468,29 +2405,19 @@ class BrowserActivity : CastvActivity() {
     private fun elegirZoom() {
         val names = Array(zoomSteps.size) { zoomSteps[it].toString() + " %" + (if (zoomSteps[it] == 100) " (normal)" else "") }
         val sel = zoomSteps.indexOf(zoomNow()).let { if (it < 0) 2 else it }
-        AlertDialog.Builder(this)
-            .setTitle("Tamaño del texto")
-            .setSingleChoiceItems(names, sel) { d, w ->
+        Hojas.una(this, "Tamaño del texto", names, sel) { w ->
                 val z = zoomSteps[w]
                 getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("nav_zoom", z).apply()
                 for (t in tabs) t.web.settings.textZoom = z
-                d.dismiss()
                 toast("Texto al " + z + " %")
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun elegirBuscador() {
-        AlertDialog.Builder(this)
-            .setTitle("Buscador")
-            .setSingleChoiceItems(NavUrl.engineNames, NavUrl.engine(this)) { d, w ->
+        Hojas.una(this, "Buscador", NavUrl.engineNames, NavUrl.engine(this)) { w ->
                 NavUrl.setEngine(this, w)
-                d.dismiss()
                 toast("Buscador: " + NavUrl.engineNames[w])
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun copiar(link: String) {
