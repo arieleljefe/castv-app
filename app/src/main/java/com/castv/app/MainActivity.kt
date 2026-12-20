@@ -1006,6 +1006,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Listo: toca «Cantar» otra vez" else "Sin permiso de micrófono no puedo puntuar")
             return
         }
+        if (requestCode == reqVoz) {   // [ANUNCIO-TV-1b]
+            toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "Listo: toca «Mensaje de voz a la TV» otra vez" else "Sin permiso de micrófono no puedo grabar el mensaje")
+            return
+        }
         if (requestCode == REQ_CAMTV || requestCode == REQ_CAMTV_MIC) {   // [CAMTEL-1] [CAMTEL-2]
             onCamTvPermission(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             return
@@ -2398,6 +2402,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 67, 11, "Barra de secciones: ordenar y ocultar")   // [SECCIONES-ORDEN-1]
         menu.add(0, 68, 11, "Colecciones: " + Colecciones.nombres(this).size.let { if (it == 0) "ninguna aún" else "$it" })   // [COLECCIONES-1]
         menu.add(0, 69, 11, "Anuncio en la TV: Mensaje grande para toda la sala")   // [ANUNCIO-TV-1a]
+        menu.add(0, 70, 11, "Mensaje de voz a la TV: Grábalo y suena en la sala")   // [ANUNCIO-TV-1b]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2534,6 +2539,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]
             69 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Anuncio.panel(this, moreBack())   // [ANUNCIO-TV-1a]
+            70 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else AnuncioVoz.panel(this, moreBack())   // [ANUNCIO-TV-1b]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -5581,6 +5587,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqCover = 4725       // [ETIQUETAS-1] elegir la carátula propia de una pista
     internal val reqMirror = 4726      // [ESPEJO-1] permiso de captura de pantalla
     internal val reqKaraoke = 4732    // [KARAOKE-19] permiso de micrófono para cantar
+    internal val reqVoz = 4733        // [ANUNCIO-TV-1b] permiso de micrófono para el mensaje de voz a la TV
     internal val reqMirrorAudio = 4727 // [ESPEJO-1b] permiso de micrófono para capturar el sonido interno
     internal val reqFotosTv = 4728     // [FOTOS-TV-1a] elegir las fotos para mandarlas a la TV
     internal val reqFotosVer = 4729    // [FOTOS-APP-1] elegir las fotos para verlas en el teléfono

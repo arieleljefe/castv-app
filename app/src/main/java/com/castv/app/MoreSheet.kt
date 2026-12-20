@@ -76,13 +76,13 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69))   // [ANUNCIO-TV-1a] 69; la 1b traerá su pareja   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
+    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51))
     groups.add("Reproducir" to listOf(25, 55, 62, 66))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
-    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67
+    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
@@ -118,7 +118,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Qué grupos están abiertos se recuerda en sus propias preferencias (`castv_more`, fuera de los respaldos).
     val sp = getSharedPreferences("castv_more", android.content.Context.MODE_PRIVATE)
     // [UI-MAS-2] Las funciones nuevas llevan la marca «NUEVO» las 3 primeras veces que se abre Más.
-    val newIds = setOf(69, 68, 67, 66, 65, 64, 59, 58, 55, 34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 57, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
+    val newIds = setOf(70, 69, 68, 67, 66, 65, 64, 59, 58, 55, 34, 35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 53, 54, 57, 1002)   // Cámaras, Añadir cámara, Compartir con PC, Mis equipos…
     val opens = sp.getInt("opens", 0)
     if (opens < 3) sp.edit().putInt("opens", opens + 1).apply()
     val showNew = opens < 3
@@ -161,6 +161,7 @@ internal fun MainActivity.showMoreSheet() {
         67 -> R.drawable.ic_mas_sort   // [SECCIONES-ORDEN-1]
         68 -> R.drawable.ic_mas_list   // [COLECCIONES-1]
         69 -> R.drawable.ic_tv   // [ANUNCIO-TV-1a]
+        70 -> R.drawable.ic_mas_eq   // [ANUNCIO-TV-1b]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]
         15 -> R.drawable.ic_mas_link
