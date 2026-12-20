@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit
 object RecUpload {
 
     private const val P = "castv_recupload"
-    private const val MAX_ESPERA = 30
+    private const val MAX_ESPERA = 300   // [GRABAR-PC-1] antes 30; los trozos de cámaras llegan cada 10 min
     private const val TRABAJO = "castv_recupload"   // [REC-PC-4]
     private const val CANAL = "castv_recupload"
     private const val ID_AVISO = 7131
@@ -66,7 +66,7 @@ object RecUpload {
     fun quitar(ctx: Context) {
         val e = prefs(ctx).edit()
         for (k in prefs(ctx).all.keys) if (k.startsWith("ruta|")) e.remove(k)   // [REC-PC-3]
-        e.remove("dest").remove("espera").apply()
+        e.remove("dest").remove("espera").remove("camaras").apply()   // [GRABAR-PC-1]
     }
 
     /** [REC-PC-3] Ruta del equipo elegida para esa grabación (se guarda antes de subir y se olvida al terminar). */
@@ -78,6 +78,8 @@ object RecUpload {
 
     /** [REC-PC-3] Peso de la grabación en el teléfono, o -1 si Android no lo dice. */
     private fun pesoDe(ctx: Context, uri: Uri): Long {
+        val ruta = uri.path
+        if (esArchivo(uri) && ruta != null) return java.io.File(ruta).length()   // [GRABAR-PC-1]
         try {
             ctx.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { q ->
                 if (q.moveToFirst() && !q.isNull(0)) return q.getLong(0)
@@ -101,6 +103,45 @@ object RecUpload {
         prefs(ctx).edit().putString("espera", a.toString()).apply()
     }
 
+    /** [GRABAR-PC-1] ¿Suben también los trozos de «Grabar en el teléfono» (Cámaras)? Apagado de fábrica: es video de la casa. */
+    fun camarasOn(ctx: Context): Boolean = prefs(ctx).getBoolean("camaras", false)
+
+    fun fijarCamaras(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("camaras", on).apply() }
+
+    private fun esArchivo(uri: Uri): Boolean = uri.scheme == "file"
+
+    /** [GRABAR-PC-1] Nombre que lleva en el equipo un trozo de cámara: «Sala 2026-12-16_14.03.00.ts» (sin él, dos cámaras chocarían). */
+    internal fun nombreEnLaPc(camara: String, archivo: String): String =
+        RutasRemotas.limpio((camara.trim().ifEmpty { "Cámara" }) + " " + archivo, "camara.ts")
+
+    private fun nombreCamara(ctx: Context, f: java.io.File): String {
+        val carpeta = f.parentFile?.name ?: ""
+        var cam = "Cámara"
+        try { for (c in Cameras.all(ctx)) if (Grabaciones.carpetaDe(c.id) == carpeta) { cam = c.name; break } } catch (x: Exception) { DebugLog.err("RECUP cámara", x) }
+        return nombreEnLaPc(cam, f.name)
+    }
+
+    /** [GRABAR-PC-1] ¿La red activa cobra o limita los datos (datos móviles, zona Wi-Fi de otro teléfono)? Los trozos de cámaras no suben ahí. */
+    private fun redMedida(ctx: Context): Boolean = try {
+        (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
+    } catch (x: Exception) { true }
+
+    /**
+     * [GRABAR-PC-1] Lo llama [GrabacionService] al cerrar un trozo de cámara. Solo si hay destino y Ariel activó «cámaras».
+     * Se COPIA: el trozo nunca se borra del teléfono por esta vía (el tope de espacio ya cuida el sitio).
+     */
+    fun alTerminarTrozo(ctx: Context, f: java.io.File) {
+        try {
+            val app = ctx.applicationContext
+            if (!camarasOn(app) || destino(app) == null) return
+            val u = Uri.fromFile(f).toString()
+            val l = enEspera(app).toMutableList()
+            if (!l.contains(u)) l.add(u)
+            guardarEspera(app, l)
+            reintentar(app)
+        } catch (x: Exception) { DebugLog.err("RECUP trozo", x) }
+    }
+
     /** Lo llama [Recordings.noteDuration] cuando LiveRecorder guarda una grabación. No hace nada si no hay destino elegido. */
     fun alTerminarGrabacion(ctx: Context, uri: Uri?) {
         if (uri == null || destino(ctx) == null) return
@@ -111,6 +152,8 @@ object RecUpload {
     }
 
     private fun nombreDe(ctx: Context, uri: Uri): String {
+        val ruta = uri.path
+        if (esArchivo(uri) && ruta != null) return nombreCamara(ctx, java.io.File(ruta))   // [GRABAR-PC-1]
         try {
             ctx.contentResolver.query(uri, null, null, null, null)?.use { q ->
                 if (q.moveToFirst()) {
@@ -166,7 +209,8 @@ object RecUpload {
             var ultima = ""
             while (true) {
                 // las grabaciones que terminen mientras sube se toman en la vuelta siguiente
-                val pend = enEspera(app).filter { it !in probadas }
+                val medida = redMedida(app)   // [GRABAR-PC-1] los trozos de cámaras esperan a un Wi-Fi sin límite de datos
+                val pend = enEspera(app).filter { it !in probadas && !(medida && esArchivo(Uri.parse(it))) }
                 if (pend.isEmpty()) break
                 probadas.addAll(pend)
                 val hechas = ArrayList<String>()
@@ -175,6 +219,10 @@ object RecUpload {
                     origen(app, d).conectar().use { r ->
                         for (u in pend) {
                             val uri = Uri.parse(u)
+                            if (esArchivo(uri)) {   // [GRABAR-PC-1] solo trozos que existan DENTRO de la carpeta de grabaciones (R9)
+                                val ruta = uri.path
+                                if (ruta == null || !GrabEnvio.valido(Grabaciones.raiz(app), java.io.File(ruta))) { hechas.add(u); olvidarRuta(app, u); continue }
+                            }
                             val src = try { app.contentResolver.openInputStream(uri) } catch (x: Exception) { null }
                             if (src == null) {
                                 // todavía abriéndose o ya borrada: si no existe se olvida, si no se deja para luego
@@ -196,7 +244,7 @@ object RecUpload {
                                         src.close()
                                         FolderSync.desmarcar(app, m0)
                                         olvidarRuta(app, u)
-                                        if (d.borrar) {
+                                        if (d.borrar && !esArchivo(uri)) {   // [GRABAR-PC-1] los trozos de cámaras no se borran
                                             try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                                         }
                                         hechas.add(u)
@@ -226,7 +274,7 @@ object RecUpload {
                             olvidarRuta(app, u)
                             val remoto = try { r.size(destinoRuta) } catch (x: Exception) { -1L }
                             val completa = tam <= 0L || local == tam   // [REC-PC-3] se leyó la grabación entera
-                            if (d.borrar && local > 0L && completa && (remoto == local || remoto < 0L)) {
+                            if (d.borrar && !esArchivo(uri) && local > 0L && completa && (remoto == local || remoto < 0L)) {   // [GRABAR-PC-1]
                                 try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                             }
                             hechas.add(u)

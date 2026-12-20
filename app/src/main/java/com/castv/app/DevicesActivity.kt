@@ -1069,11 +1069,12 @@ class DevicesActivity : CastvActivity() {
     /** [REC-PC-1] Elige esta carpeta como destino de las grabaciones nuevas (se suben solas al terminar). */
     private fun destinoGrabaciones(e: Equipo, path: String) {
         val hay = RecUpload.destino(this)
-        val ahora = if (hay != null) "\n\nAhora van a: " + hay.nombre + " · " + hay.carpeta + (if (hay.borrar) " (y se borran del teléfono)" else "") else ""
+        val ahora = if (hay != null) "\n\nAhora van a: " + hay.nombre + " · " + hay.carpeta + (if (hay.borrar) " (y se borran del teléfono)" else "") + (if (RecUpload.camarasOn(this)) " · con las cámaras" else "") else ""
         fun fijar(borrar: Boolean) {
             RecUpload.guardar(this, RecUpload.Destino(e.name, e.tipo, e.host, e.port, e.user, e.pass, path, borrar))
             aviso("Las grabaciones nuevas irán a " + e.name + " · " + path)
             RecUpload.reintentar(this)
+            preguntarCamaras()   // [GRABAR-PC-1]
         }
         AlertDialog.Builder(this)
             .setTitle("Grabaciones a este equipo")
@@ -1083,6 +1084,18 @@ class DevicesActivity : CastvActivity() {
             .setNeutralButton(if (hay != null) "Dejar de enviar" else "Cancelar") { _, _ ->
                 if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
             }
+            .show()
+    }
+
+    /** [GRABAR-PC-1] Pregunta si los trozos de las cámaras (Más › Cámaras › Grabar en el teléfono) también suben a este equipo. */
+    private fun preguntarCamaras() {
+        val ahora = if (RecUpload.camarasOn(this)) "\n\nAhora: sí suben." else "\n\nAhora: no suben."
+        AlertDialog.Builder(this)
+            .setTitle("¿Subir también las cámaras?")
+            .setMessage("Cada trozo de «Grabar en el teléfono» se copiaría a este equipo al cerrarse (solo los nuevos), solo con Wi-Fi sin límite de datos. " +
+                "Se copia, no se borra del teléfono. Ocupa mucho espacio en el equipo: el subflujo suele dar unos pocos GB por día y la calidad principal unos 20 GB." + ahora)
+            .setPositiveButton("Sí, subirlos") { _, _ -> RecUpload.fijarCamaras(this, true); aviso("Las cámaras también subirán a ese equipo") }
+            .setNegativeButton("No") { _, _ -> RecUpload.fijarCamaras(this, false); aviso("Las cámaras se quedan solo en el teléfono") }
             .show()
     }
 

@@ -260,7 +260,10 @@ class GrabacionService : Service() {
         if (f != null) {
             enUso.remove(f.absolutePath)
             val t = f.length()
-            if (t < 50_000L) f.delete() else DebugLog.add("GRABAR: trozo guardado (" + (t / 1_000_000L) + " MB)")
+            if (t < 50_000L) f.delete() else {
+                DebugLog.add("GRABAR: trozo guardado (" + (t / 1_000_000L) + " MB)")
+                RecUpload.alTerminarTrozo(applicationContext, f)   // [GRABAR-PC-1] lo copia al equipo elegido si Ariel lo activó
+            }
         }
     }
 
