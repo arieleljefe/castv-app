@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1243
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1244
 
+- **v1244 (20 dic):** sin puntos nuevos en ✅. ETIQ-SUELTAS-1 🧪 (etiquetas sueltas en el diálogo «Colecciones y etiquetas»; Más › Colecciones › «🏷 Etiquetas»).
 - **v1243 (20 dic):** sin puntos nuevos en ✅ (Ariel: COLECCIONES-1 compila en verde, sigue 🧪 hasta su prueba). COLECCIONES-2 🧪 («Añadir a colección…» en canales, enlaces y visor de fotos).
 - **v1242 (20 dic):** sin puntos nuevos en ✅. COLECCIONES-1 🧪 (Más › «Colecciones» con videos y canciones; «Añadir a colección…» en el ⋮).
 - **v1241 (20 dic):** sin puntos nuevos en ✅. SONIDO-UI-1 🧪 (Ajustes › Interfaz › «Sonidos al tocar»: 4 estilos generados en la app).

@@ -12,6 +12,7 @@ import com.castv.app.ColeccionesLogica.Col
 import com.castv.app.ColeccionesLogica.Entrada
 
 /**
+ * [ETIQ-SUELTAS-1] Las etiquetas sueltas (`Etiquetas`) se ven aquí mismo: Más › Colecciones › «🏷 Etiquetas»; una etiqueta se abre como una colección de solo lectura.
  * [COLECCIONES-2] Ahora también guardan canales (c), enlaces (l) y fotos (f): el menú de un canal, el de un enlace del historial y el visor de fotos
  * suman «Añadir a colección…». Las fotos son direcciones de este teléfono: se intenta conservar el permiso de lectura y, si ya no se pueden abrir, se saltan.
  * [COLECCIONES-1] Colecciones propias («Cine en familia»): listas que guardan una referencia a cada elemento,
@@ -93,16 +94,38 @@ object Colecciones {
     private fun tipoTexto(t: Char): String = when (t) { 'v' -> "Video"; 'a' -> "Canción"; 'c' -> "Canal"; 'l' -> "Enlace"; 'f' -> "Foto"; else -> "" }
     private fun esMedio(t: Char) = t == 'v' || t == 'a'
 
+    // [ETIQ-SUELTAS-1] Una etiqueta se abre con las mismas pantallas que una colección: su «nombre» lleva este marcador delante (un nombre de colección nunca lo lleva).
+    private const val ETQ = "\u0001"
+    private fun esEtq(n: String) = n.startsWith(ETQ)
+    private fun fuente(c: Context, n: String): List<Entrada> = if (esEtq(n)) Etiquetas.entradas(c, n.substring(1)) else entradas(c, n)
+    private fun nombreVisible(n: String) = if (esEtq(n)) "🏷 " + n.substring(1) else n
+
     /** Más › «Colecciones»: la lista de colecciones. [volver] reabre Más (null si no se vino de Más). */
     fun panel(a: MainActivity, volver: (() -> Unit)?) {
         val ns = nombres(a)
         val items = ArrayList<Pair<String, String>>()
         for (n in ns) items.add("📚 $n" to ColeccionesLogica.cuentaTexto(entradas(a, n).size))
         items.add("＋ Nueva colección…" to "")
+        val nEt = Etiquetas.nombres(a).size
+        items.add("🏷 Etiquetas" to (if (nEt == 0) "Ninguna aún" else "$nEt"))   // [ETIQ-SUELTAS-1]
         Hojas.menu(a, "Colecciones", items, volver) { i ->
             if (i == ns.size) nueva(a) { n -> abrir(a, n, volver) }
+            else if (i == ns.size + 1) panelEtiquetas(a, volver)
             else abrir(a, ns[i], volver)
         }
+    }
+
+    /** [ETIQ-SUELTAS-1] Más › Colecciones › «🏷 Etiquetas»: cada etiqueta con cuántos elementos la llevan; tocarla abre sus elementos. */
+    private fun panelEtiquetas(a: MainActivity, volver: (() -> Unit)?) {
+        val ns = Etiquetas.nombres(a)
+        if (ns.isEmpty()) {
+            a.toast("Aún no hay etiquetas: se ponen desde «Añadir a colección…» › «🏷 Etiquetas…»")
+            panel(a, volver)
+            return
+        }
+        val items = ArrayList<Pair<String, String>>()
+        for ((n, k) in ns) items.add("🏷 $n" to ColeccionesLogica.cuentaTexto(k))
+        Hojas.menu(a, "Etiquetas", items, { panel(a, volver) }) { i -> abrir(a, ETQ + ns[i].first, volver) }
     }
 
     private fun nueva(a: MainActivity, despues: (String) -> Unit) {
@@ -117,35 +140,49 @@ object Colecciones {
     }
 
     private fun abrir(a: MainActivity, nombre: String, volver: (() -> Unit)?) {
-        val es = entradas(a, nombre)
+        val es = fuente(a, nombre)   // [ETIQ-SUELTAS-1]
+        val etq = esEtq(nombre)
         val items = ArrayList<Pair<String, String>>()
         val acc = ArrayList<() -> Unit>()
         fun fila(label: String, detalle: String, f: () -> Unit) { items.add(label to detalle); acc.add(f) }
         if (es.any { esMedio(it.tipo) }) fila("▶ Reproducir los del teléfono", "Videos y canciones, en el orden de la colección") { reproducirTodo(a, nombre) }
         if (es.any { it.tipo == 'f' }) fila("🖼 Ver las fotos", "En el visor, en el orden de la colección") { fotos(a, es.filter { it.tipo == 'f' }, nombre, volver, false) }   // [COLECCIONES-2]
         for (e in es) fila(icono(e.tipo) + " " + e.titulo.ifEmpty { "(sin título)" }, tipoTexto(e.tipo)) { entradaMenu(a, nombre, e, volver) }
-        fila("✏️ Renombrar colección", "") {
-            Hojas.input(a, "Renombrar «$nombre»", "Nombre nuevo", "Guardar") { txt ->
-                if (renombrar(a, nombre, txt)) abrir(a, ColeccionesLogica.limpiarNombre(txt), volver)
-                else { a.toast("No se pudo: nombre vacío o repetido"); abrir(a, nombre, volver) }
+        if (etq) {   // [ETIQ-SUELTAS-1] una etiqueta no se renombra: se quita de todo y se vuelve a poner
+            val tag = nombre.substring(1)
+            fila("🗑 Quitar la etiqueta de todo", "Los archivos no se borran, solo la etiqueta") {
+                Hojas.menu(a, "¿Quitar «$tag» de todo?", listOf("Sí, quitarla" to "", "No, dejarla" to ""), { abrir(a, nombre, volver) }) { i ->
+                    if (i == 0) { Etiquetas.quitarEtiqueta(a, tag); a.toast("🗑 Etiqueta quitada"); panelEtiquetas(a, volver) } else abrir(a, nombre, volver)
+                }
+            }
+        } else {
+            fila("✏️ Renombrar colección", "") {
+                Hojas.input(a, "Renombrar «$nombre»", "Nombre nuevo", "Guardar") { txt ->
+                    if (renombrar(a, nombre, txt)) abrir(a, ColeccionesLogica.limpiarNombre(txt), volver)
+                    else { a.toast("No se pudo: nombre vacío o repetido"); abrir(a, nombre, volver) }
+                }
+            }
+            fila("🗑 Borrar colección", "Los archivos no se borran, solo la colección") {
+                Hojas.menu(a, "¿Borrar «$nombre»?", listOf("Sí, borrar la colección" to "", "No, dejarla" to ""), { abrir(a, nombre, volver) }) { i ->
+                    if (i == 0) { borrar(a, nombre); a.toast("🗑 Colección borrada"); panel(a, volver) } else abrir(a, nombre, volver)
+                }
             }
         }
-        fila("🗑 Borrar colección", "Los archivos no se borran, solo la colección") {
-            Hojas.menu(a, "¿Borrar «$nombre»?", listOf("Sí, borrar la colección" to "", "No, dejarla" to ""), { abrir(a, nombre, volver) }) { i ->
-                if (i == 0) { borrar(a, nombre); a.toast("🗑 Colección borrada"); panel(a, volver) } else abrir(a, nombre, volver)
-            }
-        }
-        Hojas.menu(a, nombre + " · " + ColeccionesLogica.cuentaTexto(es.size), items, { panel(a, volver) }) { i -> acc[i]() }
+        Hojas.menu(a, nombreVisible(nombre) + " · " + ColeccionesLogica.cuentaTexto(es.size), items, { if (etq) panelEtiquetas(a, volver) else panel(a, volver) }) { i -> acc[i]() }
     }
 
     private fun entradaMenu(a: MainActivity, nombre: String, e: Entrada, volver: (() -> Unit)?) {
         val abrirTxt = when (e.tipo) { 'f' -> "🖼 Ver la foto"; 'c', 'l' -> "▶ Ver en el teléfono"; else -> "▶ Abrir" }   // [COLECCIONES-2]
-        val ops = listOf(abrirTxt to "", "📺 Enviar a la TV" to "", "➖ Quitar de la colección" to "")
+        val ops = listOf(abrirTxt to "", "📺 Enviar a la TV" to "", (if (esEtq(nombre)) "➖ Quitar esta etiqueta" else "➖ Quitar de la colección") to "")
         Hojas.menu(a, e.titulo.ifEmpty { "(sin título)" }, ops, { abrir(a, nombre, volver) }) { i ->
             when (i) {
                 0 -> abrirEntrada(a, nombre, volver, e, false)
                 1 -> abrirEntrada(a, nombre, volver, e, true)
-                else -> { quitar(a, nombre, e.tipo, e.ref); a.toast("➖ Quitado de «$nombre»"); abrir(a, nombre, volver) }
+                else -> {
+                    if (esEtq(nombre)) Etiquetas.quitarDe(a, e.tipo, e.ref, nombre.substring(1)) else quitar(a, nombre, e.tipo, e.ref)   // [ETIQ-SUELTAS-1]
+                    a.toast("➖ Quitado de «" + nombreVisible(nombre) + "»")
+                    if (fuente(a, nombre).isEmpty() && esEtq(nombre)) panelEtiquetas(a, volver) else abrir(a, nombre, volver)
+                }
             }
         }
     }
@@ -185,7 +222,7 @@ object Colecciones {
     }
 
     private fun reproducirTodo(a: MainActivity, nombre: String) {
-        val es = entradas(a, nombre).filter { esMedio(it.tipo) }
+        val es = fuente(a, nombre).filter { esMedio(it.tipo) }   // [ETIQ-SUELTAS-1]
         resolver(a, es.map { it.ref }.toSet()) { mapa ->
             val lista = es.mapNotNull { mapa[it.ref] }
             if (lista.isEmpty()) { a.toast("No se encontró ninguno: puede que se hayan borrado o cambiado de carpeta"); return@resolver }
@@ -235,10 +272,12 @@ object Colecciones {
         val labels = ArrayList<String>()
         for (n in ns) labels.add((if (contiene(a, n, tipo, ref)) "✓ " else "") + n)
         labels.add("＋ Nueva colección…")
+        labels.add("🏷 Etiquetas…" + Etiquetas.de(a, tipo, ref).let { if (it.isEmpty()) "" else "  (" + it.joinToString(", ").take(40) + ")" })   // [ETIQ-SUELTAS-1]
         androidx.appcompat.app.AlertDialog.Builder(a)
-            .setTitle("Añadir a colección")
+            .setTitle("Colecciones y etiquetas")
             .setItems(labels.toTypedArray()) { _, i ->
                 if (i == ns.size) nuevaGeneral(a) { n -> alternarGeneral(a, n, tipo, ref, titulo) }
+                else if (i == ns.size + 1) Etiquetas.dialogo(a, tipo, ref, titulo)
                 else alternarGeneral(a, ns[i], tipo, ref, titulo)
             }
             .setNegativeButton("Cancelar", null)
@@ -311,8 +350,10 @@ object Colecciones {
         val items = ArrayList<Pair<String, String>>()
         for (n in ns) items.add((if (contiene(a, n, tipo, ref)) "✓ " else "") + n to "")
         items.add("＋ Nueva colección…" to "")
-        Hojas.menu(a, "Añadir a colección", items) { i ->
+        items.add("🏷 Etiquetas…" to Etiquetas.de(a, tipo, ref).joinToString(", ").take(40))   // [ETIQ-SUELTAS-1]
+        Hojas.menu(a, "Colecciones y etiquetas", items) { i ->
             if (i == ns.size) nueva(a) { n -> alternar(a, n, item, tipo, ref) }
+            else if (i == ns.size + 1) Etiquetas.dialogo(a, tipo, ref, a.prettyTitle(item))
             else alternar(a, ns[i], item, tipo, ref)
         }
     }

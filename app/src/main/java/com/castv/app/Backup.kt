@@ -33,7 +33,7 @@ object Backup {
     private const val VERSION = 1         // los respaldos completos siguen siendo v1 (cualquier CASTV los lee)
     private const val MAX_READABLE = 2    // [AUTORESPALDO-1] v2 = parcial; una versión vieja de CASTV lo rechaza
     private val FILES = listOf("castv_lib", "castv", "castv_stats", "castv_themes", "castv_tvmem", "castv_tvficha", "castv_tvprefs", "castv_tvcompat", "castv_nav", "castv_pod", "castv_radio", "castv_devices", "castv_cams",
-        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs", "castv_profiles", "castv_smart", "castv_daily", "castv_mando", "castv_colecciones")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
+        "castv_work", "castv_cut", "castv_loud", "castv_more", "castv_cam_sonido", "castv_mirror", "castv_podpos", "castv_welcome", "castv_subs", "castv_profiles", "castv_smart", "castv_daily", "castv_mando", "castv_colecciones", "castv_etiquetas")   // [RESPALDO-EQUIPOS-1] equipos y cámaras (sin clave); [RESPALDO-TODO-1] Taller, cortador, volumen, Más, sonido de cámaras, espejo, posición de podcasts y bienvenida; [PODCASTS-1b] castv_pod: podcasts que sigues; [NAV-2] castv_nav: solo los favoritos del navegador; [TV-MEMORIA-1b] TVs guardadas, fichas y recetas por TV; [BACKUP-2] castv_stats: solo las marcas "visto"; [TEMAS-9] castv_themes = «Mis temas»
     private val SKIP = setOf("tvIp", "pin_hash")   // [BACKUP-1] propios de cada teléfono/red: no se respaldan ni se tocan al importar
 
     /** [BACKUP-2] Qué claves de cada archivo se respaldan: en castv_stats solo las marcas "visto" (v|...). */
@@ -55,6 +55,7 @@ object Backup {
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")
         "castv_mando" -> k == "macros" || k.startsWith("orden_")   // [MANDO-UNIVERSAL-1d] mi mando y mis macros
+        "castv_etiquetas" -> k == "data"   // [ETIQ-SUELTAS-1] igual que las colecciones: sin fotos ni canales y enlaces con usuario y clave
         "castv_colecciones" -> k == "data"   // [COLECCIONES-1] las colecciones (referencias por nombre); [COLECCIONES-2] sin fotos ni canales y enlaces con usuario y clave (scrubColecciones)
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
         "castv_devices", "castv_cams" -> k == "list"   // [RESPALDO-EQUIPOS-1]
@@ -172,6 +173,43 @@ object Backup {
         return out
     }
 
+    /** [ETIQ-SUELTAS-1] Quita de las etiquetas ([v] = texto JSON de la clave data) lo que no debe viajar (mismas reglas que las colecciones). */
+    internal fun scrubEtiquetas(v: String, leaks: (String) -> Boolean): String = try {
+        val a = JSONArray(v)
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val x = a.optJSONObject(i) ?: continue
+            if (viajaEnColeccion(x.optString("k"), x.optString("r"), leaks)) out.put(x)
+        }
+        out.toString()
+    } catch (e: Exception) { "[]" }
+
+    /** [ETIQ-SUELTAS-1] Lo del respaldo manda; se le suman los elementos de este teléfono que no viajan (fotos y canales o enlaces con clave), sin repetir ni pasar del tope. */
+    internal fun mergeEtiquetas(cur: JSONArray, inc: JSONArray, leaks: (String) -> Boolean): JSONArray {
+        val out = JSONArray()
+        val vistos = HashSet<String>()
+        for (i in 0 until inc.length()) {
+            val x = inc.optJSONObject(i) ?: continue
+            if (vistos.add(x.optString("k") + "|" + x.optString("r"))) out.put(x)
+        }
+        for (i in 0 until cur.length()) {
+            val x = cur.optJSONObject(i) ?: continue
+            if (viajaEnColeccion(x.optString("k"), x.optString("r"), leaks)) continue
+            if (out.length() >= EtiquetasLogica.MAX_ELEM) break
+            if (vistos.add(x.optString("k") + "|" + x.optString("r"))) out.put(x)
+        }
+        return out
+    }
+
+    private fun withLocalEtiquetas(ctx: Context, sp: android.content.SharedPreferences, m: Map<String, Any>): Map<String, Any> {
+        val inc = m["data"] as? String ?: return m
+        return try {
+            val out = LinkedHashMap<String, Any>(m)
+            out["data"] = mergeEtiquetas(JSONArray(sp.getString("data", "[]") ?: "[]"), JSONArray(inc), Xtream.leakFilter(ctx)).toString()
+            out
+        } catch (e: Exception) { m }
+    }
+
     private fun withLocalColecciones(ctx: Context, sp: android.content.SharedPreferences, m: Map<String, Any>): Map<String, Any> {
         val inc = m["data"] as? String ?: return m
         return try {
@@ -248,7 +286,7 @@ object Backup {
                 if (!keep(name, k)) continue@loop
                 val e = JSONObject()
                 when (v) {
-                    is String -> e.put("t", "s").put("v", if (isLib(name)) scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else if (name == "castv_colecciones" && k == "data") scrubColecciones(v, leaks) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
+                    is String -> e.put("t", "s").put("v", if (isLib(name)) scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else if (name == "castv_colecciones" && k == "data") scrubColecciones(v, leaks) else if (name == "castv_etiquetas" && k == "data") scrubEtiquetas(v, leaks) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
                     is Int -> e.put("t", "i").put("v", v)
                     is Long -> e.put("t", "l").put("v", v)
                     is Float -> e.put("t", "f").put("v", v.toDouble())
@@ -363,7 +401,7 @@ object Backup {
         // 2) Aplicar: reemplaza lo actual (salvo lo que no se respalda)
         for ((name, m0) in staged) {
             val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
-            val m = if (isLib(name)) withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else if (name == "castv_colecciones") withLocalColecciones(ctx, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
+            val m = if (isLib(name)) withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else if (name == "castv_colecciones") withLocalColecciones(ctx, sp, m0) else if (name == "castv_etiquetas") withLocalEtiquetas(ctx, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
             val ed = sp.edit()
             for (k in sp.all.keys) {
                 if (!keep(name, k)) continue
