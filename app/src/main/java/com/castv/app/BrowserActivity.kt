@@ -918,83 +918,29 @@ class BrowserActivity : CastvActivity() {
             }
         }
 
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val r = dp(20).toFloat()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(20))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Themes.color(this@BrowserActivity, R.attr.castvSheetBg))
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            }
+        // [INTERFAZ-2c] 25 opciones en 6 grupos de 2 columnas → 7 filas: «Enviar al TV» y «Descargar video» a la vista y 5 grupos que abren su hoja
+        val pagina = groups.first { it.first == "Esta página" }.second
+        val enviar = pagina.first { it.id == 17 }
+        val descargar = pagina.first { it.id == 21 }
+        val buscador = pagina.first { it.id == 7 }
+        val paginaRest = pagina.filter { it.id != 17 && it.id != 21 && it.id != 7 }
+        val compartirOps = groups.first { it.first == "Compartir" }.second + buscador
+        fun abrirGrupo(titulo: String, ops: List<Op>) {
+            Hojas.menu(this, titulo, ops.map { it.label to it.state }, { showMenu(anchor) }) { i -> if (i in ops.indices) act(ops[i].id) }
         }
-        val sel = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackground, sel, true)
-        for ((name, ops) in groups) {
-            root.addView(TextView(this).apply {
-                text = name
-                textSize = Tipo.SECUNDARIO
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(accent)
-                setPadding(dp(20), dp(14), dp(20), dp(4))
-            })
-            for (pairOps in ops.chunked(2)) {
-                val pair = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(dp(8), 0, dp(8), 0)
-                }
-                for (op in pairOps) {
-                    val row = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        minimumHeight = dp(56)
-                        setPadding(dp(12), dp(8), dp(8), dp(8))
-                        setBackgroundResource(sel.resourceId)
-                        setOnClickListener {
-                            sheet.dismiss()
-                            act(op.id)
-                        }
-                    }
-                    row.addView(ImageView(this).apply {
-                        setImageResource(op.icon)
-                        setColorFilter(muted)
-                        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
-                    })
-                    val texts = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) }
-                    }
-                    texts.addView(TextView(this).apply {
-                        text = op.label
-                        textSize = Tipo.SECUNDARIO
-                        maxLines = 2
-                        ellipsize = TextUtils.TruncateAt.END
-                        setTextColor(txt)
-                    })
-                    if (op.state.isNotEmpty()) {
-                        texts.addView(TextView(this).apply {
-                            text = op.state
-                            textSize = Tipo.METADATO
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                            setTextColor(muted)
-                        })
-                    }
-                    row.addView(texts)
-                    pair.addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                }
-                if (pairOps.size == 1) pair.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                root.addView(pair)
-            }
-        }
-        val scroll = androidx.core.widget.NestedScrollView(this)
-        scroll.addView(root)
-        sheet.setContentView(scroll)
-        (scroll.parent as? View)?.setBackgroundColor(0)
-        sheet.setOnShowListener {
-            sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-        }
-        sheet.show()
+        val estadoPagina = "Sitio de escritorio: " + (if (t.desktop) "Sí" else "No") + " · Texto " + zoomNow() + " %"
+        val estadoAds = if (!NavAds.isOn(this)) "No" else "Sí · " + t.ads.get() + " aquí"
+        val estadoGuardado = if (bajando > 0) "$bajando descargas en curso" else "Favoritos, historial y descargas"
+        val filas = listOf<Triple<String, String, () -> Unit>>(
+            Triple(enviar.label, "", { act(enviar.id) }),   // [NAV-6]
+            Triple(descargar.label, "", { act(descargar.id) }),   // [DESCARGA-30]
+            Triple("Pestañas", "${tabs.size} abiertas", { abrirGrupo("Pestañas", groups.first { it.first == "Pestañas" }.second) }),
+            Triple("Guardado", estadoGuardado, { abrirGrupo("Guardado", saved) }),
+            Triple("Esta página", estadoPagina, { abrirGrupo("Esta página", paginaRest) }),
+            Triple("Anuncios", estadoAds, { abrirGrupo("Anuncios", groups.first { it.first == "Anuncios" }.second) }),   // [NAV-ADS-1a]
+            Triple("Compartir y buscador", "Buscador: " + buscador.state, { abrirGrupo("Compartir y buscador", compartirOps) })
+        )
+        Hojas.menu(this, "Navegador", filas.map { it.first to it.second }) { i -> if (i in filas.indices) filas[i].third() }
     }
 
     // ------------------------------------------------------------------ [NAV-2] Favoritos e historial
