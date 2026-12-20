@@ -53,7 +53,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -115,7 +115,7 @@ class BrowserActivity : CastvActivity() {
     private lateinit var findCount: TextView
     private lateinit var popupNote: TextView       // [NAV-5] aviso «Ventana emergente bloqueada»
     private lateinit var tvPill: TextView          // [NAV-TV-4] botón «Enviar al TV» que aparece solo cuando la página carga un video
-    private var permDlg: AlertDialog? = null       // [NAV-5] la pregunta de permiso que está en pantalla
+    private var permDlg: BottomSheetDialog? = null       // [NAV-5] la pregunta de permiso que está en pantalla
     private var permCb: ((Map<String, Boolean>) -> Unit)? = null
 
     private var txt = Color.BLACK
@@ -497,7 +497,7 @@ class BrowserActivity : CastvActivity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(16), dp(8), dp(16), dp(4))
-        var dlg: AlertDialog? = null
+        var dlg: BottomSheetDialog? = null
         for ((i, t) in tabs.withIndex()) {
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
@@ -534,15 +534,10 @@ class BrowserActivity : CastvActivity() {
             lp.bottomMargin = dp(8)
             box.addView(row, lp)
         }
-        val sv = ScrollView(this)
-        sv.addView(box)
-        dlg = AlertDialog.Builder(this)
-            .setTitle("Pestañas (" + tabs.size + ")")
-            .setView(sv)
-            .setPositiveButton("Nueva") { _, _ -> nuevaVacia(false) }   // [WEB-ANCLAS-2]
-            .setNeutralButton("Nueva privada") { _, _ -> nuevaVacia(true) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        dlg = Hojas.panel(this, "Pestañas (" + tabs.size + ")", view = box, botones = listOf(   // [INTERFAZ-1h] hoja inferior
+            Hojas.Boton("Nueva") { nuevaVacia(false) },   // [WEB-ANCLAS-2]
+            Hojas.Boton("Nueva privada") { nuevaVacia(true) },
+            Hojas.Boton("Cerrar")))
     }
 
     // ------------------------------------------------------------------ Navegar
@@ -582,23 +577,21 @@ class BrowserActivity : CastvActivity() {
 
     /** [NAV-ADS-1b] Fecha de la lista, actualizar y volver atrás. */
     private fun listaAnuncios(t: Tab) {
-        val b = AlertDialog.Builder(this)
-            .setTitle("Lista de anuncios")
-            .setMessage("En uso: " + NavAds.listDate(this))
-            .setPositiveButton("Actualizar") { _, _ ->
-                val app = applicationContext
-                toast("Bajando la lista…")
-                Thread {
-                    val msg = NavAds.update(app)
-                    runOnUiThread { if (!isFinishing && !isDestroyed) { toast(msg); if (t.pending == null && NavStore.isWeb(t.url)) t.web.reload() } }
-                }.start()
-            }
-            .setNegativeButton("Cerrar", null)
-        if (NavAds.hasDownloaded(this)) b.setNeutralButton("Volver atrás") { _, _ ->
+        val botones = ArrayList<Hojas.Boton>()
+        botones.add(Hojas.Boton("Actualizar") {
+            val app = applicationContext
+            toast("Bajando la lista…")
+            Thread {
+                val msg = NavAds.update(app)
+                runOnUiThread { if (!isFinishing && !isDestroyed) { toast(msg); if (t.pending == null && NavStore.isWeb(t.url)) t.web.reload() } }
+            }.start()
+        })
+        if (NavAds.hasDownloaded(this)) botones.add(Hojas.Boton("Volver atrás") {
             toast(NavAds.rollback(this))
             if (t.pending == null && NavStore.isWeb(t.url)) t.web.reload()
-        }
-        b.show()
+        })
+        botones.add(Hojas.Boton("Cerrar"))
+        Hojas.panel(this, "Lista de anuncios", "En uso: " + NavAds.listDate(this), botones = botones)   // [INTERFAZ-1h]
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -1234,11 +1227,9 @@ class BrowserActivity : CastvActivity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(0, dp(10), 0, 0)
-        val sv = ScrollView(this)
-        sv.addView(box)
-        outer.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5).toInt()))
+        outer.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))   // [INTERFAZ-1h] la hoja ya se desliza
         val fmt = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
-        var dlg: AlertDialog? = null
+        var dlg: BottomSheetDialog? = null
 
         fun fill() {
             box.removeAllViews()
@@ -1297,17 +1288,15 @@ class BrowserActivity : CastvActivity() {
             override fun afterTextChanged(s: Editable?) { fill() }
         })
         fill()
-        val b = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(outer)
-            .setNegativeButton("Cerrar", null)
-        if (clearAll != null) b.setNeutralButton("Borrar todo") { _, _ -> clearAll() }
-        dlg = b.show()
+        val botones = ArrayList<Hojas.Boton>()
+        if (clearAll != null) botones.add(Hojas.Boton("Borrar todo") { clearAll() })
+        botones.add(Hojas.Boton("Cerrar"))
+        dlg = Hojas.panel(this, title, view = outer, botones = botones)   // [INTERFAZ-1h]
     }
 
     // ------------------------------------------------------------------ [WEB-ANCLAS-1] Mis sitios
 
-    private var sitiosDlg: AlertDialog? = null
+    private var sitiosDlg: BottomSheetDialog? = null
     private val tileColors = intArrayOf(
         0xFF2563EB.toInt(), 0xFF7C3AED.toInt(), 0xFFDB2777.toInt(), 0xFFEA580C.toInt(),
         0xFF059669.toInt(), 0xFF0891B2.toInt(), 0xFF65A30D.toInt(), 0xFF475569.toInt())
@@ -1333,8 +1322,6 @@ class BrowserActivity : CastvActivity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(10), dp(8), dp(10), dp(4))
-        val sv = ScrollView(this)
-        sv.addView(box)
 
         // [WEB-ANCLAS-3] un sitio recién añadido desde una pestaña abierta ya sale con su logo
         for (t in tabs) { val ic = t.icon; if (!t.priv && ic != null) NavStore.saveIcon(this, t.iconUrl, ic) }
@@ -1441,12 +1428,9 @@ class BrowserActivity : CastvActivity() {
         }
 
         fill()
-        sitiosDlg = AlertDialog.Builder(this)
-            .setTitle("Mis sitios")
-            .setView(sv)
-            .setNegativeButton("Cerrar", null)
-            .setNeutralButton("Inicio") { _, _ -> tabs.getOrNull(cur)?.web?.loadUrl(NavUrl.home(this)) }
-            .show()
+        sitiosDlg = Hojas.panel(this, "Mis sitios", view = box, botones = listOf(   // [INTERFAZ-1h]
+            Hojas.Boton("Inicio") { tabs.getOrNull(cur)?.web?.loadUrl(NavUrl.home(this)) },
+            Hojas.Boton("Cerrar")))
     }
 
     /** Cuadro «Añadir sitio»: enlace (se rellena solo si el portapapeles trae uno válido) y nombre opcional. Es un favorito. */
@@ -1480,25 +1464,19 @@ class BrowserActivity : CastvActivity() {
                 if (s.length <= 2000 && NavUrl.site(s) != null) { link.setText(s); link.selectAll() }
             }
         } catch (ex: Exception) { }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Añadir sitio")
-            .setView(col)
-            .setPositiveButton("Anclar", null)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg.setOnShowListener {
-            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        var sh: BottomSheetDialog? = null
+        sh = Hojas.panel(this, "Añadir sitio", view = col, foco = link, botones = listOf(   // [INTERFAZ-1h] «Anclar» no cierra si algo falla
+            Hojas.Boton("Anclar", cierra = false) {
                 val url = NavUrl.site(link.text.toString())
-                if (url == null) { toast("Escribe una dirección web válida (http o https, sin usuario ni clave)"); return@setOnClickListener }
-                if (NavStore.isFav(this, url)) { toast("Ese sitio ya está en Mis sitios"); return@setOnClickListener }
+                if (url == null) { toast("Escribe una dirección web válida (http o https, sin usuario ni clave)"); return@Boton }
+                if (NavStore.isFav(this, url)) { toast("Ese sitio ya está en Mis sitios"); return@Boton }
                 if (NavStore.addFav(this, name.text.toString(), url)) {
                     toast("Sitio anclado")
-                    dlg.dismiss()
+                    sh?.dismiss()
                     done()
                 } else toast("No se pudo anclar (máximo " + NavStore.MAX_FAVS + ")")
-            }
-        }
-        dlg.show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     /** Mantener pulsado un mosaico. */
@@ -1527,12 +1505,9 @@ class BrowserActivity : CastvActivity() {
         box.setSelection(box.text.length)
         box.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         col.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
-            .setTitle("Renombrar")
-            .setView(col)
-            .setPositiveButton("Guardar") { _, _ -> NavStore.renameFav(this, e.url, box.text.toString()); done() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, "Renombrar", view = col, foco = box, botones = listOf(   // [INTERFAZ-1h]
+            Hojas.Boton("Guardar") { NavStore.renameFav(this, e.url, box.text.toString()); done() },
+            Hojas.Boton("Cancelar")))
     }
 
     /** Acceso directo del sitio en la pantalla de inicio del teléfono: abre el navegador en ese enlace. Icono con el logo guardado o, si no hay uno nítido, con la letra. */
@@ -1580,7 +1555,7 @@ class BrowserActivity : CastvActivity() {
 
     // ------------------------------------------------------------------ [NAV-3] Descargas
 
-    private var askDlg: AlertDialog? = null
+    private var askDlg: BottomSheetDialog? = null
 
     private fun imageMenu(t: Tab, img: String) {
         Hojas.lista(this, hostOf(img).ifEmpty { "Imagen" }, arrayOf("Descargar imagen", "Abrir imagen en pestaña nueva", "Copiar dirección de la imagen")) { w ->
@@ -1602,15 +1577,12 @@ class BrowserActivity : CastvActivity() {
         if (len > 0) sb.append(" · ").append(NavDownloads.tamano(len))
         sb.append("\n\nSe guarda en Descargas/CASTV.")
         if (name.lowercase().endsWith(".apk")) sb.append("\n\nUn APK puede instalar programas en tu teléfono. Bájalo solo si confías en el sitio.")
-        askDlg = AlertDialog.Builder(this)
-            .setTitle("¿Descargar este archivo?")
-            .setMessage(sb.toString())
-            .setPositiveButton("Descargar") { _, _ ->
+        askDlg = Hojas.panel(this, "¿Descargar este archivo?", sb.toString(), botones = listOf(   // [INTERFAZ-1h]
+            Hojas.Boton("Descargar") {
                 val err = NavDownloads.encolar(this, url, t.url, agent ?: "", name, mime ?: "", len)
                 toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -1654,8 +1626,6 @@ class BrowserActivity : CastvActivity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(16), dp(8), dp(16), dp(4))
-        val sv = ScrollView(this)
-        sv.addView(box)
         val infos = HashMap<Int, TextView>()
         val bars = HashMap<Int, ProgressBar>()
         var lastSig = ""
@@ -1751,13 +1721,8 @@ class BrowserActivity : CastvActivity() {
             }
         }
         build()
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Descargas")
-            .setView(sv)
-            .setNegativeButton("Cerrar", null)
-            .create()
-        dlg.setOnDismissListener { uiHandler.removeCallbacks(tick) }
-        dlg.show()
+        Hojas.panel(this, "Descargas", view = box, botones = listOf(Hojas.Boton("Cerrar")),   // [INTERFAZ-1h]
+            onDismiss = { uiHandler.removeCallbacks(tick) })
         uiHandler.postDelayed(tick, 700)
     }
 
@@ -2163,15 +2128,12 @@ class BrowserActivity : CastvActivity() {
             androidPerms(kinds, result)
         }
         val names = kinds.joinToString(" y ") { kindName(it) }
-        val b = AlertDialog.Builder(this)
-            .setTitle("Permiso del sitio")
-            .setMessage(hostOf(key).ifEmpty { key } + " quiere usar " + names + ".")
-            .setPositiveButton("Permitir esta vez") { _, _ -> answer(true, false) }
-            .setNegativeButton("No") { _, _ -> answer(false, false) }
-            .setOnCancelListener { answer(false, false) }
-            .setOnDismissListener { permDlg = null }
-        if (canSave) b.setNeutralButton("Siempre en este sitio") { _, _ -> answer(true, true) }
-        permDlg = b.show()
+        val botones = ArrayList<Hojas.Boton>()   // [INTERFAZ-1h]
+        botones.add(Hojas.Boton("Permitir esta vez") { answer(true, false) })
+        if (canSave) botones.add(Hojas.Boton("Siempre en este sitio") { answer(true, true) })
+        botones.add(Hojas.Boton("No") { answer(false, false) })
+        permDlg = Hojas.panel(this, "Permiso del sitio", hostOf(key).ifEmpty { key } + " quiere usar " + names + ".", botones = botones,
+            onCancel = { answer(false, false) }, onDismiss = { permDlg = null })
     }
 
     private fun showSitePerms() {
@@ -2179,8 +2141,6 @@ class BrowserActivity : CastvActivity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(16), dp(8), dp(16), dp(4))
-        val sv = ScrollView(this)
-        sv.addView(box)
         fun fill() {
             box.removeAllViews()
             val list = NavStore.sitePerms(this)
@@ -2222,12 +2182,9 @@ class BrowserActivity : CastvActivity() {
             }
         }
         fill()
-        AlertDialog.Builder(this)
-            .setTitle("Permisos del sitio")
-            .setView(sv)
-            .setNeutralButton("Quitar todos") { _, _ -> NavStore.clearSitePerms(this); toast("Permisos quitados") }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.panel(this, "Permisos del sitio", view = box, botones = listOf(   // [INTERFAZ-1h]
+            Hojas.Boton("Quitar todos") { NavStore.clearSitePerms(this); toast("Permisos quitados") },
+            Hojas.Boton("Cerrar")))
     }
 
     /**
