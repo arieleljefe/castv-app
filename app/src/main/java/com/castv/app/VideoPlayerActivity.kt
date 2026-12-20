@@ -45,7 +45,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -113,7 +113,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val reqSub = 5101
     // [IA-3] generación de subtítulos con IA
     @Volatile private var aiCancel = false
-    private var aiDialog: AlertDialog? = null
+    private var aiDialog: BottomSheetDialog? = null
     private var previewing = false     // [UI-S1] muestra un subtítulo de ejemplo al cambiar el estilo
     private val hidePreview = Runnable {
         previewing = false
@@ -1248,8 +1248,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Agrupa los botones menos usados de la barra para que el título del canal se lea completo. */
     private fun showMoreMenu() {
         val sl = if (::sleepChip.isInitialized) sleepChip.text.toString().removePrefix("😴").trim() else ""
-        val b = AlertDialog.Builder(this)   // [ICONOS-3]
-        val ic = b.context
+        val ic = this   // [ICONOS-3]
         val labels = arrayListOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_lock, "Bloquear controles"),
             CastvIcons.item(ic, R.drawable.ic_vp_aspect, "Tamaño de imagen"),
@@ -1261,8 +1260,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (editIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_tl_cut, "Editar este video…"))   // [PULIDO-VIDEO-1]
         val ch = currentChannel()   // [EPG-1] solo si la guía tiene este canal
         if (ch != null && Epg.nowNext(ch) != null) labels.add(CastvIcons.item(ic, R.drawable.ic_event, "Guía: ahora y lo que sigue"))
-        b
-            .setItems(labels.toTypedArray()) { _, which ->
+        Hojas.filas(this, "", labels) { which ->   // [INTERFAZ-1i] hoja inferior
                 when (which) {
                     0 -> lock()
                     1 -> pickSize()
@@ -1271,15 +1269,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     4 -> showSubtitleMenu()
                     else -> if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
                 }
-            }
-            .show()
+        }
         keepControls()
     }
 
     /** [MENUS-2] Submenú del ⋯: las herramientas que crean un archivo nuevo a partir de este video (el video no se toca). */
     private fun showEditMenu() {
-        val b = AlertDialog.Builder(this)
-        val ic = b.context
+        val ic = this
         val labels = arrayOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_mp3, "Convertir a MP3"),
             CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar audio…"), CastvIcons.item(ic, R.drawable.ic_tl_cut, "Cortar video…"),   // [PULIDO-VIDEO-1] iconos en vez de emojis
@@ -1287,8 +1283,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"),
             CastvIcons.item(ic, R.drawable.ic_tl_image, "Foto de este momento"),   // [VID-1]
             CastvIcons.item(ic, R.drawable.ic_tl_gif, "Video a GIF…"))   // [VID-2]
-        b.setTitle("Editar este video")
-            .setItems(labels) { _, which ->
+        Hojas.filas(this, "Editar este video", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> startMp3()
                     1 -> startCut(false)
@@ -1299,8 +1294,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     6 -> startPhoto()   // [VID-1]
                     else -> startGif()   // [VID-2]
                 }
-            }
-            .show()
+        }
         keepControls()
     }
 
@@ -1361,7 +1355,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------------------------ [VIDEO-MP3-1] Convertir a MP3
 
     @Volatile private var mp3Cancel = false
-    private var mp3Dialog: AlertDialog? = null
+    private var mp3Dialog: BottomSheetDialog? = null
 
     /** Convierte el audio del video actual a MP3 y lo guarda en Descargas (la conversión sigue aunque cambies de video). */
     private fun startMp3() {
@@ -1374,18 +1368,14 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         LinkJobNotifier.cancel = false   // [DESCARGA-BG-2]
         // [DESCARGA-BG-2] con las notificaciones permitidas va en segundo plano (notificación con % y Cancelar) y se puede
         // cerrar el reproductor; si Android las tiene apagadas para CASTV, queda el recuadro de siempre (dlg != null)
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this, title))   // [ICONOS-14]
-            .setMessage("Preparando… No cierres el reproductor.")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar", null)
-            .create()
+        var msgTv: TextView? = null
+        val dlg: BottomSheetDialog? = if (LinkJobNotifier.enabled(app)) null else {   // [INTERFAZ-1i] hoja que no se cierra sola
+            val tv = Hojas.texto(this, "Preparando… No cierres el reproductor.")
+            msgTv = tv
+            Hojas.panel(this, CastvIcons.emoji(this, title), view = tv, cancelable = false, botones = listOf(   // [ICONOS-14]
+                Hojas.Boton("Cancelar", cierra = false) { mp3Cancel = true; tv.text = "Cancelando…" }))
+        }
         if (dlg != null) {
-            dlg.show()
-            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                mp3Cancel = true
-                dlg.setMessage("Cancelando…")
-            }
             mp3Dialog = dlg
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
@@ -1397,7 +1387,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val res = try {
                 Mp3Converter.convert(app, uri, name, { pct ->
                     if (dlg == null) LinkJobNotifier.progress(app, title, "Convirtiendo… $pct %", pct)
-                    else runOnUiThread { if (!isFinishing && mp3Dialog === dlg) dlg.setMessage("Convirtiendo… $pct %") }
+                    else runOnUiThread { if (!isFinishing && mp3Dialog === dlg) msgTv?.text = "Convirtiendo… $pct %" }
                 }, { mp3Cancel || LinkJobNotifier.cancel })
             } catch (e: Throwable) {
                 Mp3Converter.Result(false, "Error: ${e.javaClass.simpleName}: ${e.message}")
@@ -1446,18 +1436,16 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sb.append("\n\nMás tarde:")
             for (p in rest) sb.append("\n").append(Epg.hhmm(p.start)).append("  ").append(p.title)
         }
-        val gb = AlertDialog.Builder(this)
-            .setTitle(c.name)
-            .setMessage(sb.toString())
-            .setPositiveButton("Cerrar", null)
+        val gb = ArrayList<Hojas.Boton>()   // [INTERFAZ-1i]
         // [EPG-RECORDA-1] con programas por venir, «⏰ Avisarme» deja elegir uno para que llegue un aviso a su hora
         val nowMs = System.currentTimeMillis()
         val future = (listOfNotNull(nn.second) + rest).filter { it.start > nowMs }
-        if (future.isNotEmpty()) gb.setNeutralButton("⏰ Avisarme") { _, _ -> showRemindPicker(c, future) }
+        if (future.isNotEmpty()) gb.add(Hojas.Boton("⏰ Avisarme") { showRemindPicker(c, future) })
         // [REC-4b] «⏺ Grabar»: el programa de ahora (desde ya hasta que acabe) o uno que viene (a su hora)
         val recList = (listOfNotNull(nn.first) + future).filter { it.stop > nowMs }
-        if (recList.isNotEmpty()) gb.setNegativeButton("⏺ Grabar") { _, _ -> showRecPicker(c, recList) }
-        gb.show()
+        if (recList.isNotEmpty()) gb.add(Hojas.Boton("⏺ Grabar") { showRecPicker(c, recList) })
+        gb.add(Hojas.Boton("Cerrar"))
+        Hojas.panel(this, c.name, sb.toString(), botones = gb)
         keepControls()
     }
 
@@ -1637,16 +1625,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val c = list[i]
             (if (i == cur) "▶ " else "") + fmt(c.startMs.toInt()) + " · " + c.title.ifBlank { "Capítulo " + (i + 1) }
         }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Capítulos")   // [PULIDO-VIDEO-1]
-            .setItems(labels) { _, which ->
-                val c = list[which]
-                video.seekTo(c.startMs.toInt())
-                showHud("⏩ " + fmt(c.startMs.toInt()))
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-        try { dlg.listView?.setSelection(cur) } catch (e: Exception) { }
+        Hojas.filas(this, "Capítulos", labels.toList(), seleccion = cur) { which ->   // [PULIDO-VIDEO-1] [INTERFAZ-1i] baja hasta el capítulo actual
+            val c = list[which]
+            video.seekTo(c.startMs.toInt())
+            showHud("⏩ " + fmt(c.startMs.toInt()))
+        }
     }
 
     // ------------------------------------------------------------ [TEMAS-1] Temas y resumen
@@ -1681,21 +1664,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val pos = curPos()
         var cur = 0
         for (i in lista.indices) if (lista[i].startMs <= pos) cur = i
-        val labels = Array(lista.size) { i ->
-            val t = lista[i]
-            (if (i == cur) "▶ " else "") + fmt(t.startMs.toInt()) + " · " + t.titulo +
-                (if (t.resumen.isEmpty()) "" else "\n" + t.resumen.joinToString("\n") { "— " + it })
+        val labels = lista.mapIndexed { i, t -> (if (i == cur) "▶ " else "") + fmt(t.startMs.toInt()) + " · " + t.titulo }   // [INTERFAZ-1i] el resumen va como detalle de la fila
+        val detalles = lista.map { t -> t.resumen.joinToString("\n") { "— " + it } }
+        Hojas.filas(this, "Temas y resumen (" + lista.size + ")", labels, detalles = detalles, seleccion = cur) { which ->
+            val t = lista[which]
+            video.seekTo(t.startMs.toInt())
+            showHud("⏩ " + fmt(t.startMs.toInt()))
         }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Temas y resumen (" + lista.size + ")")
-            .setItems(labels) { _, which ->
-                val t = lista[which]
-                video.seekTo(t.startMs.toInt())
-                showHud("⏩ " + fmt(t.startMs.toInt()))
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-        try { dlg.listView?.setSelection(cur) } catch (e: Exception) { }
     }
 
     private fun saveProgress() {
@@ -1800,29 +1775,18 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showDelayDialog() {
-        val d = AlertDialog.Builder(this)
-            .setTitle("Retraso de subtítulos")
-            .setMessage("Actual: " + offText() + "\n(+ = salen más tarde, − = más temprano)")
-            .setNegativeButton("−0,1 s", null)
-            .setPositiveButton("+0,1 s", null)
-            .setNeutralButton("Reiniciar", null)
-            .create()
-        d.show()
-        // Los botones no cierran el diálogo, para poder tocar varias veces
-        d.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            changeOffset(-100); d.setMessage("Actual: " + offText() + "\n(+ = salen más tarde, − = más temprano)")
-        }
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            changeOffset(100); d.setMessage("Actual: " + offText() + "\n(+ = salen más tarde, − = más temprano)")
-        }
-        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            changeOffset(0, reset = true); d.setMessage("Actual: " + offText() + "\n(+ = salen más tarde, − = más temprano)")
-        }
+        fun mensaje() = "Actual: " + offText() + "\n(+ = salen más tarde, − = más temprano)"
+        val tv = Hojas.texto(this, mensaje())
+        // [INTERFAZ-1i] los botones no cierran la hoja, para poder tocar varias veces
+        Hojas.panel(this, "Retraso de subtítulos", view = tv, botones = listOf(
+            Hojas.Boton("−0,1 s", cierra = false) { changeOffset(-100); tv.text = mensaje() },
+            Hojas.Boton("+0,1 s", cierra = false) { changeOffset(100); tv.text = mensaje() },
+            Hojas.Boton("Reiniciar", cierra = false) { changeOffset(0, reset = true); tv.text = mensaje() },
+            Hojas.Boton("Cerrar")))
     }
 
     private fun showSubtitleMenu() {
-        val b = AlertDialog.Builder(this)   // [ICONOS-5]
-        val ic = b.context
+        val ic = this   // [ICONOS-5]
         val labels = arrayOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_folder, "Elegir archivo (.srt / .vtt)…"),
             CastvIcons.item(ic, R.drawable.ic_vp_timer, "Retraso de subtítulos…"),
@@ -1834,9 +1798,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"),   // [DOBLAJE-1b]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Guardar video doblado…"),   // [DOBLAJE-1c]
             CastvIcons.item(ic, R.drawable.ic_vp_folder, "Guardar subtítulos (.srt)…"))   // [SUBS-GUARDAR-1]
-        b
-            .setTitle("Subtítulos")
-            .setItems(labels) { _, which ->
+        Hojas.filas(this, "Subtítulos", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> {
                         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -1864,8 +1826,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     8 -> doblajeGuardar()   // [DOBLAJE-1c]
                     9 -> guardarSubs()   // [SUBS-GUARDAR-1]
                 }
-            }
-            .show()
+        }
     }
 
     // ------------------------------------------------------------ [SUBS-AUTO-1] retraso automático
@@ -1948,12 +1909,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ids = SubsTraducir.IDIOMAS
         val nombres = ids.map { it.nombre }.toTypedArray<CharSequence>()
         Hojas.lista(this, "¿En qué idioma están ahora?", nombres) { de ->
-                AlertDialog.Builder(this)
-                    .setTitle("Traducir a…")
-                    .setItems(nombres) { _, a ->
-                        if (de == a) toast("Ya están en ese idioma") else traducirRun(ids[de].codigo, ids[a].codigo, ids[a].nombre)
-                    }
-                    .show()
+                Hojas.lista(this, "Traducir a…", nombres) { a ->   // [INTERFAZ-1i]
+                    if (de == a) toast("Ya están en ese idioma") else traducirRun(ids[de].codigo, ids[a].codigo, ids[a].nombre)
+                }
             }
     }
 
@@ -1986,13 +1944,11 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val off = subOffset
         val idioma = SubsTraducir.IDIOMAS.firstOrNull { it.codigo == subsIdioma }?.nombre
         val nombre = Mp3Converter.cleanTitle(cur.name).ifEmpty { "subtitulos" } + (if (idioma != null) " ($idioma)" else "") + ".srt"
-        val b = AlertDialog.Builder(this)
-            .setTitle("Guardar subtítulos")
-            .setMessage(nombre + "\n\n" + frases.size + " líneas" + (if (off != 0) ", con el retraso de " + offText() + " ya aplicado" else "") + ".")
-            .setNegativeButton("Cancelar", null)
-            .setNeutralButton("Solo guardar") { _, _ -> guardarSubsRun(cur, frases, off, nombre, false) }
-        if (cur.id != 0L) b.setPositiveButton("Guardar y usar aquí") { _, _ -> guardarSubsRun(cur, frases, off, nombre, true) }
-        b.show()
+        val botones = ArrayList<Hojas.Boton>()   // [INTERFAZ-1i]
+        if (cur.id != 0L) botones.add(Hojas.Boton("Guardar y usar aquí") { guardarSubsRun(cur, frases, off, nombre, true) })
+        botones.add(Hojas.Boton("Solo guardar") { guardarSubsRun(cur, frases, off, nombre, false) })
+        botones.add(Hojas.Boton("Cancelar"))
+        Hojas.panel(this, "Guardar subtítulos", nombre + "\n\n" + frases.size + " líneas" + (if (off != 0) ", con el retraso de " + offText() + " ya aplicado" else "") + ".", botones = botones)
     }
 
     private fun guardarSubsRun(cur: MediaItem, frases: List<Cue>, off: Int, nombre: String, usar: Boolean) {
@@ -2049,18 +2005,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val idx = index
         val app = applicationContext
         aiCancel = false
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Subtítulos con IA")   // [PULIDO-VIDEO-1]
-            .setMessage("Preparando…")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            aiCancel = true
-            SubtitleGen.requestCancel()
-            dlg.setMessage("Cancelando…")
-        }
+        val aiMsg = Hojas.texto(this, "Preparando…")   // [INTERFAZ-1i] hoja que no se cierra sola
+        val dlg = Hojas.panel(this, "Subtítulos con IA", view = aiMsg, cancelable = false, botones = listOf(   // [PULIDO-VIDEO-1]
+            Hojas.Boton("Cancelar", cierra = false) {
+                aiCancel = true
+                SubtitleGen.requestCancel()
+                aiMsg.text = "Cancelando…"
+            }))
         aiDialog = dlg
         val srt = File(File(filesDir, "subs"), "ia_" + Integer.toHexString(Store.key(cur).hashCode()) + ".srt")
         thread {
@@ -2070,7 +2021,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     val d = WhisperModel.download(app, { pct, mb ->
                         val t = if (pct >= 0) "Descargando el modelo… $pct %" else "Descargando el modelo… $mb MB"
                         SubtitleGen.notifyProgress(app, if (pct >= 0) pct else 0, t)
-                        runOnUiThread { if (!isFinishing && aiDialog === dlg) dlg.setMessage(t) }
+                        runOnUiThread { if (!isFinishing && aiDialog === dlg) aiMsg.text = t }
                     }, { aiCancel })
                     if (!d.ok) res = SubtitleGen.Out(false, d.message, cancelled = d.cancelled)
                 }
@@ -2078,7 +2029,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     res = SubtitleGen.run(app, Uri.parse(cur.uriString), srt) { pct, text ->
                         val t = "$text ($pct %)"
                         SubtitleGen.notifyProgress(app, pct, text)
-                        runOnUiThread { if (!isFinishing && aiDialog === dlg) dlg.setMessage(t) }
+                        runOnUiThread { if (!isFinishing && aiDialog === dlg) aiMsg.text = t }
                     }
                 }
             } catch (e: Throwable) {
@@ -2169,17 +2120,14 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showStyleMenu() {
-        val b = AlertDialog.Builder(this)   // [ICONOS-5]
-        val ic = b.context
+        val ic = this   // [ICONOS-5]
         val labels = arrayOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_textsize, "Tamaño: ${sizeNames[stSize()]}"),
             CastvIcons.item(ic, R.drawable.ic_vp_bold, "Negrita: ${if (stBold()) "sí" else "no"}"),
             CastvIcons.item(ic, R.drawable.ic_vp_palette, "Color del texto: ${colorNames[stColor()]}"),
             CastvIcons.item(ic, R.drawable.ic_vp_bg, "Fondo: ${bgNames[stBg()]}"),
             CastvIcons.item(ic, R.drawable.ic_vp_undo, "Restablecer estilo"))
-        b
-            .setTitle("Estilo del subtítulo")
-            .setItems(labels) { _, which ->
+        Hojas.filas(this, "Estilo del subtítulo", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> pickStyle("Tamaño", sizeNames, stSize(), "style_size")
                     1 -> {
@@ -2194,9 +2142,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         styleChanged()
                     }
                 }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        }
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -2289,8 +2235,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showToolsMenu() {
         val nMarks = items.getOrNull(index)?.let { if (it.id != 0L) Store.marks(it).size else 0 } ?: 0   // [MARCAS-1]
-        val b = AlertDialog.Builder(this)   // [ICONOS-4]
-        val ic = b.context
+        val ic = this   // [ICONOS-4]
         val baseLabels = arrayOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_vp_time, "Saltar a un tiempo…"),
             CastvIcons.item(ic, R.drawable.ic_vp_repeat, "Marcar A (inicio) aquí"),
@@ -2306,9 +2251,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = if (nAudio >= 2) withChap + CastvIcons.item(ic, R.drawable.ic_vp_volume, "Pista de audio (" + nAudio + ")…") else withChap
         val nBase = labels.size
         val conTemas = labels + CastvIcons.item(ic, R.drawable.ic_vp_list, "Temas y resumen…")   // [TEMAS-1] al final: no mueve las posiciones de arriba
-        b
-            .setTitle("Herramientas · " + abText())
-            .setItems(conTemas) { _, which ->
+        Hojas.filas(this, "Herramientas · " + abText(), conTemas.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> showJumpDialog()
                     1 -> markA()
@@ -2323,8 +2266,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     10 -> showAudioTracks()   // [AUDIO-PISTA-1]
                     else -> if (which == nBase) openTemas()   // [TEMAS-1]
                 }
-            }
-            .show()
+        }
     }
 
     // [AUDIO-PISTA-1] Pista de audio del video (idioma): posiciones, dentro de trackInfo, de las pistas de audio.
@@ -2487,6 +2429,12 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         return if (total > 172800L) null else (total * 1000).toInt()
     }
 
+    /** [INTERFAZ-1i] Colores del campo de texto dentro de una hoja (los mismos que `Hojas.input`). */
+    private fun estiloInput(et: EditText) {
+        et.setTextColor(Podcasts.colr(this, R.color.vlc_text))
+        et.setHintTextColor(Podcasts.colr(this, R.color.vlc_muted))
+    }
+
     private fun showJumpDialog() {
         val dur = try { video.duration } catch (e: Exception) { -1 }
         val input = EditText(this).apply {
@@ -2498,10 +2446,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(input)
         }
-        AlertDialog.Builder(this)
-            .setTitle("Saltar a… (dura " + (if (dur > 0) fmt(dur) else "?") + ")")
-            .setView(box)
-            .setPositiveButton("Ir") { _, _ ->
+        estiloInput(input)
+        Hojas.panel(this, "Saltar a… (dura " + (if (dur > 0) fmt(dur) else "?") + ")", view = box, foco = input, botones = listOf(   // [INTERFAZ-1i]
+            Hojas.Boton("Ir") {
                 val ms = parseTime(input.text.toString())
                 if (ms == null) {
                     toast("Escribe el tiempo como 12:30 o 1:05:00")
@@ -2511,30 +2458,26 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     video.seekTo(target)
                     showHud("⏩ " + fmt(target))
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     // ------------------------------------------------------------ [CONFIRMAR-1] Confirmar antes de reanudar
 
     private fun askResume(sec: Int) {
-        val d = AlertDialog.Builder(this)
-            .setTitle("Continuar")
-            .setMessage("¿Continuar desde " + fmt(sec * 1000) + "?")
-            .setPositiveButton("Continuar") { _, _ ->
+        val d = Hojas.panel(this, "Continuar", "¿Continuar desde " + fmt(sec * 1000) + "?", botones = listOf(   // [INTERFAZ-1i]
+            Hojas.Boton("Continuar") {
                 video.seekTo(sec * 1000)
                 video.start()
                 updatePlayIcon()
                 podRestoreSpeed()   // [PODCASTS-1d]
-            }
-            .setNegativeButton("Desde el inicio") { _, _ ->
+            },
+            Hojas.Boton("Desde el inicio") {
                 video.start()
                 updatePlayIcon()
                 podRestoreSpeed()   // [PODCASTS-1d]
-            }
-            .setOnCancelListener { finish() }   // Atrás en la pregunta: se sale del reproductor
-            .show()
+            }),
+            onCancel = { finish() })   // Atrás en la pregunta: se sale del reproductor
         d.setCanceledOnTouchOutside(false)
     }
 
@@ -2544,18 +2487,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val cur = items.getOrNull(index) ?: return
         if (cur.id == 0L) { toast("Los marcadores solo sirven en videos del teléfono"); return }
         val list = Store.marks(cur)
-        val b = AlertDialog.Builder(this)   // [ICONOS-8]
-        val ic = b.context
+        val ic = this   // [ICONOS-8]
         val labels = ArrayList<CharSequence>()
         labels.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(curPos()) + ")"))
         for (m in list) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_bookmark, fmt(m.sec * 1000) + (if (m.name.isNotBlank()) " · " + m.name else "")))
-        b
-            .setTitle("Marcadores")   // [PULIDO-VIDEO-1]
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == 0) askMarkName(cur) else markActions(cur, list[which - 1])
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.filas(this, "Marcadores", labels) { which ->   // [PULIDO-VIDEO-1] [INTERFAZ-1i]
+            if (which == 0) askMarkName(cur) else markActions(cur, list[which - 1])
+        }
     }
 
     private fun askMarkName(cur: MediaItem) {
@@ -2569,54 +2507,46 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(input)
         }
-        AlertDialog.Builder(this)
-            .setTitle("Marcador en " + fmt(sec * 1000))
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+        estiloInput(input)
+        Hojas.panel(this, "Marcador en " + fmt(sec * 1000), view = box, foco = input, botones = listOf(   // [INTERFAZ-1i]
+            Hojas.Boton("Guardar") {
                 if (Store.addMark(cur, sec, input.text.toString().trim())) showHud("🔖 Marcador en " + fmt(sec * 1000))
                 else toast(if (Store.incognito) "🕵️‍♂️ Incógnito: no se guardan marcadores"
                            else "Ya hay demasiados marcadores en este video (máximo 50)")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     private fun markActions(cur: MediaItem, m: VideoMark) {
-        val b = AlertDialog.Builder(this)   // [ICONOS-8]
-        val ic = b.context
-        b
-            .setTitle("🔖 " + fmt(m.sec * 1000) + (if (m.name.isNotBlank()) " · " + m.name else ""))
-            .setItems(arrayOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí"), CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Cambiar nombre"), CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))) { _, which ->   // [MARCAS-2]
-                if (which == 0) {
-                    video.seekTo(m.sec * 1000)
-                    showHud("⏩ " + fmt(m.sec * 1000))
-                } else if (which == 1) {
-                    val input = EditText(this).apply {
-                        setText(m.name); setSelection(m.name.length)
-                        hint = "Nombre (opcional)"
-                        inputType = InputType.TYPE_CLASS_TEXT
-                        setSingleLine(true)
-                    }
-                    val box = FrameLayout(this).apply {
-                        setPadding(dp(20), dp(8), dp(20), 0)
-                        addView(input)
-                    }
-                    AlertDialog.Builder(this)
-                        .setTitle("Nombre del marcador en " + fmt(m.sec * 1000))
-                        .setView(box)
-                        .setPositiveButton("Guardar") { _, _ ->
-                            if (Store.renameMark(cur, m.sec, input.text.toString().trim())) toast("🔖 Nombre guardado")
-                            else toast("🕵️‍♂️ Incógnito: no se guardan cambios en los marcadores")
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                } else {
-                    Store.removeMark(cur, m.sec)
-                    toast("🗑 Marcador borrado")
+        val ic = this   // [ICONOS-8]
+        val filas = listOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí"), CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Cambiar nombre"), CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))   // [MARCAS-2]
+        Hojas.filas(this, "🔖 " + fmt(m.sec * 1000) + (if (m.name.isNotBlank()) " · " + m.name else ""), filas) { which ->   // [INTERFAZ-1i]
+            if (which == 0) {
+                video.seekTo(m.sec * 1000)
+                showHud("⏩ " + fmt(m.sec * 1000))
+            } else if (which == 1) {
+                val input = EditText(this).apply {
+                    setText(m.name); setSelection(m.name.length)
+                    hint = "Nombre (opcional)"
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    setSingleLine(true)
                 }
+                estiloInput(input)
+                val box = FrameLayout(this).apply {
+                    setPadding(dp(20), dp(8), dp(20), 0)
+                    addView(input)
+                }
+                Hojas.panel(this, "Nombre del marcador en " + fmt(m.sec * 1000), view = box, foco = input, botones = listOf(
+                    Hojas.Boton("Guardar") {
+                        if (Store.renameMark(cur, m.sec, input.text.toString().trim())) toast("🔖 Nombre guardado")
+                        else toast("🕵️‍♂️ Incógnito: no se guardan cambios en los marcadores")
+                    },
+                    Hojas.Boton("Cancelar")))
+            } else {
+                Store.removeMark(cur, m.sec)
+                toast("🗑 Marcador borrado")
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
     }
 
     // ------------------------------------------------------------ Ciclo de vida

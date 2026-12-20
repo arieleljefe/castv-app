@@ -95,7 +95,7 @@ object Hojas {
     }
 
     /** [INTERFAZ-1e] Texto de mensaje dentro de una hoja (el cuerpo de un antiguo `setMessage`). */
-    private fun texto(a: Activity, msg: CharSequence): android.view.View {
+    internal fun texto(a: Activity, msg: CharSequence): TextView {   // [INTERFAZ-1i] también la usan los avisos con progreso del reproductor
         val tv = TextView(a)
         tv.text = msg
         tv.setTextColor(Podcasts.colr(a, R.color.vlc_text))
@@ -195,6 +195,43 @@ object Hojas {
         root.addView(c)
         sheet = mostrar(a, root)
         if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+    }
+
+    /**
+     * [INTERFAZ-1i] Hoja con filas de texto (sustituye a un `AlertDialog` con `setItems`): cada fila conserva el icono que traiga su texto
+     * y puede llevar un detalle debajo ([detalles], mismo orden). [extra] son filas de acción al pie. [seleccion] baja la hoja hasta esa fila.
+     * Atrás o tocar fuera cierran ([onCancel] corre entonces). Con [title] vacío no se pinta título.
+     */
+    internal fun filas(a: Activity, title: CharSequence, rows: List<CharSequence>, detalles: List<String> = emptyList(),
+                       extra: List<Boton> = emptyList(), seleccion: Int = -1, onCancel: (() -> Unit)? = null,
+                       onPick: (Int) -> Unit): BottomSheetDialog {
+        val root = Podcasts.sheetRoot(a)
+        if (title.isNotEmpty()) root.addView(Podcasts.title(a, "").also { it.text = title })
+        val primera = root.childCount
+        lateinit var sheet: BottomSheetDialog
+        rows.forEachIndexed { i, r ->
+            val det = detalles.getOrElse(i) { "" }
+            val row = Podcasts.action(a, r.toString(), det) { sheet.dismiss(); onPick(i) }
+            hide(row, det)
+            ((row.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).text = r   // conserva el icono del texto
+            root.addView(row)
+        }
+        for (b in extra) {
+            val row = Podcasts.action(a, b.texto.toString(), "") { if (b.cierra) sheet.dismiss(); b.accion() }
+            hide(row, "")
+            root.addView(row)
+        }
+        sheet = mostrar(a, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+        if (seleccion in rows.indices) {
+            root.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    (root.parent as? ScrollView)?.scrollTo(0, root.getChildAt(primera + seleccion).top)
+                }
+            })
+        }
+        return sheet
     }
 
     /** [INTERFAZ-1e] Como [menu] pero con textos sueltos (sustituye a `setItems` de un `AlertDialog`). */
