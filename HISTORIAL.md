@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1253
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1254
 
+- **v1254 (20 dic):** sin puntos nuevos en ✅ (Ariel: PORTADAS-14c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-1e 🧪 (cierre de la idea 1: 125 diálogos y 12 avisos pasan a hoja inferior y aviso propio; quedan 133 diálogos con vista propia, tercer botón, casillas o progreso).
 - **v1253 (20 dic):** sin puntos nuevos en ✅ (Ariel: PLEX-1b compila en verde, sigue 🧪 hasta su prueba). PORTADAS-14c 🧪 (Mis equipos › servidor Jellyfin, Emby o Plex: portada en cada tarjeta, carpeta «▶ Continuar viendo» y, al mantener pulsado un archivo, «Marcar como visto»). Idea 14 entregada entera.
 - **v1252 (20 dic):** sin puntos nuevos en ✅ (Ariel: JELLYFIN-1a-fix compila en verde, sigue 🧪 hasta su prueba; WEBDAV-1 y VIGILANTE-RED-1-fix2 también en verde). PLEX-1b 🧪 (Mis equipos › «Servidor Plex»: biblioteca como carpetas, descargar y ver en la TV el archivo original; se entra con el token, solo ver y bajar).
 - **v1251 (20 dic):** sin puntos nuevos en ✅. JELLYFIN-1a 🧪 (Mis equipos › «Servidor Jellyfin / Emby»: biblioteca como carpetas, descargar y ver en la TV el archivo original, solo ver y bajar).
