@@ -296,6 +296,9 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             IconShortcuts.selected(this).joinToString(" · ") { it.name }.ifEmpty { "Ninguno" },
             { pickIconShortcuts() }))
 
+        l.add(Entry("Interfaz", "Icono de la app",   // [ICONO-APP-1]
+            IconoApp.nombre(this), { pickIconoApp() }))
+
         l.add(Entry("Interfaz", "Miniaturas anchas",   // [TEMAS-4]
             if (RowStyle.wide(this)) "Sí: videos con miniatura 16:9 y botón ＋" else "No: miniatura cuadrada como siempre",
             { toggleWide() }))
@@ -526,7 +529,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Sistema" to listOf("Guardián, reglas y voz IA", "Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
 
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración y atajos del icono"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración, icono de la app y atajos del icono"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles, redes de uso medido, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
@@ -725,7 +728,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val t = norm(title)
         val map = listOf(
             // [ICONOS-2] cada opción de Interfaz con su propio dibujo (antes todas llevaban la paleta)
-            "al abrir la app" to R.drawable.ic_nav_home, "atajos del icono" to R.drawable.ic_nav_home, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
+            "al abrir la app" to R.drawable.ic_nav_home, "atajos del icono" to R.drawable.ic_nav_home, "icono de la app" to R.drawable.ic_vp_palette, "deslizar filas" to R.drawable.ic_mn_queue_add, "guia de inicio" to R.drawable.ic_vp_info,
             "tema automatico" to R.drawable.ic_event, "avisos locales" to R.drawable.ic_event, "tamano del texto" to R.drawable.ic_vp_subs,
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
@@ -2234,6 +2237,22 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    /** [ICONO-APP-1] Elegir el icono del lanzador (alias del manifest). El launcher puede tardar unos segundos en mostrarlo. */
+    private fun pickIconoApp() {
+        Hojas.choice(this, "Icono de la app", IconoApp.nombres, IconoApp.actual(this)) { which ->
+            if (which != IconoApp.actual(this)) {
+                if (IconoApp.poner(this, which)) {
+                    // los atajos del icono van atados al icono activo: se vuelven a publicar
+                    runCatching { IconShortcuts.save(this, IconShortcuts.selected(this).map { it.id }) }
+                    toast("Icono: " + IconoApp.variantes[which].nombre + ". El launcher puede tardar unos segundos en cambiarlo")
+                } else {
+                    toast("El sistema no aceptó el cambio de icono")
+                }
+            }
+            render()
+        }
     }
 
     private fun toggleWarnMetered() {   // [AHORRO-RED-1]

@@ -69,10 +69,7 @@
             android:name=".MainActivity"
             android:launchMode="singleTop"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            <!-- [ICONO-APP-1] el icono de lanzador ahora vive en los alias de abajo (uno por icono) -->
             <!-- [SHARE-IN-1] «Compartir › CASTV» desde el navegador, WhatsApp, etc. (texto con un enlace) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -80,6 +77,133 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- [ICONO-APP-1] Icono de la app: un alias por icono; solo uno activo a la vez (Ajustes › Interfaz › Icono de la app). El clásico es el de siempre -->
+        <activity-alias
+            android:name=".IconoClasico"
+            android:targetActivity=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoCian"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_cian"
+            android:roundIcon="@mipmap/ic_alt_cian"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoVerde"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_verde"
+            android:roundIcon="@mipmap/ic_alt_verde"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoNaranja"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_naranja"
+            android:roundIcon="@mipmap/ic_alt_naranja"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoMorado"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_morado"
+            android:roundIcon="@mipmap/ic_alt_morado"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoRosa"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_rosa"
+            android:roundIcon="@mipmap/ic_alt_rosa"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoRojo"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_rojo"
+            android:roundIcon="@mipmap/ic_alt_rojo"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoAzul"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_azul"
+            android:roundIcon="@mipmap/ic_alt_azul"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconoDorado"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_alt_dorado"
+            android:roundIcon="@mipmap/ic_alt_dorado"
+            android:label="CASTV">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- [SHARE-IN-2] «Compartir › Enviar a la TV (CASTV)»: la misma pantalla principal, pero el enlace va directo a la TV, sin el menú -->
         <activity-alias
