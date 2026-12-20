@@ -3666,23 +3666,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             back?.invoke()
             return
         }
-        val labels = all.map { e ->
-            val icon = when (e.kind) { SendHistory.KIND_MUSIC -> "🎵 "; SendHistory.KIND_VIDEO -> "🎬 "; else -> "🌐 " }
-            val from = if (e.kind == SendHistory.KIND_LINK) (Uri.parse(e.url).host ?: "") else "del teléfono"
-            icon + e.title + "  ·  " + from + "  ·  " + SendHistory.ago(e.t)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Últimos envíos a la TV")
-            .setItems(CastvIcons.emojis(this@MainActivity, labels)) { _, which -> resendToTv(all[which]) }   // [ICONOS-11]
-            .setPositiveButton("➕ Armar cola") { _, _ -> pickLinkQueue(all, back) }   // [COLA-TV-1]
-            .setNeutralButton("Borrar historial") { _, _ ->
-                SendHistory.clear(applicationContext)
-                toast("Historial de envíos borrado")
-                back?.invoke()
-            }
-            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        // [INTERFAZ-3] hoja con una tarjeta por envío (miniatura, título, origen y hace cuánto); la lista de texto en un diálogo sólido se fue
+        Envios.mostrar(this, all, { e -> resendToTv(e) }, { pickLinkQueue(SendHistory.list(applicationContext), back) }, {
+            SendHistory.clear(applicationContext)
+            toast("Historial de envíos borrado")
+            back?.invoke()
+        }, { back?.invoke() })
     }
 
     /** [COLA-TV-1] Elegir varios enlaces del historial, en el orden en que se tocan: el primero suena ya y los demás siguen solos al terminar cada uno. */

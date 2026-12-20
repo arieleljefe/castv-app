@@ -14,11 +14,11 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
  * `castvSheetBg`, así que la transparencia de paneles de Ariel no se toca (R14).
  */
 object Hojas {
-    private fun hide(row: LinearLayout, detail: String) {
+    internal fun hide(row: LinearLayout, detail: String) {   // [INTERFAZ-3] también la usa `Envios`
         if (detail.isEmpty()) ((row.getChildAt(0) as? LinearLayout)?.getChildAt(1))?.visibility = android.view.View.GONE
     }
 
-    private fun mostrar(a: Activity, root: LinearLayout, expand: Boolean = false): BottomSheetDialog {
+    internal fun mostrar(a: Activity, root: LinearLayout, expand: Boolean = false): BottomSheetDialog {   // [INTERFAZ-3] también la usa `Envios`
         val sheet = BottomSheetDialog(a)
         val sv = ScrollView(a); sv.addView(root)
         sheet.setContentView(sv)
