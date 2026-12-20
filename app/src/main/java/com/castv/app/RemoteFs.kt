@@ -19,4 +19,8 @@ interface RemoteFs : Closeable {
     fun open(path: String, offset: Long): InputStream
     /** [SYNC-2] Crea la carpeta [path] si no existe (no falla si ya está). Los equipos que no lo sepan hacer avisan con un error. */
     fun mkdir(path: String) { throw java.io.IOException("Este equipo no permite crear carpetas") }
+    /** [14c] Portada pequeña (los bytes de la imagen) del elemento, o null si no tiene. Solo los servidores de medios la dan. */
+    fun portada(path: String): ByteArray? = null
+    /** [14c] Marca el archivo como visto o no visto en el servidor. Solo los servidores de medios lo permiten. */
+    fun marcarVisto(path: String, visto: Boolean) { throw java.io.IOException("Este equipo no permite marcar como visto") }
 }

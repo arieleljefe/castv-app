@@ -60,12 +60,15 @@ class PlexClient(private val base: String) : RemoteFs {
 
     /** Lo que hay dentro de [padre] (null = las bibliotecas). Deja anotada cada ruta para abrirla después sin recorrer todo. */
     private fun hijos(padre: PlexLogica.Ref?, rutaPadre: String): List<Hijo> {
+        val continuar = padre?.tipo == "continuar"   // [14c] la carpeta «Continuar viendo»
         val rel = if (padre == null) "/library/sections"
         else if (padre.tipo == "section") "/library/sections/${enc(padre.clave)}/all?$tramo"
+        else if (continuar) "/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=40"
         else "/library/metadata/${enc(padre.clave)}/children?$tramo"
         val mc = json(rel).optJSONObject("MediaContainer") ?: return emptyList()
         val arr = mc.optJSONArray(if (padre == null) "Directory" else "Metadata") ?: return emptyList()
         val crudos = ArrayList<Hijo>()
+        if (padre == null && hayParaContinuar()) crudos.add(Hijo(MediosExtra.CONTINUAR, true, 0L, PlexLogica.Ref("continuar", "", 0L, false, "continuar")))   // [14c]
         for (k in 0 until arr.length()) {
             val o = arr.optJSONObject(k) ?: continue
             if (padre == null) {
@@ -83,14 +86,17 @@ class PlexClient(private val base: String) : RemoteFs {
             val parteKey = parte?.optString("key") ?: ""
             if (!dir && parteKey.isEmpty()) continue
             val audio = tipo == "track"
-            val nom = PlexLogica.nombre(tipo, o.optString("title"),
+            val nom0 = PlexLogica.nombre(tipo, o.optString("title"),
                 if (o.has("index")) o.optInt("index") else null,
                 if (o.has("year")) o.optInt("year") else null)
+            val nom = if (continuar && tipo == "episode") MediosExtra.conSerie(o.optString("grandparentTitle"), nom0) else nom0   // [14c]
             var cont = parte?.optString("container") ?: ""
             if (cont.isEmpty()) cont = media?.optString("container") ?: ""
             val nombre = if (dir) nom else nom + "." + JellyfinLogica.extDe(cont, audio)
             val peso = if (dir) 0L else (parte?.optLong("size", 0L) ?: 0L)
-            crudos.add(Hijo(nombre, dir, peso, PlexLogica.Ref(clave, if (dir) "" else parteKey, peso, audio, tipo)))
+            val visto = !dir && o.optInt("viewCount", 0) > 0   // [14c]
+            val avance = if (dir) 0L else o.optLong("viewOffset", 0L)
+            crudos.add(Hijo(nombre, dir, peso, PlexLogica.Ref(clave, if (dir) "" else parteKey, peso, audio, tipo, visto, o.optString("thumb"), avance)))
         }
         val nombres = JellyfinLogica.unicos(crudos.map { it.nombre })
         val out = ArrayList<Hijo>()
@@ -101,6 +107,11 @@ class PlexClient(private val base: String) : RemoteFs {
         }
         return out
     }
+
+    /** [14c] ¿Hay algo a medias para la carpeta «Continuar viendo»? Si falla, simplemente no se muestra la carpeta. */
+    private fun hayParaContinuar(): Boolean = try {
+        (json("/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=1").optJSONObject("MediaContainer")?.optJSONArray("Metadata")?.length() ?: 0) > 0
+    } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { false }
 
     /** El elemento de una ruta: primero de la memoria; si no está (app reiniciada), baja por las carpetas hasta encontrarlo. */
     private fun resolver(path: String): PlexLogica.Ref? {
@@ -178,6 +189,30 @@ class PlexClient(private val base: String) : RemoteFs {
             r.close()
             throw e
         }
+    }
+
+    /** [14c] La portada del elemento; null si no tiene o no se pudo bajar. */
+    override fun portada(path: String): ByteArray? {
+        val ref = try { resolver(path) } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { null } ?: return null
+        if (ref.imagen.isEmpty()) return null
+        return try {
+            pedir(ref.imagen.replace(" ", "%20")).use { r ->
+                val b = r.body
+                if (r.code != 200 || b == null || b.contentLength() > 3_000_000L) null else b.bytes()
+            }
+        } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { null }
+    }
+
+    /** [14c] Marca un archivo como visto o no visto en el servidor (de tu cuenta). */
+    override fun marcarVisto(path: String, visto: Boolean) {
+        val ref = resolver(path) ?: throw IOException("No existe en el servidor")
+        if (ref.parte.isEmpty()) throw IOException("Solo se marca un archivo, no una carpeta")
+        val orden = if (visto) "scrobble" else "unscrobble"
+        pedir("/:/$orden?identifier=com.plexapp.plugins.library&key=${enc(ref.clave)}").use { r ->
+            if (r.code !in 200..299) throw IOException(if (r.code == 404) "No existe en el servidor" else "El servidor contestó ${r.code}")
+        }
+        val k = base + "/" + RutasRemotas.partir(path).joinToString("/")
+        PlexLogica.recordar(k, PlexLogica.Ref(ref.clave, ref.parte, ref.size, ref.audio, ref.tipo, visto, ref.imagen, if (visto) 0L else ref.avanceMs))
     }
 
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {

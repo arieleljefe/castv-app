@@ -2,6 +2,8 @@ package com.castv.app
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -13,6 +15,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -57,6 +60,11 @@ class DevicesActivity : CastvActivity() {
     @Volatile private var enCurso: RemoteFs? = null
     private var sel: MutableSet<String>? = null      // [FTP-4] null = sin elegir; si no, nombres elegidos en esta carpeta
     private var vista: List<FtpClient.Entry> = emptyList()
+    // [14c] Portadas de Jellyfin, Emby y Plex: solo en memoria, nunca en disco
+    private val portadas = object : android.util.LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    private var ultimaImagen: ImageView? = null   // la de la última tarjeta pintada con imagen
     @Volatile private var detalle = ""               // [FTP-4] «3 de 12 · » delante del avance
     @Volatile private var totalVivo = 0L             // [FTP-4] total de bytes cuando se conoce después de empezar
 
@@ -163,13 +171,23 @@ class DevicesActivity : CastvActivity() {
         donde.addView(b, lp)
     }
 
-    private fun tarjeta(titulo: String, detalle: String, alTocar: () -> Unit, alMantener: (() -> Unit)?): TextView {
+    private fun tarjeta(titulo: String, detalle: String, alTocar: () -> Unit, alMantener: (() -> Unit)?, conImagen: Boolean = false): TextView {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.HORIZONTAL   // [VINCULADOS-1] texto a la izquierda y «⋮» visible a la derecha
         box.gravity = android.view.Gravity.CENTER_VERTICAL
         box.background = DevUi.card(this)
         box.setPadding(dp(14), dp(10), dp(6), dp(10))
         box.minimumHeight = dp(56)
+        ultimaImagen = null
+        if (conImagen) {   // [14c] sitio para la portada; se rellena cuando llega
+            val img = ImageView(this)
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            img.setBackgroundColor(android.graphics.Color.argb(40, 128, 128, 128))
+            val lpi = LinearLayout.LayoutParams(dp(48), dp(72))
+            lpi.rightMargin = dp(12)
+            box.addView(img, lpi)
+            ultimaImagen = img
+        }
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.addView(texto(titulo, 16f, false))
@@ -687,18 +705,27 @@ class DevicesActivity : CastvActivity() {
         barra.removeAllViews()
         estado.text = e.name + " · " + path + " · " + files.size + " elementos" + (if (files.size > 500) " (se ven 500)" else "") +
             (if (s != null) " · " + s.size + " elegidos" else if (files.isNotEmpty()) " · mantén pulsado para elegir varios" else "")
+        val pendientes = ArrayList<Pair<ImageView?, String>>()   // [14c] tarjetas que esperan su portada
         for (f in files.take(500)) {
             if (s != null) {
                 val marca = if (s.contains(f.name)) "✅ " else "⬜ "
                 tarjeta(marca + (if (f.dir) "📁 " else "") + f.name, if (f.dir) "Carpeta · se baja completa" else peso(f.size),
                     { if (!s.remove(f.name)) s.add(f.name); mostrar(e, path, files) }, null)
             } else if (f.dir) {
-                tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, { sel = mutableSetOf(f.name); mostrar(e, path, files) })
+                val m = medioDe(e, unir(path, f.name))   // [14c]
+                tarjeta("📁 " + f.name, "Carpeta", { abrir(e, unir(path, f.name)) }, { sel = mutableSetOf(f.name); mostrar(e, path, files) }, m != null && m.portada)
+                if (m != null && m.portada) pendientes.add(Pair(ultimaImagen, unir(path, f.name)))
             } else {
-                tarjeta(f.name, peso(f.size) + (if (EquipoShare.esMedio(f.name)) " · toca para ver en la TV o descargar" else " · toca para descargar"), { confirmarBajada(e, unir(path, f.name), f) },
-                    { sel = mutableSetOf(f.name); mostrar(e, path, files) })
+                val m = medioDe(e, unir(path, f.name))   // [14c] visto, por dónde ibas y portada
+                val extra = if (m != null) MediosExtra.estado(m.visto, m.avanceMs) else ""
+                val alMantener: () -> Unit = { if (m != null) menuMedio(e, path, files, f, m) else { sel = mutableSetOf(f.name); mostrar(e, path, files) } }
+                tarjeta((if (m != null && m.visto) "✓ " else "") + f.name,
+                    peso(f.size) + (if (extra.isNotEmpty()) " · $extra" else "") + (if (EquipoShare.esMedio(f.name)) " · toca para ver en la TV o descargar" else " · toca para descargar"),
+                    { confirmarBajada(e, unir(path, f.name), f) }, alMantener, m != null && m.portada)
+                if (m != null && m.portada) pendientes.add(Pair(ultimaImagen, unir(path, f.name)))
             }
         }
+        if (pendientes.isNotEmpty()) cargarPortadas(e, pendientes)   // [14c]
         if (s != null) {
             boton(barra, if (s.isEmpty()) "Descargar (elige algo)" else "Descargar " + s.size + " elegidos") {
                 if (s.isEmpty()) aviso("Toca los elementos que quieras bajar") else bajarVarios(e, path, files.filter { s.contains(it.name) }, files)
@@ -724,6 +751,97 @@ class DevicesActivity : CastvActivity() {
             if (!soloVer && !(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
+    }
+
+    // ------------------------------------------------------------------ [14c] portadas, visto y «continuar viendo»
+
+    private class Medio(val visto: Boolean, val avanceMs: Long, val portada: Boolean)
+
+    /** Lo que el servidor de medios dijo de ese elemento al listar la carpeta (null si el equipo no es Jellyfin, Emby ni Plex). */
+    private fun medioDe(e: Equipo, rutaMedio: String): Medio? {
+        val k = "/" + RutasRemotas.partir(rutaMedio).joinToString("/")
+        if (JellyfinLogica.esJf(e.tipo)) {
+            val r = JellyfinLogica.buscar(JellyfinLogica.baseUrl(e.host, e.port, e.tipo) + k) ?: return null
+            return Medio(r.visto, r.avanceMs, r.tieneImagen)
+        }
+        if (PlexLogica.esPx(e.tipo)) {
+            val r = PlexLogica.buscar(PlexLogica.baseUrl(e.host, e.port, e.tipo) + k) ?: return null
+            return Medio(r.visto, r.avanceMs, r.imagen.isNotEmpty())
+        }
+        return null
+    }
+
+    private fun decodificar(b: ByteArray): Bitmap? {
+        val o = BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        var m = 1
+        while (o.outWidth / (m * 2) >= 240) m *= 2
+        val o2 = BitmapFactory.Options()
+        o2.inSampleSize = m
+        return BitmapFactory.decodeByteArray(b, 0, b.size, o2)
+    }
+
+    /** Baja las portadas de la carpeta de a una, con una sola conexión; las que ya se vieron salen de la memoria. */
+    private fun cargarPortadas(e: Equipo, lista: List<Pair<ImageView?, String>>) {
+        val mio = turno
+        val clave = e.host + ":" + e.port + "|"
+        val faltan = ArrayList<Pair<ImageView, String>>()
+        for ((img, rutaMedio) in lista) {
+            if (img == null) continue
+            val b = portadas.get(clave + rutaMedio)
+            if (b != null) img.setImageBitmap(b) else faltan.add(Pair(img, rutaMedio))
+        }
+        if (faltan.isEmpty()) return
+        Thread {
+            try {
+                conectar(e).use { c ->
+                    for ((img, rutaMedio) in faltan.take(60)) {
+                        if (mio != turno || isDestroyed) break
+                        val datos = try { c.portada(rutaMedio) } catch (x: FtpClient.BadLogin) { throw x } catch (x: Exception) { null }
+                        val bmp = if (datos != null) decodificar(datos) else null
+                        if (bmp != null) {
+                            portadas.put(clave + rutaMedio, bmp)
+                            runOnUiThread { if (mio == turno && !isDestroyed) img.setImageBitmap(bmp) }
+                        }
+                    }
+                }
+            } catch (x: Exception) {
+                DebugLog.err("EQUIPOS portadas", x)
+            }
+        }.start()
+    }
+
+    /** Mantener pulsado un archivo de Jellyfin, Emby o Plex: marcar como visto o elegir varios. */
+    private fun menuMedio(e: Equipo, path: String, files: List<FtpClient.Entry>, f: FtpClient.Entry, m: Medio) {
+        val opciones = arrayOf(if (m.visto) "Marcar como no visto" else "✓ Marcar como visto", "Elegir varios para bajar")
+        AlertDialog.Builder(this)
+            .setTitle(f.name)
+            .setItems(opciones) { _, cual ->
+                if (cual == 0) marcarVisto(e, path, unir(path, f.name), !m.visto)
+                else { sel = mutableSetOf(f.name); mostrar(e, path, files) }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun marcarVisto(e: Equipo, path: String, rutaMedio: String, visto: Boolean) {
+        aviso(if (visto) "Marcando como visto…" else "Quitando la marca de visto…")
+        Thread {
+            val fin = try {
+                conectar(e).use { it.marcarVisto(rutaMedio, visto) }
+                ""
+            } catch (x: FtpClient.BadLogin) {
+                "La clave del servidor no sirve. Vuelve a entrar al equipo."
+            } catch (x: Exception) {
+                DebugLog.err("EQUIPOS visto", x)
+                "No se pudo cambiar: " + (x.message ?: "error")
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (fin.isNotEmpty()) aviso(fin) else if (actual?.host == e.host && ruta == path) abrir(e, path)
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------------ transferencias

@@ -14,7 +14,11 @@ object PlexLogica {
      * [clave] = identificador del elemento (o de la biblioteca), [parte] = ruta del archivo en el servidor (vacía en las carpetas),
      * [size] en bytes (0 = no se sabe), [tipo] del servidor («section», «show», «season», «movie», «episode»…).
      */
-    class Ref(val clave: String, val parte: String, val size: Long, val audio: Boolean, val tipo: String)
+    class Ref(
+        val clave: String, val parte: String, val size: Long, val audio: Boolean, val tipo: String,
+        /** [14c] Lo que el servidor sabe de ti: visto, la ruta de su portada («» = no tiene) y por dónde ibas (ms). */
+        val visto: Boolean = false, val imagen: String = "", val avanceMs: Long = 0L
+    )
 
     private const val PREFIJO = "px|"
 

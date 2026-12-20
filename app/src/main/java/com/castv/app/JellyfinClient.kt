@@ -115,10 +115,13 @@ class JellyfinClient(private val base: String) : RemoteFs {
     /** Lo que hay dentro de [padre] (null = las bibliotecas). Deja anotada cada ruta para abrirla después sin recorrer todo. */
     private fun hijos(padre: JellyfinLogica.Ref?, rutaPadre: String): List<Hijo> {
         val uid = sesionOk().userId
+        val continuar = padre?.tipo == "continuar"   // [14c] la carpeta «Continuar viendo»
         val j = if (padre == null) json("/Users/$uid/Views")
+        else if (continuar) json("/Users/$uid/Items/Resume?Limit=40&MediaTypes=Video&Fields=MediaSources")
         else json("/Users/$uid/Items?ParentId=${enc(padre.id)}&SortBy=${JellyfinLogica.orden(padre.tipo)}&SortOrder=Ascending&Fields=MediaSources&Limit=1500")
         val arr = j.optJSONArray("Items") ?: return emptyList()
         val crudos = ArrayList<Hijo>()
+        if (padre == null && hayParaContinuar(uid)) crudos.add(Hijo(MediosExtra.CONTINUAR, true, 0L, JellyfinLogica.Ref("", "", 0L, false, "continuar")))   // [14c]
         for (k in 0 until arr.length()) {
             val o = arr.optJSONObject(k) ?: continue
             val id = o.optString("Id")
@@ -128,13 +131,18 @@ class JellyfinClient(private val base: String) : RemoteFs {
             if (!dir && !JellyfinLogica.esReproducible(tipo)) continue
             val ms = o.optJSONArray("MediaSources")?.optJSONObject(0)
             val audio = tipo == "Audio"
-            val nom = JellyfinLogica.nombre(tipo, o.optString("Name"),
+            val nom0 = JellyfinLogica.nombre(tipo, o.optString("Name"),
                 if (o.has("IndexNumber")) o.optInt("IndexNumber") else null,
                 if (o.has("ProductionYear")) o.optInt("ProductionYear") else null)
+            val nom = if (continuar && tipo == "Episode") MediosExtra.conSerie(o.optString("SeriesName"), nom0) else nom0   // [14c] en «Continuar viendo» el episodio dice de qué serie es
             val nombre = if (dir) nom else nom + "." + JellyfinLogica.extDe(ms?.optString("Container"), audio)
             val peso = if (dir) 0L else (ms?.optLong("Size", 0L) ?: 0L)
             val fuente = ms?.optString("Id")?.ifEmpty { id } ?: id
-            crudos.add(Hijo(nombre, dir, peso, JellyfinLogica.Ref(id, fuente, peso, audio, tipo)))
+            val ud = o.optJSONObject("UserData")   // [14c]
+            val visto = !dir && (ud?.optBoolean("Played", false) ?: false)
+            val avance = if (dir) 0L else MediosExtra.ticksAMs(ud?.optLong("PlaybackPositionTicks", 0L) ?: 0L)
+            val conImagen = o.optJSONObject("ImageTags")?.has("Primary") == true
+            crudos.add(Hijo(nombre, dir, peso, JellyfinLogica.Ref(id, fuente, peso, audio, tipo, visto, conImagen, avance)))
         }
         val nombres = JellyfinLogica.unicos(crudos.map { it.nombre })
         val out = ArrayList<Hijo>()
@@ -145,6 +153,11 @@ class JellyfinClient(private val base: String) : RemoteFs {
         }
         return out
     }
+
+    /** [14c] ¿Hay algo a medias para la carpeta «Continuar viendo»? Si falla, simplemente no se muestra la carpeta. */
+    private fun hayParaContinuar(uid: String): Boolean = try {
+        (json("/Users/$uid/Items/Resume?Limit=1&MediaTypes=Video").optJSONArray("Items")?.length() ?: 0) > 0
+    } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { false }
 
     /** El elemento de una ruta: primero de la memoria; si no está (app reiniciada), baja por las carpetas hasta encontrarlo. */
     private fun resolver(path: String): JellyfinLogica.Ref? {
@@ -182,7 +195,7 @@ class JellyfinClient(private val base: String) : RemoteFs {
 
     private fun abrirFlujo(path: String, offset: Long): Response {
         val ref = resolver(path) ?: throw IOException("No existe en el servidor")
-        if (ref.tipo == "Series" || ref.tipo == "Season" || ref.tipo == "Folder") throw IOException("Eso es una carpeta, no un archivo")
+        if (ref.tipo == "Series" || ref.tipo == "Season" || ref.tipo == "Folder" || ref.tipo == "continuar") throw IOException("Eso es una carpeta, no un archivo")
         return pedir(JellyfinLogica.rutaFlujo(enc(ref.id), enc(ref.fuente), ref.audio), offset)
     }
 
@@ -222,6 +235,44 @@ class JellyfinClient(private val base: String) : RemoteFs {
             r.close()
             throw e
         }
+    }
+
+    /** [14c] La portada del elemento (pequeña); null si no tiene o no se pudo bajar. */
+    override fun portada(path: String): ByteArray? {
+        val ref = try { resolver(path) } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { null } ?: return null
+        if (!ref.tieneImagen) return null
+        return try {
+            pedir("/Items/${enc(ref.id)}/Images/Primary?maxWidth=240&quality=80").use { r ->
+                val b = r.body
+                if (r.code != 200 || b == null || b.contentLength() > 3_000_000L) null else b.bytes()
+            }
+        } catch (e: FtpClient.BadLogin) { throw e } catch (e: Exception) { null }
+    }
+
+    /** [14c] Marca un archivo como visto o no visto en el servidor (de tu cuenta). */
+    override fun marcarVisto(path: String, visto: Boolean) {
+        val ref = resolver(path) ?: throw IOException("No existe en el servidor")
+        if (JellyfinLogica.esCarpeta(ref.tipo, false) || ref.tipo == "continuar") throw IOException("Solo se marca un archivo, no una carpeta")
+        marcar("/Users/${sesionOk().userId}/PlayedItems/${enc(ref.id)}", visto, true)
+        val k = base + "/" + RutasRemotas.partir(path).joinToString("/")
+        JellyfinLogica.recordar(k, JellyfinLogica.Ref(ref.id, ref.fuente, ref.size, ref.audio, ref.tipo, visto, ref.tieneImagen, if (visto) 0L else ref.avanceMs))
+    }
+
+    private fun marcar(rel: String, poner: Boolean, reintento: Boolean) {
+        val s = sesionOk()
+        val b = Request.Builder().url(base + rel)
+            .header("X-Emby-Token", s.token)
+            .header("X-Emby-Authorization", JellyfinLogica.cabecera(s.token))
+            .header("Authorization", JellyfinLogica.cabecera(s.token))
+        if (poner) b.post("".toRequestBody(null)) else b.delete()
+        val code = http.newCall(b.build()).execute().use { it.code }
+        if (code == 401) {
+            if (!reintento) throw FtpClient.BadLogin()
+            olvidarSesion()
+            marcar(rel, poner, false)
+            return
+        }
+        if (code !in 200..299) throw IOException(if (code == 404) "No existe en el servidor" else "El servidor contestó $code")
     }
 
     override fun upload(path: String, source: InputStream, progress: (Long) -> Unit) {

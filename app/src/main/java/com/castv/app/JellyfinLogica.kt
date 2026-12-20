@@ -13,7 +13,11 @@ import java.security.MessageDigest
 object JellyfinLogica {
 
     /** [id] del elemento, [fuente] = el archivo que se pide (MediaSourceId), [size] en bytes (0 = no se sabe), [tipo] del servidor. */
-    class Ref(val id: String, val fuente: String, val size: Long, val audio: Boolean, val tipo: String)
+    class Ref(
+        val id: String, val fuente: String, val size: Long, val audio: Boolean, val tipo: String,
+        /** [14c] Lo que el servidor sabe de ti: visto, si tiene portada y por dónde ibas (ms). */
+        val visto: Boolean = false, val tieneImagen: Boolean = false, val avanceMs: Long = 0L
+    )
 
     private const val PREFIJO = "jf|"
 
