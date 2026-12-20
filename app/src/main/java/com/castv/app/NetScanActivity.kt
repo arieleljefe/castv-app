@@ -39,6 +39,7 @@ class NetScanActivity : CastvActivity() {
     private lateinit var infoView: TextView
     private lateinit var progressView: TextView
     private lateinit var scanBtn: TextView
+    private var vigBtn: TextView? = null   // [VIGILANTE-RED-1]
     private lateinit var list: LinearLayout
     private lateinit var filterBar: LinearLayout   // [DEV-PRO-3] Todos, TVs, Cámaras, Otros
     private var filter = "todos"
@@ -166,6 +167,10 @@ class NetScanActivity : CastvActivity() {
         val netLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         netLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(netBtn, netLp)
+        val vigLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        vigLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        vigBtn = pill(if (VigilanteRed.encendido(this)) "🛡 Vigilante de red: sí" else "🛡 Vigilante de red: no", false) { vigilanteRed() }   // [VIGILANTE-RED-1]
+        root.addView(vigBtn, vigLp)
 
         progressView = TextView(this)
         progressView.textSize = Tipo.METADATO
@@ -251,6 +256,7 @@ class NetScanActivity : CastvActivity() {
         NetScan.save(this, res, news.size, gone.size)
         try { InventarioRed.visto(this, res.devices) } catch (e: Exception) { DebugLog.err("INVENTARIO", e) }   // [INVENTARIO-RED-1]
         try { LocalNotices.redBarrido(this, res) } catch (e: Exception) { DebugLog.err("AVISO-NUEVO-1", e) }   // [AVISO-NUEVO-1] el primer barrido de cada red es la base
+        try { VigilanteRed.registrar(this, res) } catch (e: Exception) { DebugLog.err("VIGILANTE-RED-1", e) }   // [VIGILANTE-RED-1] quién entra y quién sale
         try { TvMemoria.rememberScan(this, res) } catch (e: Exception) { DebugLog.err("TV MEMORIA", e) }   // [TV-MEMORIA-1] guardar todo el barrido
 
         progressView.text = "${shown.size} equipos en ${res.prefix}.x · ${res.seconds} s" +
@@ -1031,6 +1037,38 @@ class NetScanActivity : CastvActivity() {
         Hojas.menu(this, "Aparatos por cuarto", filas) { i ->
             val x = l[i]
             editarAparato(x.ip, if (x.key == x.ip) "" else x.key)
+        }
+    }
+
+    // ------------------------------------------------------------------ [VIGILANTE-RED-1] vigilante de red
+
+    /** Mi red › «🛡 Vigilante de red»: encender o apagar, ver quién se conectó y cuándo, y borrar el historial. */
+    private fun vigilanteRed() {
+        val on = VigilanteRed.encendido(this)
+        val items = listOf(
+            (if (on) "🛡 Vigilando: sí (toca para apagar)" else "🛡 Vigilando: no (toca para encender)") to "Cada ~30 min en un Wi-Fi sin límite de datos",
+            "📜 Quién se conectó y cuándo" to VigilanteRed.resumen(this),
+            "🗑 Borrar el historial" to "")
+        Hojas.menu(this, "Vigilante de red", items) { i ->
+            when (i) {
+                0 -> {
+                    VigilanteRed.poner(this, !on)
+                    toast(if (on) "Vigilante apagado"
+                        else if (!LocalNotices.avisoNuevoActivo(this)) "Encendido: anota quién entra y sale. Para recibir aviso de un equipo nuevo, activa «Equipo nuevo» en Ajustes › Red › Avisos locales"
+                        else "Encendido: el primer barrido toma la base y no avisa de lo que ya estaba")
+                    vigBtn?.text = if (VigilanteRed.encendido(this)) "🛡 Vigilante de red: sí" else "🛡 Vigilante de red: no"
+                }
+                1 -> AlertDialog.Builder(this)
+                    .setTitle("Quién se conectó y cuándo")
+                    .setMessage(VigilanteRed.historialTexto(this) + "\n\nSolo ve lo que contesta al barrido: un teléfono que ignora todo no sale.")
+                    .setPositiveButton("Cerrar", null)
+                    .show()
+                else -> AlertDialog.Builder(this)
+                    .setTitle("¿Borrar el historial?")
+                    .setPositiveButton("Borrar") { _, _ -> VigilanteRed.borrarHistorial(this); toast("Historial borrado") }
+                    .setNegativeButton("Cancelar") { _, _ -> vigilanteRed() }
+                    .show()
+            }
         }
     }
 

@@ -47,6 +47,9 @@ object LocalNotices {
             show(c, 4602, "Respaldo hecho", "Copia automática guardada")
     }
 
+    /** [VIGILANTE-RED-1] ¿Está encendido el aviso de equipo nuevo? */
+    fun avisoNuevoActivo(c: Context): Boolean = sp(c).getBoolean(K_NEW, false)
+
     /** [AVISO-NUEVO-1] Clave de un equipo: su UDN si lo publica; si no, su IP. */
     private fun devKey(d: NetScan.Device): String = d.udn.ifEmpty { d.ip }
 
@@ -104,7 +107,7 @@ object LocalNotices {
         val checked = BooleanArray(keys.size) { sp(c).getBoolean(keys[it], false) }
         AlertDialog.Builder(c)
             .setTitle("Avisos locales")
-            .setMultiChoiceItems(arrayOf("La TV volvió a la red", "Respaldo automático hecho", "Equipo nuevo en la red (al barrer)"), checked) { _, i, on -> checked[i] = on }
+            .setMultiChoiceItems(arrayOf("La TV volvió a la red", "Respaldo automático hecho", "Equipo nuevo en la red (al barrer o con el vigilante)"), checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("Guardar") { _, _ ->
                 val e = sp(c).edit()
                 for (i in keys.indices) e.putBoolean(keys[i], checked[i])
