@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1260
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1261
+- **v1261 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-3 🧪 («Últimos envíos a la TV»: hoja con una tarjeta por envío, con miniatura o carátula, origen y hace cuánto, ✕ para quitar).
 - **v1260 (20 dic):** sin puntos nuevos en ✅. Papeles corregidos (idea 2: falta solo 2d).
 
 - **v1259 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-2c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2d 🧪 (Ajustes › Video: de 16 filas a 8, con Deslizar, Toques y zoom y Controles en su hoja). Idea 2 entregada entera.
