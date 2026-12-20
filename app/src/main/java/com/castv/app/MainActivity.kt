@@ -37,7 +37,6 @@ import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.inputmethod.EditorInfo
@@ -1205,18 +1204,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val back = moreBack()   // [INTERFAZ-1a] cancelar vuelve a Más
-        AlertDialog.Builder(this)
-            .setTitle("🔒 Modo invitado")
-            .setMessage("Se esconden tus listas, favoritos, historial, «Continuar», envíos a la TV, cámaras, equipos, podcasts, radios y fotos. " +
-                "Lo que vea el invitado no se anota. Para salir hará falta tu PIN.")
-            .setPositiveButton("Activar") { _, _ ->
-                Guest.enter(this)
-                toast("🔒 Modo invitado: activado")
-                applyGuestChange()
-            }
-            .setNegativeButton("Cancelar") { d, _ -> d.cancel() }
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        Hojas.confirm(this, "🔒 Modo invitado", "Se esconden tus listas, favoritos, historial, «Continuar», envíos a la TV, cámaras, equipos, podcasts, radios y fotos. " +
+                "Lo que vea el invitado no se anota. Para salir hará falta tu PIN.", "Activar", onCancel = { back?.invoke() }) {
+            Guest.enter(this)
+            toast("🔒 Modo invitado: activado")
+            applyGuestChange()
+        }
     }
 
     /** [INVITADO-17] Repinta pestañas, lista e Inicio tras entrar o salir del modo invitado. */
@@ -1295,12 +1288,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [ENVIAR-TV-13c] Mantener pulsada una tarjeta de video o música en Inicio. */
     internal fun homeItemMenu(list: List<MediaItem>, idx: Int) {
         val item = list.getOrNull(idx) ?: return
-        AlertDialog.Builder(this).setTitle(prettyTitle(item))
-            .setItems(arrayOf<CharSequence>("Enviar al TV")) { _, _ ->
-                switchOutputToTv()
-                playFromHome(list, idx)
-            }
-            .setNegativeButton("Cancelar", null).show()
+        Hojas.lista(this, prettyTitle(item), arrayOf<CharSequence>("Enviar al TV")) { _ ->
+            switchOutputToTv()
+            playFromHome(list, idx)
+        }
     }
 
     /** [ENVIAR-TV-13c] Mantener pulsado un canal favorito en Inicio. */
@@ -1349,20 +1340,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val hidden = Perms.hidden(this, p.id)
         val names = Perms.GROUPS.map { it.label }.toTypedArray()
         val checked = BooleanArray(names.size) { Perms.GROUPS[it].n !in hidden }
-        AlertDialog.Builder(this).setTitle("Permisos de «${p.name}» (lo marcado se ve)")
-            .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Guardar") { _, _ ->
-                savePerms(p, Perms.GROUPS.filterIndexed { i, _ -> !checked[i] }.map { it.n }.toSet())
-            }
-            .setNeutralButton("Atajos…") { _, _ -> pickPermsPreset(p) }
-            .setNegativeButton("Cancelar", null).show()
+        Hojas.casillas(this, "Permisos de «${p.name}» (lo marcado se ve)", names.toList(), checked,
+            extra = listOf(Hojas.Boton("Atajos…") { pickPermsPreset(p) })) {
+            savePerms(p, Perms.GROUPS.filterIndexed { i, _ -> !checked[i] }.map { it.n }.toSet())
+        }
     }
 
     private fun pickPermsPreset(p: Profile) {
         val names = arrayOf("Niño: sin cámaras, equipos, fotos, envíos ni Ajustes", "Familia: sin cámaras, equipos ni Ajustes", "Todo permitido")
-        AlertDialog.Builder(this).setTitle("Atajos para «${p.name}»")
-            .setItems(names) { _, i -> savePerms(p, when (i) { 0 -> Perms.NINO; 1 -> Perms.FAMILIA; else -> emptySet() }) }
-            .setNegativeButton("Atrás") { _, _ -> editPerms(p) }.show()
+        Hojas.lista(this, "Atajos para «${p.name}»", names, onCancel = { editPerms(p) }) { i ->
+            savePerms(p, when (i) { 0 -> Perms.NINO; 1 -> Perms.FAMILIA; else -> emptySet() })
+        }
     }
 
     private fun savePerms(p: Profile, hidden: Set<Int>) {
@@ -1389,17 +1377,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun askProfile(old: Profile?, done: (String, Int) -> Unit) {
-        val input = android.widget.EditText(this).apply { setText(old?.name ?: ""); hint = "Nombre"; setSingleLine() }
-        AlertDialog.Builder(this).setTitle(if (old == null) "Nuevo perfil" else "Nombre del perfil")
-            .setView(input)
-            .setPositiveButton("Siguiente") { _, _ ->
+        val input = Hojas.campo(this, "Nombre", old?.name ?: "")
+        Hojas.panel(this, if (old == null) "Nuevo perfil" else "Nombre del perfil", view = Hojas.caja(this, input), foco = input, botones = listOf(
+            Hojas.Boton("Siguiente") {
                 val name = input.text.toString().trim()
-                if (name.isEmpty()) { toast("Escribe un nombre"); return@setPositiveButton }
-                val names = arrayOf("Color de la app", "Rojo", "Naranja", "Verde", "Azul", "Morado", "Rosa")
-                val colors = intArrayOf(0, 0xFFE53935.toInt(), 0xFFFB8C00.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt(), 0xFFD81B60.toInt())
-                Hojas.lista(this, "Color", Array<CharSequence>(names.size) { tinted("● " + names[it], colors[it]) }) { i -> done(name, colors[i]) }
-            }
-            .setNegativeButton("Cancelar", null).show()
+                if (name.isEmpty()) {
+                    toast("Escribe un nombre")
+                } else {
+                    val names = arrayOf("Color de la app", "Rojo", "Naranja", "Verde", "Azul", "Morado", "Rosa")
+                    val colors = intArrayOf(0, 0xFFE53935.toInt(), 0xFFFB8C00.toInt(), 0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt(), 0xFFD81B60.toInt())
+                    Hojas.lista(this, "Color", Array<CharSequence>(names.size) { tinted("● " + names[it], colors[it]) }) { i -> done(name, colors[i]) }
+                }
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     // ------------------------------------------- Buscar, ordenar, carpetas
@@ -1959,14 +1949,14 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         title: String,
         labels: List<String>,
         compact: Boolean = false,                          // [CARPETA-2] filas más juntas
-        onLong: ((Int, AlertDialog) -> Unit)? = null,      // [CARPETA-2] pulsación larga (índice original, diálogo)
+        onLong: ((Int, com.google.android.material.bottomsheet.BottomSheetDialog) -> Unit)? = null,      // [CARPETA-2] pulsación larga (índice original, diálogo)
         hidden: List<String> = emptyList(),                // [ALBUM-3]
         back: (() -> Unit)? = null,                        // [MAS-VOLVER-2] Atrás o Cancelar vuelve a Más
         onPick: (Int) -> Unit
     ) {
         val all: List<String> = if (hidden.isEmpty()) labels else labels + hidden   // [ALBUM-3]
         val dp = resources.displayMetrics.density
-        val box = EditText(this).apply { hint = "🔎 Buscar…"; setSingleLine(true) }
+        val box = Hojas.campo(this, "🔎 Buscar…")
         val lv = ListView(this)
         var shown: List<Int> = labels.indices.toList()
         val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, ArrayList(labels)) {
@@ -1976,6 +1966,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     text = CastvIcons.emoji(this@MainActivity, getItem(position) ?: "")   // [ICONOS-11]
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(Podcasts.colr(this@MainActivity, R.color.vlc_text))
                     if (compact) {   // [CARPETA-2]
                         minHeight = (40 * dp).toInt()
                         setPadding(paddingLeft, (6 * dp).toInt(), paddingRight, (6 * dp).toInt())
@@ -1985,6 +1976,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         lv.adapter = ad
+        lv.setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }   // [INTERFAZ-1j] la lista se desliza dentro de la hoja
         val col = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
@@ -1993,12 +1985,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                 (resources.displayMetrics.heightPixels * 0.6).toInt()))
         }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this@MainActivity, title))   // [ICONOS-11]
-            .setView(col)
-            .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
-            .create()
-        dlg.setOnCancelListener { back?.invoke() }
+        lateinit var dlg: com.google.android.material.bottomsheet.BottomSheetDialog   // [INTERFAZ-1j] hoja inferior con buscador
         box.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -2020,7 +2007,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val ol = onLong
             if (idx != null && ol != null) { ol(idx, dlg); true } else false
         }
-        dlg.show()
+        dlg = Hojas.panel(this, CastvIcons.emoji(this@MainActivity, title), view = col,   // [ICONOS-11]
+            botones = listOf(Hojas.Boton("Cancelar") { back?.invoke() }), onCancel = { back?.invoke() })   // [MAS-VOLVER-2]
+        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     private fun pickFolder() {
@@ -2082,7 +2071,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         return segs.joinToString(" › ")
     }
 
-    private fun confirmHideFolder(folder: String, picker: AlertDialog) {
+    private fun confirmHideFolder(folder: String, picker: com.google.android.material.bottomsheet.BottomSheetDialog) {
         Hojas.confirm(this, "¿Ocultar esta carpeta?", "📁 ${folderLabel(folder)} dejará de salir en la biblioteca de CASTV. Los archivos no se borran. Se puede mostrar de nuevo en Ajustes › Biblioteca › Carpetas ocultas.", "Ocultar") {
                 val sp = getSharedPreferences("castv", MODE_PRIVATE)
                 val now = HashSet(sp.getStringSet("hidden_folders", emptySet()) ?: emptySet())
@@ -2695,33 +2684,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val t = if (p.durationSec > 0) fmt(p.durationSec) else ""
             listOf(if (showingMusic) p.artist else "", t, d).filter { it.isNotBlank() }.joinToString(" · ")
         }
-        val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, titles) {
-            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
-                val row = super.getView(position, convertView, parent)
-                row.findViewById<android.widget.TextView>(android.R.id.text1)?.apply {
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }
-                row.findViewById<android.widget.TextView>(android.R.id.text2)?.apply {
-                    text = details[position]
-                    alpha = 0.7f
-                }
-                return row
-            }
-        }
         val go = { idx: Int ->
             playlist = ArrayList(shown)
             playIndex = idx
             playingFromQueue = false
             if (outPhone) startPlayback(shown[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(shown[idx], 0, true) }
         }
-        AlertDialog.Builder(this)
-            .setTitle(title + " · " + (if (found.size == 1) "1" else "${found.size}"))
-            .setAdapter(ad) { _, idx -> go(idx) }
-            .setPositiveButton("Reproducir todo") { _, _ -> go(0) }
-            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        Hojas.filas(this, title + " · " + (if (found.size == 1) "1" else "${found.size}"), titles, details,
+            extra = listOf(Hojas.Boton("Reproducir todo") { go(0) }, Hojas.Boton("Cerrar") { back?.invoke() }),   // [MAS-VOLVER-2]
+            onCancel = { back?.invoke() }) { idx -> go(idx) }
     }
 
     // ------------------------------------------- [RESUMEN-1] Tu resumen
@@ -2834,33 +2805,17 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val w = g.sumOf { Store.watchSec(it) }
             (if (n == 1) "1 vez" else "$n veces") + (if (w > 0) " · ${fmt(w)}" else "")
         }
-        val ad = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_2, android.R.id.text1, titles) {
-            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View {
-                val row = super.getView(position, convertView, parent)
-                row.findViewById<android.widget.TextView>(android.R.id.text1)?.apply {
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }
-                row.findViewById<android.widget.TextView>(android.R.id.text2)?.apply {
-                    text = details[position]
-                    alpha = 0.7f
-                }
-                return row
-            }
-        }
-        val b = AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this@MainActivity, if (music) "🎵 Lo más escuchado" else "🎬 Lo más visto"))
-            .setAdapter(ad) { _, idx ->
-                playlist = ArrayList(list)
-                playIndex = idx
-                playingFromQueue = false
-                if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0, true) }
-            }
-            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
-            .setOnCancelListener { back?.invoke() }
         val other = if (music) v else m
-        if (other.isNotEmpty()) b.setNeutralButton(if (music) "🎬 Videos" else "🎵 Música") { _, _ -> showTopDialog(!music, m, v, back) }
-        b.show()
+        val extra = ArrayList<Hojas.Boton>()
+        if (other.isNotEmpty()) extra.add(Hojas.Boton(if (music) "🎬 Videos" else "🎵 Música") { showTopDialog(!music, m, v, back) })
+        extra.add(Hojas.Boton("Cerrar") { back?.invoke() })   // [MAS-VOLVER-2]
+        Hojas.filas(this, CastvIcons.emoji(this@MainActivity, if (music) "🎵 Lo más escuchado" else "🎬 Lo más visto"), titles, details,
+            extra = extra, onCancel = { back?.invoke() }) { idx ->
+            playlist = ArrayList(list)
+            playIndex = idx
+            playingFromQueue = false
+            if (outPhone) startPlayback(list[idx], 0) else TvElegir.antesDeEnviar(this) { startPlayback(list[idx], 0, true) }
+        }
     }
 
     // ------------------------------------------- Respaldo (exportar / importar)
@@ -2947,22 +2902,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             toast("❌ Este archivo no es un respaldo de CASTV.")
             return
         }
-        val b = AlertDialog.Builder(this)
         if (kind == "full") {
-            b.setTitle("¿Importar respaldo?")
-                .setMessage("Esto REEMPLAZA tus favoritos, listas, historial de enlaces, listas M3U y ajustes actuales por los del archivo. Los puntos de reanudación, las estadísticas y el TV elegido no cambian. Si suena algo en el teléfono, se detendrá.")
-                .setPositiveButton("Importar") { _, _ -> doImport(text) }
+            Hojas.confirm(this, "¿Importar respaldo?", "Esto REEMPLAZA tus favoritos, listas, historial de enlaces, listas M3U y ajustes actuales por los del archivo. Los puntos de reanudación, las estadísticas y el TV elegido no cambian. Si suena algo en el teléfono, se detendrá.", "Importar") { doImport(text) }
         } else {
             val what = when (kind) {
                 "history" -> "el historial de enlaces y los canales vistos recientemente"
                 "favs" -> "canales favoritos"
                 else -> "datos parciales"
             }
-            b.setTitle("¿Añadir lo recibido?")
-                .setMessage("Este archivo trae solo $what. Se AÑADE a lo que ya tienes: no se borra nada y no se repite lo que ya esté. Tus listas, ajustes y demás datos no cambian.")
-                .setPositiveButton("Añadir") { _, _ -> doImport(text) }
+            Hojas.confirm(this, "¿Añadir lo recibido?", "Este archivo trae solo $what. Se AÑADE a lo que ya tienes: no se borra nada y no se repite lo que ya esté. Tus listas, ajustes y demás datos no cambian.", "Añadir") { doImport(text) }
         }
-        b.setNegativeButton("Cancelar", null).show()
     }
 
     private fun doImport(text: String) {
@@ -3032,18 +2981,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showShareMenu() {
-        val bldSh = AlertDialog.Builder(this)   // [ICONOS-9]
-        val icSh = bldSh.context
-        bldSh
-            .setTitle("📨 Compartir")
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icSh, R.drawable.ic_mn_archive, "Respaldo completo"),
-                CastvIcons.item(icSh, R.drawable.ic_mn_history, "Solo historial"),
-                CastvIcons.item(icSh, R.drawable.ic_vp_star, "Solo canales favoritos"))) { _, which ->
-                confirmShare(when (which) { 0 -> "full"; 1 -> "history"; else -> "favs" })
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.filas(this, "📨 Compartir", listOf<CharSequence>(
+            CastvIcons.item(this, R.drawable.ic_mn_archive, "Respaldo completo"),
+            CastvIcons.item(this, R.drawable.ic_mn_history, "Solo historial"),
+            CastvIcons.item(this, R.drawable.ic_vp_star, "Solo canales favoritos")),
+            extra = listOf(Hojas.Boton("Cerrar"))) { which ->
+            confirmShare(when (which) { 0 -> "full"; 1 -> "history"; else -> "favs" })
+        }
     }
 
     private fun confirmShare(kind: String) {
@@ -3489,14 +3433,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         val box = PegarEnlace.caja(this, input)   // [AVISOS-21] el portapapeles se lee al tocar «Pegar», no solo al abrir
-        AlertDialog.Builder(this)
-            .setTitle("Reproducir enlace")
-            .setView(box)
-            .setPositiveButton("📺 Al TV") { _, _ -> val u = input.text.toString().trim(); TvElegir.antesDeEnviar(this) { playLink(u, true) } }
-            .setNegativeButton("📱 En el teléfono") { _, _ -> playLink(input.text.toString().trim(), false) }
-            .setNeutralButton("🕘 Historial") { _, _ -> showLinkHistory(back?.let { b -> { askLinkAndPlay(b) } }) }   // [MAS-VOLVER-3]
-            .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
-            .show()
+        Hojas.estilo(this, input)
+        Hojas.panel(this, "Reproducir enlace", view = box, foco = input, botones = listOf(
+            Hojas.Boton("📺 Al TV") { val u = input.text.toString().trim(); TvElegir.antesDeEnviar(this) { playLink(u, true) } },
+            Hojas.Boton("📱 En el teléfono") { playLink(input.text.toString().trim(), false) },
+            Hojas.Boton("🕘 Historial") { showLinkHistory(back?.let { b -> { askLinkAndPlay(b) } }) },   // [MAS-VOLVER-3]
+            Hojas.Boton("Cancelar") { back?.invoke() }), onCancel = { back?.invoke() })   // [MAS-VOLVER-2]
     }
 
     /** [PODCASTS-1a] Un episodio de Podcasts se reproduce según la Salida de arriba: teléfono, o TV (por el mismo camino que «Reproducir enlace»). */
@@ -3515,7 +3457,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     // ------------------------------------------- [VIDEO-MP3-1b] Enlace → MP3 / descargar
 
     @Volatile private var linkCancel = false
-    private var linkDialog: AlertDialog? = null
+    private var linkDialog: Hojas.Progreso? = null
 
     /** Pide un enlace directo a un archivo y deja elegir: 🎵 convertirlo a MP3 o ⬇ descargarlo (los dos van a Descargas). */
     internal fun askLinkToMp3() {
@@ -3526,15 +3468,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         val box = PegarEnlace.caja(this, input)   // [AVISOS-21]
-        AlertDialog.Builder(this)
-            .setTitle("Enlace → MP3 / descargar")
-            .setMessage("Pega un enlace directo a un archivo (.mp4, .mkv, .mp3…). No sirve con YouTube ni redes, directos, listas .m3u8 ni enlaces con usuario y clave.")
-            .setView(box)
-            .setPositiveButton("🎵 A MP3") { _, _ -> runLinkJob(input.text.toString().trim(), true) }
-            .setNegativeButton("⬇ Descargar") { _, _ -> runLinkJob(input.text.toString().trim(), false) }
-            .setNeutralButton("Cancelar") { _, _ -> back?.invoke() }   // [MAS-VOLVER-2]
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        Hojas.estilo(this, input)
+        Hojas.panel(this, "Enlace → MP3 / descargar", message = "Pega un enlace directo a un archivo (.mp4, .mkv, .mp3…). No sirve con YouTube ni redes, directos, listas .m3u8 ni enlaces con usuario y clave.", view = box, foco = input, botones = listOf(
+            Hojas.Boton("🎵 A MP3") { runLinkJob(input.text.toString().trim(), true) },
+            Hojas.Boton("⬇ Descargar") { runLinkJob(input.text.toString().trim(), false) },
+            Hojas.Boton("Cancelar") { back?.invoke() }), onCancel = { back?.invoke() })   // [MAS-VOLVER-2]
     }
 
     internal fun runLinkJob(url: String, toMp3: Boolean) {
@@ -3547,18 +3485,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         LinkJobNotifier.cancel = false   // [DESCARGA-BG-1]
         // [DESCARGA-BG-1] con las notificaciones permitidas va en segundo plano (notificación con % y Cancelar);
         // si Android las tiene apagadas para CASTV, queda el recuadro de siempre (dlg != null)
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage("Preparando…")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar", null)
-            .create()
+        val dlg: Hojas.Progreso? = if (LinkJobNotifier.enabled(app)) null else Hojas.progreso(this, title, "Preparando…") {   // [INTERFAZ-1j]
+            linkCancel = true
+            linkDialog?.setMessage("Cancelando…")
+        }
         if (dlg != null) {
-            dlg.show()
-            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                linkCancel = true
-                dlg.setMessage("Cancelando…")
-            }
             linkDialog = dlg
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
@@ -3625,42 +3556,34 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val labels = saved.map { (if (it.fav) "★ " else "") + it.title + "  ·  " + (Uri.parse(it.url).host ?: "") }
-        AlertDialog.Builder(this)
-            .setTitle("Historial de enlaces")
-            .setItems(labels.toTypedArray()) { _, which -> showLinkActions(saved[which], back) }
-            .setNeutralButton("Eliminar historial") { _, _ ->
-                Store.clearRecentLinks()
-                toast("Historial borrado (los favoritos se conservan)")
-                back?.invoke()
-            }
-            .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        Hojas.filas(this, "Historial de enlaces", labels,
+            extra = listOf(
+                Hojas.Boton("Eliminar historial") {
+                    Store.clearRecentLinks()
+                    toast("Historial borrado (los favoritos se conservan)")
+                    back?.invoke()
+                },
+                Hojas.Boton("Cerrar") { back?.invoke() }),
+            onCancel = { back?.invoke() }) { which -> showLinkActions(saved[which], back) }
     }
 
     private fun showLinkActions(l: SavedLink, back: (() -> Unit)? = null) {
-        val b = AlertDialog.Builder(this)   // [ICONOS-7]
-        val ic = b.context
         val labels = arrayOf<CharSequence>(
-            CastvIcons.item(ic, R.drawable.ic_vp_tv, "Al TV"),
-            CastvIcons.item(ic, R.drawable.ic_vp_phone, "En el teléfono"),
-            if (l.fav) CastvIcons.item(ic, R.drawable.ic_vp_star_border, "Quitar de favoritos") else CastvIcons.item(ic, R.drawable.ic_vp_star, "Marcar favorito"),
-            CastvIcons.item(ic, R.drawable.ic_vp_delete, "Quitar del historial")) +
-            (if (Colecciones.disponible(this)) arrayOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")) else emptyArray<CharSequence>())   // [COLECCIONES-2]
-        b
-            .setTitle(l.title)
-            .setItems(labels) { _, which ->
-                when (which) {
-                    0 -> TvElegir.antesDeEnviar(this) { playLink(l.url, true) }
-                    1 -> playLink(l.url, false)
-                    2 -> { Store.toggleLinkFav(l.url); showLinkHistory(back) }
-                    3 -> { Store.removeLink(l.url); showLinkHistory(back) }
-                    4 -> Colecciones.anadirDialog(this, 'l', l.url, l.title)   // [COLECCIONES-2]
-                }
+            CastvIcons.item(this, R.drawable.ic_vp_tv, "Al TV"),
+            CastvIcons.item(this, R.drawable.ic_vp_phone, "En el teléfono"),
+            if (l.fav) CastvIcons.item(this, R.drawable.ic_vp_star_border, "Quitar de favoritos") else CastvIcons.item(this, R.drawable.ic_vp_star, "Marcar favorito"),
+            CastvIcons.item(this, R.drawable.ic_vp_delete, "Quitar del historial")) +
+            (if (Colecciones.disponible(this)) arrayOf<CharSequence>(CastvIcons.item(this, R.drawable.ic_mas_list, "Añadir a colección…")) else emptyArray<CharSequence>())   // [COLECCIONES-2]
+        Hojas.filas(this, l.title, labels.toList(), extra = listOf(Hojas.Boton("Atrás") { showLinkHistory(back) }),
+            onCancel = { if (back != null) showLinkHistory(back) }) { which ->
+            when (which) {
+                0 -> TvElegir.antesDeEnviar(this) { playLink(l.url, true) }
+                1 -> playLink(l.url, false)
+                2 -> { Store.toggleLinkFav(l.url); showLinkHistory(back) }
+                3 -> { Store.removeLink(l.url); showLinkHistory(back) }
+                4 -> Colecciones.anadirDialog(this, 'l', l.url, l.title)   // [COLECCIONES-2]
             }
-            .setNegativeButton("Atrás") { _, _ -> showLinkHistory(back) }
-            .setOnCancelListener { if (back != null) showLinkHistory(back) }
-            .show()
+        }
     }
 
     internal fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
@@ -3693,16 +3616,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val labels = links.map { it.title + "  ·  " + (Uri.parse(it.url).host ?: "") }
         val checked = BooleanArray(links.size)
         val order = ArrayList<Int>()   // el orden en que se marcan = el orden de la cola
-        AlertDialog.Builder(this)
-            .setTitle("Cola para la TV: toca en orden")
-            .setMultiChoiceItems(labels.toTypedArray(), checked) { _, i, on -> if (on) order.add(i) else order.remove(i) }
-            .setPositiveButton("▶ Empezar") { _, _ ->
-                if (order.size < 2) { toast("Elige al menos 2 enlaces"); back?.invoke() }
-                else startLinkQueue(order.map { links[it] })
-            }
-            .setNegativeButton("Cancelar") { _, _ -> back?.invoke() }
-            .setOnCancelListener { back?.invoke() }
-            .show()
+        Hojas.casillas(this, "Cola para la TV: toca en orden", labels, checked, okText = "▶ Empezar", onCancel = { back?.invoke() },
+            onToggle = { i, on -> if (on) order.add(i) else order.remove(i) }) {
+            if (order.size < 2) { toast("Elige al menos 2 enlaces"); back?.invoke() }
+            else startLinkQueue(order.map { links[it] })
+        }
     }
 
     private fun startLinkQueue(list: List<SendHistory.Sent>) {
@@ -3782,26 +3700,21 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "Compartiendo un video: ${if (Juntos.sharing()) "sí" else "no (abre uno del teléfono)"}"
         t.textSize = Tipo.SECUNDARIO
         box.addView(t)
-        AlertDialog.Builder(this)
-            .setTitle("Ver juntos")
-            .setView(box)
-            .setPositiveButton("Clave nueva") { _, _ -> Juntos.newCode(); showJuntosQr() }
-            .setNegativeButton("Terminar") { _, _ -> Juntos.stop(); toast("Ver juntos terminado") }
-            .setNeutralButton("Cerrar", null)
-            .show()
+        Hojas.estilo(this, t)
+        Hojas.panel(this, "Ver juntos", view = box, botones = listOf(
+            Hojas.Boton("Clave nueva") { Juntos.newCode(); showJuntosQr() },
+            Hojas.Boton("Terminar") { Juntos.stop(); toast("Ver juntos terminado") },
+            Hojas.Boton("Cerrar")))
     }
 
     private fun showParty() {
         if (Party.isOn()) { showPartyQr(); return }
         if (TvController.tvIp == null) { toast("Primero elige tu TV (Más › Elegir TV)"); return }
-        AlertDialog.Builder(this)
-            .setTitle("Modo fiesta")
-            .setMessage("Quien tenga la clave podrá ver los títulos de tus canciones MP3 (no las de carpetas ocultas) y añadirlas a la cola. " +
-                "No puede controlar la TV. Se apaga solo a las 6 horas.\n\n«Con letra en la TV» manda a la TV un video con la letra grande y lo que sigue en la cola (MP3 con letra .lrc).")
-            .setPositiveButton("Empezar") { _, _ -> startParty() }
-            .setNeutralButton("Con letra en la TV") { _, _ -> startParty(true) }   // [FIESTA-27b]
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, "Modo fiesta", message = "Quien tenga la clave podrá ver los títulos de tus canciones MP3 (no las de carpetas ocultas) y añadirlas a la cola. " +
+                "No puede controlar la TV. Se apaga solo a las 6 horas.\n\n«Con letra en la TV» manda a la TV un video con la letra grande y lo que sigue en la cola (MP3 con letra .lrc).", botones = listOf(
+            Hojas.Boton("Empezar") { startParty() },
+            Hojas.Boton("Con letra en la TV") { startParty(true) },   // [FIESTA-27b]
+            Hojas.Boton("Cancelar")))
     }
 
     private fun startParty(screen: Boolean = false) {
@@ -3859,25 +3772,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.text = "Clave: ${Party.code()}\n$addr\n\nInvitados: ${Party.guestCount()} · En cola: ${Party.list().size}\nLetra en la TV: ${if (PartyScreen.active) "sí" else "no"}\n\nTú también: ⋮ en una canción › Añadir a la fiesta"
         t.textSize = Tipo.SECUNDARIO
         box.addView(t)
-        AlertDialog.Builder(this)
-            .setTitle("Modo fiesta")
-            .setView(box)
-            .setPositiveButton("Ver la cola") { _, _ -> showPartyQueue() }
-            .setNegativeButton("Terminar fiesta") { _, _ -> Party.stop(); toast("Fiesta terminada") }
-            .setNeutralButton(if (PartyScreen.active) "Quitar la letra" else "Letra en la TV") { _, _ -> if (PartyScreen.active) stopPartyScreen() else startPartyScreen() }   // [FIESTA-27b]
-            .show()
+        Hojas.estilo(this, t)
+        Hojas.panel(this, "Modo fiesta", view = box, botones = listOf(
+            Hojas.Boton("Ver la cola") { showPartyQueue() },
+            Hojas.Boton("Terminar fiesta") { Party.stop(); toast("Fiesta terminada") },
+            Hojas.Boton(if (PartyScreen.active) "Quitar la letra" else "Letra en la TV") { if (PartyScreen.active) stopPartyScreen() else startPartyScreen() },   // [FIESTA-27b]
+            Hojas.Boton("Cerrar")))
     }
 
     internal fun showPartyQueue() {
         val entries = Party.list()
-        val b = AlertDialog.Builder(this)
-            .setTitle("Cola de la fiesta (${entries.size})")
-            .setPositiveButton("Saltar") { _, _ -> if (PartyScreen.active) PartyScreen.skip() else if (Party.hasNext()) playPartyNext() else toast("La cola está vacía") }   // [FIESTA-27b]
-            .setNegativeButton("Pausar / seguir") { _, _ -> if (PartyScreen.active) toast("Con la letra en la TV no se puede pausar: usa «Saltar»") else togglePlayPause() }
-            .setNeutralButton("Volver") { _, _ -> showParty() }
-        if (entries.isEmpty()) b.setMessage("Aún no hay canciones.")
-        else b.setItems(entries.map { it.song.title }.toTypedArray()) { _, i -> partyEntryMenu(entries[i]) }
-        b.show()
+        val botones = listOf(
+            Hojas.Boton("Saltar") { if (PartyScreen.active) PartyScreen.skip() else if (Party.hasNext()) playPartyNext() else toast("La cola está vacía") },   // [FIESTA-27b]
+            Hojas.Boton("Pausar / seguir") { if (PartyScreen.active) toast("Con la letra en la TV no se puede pausar: usa «Saltar»") else togglePlayPause() },
+            Hojas.Boton("Volver") { showParty() })
+        if (entries.isEmpty()) Hojas.panel(this, "Cola de la fiesta (0)", message = "Aún no hay canciones.", botones = botones)
+        else Hojas.filas(this, "Cola de la fiesta (${entries.size})", entries.map { it.song.title }, extra = botones) { i -> partyEntryMenu(entries[i]) }
     }
 
     /**
@@ -4024,13 +3934,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [AVISO-HLS-2] El canal no se pudo preparar: se dice por qué y se ofrece verlo en el móvil o probar igual en el TV. */
     internal fun warnLink(url: String, title: String, why: String, titleOverride: String?) {
-        AlertDialog.Builder(this)
-            .setTitle("⚠️ Este canal puede no verse en el TV")
-            .setMessage("«$title»\n\n$why\n\nPuedes verlo en el teléfono o probar en el TV de todas formas.")
-            .setPositiveButton("📱 En el teléfono") { _, _ -> playLink(url, false, titleOverride) }
-            .setNeutralButton("📺 Enviar igual") { _, _ -> playLink(url, true, titleOverride, true) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, "⚠️ Este canal puede no verse en el TV", message = "«$title»\n\n$why\n\nPuedes verlo en el teléfono o probar en el TV de todas formas.", botones = listOf(
+            Hojas.Boton("📱 En el teléfono") { playLink(url, false, titleOverride) },
+            Hojas.Boton("📺 Enviar igual") { playLink(url, true, titleOverride, true) },
+            Hojas.Boton("Cancelar")))
     }
 
     /** [RED-1] true si la conexión activa es solo de datos móviles (no Wi-Fi). */
@@ -4212,17 +4119,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sp.edit().putString("upd_later_tag", rel.tag)
                 .putLong("upd_later_until", System.currentTimeMillis() + 24L * 3600_000L).apply()
         }
-        AlertDialog.Builder(this)
-            .setTitle("🆕 Hay una versión nueva")
-            .setMessage("Instalada: $installed\nNueva: ${rel.tag} ($mb MB)\n\n¿Quieres actualizar ahora?")
-            .setPositiveButton("Actualizar ahora") { _, _ ->
-                // Ajustes abre directo la búsqueda de actualización (muestra tamaño, notas y aviso de datos móviles)
-                startActivityForResult(
-                    Intent(this, SettingsActivity::class.java).putExtra("autoUpdate", true), reqSettings)
-            }
-            .setNegativeButton("Más tarde") { _, _ -> later() }
-            .setOnCancelListener { later() }
-            .show()
+        Hojas.confirm(this, "🆕 Hay una versión nueva", "Instalada: $installed\nNueva: ${rel.tag} ($mb MB)\n\n¿Quieres actualizar ahora?", "Actualizar ahora", cancelText = "Más tarde", onCancel = { later() }) {
+            // Ajustes abre directo la búsqueda de actualización (muestra tamaño, notas y aviso de datos móviles)
+            startActivityForResult(
+                Intent(this, SettingsActivity::class.java).putExtra("autoUpdate", true), reqSettings)
+        }
     }
 
     /** [TRASPASO-TV-1] `alAceptar` (opcional) recibe si la TV aceptó el envío; en el camino con aviso previo (`avisar`) no se usa. */
@@ -4375,12 +4276,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [LLEVAR-TV-1] Al cambiar la salida a TV con una pista sonando en el teléfono: ofrece seguir en el TV desde el mismo punto (lo contrario de TRAER-1). Solo si ya hay un TV elegido. */
     private fun offerSendToTv(item: MediaItem, pos: Int) {
         if (TvController.tvIp == null) return
-        AlertDialog.Builder(this)
-            .setTitle("¿Seguir escuchando en el TV?")
-            .setMessage("«${prettyTitle(item)}» sonaba en el teléfono (${fmt(pos)}). ¿Pasarla al TV desde ese punto?")
-            .setPositiveButton("Sí, pasar") { _, _ -> TvElegir.antesDeEnviar(this) { startPlayback(item, pos) } }
-            .setNegativeButton("No", null)
-            .show()
+        Hojas.confirm(this, "¿Seguir escuchando en el TV?", "«${prettyTitle(item)}» sonaba en el teléfono (${fmt(pos)}). ¿Pasarla al TV desde ese punto?", "Sí, pasar", cancelText = "No") {
+            TvElegir.antesDeEnviar(this) { startPlayback(item, pos) }
+        }
     }
 
     /** [TRAER-1] Al cambiar la salida a Teléfono con una pista o video sonando en el TV: ofrece seguir aquí desde el mismo punto. */
@@ -4638,21 +4536,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val list = Store.marks(cur)
-        val b = AlertDialog.Builder(this)
-        val ic = b.context
         val labels = ArrayList<CharSequence>()
-        labels.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(lastPos) + ")"))
-        for (mk in list) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_bookmark, fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else "")))
-        labels.add(CastvIcons.item(ic, R.drawable.ic_vp_ai, "Temas y resumen…"))   // [TEMAS-TV-1] al final: no mueve las posiciones de arriba
-        b
-            .setTitle("Marcadores")
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == 0) askTvMarkName(cur, null, lastPos)
-                else if (which == list.size + 1) showTvTemas(cur)
-                else tvMarkActions(cur, list[which - 1])
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        labels.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Añadir marcador aquí (" + fmt(lastPos) + ")"))
+        for (mk in list) labels.add(CastvIcons.item(this, R.drawable.ic_vp_bookmark, fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else "")))
+        labels.add(CastvIcons.item(this, R.drawable.ic_vp_ai, "Temas y resumen…"))   // [TEMAS-TV-1] al final: no mueve las posiciones de arriba
+        Hojas.filas(this, "Marcadores", labels, extra = listOf(Hojas.Boton("Cerrar"))) { which ->
+            if (which == 0) askTvMarkName(cur, null, lastPos)
+            else if (which == list.size + 1) showTvTemas(cur)
+            else tvMarkActions(cur, list[which - 1])
+        }
     }
 
     // ------------------------------------------------------------ [TEMAS-TV-1] Temas y resumen con el video en la TV
@@ -4691,67 +4583,44 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             (if (i == actual) "▶ " else "") + fmt((t.startMs / 1000).toInt()) + " · " + t.titulo +
                 (if (t.resumen.isEmpty()) "" else "\n" + t.resumen.joinToString("\n") { "— $it" })
         }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Temas y resumen (" + lista.size + ")")
-            .setItems(labels) { _, which ->
-                val sec = (lista[which].startMs / 1000).toInt()
-                thread {
-                    val ok = TvController.seek(sec)
-                    toast(if (ok) "⏩ " + fmt(sec) else "La TV no aceptó el salto")
-                }
+        Hojas.filas(this, "Temas y resumen (" + lista.size + ")", labels.toList(), extra = listOf(Hojas.Boton("Cerrar")), seleccion = actual) { which ->
+            val sec = (lista[which].startMs / 1000).toInt()
+            thread {
+                val ok = TvController.seek(sec)
+                toast(if (ok) "⏩ " + fmt(sec) else "La TV no aceptó el salto")
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
-        try { dlg.listView?.setSelection(actual) } catch (e: Exception) { }
+        }
     }
 
     /** [old] null = marcador nuevo en [sec]; si no, cambia el nombre de ese marcador. */
     private fun askTvMarkName(cur: MediaItem, old: VideoMark?, sec: Int) {
-        val input = EditText(this).apply {
-            if (old != null) { setText(old.name); setSelection(old.name.length) }
-            hint = "Nombre (opcional)"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-        }
-        val box = FrameLayout(this).apply {
-            val dd = resources.displayMetrics.density
-            setPadding((20 * dd).toInt(), (8 * dd).toInt(), (20 * dd).toInt(), 0)
-            addView(input)
-        }
-        AlertDialog.Builder(this)
-            .setTitle((if (old == null) "Marcador en " else "Nombre del marcador en ") + fmt(sec))
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+        val input = Hojas.campo(this, "Nombre (opcional)", old?.name ?: "")
+        Hojas.panel(this, (if (old == null) "Marcador en " else "Nombre del marcador en ") + fmt(sec), view = Hojas.caja(this, input), foco = input, botones = listOf(
+            Hojas.Boton("Guardar") {
                 val name = input.text.toString().trim()
                 val ok = if (old == null) Store.addMark(cur, sec, name) else Store.renameMark(cur, sec, name)
                 if (ok) toast("🔖 Marcador en " + fmt(sec))
                 else toast(if (Store.incognito) "🕵️‍♂️ Incógnito: no se guardan marcadores"
                            else "Ya hay demasiados marcadores en este video (máximo 50)")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     private fun tvMarkActions(cur: MediaItem, mk: VideoMark) {
-        val b = AlertDialog.Builder(this)
-        val ic = b.context
-        b
-            .setTitle("🔖 " + fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else ""))
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(ic, R.drawable.ic_vp_play, "Saltar aquí en la TV"),
-                CastvIcons.item(ic, R.drawable.ic_vp_bookmark, "Cambiar nombre"),
-                CastvIcons.item(ic, R.drawable.ic_vp_delete, "Eliminar marcador"))) { _, which ->
-                when (which) {
-                    0 -> thread {
-                        val ok = TvController.seek(mk.sec)
-                        toast(if (ok) "⏩ " + fmt(mk.sec) else "La TV no aceptó el salto")
-                    }
-                    1 -> askTvMarkName(cur, mk, mk.sec)
-                    else -> { Store.removeMark(cur, mk.sec); toast("🗑 Marcador borrado") }
+        Hojas.filas(this, "🔖 " + fmt(mk.sec) + (if (mk.name.isNotBlank()) " · " + mk.name else ""), listOf<CharSequence>(
+            CastvIcons.item(this, R.drawable.ic_vp_play, "Saltar aquí en la TV"),
+            CastvIcons.item(this, R.drawable.ic_vp_bookmark, "Cambiar nombre"),
+            CastvIcons.item(this, R.drawable.ic_vp_delete, "Eliminar marcador")),
+            extra = listOf(Hojas.Boton("Cancelar"))) { which ->
+            when (which) {
+                0 -> thread {
+                    val ok = TvController.seek(mk.sec)
+                    toast(if (ok) "⏩ " + fmt(mk.sec) else "La TV no aceptó el salto")
                 }
+                1 -> askTvMarkName(cur, mk, mk.sec)
+                else -> { Store.removeMark(cur, mk.sec); toast("🗑 Marcador borrado") }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
     }
 
     /** Nombre sin extensión ni etiquetas tipo "(MP3_160K)". */
@@ -5552,16 +5421,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (outPhone) startPlayback(item, startAt) else TvElegir.antesDeEnviar(this) { startPlayback(item, startAt, true) }
         }
         if (saved >= 10) {
-            val bldRs = AlertDialog.Builder(this)   // [ICONOS-10]
-            val icRs = bldRs.context
-            bldRs
-                .setTitle(prettyTitle(item))
-                .setItems(arrayOf<CharSequence>(
-                    CastvIcons.item(icRs, R.drawable.ic_vp_play, "Continuar desde ${fmt(saved)}"),
-                    CastvIcons.item(icRs, R.drawable.ic_mn_replay, "Desde el inicio"))) { _, which ->
-                    go(if (which == 0) saved else 0)
-                }
-                .show()
+            Hojas.filas(this, prettyTitle(item), listOf<CharSequence>(
+                CastvIcons.item(this, R.drawable.ic_vp_play, "Continuar desde ${fmt(saved)}"),
+                CastvIcons.item(this, R.drawable.ic_mn_replay, "Desde el inicio"))) { which ->
+                go(if (which == 0) saved else 0)
+            }
         } else {
             go(0)
         }
@@ -5655,19 +5519,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [FIESTA-27e] Mantener pulsado un álbum con la fiesta encendida: Abrir o Añadir a la fiesta. */
     private fun albumPartyMenu(g: GroupRow) {
-        val bld = AlertDialog.Builder(this)
-        val ic = bld.context
-        bld.setTitle(g.title)
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(ic, R.drawable.ic_mn_folder_open, "Abrir"),
-                CastvIcons.item(ic, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))) { _, which ->
-                if (which == 0) openGroup(g)
-                else {
-                    val base = if (Store.hideDups) allItems.filter { it.id !in dupIds } else allItems
-                    partyAddAll(base.filter { it.album == g.key })
-                }
+        Hojas.filas(this, g.title, listOf<CharSequence>(
+            CastvIcons.item(this, R.drawable.ic_mn_folder_open, "Abrir"),
+            CastvIcons.item(this, R.drawable.ic_mn_queue_add, "Añadir a la fiesta"))) { which ->
+            if (which == 0) openGroup(g)
+            else {
+                val base = if (Store.hideDups) allItems.filter { it.id !in dupIds } else allItems
+                partyAddAll(base.filter { it.album == g.key })
             }
-            .show()
+        }
     }
 
     /** [FIESTA-27d] Añade a la cola de la fiesta los MP3 de la selección (los demás, repetidos o con la cola llena se saltan y se avisa). */
@@ -6045,32 +5905,27 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CutAudio.pauseHook = { pauseAll() }   // [CORTAR-2] «Oír el tramo» pausa antes lo que suene en CASTV
             CutAudio.show(this, uri, item.name, durMs, false, pos)
         } else {   // [CORTAR-1b] un video: audio a MP3 o el tramo de video en .mp4
-            val bldCv = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
-            val icCv = bldCv.context
-            bldCv
-                .setTitle("Cortar")
-                .setItems(arrayOf<CharSequence>(
-                    CastvIcons.item(icCv, R.drawable.ic_vp_mp3, "Solo el audio → MP3"),
-                    CastvIcons.item(icCv, R.drawable.ic_tl_video, "El video → MP4 (sin recodificar)"),
-                    CastvIcons.item(icCv, R.drawable.ic_tl_split, "Dividir por tamaño (partes de X MB)"),
-                    CastvIcons.item(icCv, R.drawable.ic_tl_reduce, "Reducir peso (recodifica a X MB)"),
-                    CastvIcons.item(icCv, R.drawable.ic_vol_off, "Quitar el audio (copia sin sonido)"),
-                    CastvIcons.item(icCv, R.drawable.ic_tl_video, "Editar: recortar · girar · velocidad"))) { _, which ->
-                    if (which == 2) {   // [DIVIDIR-1]
-                        VideoSplit.show(this, uri, item.name)
-                    } else if (which == 3) {   // [REDUCIR-1]
-                        VideoReduce.show(this, uri, item.name)
-                    } else if (which == 4) {   // [QUITAR-AUDIO-1]
-                        VideoMute.show(this, uri, item.name)
-                    } else if (which == 5) {   // [VED-1]
-                        VideoEdit.show(this, uri, item.name)
-                    } else {
-                        CutAudio.pauseHook = { pauseAll() }   // [CORTAR-2]
-                        CutAudio.show(this, uri, item.name, durMs, which == 1, pos)
-                    }
+            Hojas.filas(this, "Cortar", listOf<CharSequence>(
+                CastvIcons.item(this, R.drawable.ic_vp_mp3, "Solo el audio → MP3"),
+                CastvIcons.item(this, R.drawable.ic_tl_video, "El video → MP4 (sin recodificar)"),
+                CastvIcons.item(this, R.drawable.ic_tl_split, "Dividir por tamaño (partes de X MB)"),
+                CastvIcons.item(this, R.drawable.ic_tl_reduce, "Reducir peso (recodifica a X MB)"),
+                CastvIcons.item(this, R.drawable.ic_vol_off, "Quitar el audio (copia sin sonido)"),
+                CastvIcons.item(this, R.drawable.ic_tl_video, "Editar: recortar · girar · velocidad")),
+                extra = listOf(Hojas.Boton("Cancelar"))) { which ->
+                if (which == 2) {   // [DIVIDIR-1]
+                    VideoSplit.show(this, uri, item.name)
+                } else if (which == 3) {   // [REDUCIR-1]
+                    VideoReduce.show(this, uri, item.name)
+                } else if (which == 4) {   // [QUITAR-AUDIO-1]
+                    VideoMute.show(this, uri, item.name)
+                } else if (which == 5) {   // [VED-1]
+                    VideoEdit.show(this, uri, item.name)
+                } else {
+                    CutAudio.pauseHook = { pauseAll() }   // [CORTAR-2]
+                    CutAudio.show(this, uri, item.name, durMs, which == 1, pos)
                 }
-                .setNegativeButton("Cancelar", null)
-                .show()
+            }
         }
     }
 
@@ -6092,19 +5947,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         actionMode?.finish()
         // [DESCARGA-BG-2] con las notificaciones permitidas va en segundo plano (notificación con % y Cancelar);
         // si Android las tiene apagadas para CASTV, queda el recuadro de siempre (dlg != null)
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage("Preparando… 1 de $total")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        if (dlg != null) {
-            dlg.show()
-            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                batchCancel = true
-                dlg.setMessage("Cancelando…")
-            }
-        } else {
+        var vista: Hojas.Progreso? = null
+        val dlg: Hojas.Progreso? = if (LinkJobNotifier.enabled(app)) null else Hojas.progreso(this, title, "Preparando… 1 de $total") {   // [INTERFAZ-1j]
+            batchCancel = true
+            vista?.setMessage("Cancelando…")
+        }
+        vista = dlg
+        if (dlg == null) {
             LinkJobNotifier.progress(app, title, "Preparando… 1 de $total", -1)
             toast("En segundo plano: mira la notificación para ver el avance o cancelar")
         }
@@ -6184,8 +6033,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val ext = if (video) ".mp4" else ".m4a"
         val tail = Regex("\\s*\\(unido\\)\\s*$")
         val def = Mp3Converter.cleanTitle(first.name).replace(tail, "")
-        val builder = AlertDialog.Builder(this)
-        val ctx = builder.context
+        val ctx = this
         val side = (20 * resources.displayMetrics.density).toInt()
         val et = EditText(ctx).apply {
             setText(def)
@@ -6215,21 +6063,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             addView(dipSp, android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        val dlg = builder
-            .setTitle(CastvIcons.emoji(this@MainActivity, "🔗 Nombre del resultado"))
-            .setMessage("Se guardará en Descargas como «nombre (unido)$ext». Déjalo vacío para usar el del primer archivo.")
-            .setView(box)
-            .setPositiveButton("Unir") { _, _ ->
+        Hojas.estilo(this, et); Hojas.estilo(this, fadeLb); Hojas.estilo(this, dipLb)
+        Hojas.panel(this, CastvIcons.emoji(this@MainActivity, "🔗 Nombre del resultado"), message = "Se guardará en Descargas como «nombre (unido)$ext». Déjalo vacío para usar el del primer archivo.", view = box, foco = et, botones = listOf(
+            Hojas.Boton("Unir") {
                 val typed = et.text.toString().trim().replace(tail, "").trim()
                 joinFadeSec = fadeSp.selectedItemPosition   // [VID-4b]
                 joinDipMs = longArrayOf(0L, 500L, 1000L, 1500L).getOrElse(dipSp.selectedItemPosition) { 0L }   // [UNIR-7]
                 go(if (typed.isEmpty()) null else typed + ext)
-            }
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dlg.show()
-        et.requestFocus()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     private var joinFadeSec = 0   // [VID-4b] lo pone askJoinName y lo toma runJoin
@@ -6259,19 +6101,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         batchCancel = false
         LinkJobNotifier.cancel = false
         actionMode?.finish()
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage("Preparando…")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        if (dlg != null) {
-            dlg.show()
-            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                batchCancel = true
-                dlg.setMessage("Cancelando…")
-            }
-        } else {
+        var vista: Hojas.Progreso? = null
+        val dlg: Hojas.Progreso? = if (LinkJobNotifier.enabled(app)) null else Hojas.progreso(this, title, "Preparando…") {   // [INTERFAZ-1j]
+            batchCancel = true
+            vista?.setMessage("Cancelando…")
+        }
+        vista = dlg
+        if (dlg == null) {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
             toast("En segundo plano: mira la notificación para ver el avance o cancelar")
         }
@@ -6371,19 +6207,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 (if (skipped > 0) " · $skipped ya estaban" else ""))
         }
         val names = Store.listNames()
-        val bldAl = AlertDialog.Builder(this)   // [ICONOS-10]
-        val icAl = bldAl.context
         val labels = ArrayList<CharSequence>()
         labels.addAll(names)
-        labels.add(CastvIcons.item(icAl, R.drawable.ic_vp_add, "Nueva lista…"))
-        bldAl
-            .setTitle("Añadir ${sel.size} a lista")
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == names.size) promptNewList { n -> addAllTo(n) }
-                else addAllTo(names[which])
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        labels.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Nueva lista…"))
+        Hojas.filas(this, "Añadir ${sel.size} a lista", labels, extra = listOf(Hojas.Boton("Cancelar"))) { which ->
+            if (which == names.size) promptNewList { n -> addAllTo(n) }
+            else addAllTo(names[which])
+        }
     }
 
     /** [SEL-2] Suena la primera ya; las demás van al principio de la cola (suenan en orden aunque la repetición esté apagada). */
@@ -6432,12 +6262,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [PRIVACIDAD-VIDEOS-1] Los videos salen como copia sin ubicación; el original solo si la persona lo elige. */
     private fun shareCleanVideos(sel: List<MediaItem>) {
         val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
-        val wait = AlertDialog.Builder(this)
-            .setTitle("Quitando la ubicación…")
-            .setMessage("Preparando una copia. Los videos grandes tardan.")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancel.set(true) }
-            .show()
+        val wait = Hojas.progreso(this, "Quitando la ubicación…", "Preparando una copia. Los videos grandes tardan.", cierra = true) { cancel.set(true) }
         thread {
             val uris = ArrayList<Uri>()
             var failed = 0
@@ -6821,8 +6646,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Menú de una fila (botón ⋮). */
     private fun showItemMenu(item: MediaItem) {
-        val bldIt = AlertDialog.Builder(this)   // [ICONOS-10]
-        val icIt = bldIt.context
+        val icIt = this
         val labels = ArrayList<CharSequence>()
         val actions = ArrayList<() -> Unit>()
         labels.add(CastvIcons.item(icIt, R.drawable.ic_vp_tv, "Enviar al TV"))   // [ENVIAR-TV-13a]
@@ -6880,10 +6704,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 applyFilters()
             }
         }
-        bldIt
-            .setTitle(prettyTitle(item))
-            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
-            .show()
+        Hojas.filas(this, prettyTitle(item), labels) { which -> actions[which]() }
     }
 
     /** Cola de reproducción: tocar = reproducir ya, ▲▼ = reordenar, ✕ = quitar. */
@@ -6927,13 +6748,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         lv.adapter = qAdapter
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Cola de reproducción")
-            .setView(lv)
-            .setPositiveButton("Cerrar", null)
-            .setNeutralButton("Vaciar") { _, _ -> queue.clear(); updateQueueBadge() }
-            .setNegativeButton("Guardar como lista") { _, _ -> saveQueueAsList() }   // [COLA-LISTA-1]
-            .create()
+        lv.layoutParams = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5).toInt())   // [INTERFAZ-1j]
+        lv.setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }   // la lista se desliza dentro de la hoja
+        lateinit var dialog: com.google.android.material.bottomsheet.BottomSheetDialog   // [INTERFAZ-1j]
         lv.setOnItemClickListener { _, _, position, _ ->
             if (position in queue.indices) {
                 val chosen = queue[position]
@@ -6947,8 +6764,11 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (outPhone) go() else TvElegir.antesDeEnviar(this) { go() }
             }
         }
-        dialog.setOnDismissListener { updateQueueBadge() }
-        dialog.show()
+        dialog = Hojas.panel(this, "Cola de reproducción", view = lv, botones = listOf(
+            Hojas.Boton("Cerrar"),
+            Hojas.Boton("Vaciar") { queue.clear(); updateQueueBadge() },
+            Hojas.Boton("Guardar como lista") { saveQueueAsList() }),   // [COLA-LISTA-1]
+            onDismiss = { updateQueueBadge() })
     }
 
     /** [COLA-LISTA-1] Guarda lo que hay en la cola en una lista (nueva o existente). La cola no se vacía. */
@@ -7338,44 +7158,35 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun showUserPresets() {
         val list = readUserPresets()
         val on = activeUserPreset()?.first
-        val bldPs = AlertDialog.Builder(this)   // [ICONOS-10]
-        val icPs = bldPs.context
+        val icPs = this
         val labels = ArrayList<CharSequence>()
         for (p in list) labels.add((if (p.first == on) "✓ " else "") + p.first)
         labels.add(CastvIcons.item(icPs, R.drawable.ic_vp_add, "Nuevo preset…"))
         if (on != null) labels.add(CastvIcons.item(icPs, R.drawable.ic_mn_stop, "Dejar de usar mi preset"))
-        bldPs
-            .setTitle(CastvIcons.emoji(this@MainActivity, "🎛 Mis presets"))
-            .setItems(labels.toTypedArray()) { _, which ->
-                when {
-                    which < list.size -> userPresetMenu(list[which].first)
-                    which == list.size -> editUserPreset(null)
-                    else -> { setActiveUserPreset(""); toast("Mi preset desactivado") }
-                }
+        Hojas.filas(this, CastvIcons.emoji(this@MainActivity, "🎛 Mis presets"), labels) { which ->
+            when {
+                which < list.size -> userPresetMenu(list[which].first)
+                which == list.size -> editUserPreset(null)
+                else -> { setActiveUserPreset(""); toast("Mi preset desactivado") }
             }
-            .show()
+        }
     }
 
     private fun userPresetMenu(name: String) {
-        val bldUp = AlertDialog.Builder(this)   // [ICONOS-9]
-        val icUp = bldUp.context
-        bldUp
-            .setTitle(name)
-            .setItems(arrayOf<CharSequence>(
-                CastvIcons.item(icUp, R.drawable.ic_mn_check, "Usar"),
-                CastvIcons.item(icUp, R.drawable.ic_mn_edit, "Editar"),
-                CastvIcons.item(icUp, R.drawable.ic_vp_delete, "Eliminar"))) { _, which ->
-                when (which) {
-                    0 -> { setActiveUserPreset(name); toast("🎛 Usando «$name»") }
-                    1 -> editUserPreset(name)
-                    else -> {
-                        writeUserPresets(readUserPresets().filter { it.first != name })
-                        if (eqPrefs().getString("eq_user_on", "") == name) setActiveUserPreset("")
-                        toast("Preset eliminado")
-                    }
+        Hojas.filas(this, name, listOf<CharSequence>(
+            CastvIcons.item(this, R.drawable.ic_mn_check, "Usar"),
+            CastvIcons.item(this, R.drawable.ic_mn_edit, "Editar"),
+            CastvIcons.item(this, R.drawable.ic_vp_delete, "Eliminar"))) { which ->
+            when (which) {
+                0 -> { setActiveUserPreset(name); toast("🎛 Usando «$name»") }
+                1 -> editUserPreset(name)
+                else -> {
+                    writeUserPresets(readUserPresets().filter { it.first != name })
+                    if (eqPrefs().getString("eq_user_on", "") == name) setActiveUserPreset("")
+                    toast("Preset eliminado")
                 }
             }
-            .show()
+        }
     }
 
     /** Crea (name == null) o edita un preset propio con un deslizador por banda; se oye mientras lo mueves. */
@@ -7397,7 +7208,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
-        val nameEt = EditText(this)
+        val nameEt = Hojas.estilo(this, EditText(this))
         nameEt.hint = "Nombre del preset"
         nameEt.setSingleLine(true)
         nameEt.setText(name ?: "")
@@ -7406,6 +7217,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val hz = try { eq.getCenterFreq(b.toShort()) / 1000 } catch (e: Exception) { 0 }
             val tv = TextView(this)
             tv.setPadding(0, dp(12), 0, 0)
+            Hojas.estilo(this, tv)
             val upd = {
                 val f = if (hz >= 1000) java.util.Locale.US.let { String.format(it, "%.1f kHz", hz / 1000.0) } else "$hz Hz"
                 tv.text = f + "  ·  " + String.format(java.util.Locale.US, "%+.1f dB", levels[b] / 100.0)
@@ -7428,12 +7240,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             box.addView(tv)
             box.addView(sb)
         }
-        val scroll = android.widget.ScrollView(this)
-        scroll.addView(box)
-        AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this@MainActivity, if (name == null) "🎛 Nuevo preset" else "🎛 Editar preset"))
-            .setView(scroll)
-            .setPositiveButton("Guardar") { _, _ ->
+        Hojas.panel(this, CastvIcons.emoji(this@MainActivity, if (name == null) "🎛 Nuevo preset" else "🎛 Editar preset"), view = box, botones = listOf(
+            Hojas.Boton("Guardar") {
                 val n = nameEt.text.toString().trim()
                 if (n.isEmpty()) {
                     toast("Escribe un nombre para guardarlo")
@@ -7444,13 +7252,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     setActiveUserPreset(n)
                     toast("🎛 Preset «$n» guardado y activado")
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .setOnDismissListener {
+            },
+            Hojas.Boton("Cancelar")),
+            onDismiss = {
                 // vuelve al sonido guardado (si se canceló, deshace lo que se oyó mientras se movían los deslizadores)
                 if (localActive && localPrepared) localPlayer?.let { attachEffects(it) }
-            }
-            .show()
+            }).window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     // ------------------------------------------- Listas de reproducción
@@ -7463,7 +7270,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             setPadding(pad, pad / 2, pad, 0)
         }
         fun field(hint: String, value: String): EditText {
-            val et = EditText(this)
+            val et = Hojas.estilo(this, EditText(this))
             et.hint = hint
             et.setSingleLine(true)
             et.setText(value)
@@ -7508,25 +7315,24 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             box.addView(btnNoCover)
         }
-        val bld = AlertDialog.Builder(this)
-            .setTitle("Editar pista")
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
-                val t = etT.text.toString().trim()
-                Store.setTag(item, if (t == fileTitle) "" else t, etA.text.toString(), etB.text.toString())
-                retagLive()
-                toast("✏️ Guardado (solo se ve en CASTV)")
-            }
-            .setNegativeButton("Cancelar", null)
+        val botones = ArrayList<Hojas.Boton>()
+        botones.add(Hojas.Boton("Guardar") {
+            val t = etT.text.toString().trim()
+            Store.setTag(item, if (t == fileTitle) "" else t, etA.text.toString(), etB.text.toString())
+            retagLive()
+            toast("✏️ Guardado (solo se ve en CASTV)")
+        })
         if (had != null || hasCover) {
-            bld.setNeutralButton("Restaurar original") { _, _ ->
+            botones.add(Hojas.Boton("Restaurar original") {
                 Store.clearTag(item)
                 Thumbs.removeCustom(this, item)   // [ETIQUETAS-1]
                 loadMedia(showingMusic, true)   // vuelve a leer los datos del archivo
                 toast("↩ Datos originales")
-            }
+            })
         }
-        bld.show()
+        botones.add(Hojas.Boton("Cancelar"))
+        Hojas.panel(this, "Editar pista", view = box, botones = botones)
+            .window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     /** [ETIQUETAS-2] Escribe la etiqueta dentro del MP3 (hilo aparte). Si Android pide permiso, lo muestra y reintenta al volver. */
@@ -7579,25 +7385,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showPlaylists(back: (() -> Unit)? = moreBack()) {   // [MAS-VOLVER-2]
         val names = Store.listNames()
-        val bldPl2 = AlertDialog.Builder(this)   // [ICONOS-10]
-        val icPl2 = bldPl2.context
         val labels = ArrayList<CharSequence>()
-        for (n in names) labels.add(CastvIcons.item(icPl2, R.drawable.ic_mn_queue_music, "$n (${Store.listSize(n)})"))
-        labels.add(CastvIcons.item(icPl2, R.drawable.ic_vp_add, "Nueva lista…"))
-        labels.add(CastvIcons.item(icPl2, R.drawable.ic_mn_queue_music, "✨ Listas inteligentes"))   // [LISTASMART-22]
-        bldPl2
-            .setTitle("Mis listas de reproducción")   // [LISTA-NOMBRE-1]
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == names.size) {
-                    promptNewList(back?.let { b -> { showPlaylists(b) } }) { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
-                } else if (which > names.size) {
-                    showSmartLists(back?.let { b -> { showPlaylists(b) } })   // [LISTASMART-22]
-                } else {
-                    openPlaylistMenu(names[which], back?.let { b -> { showPlaylists(b) } })   // [MAS-VOLVER-3]
-                }
+        for (n in names) labels.add(CastvIcons.item(this, R.drawable.ic_mn_queue_music, "$n (${Store.listSize(n)})"))
+        labels.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Nueva lista…"))
+        labels.add(CastvIcons.item(this, R.drawable.ic_mn_queue_music, "✨ Listas inteligentes"))   // [LISTASMART-22]
+        Hojas.filas(this, "Mis listas de reproducción", labels, onCancel = { back?.invoke() }) { which ->   // [LISTA-NOMBRE-1] [MAS-VOLVER-2]
+            if (which == names.size) {
+                promptNewList(back?.let { b -> { showPlaylists(b) } }) { n -> toast("Lista «$n» creada. Añade pistas con ⋮ › Añadir a lista") }
+            } else if (which > names.size) {
+                showSmartLists(back?.let { b -> { showPlaylists(b) } })   // [LISTASMART-22]
+            } else {
+                openPlaylistMenu(names[which], back?.let { b -> { showPlaylists(b) } })   // [MAS-VOLVER-3]
             }
-            .setOnCancelListener { back?.invoke() }   // [MAS-VOLVER-2]
-            .show()
+        }
     }
 
     /** [LISTASMART-22] Las listas inteligentes usan toda la música del teléfono, estés en la pestaña que estés. */
@@ -7623,8 +7423,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun openPlaylistMenu(name: String, onBack: (() -> Unit)? = null) {
-        val bldPl = AlertDialog.Builder(this)   // [ICONOS-9]
-        val icPl = bldPl.context
+        val icPl = this
         val labels = ArrayList<CharSequence>()   // [FIESTA-27e] filas y acciones en paralelo (la fiesta añade una fila solo si está encendida)
         val actions = ArrayList<() -> Unit>()
         labels.add(CastvIcons.item(icPl, R.drawable.ic_mn_folder_open, "Abrir"))
@@ -7648,11 +7447,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         actions.add { renamePlaylist(name) }
         labels.add(CastvIcons.item(icPl, R.drawable.ic_vp_delete, "Quitar lista"))
         actions.add { confirmRemovePlaylist(name) }
-        bldPl
-            .setTitle(name + " (" + Store.listSize(name) + ")")   // [LISTAS-1]
-            .setItems(labels.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .setOnCancelListener { onBack?.invoke() }   // [MAS-VOLVER-3]
-            .show()
+        Hojas.filas(this, name + " (" + Store.listSize(name) + ")", labels, onCancel = { onBack?.invoke() }) { which ->   // [LISTAS-1] [MAS-VOLVER-3]
+            actions.getOrNull(which)?.invoke()
+        }
     }
 
     /** [LISTAS-1] Abre la lista y la reproduce en orden (o mezclada). El orden es el de Ordenar. */
@@ -7685,14 +7482,9 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [LISTAS-1] Cambiar el nombre de una lista. */
     private fun renamePlaylist(old: String) {
-        val et = EditText(this)
-        et.setText(old)
-        et.setSelection(old.length)
-        et.setSingleLine(true)
-        AlertDialog.Builder(this)
-            .setTitle("Renombrar lista")
-            .setView(et)
-            .setPositiveButton("Guardar") { _, _ ->
+        val et = Hojas.campo(this, "Nombre de la lista", old)
+        Hojas.panel(this, "Renombrar lista", view = Hojas.caja(this, et), foco = et, botones = listOf(
+            Hojas.Boton("Guardar") {
                 val n = et.text.toString().trim()
                 if (n.isEmpty()) {
                     toast("Escribe un nombre")
@@ -7705,9 +7497,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         toast("Lista renombrada a «$n»")
                     }
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     /** [LISTAS-1] Antes se quitaba al instante; ahora se confirma (las pistas no se borran del teléfono). */
@@ -7734,25 +7525,20 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun addToListDialog(item: MediaItem) {
         val names = Store.listNames()
-        val bldAd = AlertDialog.Builder(this)   // [ICONOS-10]
-        val icAd = bldAd.context
         val labels = ArrayList<CharSequence>()
         for (n in names) labels.add((if (Store.inList(n, item)) "✓ " else "") + n)
-        labels.add(CastvIcons.item(icAd, R.drawable.ic_vp_add, "Nueva lista…"))
-        bldAd
-            .setTitle("Añadir a lista")
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == names.size) {
-                    promptNewList { n ->
-                        Store.addToList(n, item)
-                        toast("➕ Añadida a «$n»")
-                    }
-                } else {
-                    val n = names[which]
-                    if (Store.addToList(n, item)) toast("➕ Añadida a «$n»") else toast("Ya estaba en «$n»")
+        labels.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Nueva lista…"))
+        Hojas.filas(this, "Añadir a lista", labels) { which ->
+            if (which == names.size) {
+                promptNewList { n ->
+                    Store.addToList(n, item)
+                    toast("➕ Añadida a «$n»")
                 }
+            } else {
+                val n = names[which]
+                if (Store.addToList(n, item)) toast("➕ Añadida a «$n»") else toast("Ya estaba en «$n»")
             }
-            .show()
+        }
     }
 
     // ------------------------------------------- Panel «TV» [INTERFAZ-c]

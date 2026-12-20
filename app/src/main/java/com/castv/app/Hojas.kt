@@ -169,7 +169,8 @@ object Hojas {
      * «Guardar». Con [max] casillas marcadas, marcar otra no hace nada y llama a [onMax].
      */
     fun casillas(a: Activity, title: CharSequence, names: List<String>, checked: BooleanArray, max: Int = Int.MAX_VALUE,
-                 onMax: (() -> Unit)? = null, okText: CharSequence = "Guardar", onCancel: (() -> Unit)? = null, onOk: () -> Unit) {
+                 onMax: (() -> Unit)? = null, okText: CharSequence = "Guardar", onCancel: (() -> Unit)? = null,
+                 extra: List<Boton> = emptyList(), onToggle: ((Int, Boolean) -> Unit)? = null, onOk: () -> Unit) {
         val root = Podcasts.sheetRoot(a)
         if (title.isNotEmpty()) root.addView(Podcasts.title(a, title.toString()))
         lateinit var sheet: BottomSheetDialog
@@ -182,6 +183,7 @@ object Hojas {
                 } else {
                     checked[i] = !checked[i]
                     ((row.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).text = marca()
+                    onToggle?.invoke(i, checked[i])   // [INTERFAZ-1j] el orden en que se marcan (cola de la TV)
                 }
             }
             hide(row, "")
@@ -190,6 +192,11 @@ object Hojas {
         val ok = Podcasts.action(a, okText.toString(), "") { sheet.dismiss(); onOk() }
         hide(ok, "")
         root.addView(ok)
+        for (b in extra) {   // [INTERFAZ-1j] filas de acción entre «Guardar» y «Cancelar» (p. ej. «Atajos…»)
+            val row = Podcasts.action(a, b.texto.toString(), "") { if (b.cierra) sheet.dismiss(); b.accion() }
+            hide(row, "")
+            root.addView(row)
+        }
         val c = Podcasts.action(a, "Cancelar", "") { sheet.cancel() }
         hide(c, "")
         root.addView(c)
@@ -232,6 +239,50 @@ object Hojas {
             })
         }
         return sheet
+    }
+
+    /** [INTERFAZ-1j] Da a un campo de texto (o a una etiqueta) los colores de la hoja, igual que [input]. Devuelve la misma vista. */
+    fun <T : TextView> estilo(a: Activity, v: T): T {
+        v.setTextColor(Podcasts.colr(a, R.color.vlc_text))
+        v.setHintTextColor(Podcasts.colr(a, R.color.vlc_muted))
+        return v
+    }
+
+    /** [INTERFAZ-1j] Campo de texto de una línea con los colores de la hoja; [texto] queda escrito y con el cursor al final. */
+    fun campo(a: Activity, hint: String, texto: String = ""): EditText {
+        val et = EditText(a)
+        et.hint = hint
+        et.setSingleLine(true)
+        et.setText(texto)
+        et.setSelection(et.text.length)
+        return estilo(a, et)
+    }
+
+    /** [INTERFAZ-1j] Envuelve una vista con el margen lateral de la hoja (campos y contenidos propios dentro de [panel]). */
+    fun caja(a: Activity, v: android.view.View): android.view.View {
+        val box = android.widget.FrameLayout(a)
+        val p = Podcasts.dp(a, 20)
+        box.setPadding(p, 0, p, Podcasts.dp(a, 8))
+        box.addView(v)
+        return box
+    }
+
+    /** [INTERFAZ-1j] Hoja de progreso abierta: el texto se cambia con [setMessage] y se cierra con [dismiss] (sustituye a un `AlertDialog` con `setMessage`). */
+    class Progreso internal constructor(private val sheet: BottomSheetDialog, private val tv: TextView) {
+        val isShowing: Boolean get() = sheet.isShowing
+        fun setMessage(m: CharSequence) { tv.text = m }
+        fun dismiss() { sheet.dismiss() }
+    }
+
+    /**
+     * [INTERFAZ-1j] Hoja de progreso con un solo botón, sin cerrarse al tocar fuera ni con Atrás. [onCancel] corre al tocar el botón;
+     * con [cierra] = false la hoja sigue abierta (quien llama pone «Cancelando…» y la cierra cuando el trabajo termina).
+     */
+    fun progreso(a: Activity, title: CharSequence, message: CharSequence, cancelText: CharSequence = "Cancelar", cierra: Boolean = false,
+                 onCancel: () -> Unit): Progreso {
+        val tv = texto(a, message)
+        val sheet = panel(a, title, view = tv, botones = listOf(Boton(cancelText, cierra, onCancel)), cancelable = false)
+        return Progreso(sheet, tv)
     }
 
     /** [INTERFAZ-1e] Como [menu] pero con textos sueltos (sustituye a `setItems` de un `AlertDialog`). */
