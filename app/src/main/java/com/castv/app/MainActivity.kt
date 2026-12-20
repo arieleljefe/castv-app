@@ -3697,7 +3697,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_tv, "Al TV"),
             CastvIcons.item(ic, R.drawable.ic_vp_phone, "En el teléfono"),
             if (l.fav) CastvIcons.item(ic, R.drawable.ic_vp_star_border, "Quitar de favoritos") else CastvIcons.item(ic, R.drawable.ic_vp_star, "Marcar favorito"),
-            CastvIcons.item(ic, R.drawable.ic_vp_delete, "Quitar del historial"))
+            CastvIcons.item(ic, R.drawable.ic_vp_delete, "Quitar del historial")) +
+            (if (Colecciones.disponible(this)) arrayOf<CharSequence>(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")) else emptyArray<CharSequence>())   // [COLECCIONES-2]
         b
             .setTitle(l.title)
             .setItems(labels) { _, which ->
@@ -3706,6 +3707,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     1 -> playLink(l.url, false)
                     2 -> { Store.toggleLinkFav(l.url); showLinkHistory(back) }
                     3 -> { Store.removeLink(l.url); showLinkHistory(back) }
+                    4 -> Colecciones.anadirDialog(this, 'l', l.url, l.title)   // [COLECCIONES-2]
                 }
             }
             .setNegativeButton("Atrás") { _, _ -> showLinkHistory(back) }
@@ -6704,7 +6706,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     val clip = data.clipData
                     if (clip != null) { for (k in 0 until clip.itemCount) got.add(clip.getItemAt(k).uri) }
                     else data.data?.let { got.add(it) }
-                    if (got.isNotEmpty()) PhotoViewer.show(this, got, { reopenMore() }) { list -> fotosVerToTv(list) }   // lo que suene sigue sonando
+                    if (got.isNotEmpty()) PhotoViewer.show(this, got, { reopenMore() }, Colecciones.accionFoto(this)) { list -> fotosVerToTv(list) }   // lo que suene sigue sonando · [COLECCIONES-2]
                 }
             }
             reqId3 -> {   // [ETIQUETAS-2]

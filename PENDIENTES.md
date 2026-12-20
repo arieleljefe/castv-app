@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1242
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1243
 
+- **v1243 (20 dic):** 🧪 COLECCIONES-2 (idea 8b-1: «Añadir a colección…» en canales, enlaces del historial y visor de fotos; respaldo sin fotos ni canales con clave). ⬜ 8b-2 (etiquetas sueltas) y ⬜ 8c (filtro por colección o etiqueta en «Buscar en todo»). Siguiente en orden: 8b-2.
 - **v1242 (20 dic):** 🧪 COLECCIONES-1 (idea 8a: Más › «Colecciones», videos y canciones). ⬜ 8b (canales, enlaces, fotos y etiquetas sueltas) y ⬜ 8c (filtro por colección o etiqueta en «Buscar en todo»). Siguiente en orden: 8b.
 - **v1241 (20 dic):** 🧪 SONIDO-UI-1 (idea 7b: Ajustes › Interfaz › «Sonidos al tocar», 4 estilos; suena donde ya vibra). Idea 7 entregada entera. Siguiente en orden: idea 8 (colecciones y etiquetas).
 - **v1240 (20 dic):** 🧪 ICONO-APP-1 (idea 7a: Ajustes › Interfaz › «Icono de la app», Clásico + 8 colores por `activity-alias`). ⬜ Idea 7b, «Sonidos al tocar» (siguiente, falta `MainActivity.kt`).
@@ -489,7 +490,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 5. 🧪 **ENTREGADO (v1239, SECCIONES-ORDEN-1).** **[Interfaz] Barra de secciones a tu manera**: reordenar las secciones y ocultar las que no se usan, transparencia y estilo intactos.
 6. **[Interfaz] Deshacer en toda la app**: aviso con «Deshacer» tras borrar favorito, lista, canal o archivo, con papelera temporal.
 7. **[Interfaz] Sonidos de interfaz e icono de app alternativo**, a juego con los temas. 🧪 **7a ENTREGADO (v1240, ICONO-APP-1):** icono de la app. 🧪 **7b ENTREGADO (v1241, SONIDO-UI-1):** sonidos al tocar (apagado de fábrica; tonos generados, sin archivos; callan en silencio y mientras suena media en el teléfono).
-8. 🧪 **8a ENTREGADO (v1242, COLECCIONES-1); ⬜ 8b y 8c pendientes.** **[Interfaz] Colecciones y etiquetas propias**: crear colecciones («Cine en familia») y etiquetas que mezclan videos, canciones, canales, fotos y enlaces, con filtro en Buscar en todo.
+8. 🧪 **8a ENTREGADO (v1242, COLECCIONES-1); 🧪 8b-1 ENTREGADO (v1243, COLECCIONES-2: canales, enlaces y fotos); ⬜ 8b-2 (etiquetas sueltas) y 8c pendientes.** **[Interfaz] Colecciones y etiquetas propias**: crear colecciones («Cine en familia») y etiquetas que mezclan videos, canciones, canales, fotos y enlaces, con filtro en Buscar en todo.
 
 
 

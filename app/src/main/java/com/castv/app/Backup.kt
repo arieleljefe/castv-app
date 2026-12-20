@@ -55,7 +55,7 @@ object Backup {
         "castv" -> k !in SKIP
         "castv_stats" -> k.startsWith("v|")
         "castv_mando" -> k == "macros" || k.startsWith("orden_")   // [MANDO-UNIVERSAL-1d] mi mando y mis macros
-        "castv_colecciones" -> k == "data"   // [COLECCIONES-1] las colecciones (referencias por nombre; los canales y enlaces de COLECCIONES-2 se limpiarán antes de viajar)
+        "castv_colecciones" -> k == "data"   // [COLECCIONES-1] las colecciones (referencias por nombre); [COLECCIONES-2] sin fotos ni canales y enlaces con usuario y clave (scrubColecciones)
         "castv_nav" -> k == "favs"   // [NAV-2] el historial y las pestañas no viajan
         "castv_devices", "castv_cams" -> k == "list"   // [RESPALDO-EQUIPOS-1]
         "castv_subs" -> k == "ia_model" || k.startsWith("style_")   // [RESPALDO-TODO-2] modelo de subtítulos con IA elegido y estilo (tamaño, color, fondo)
@@ -102,6 +102,83 @@ object Backup {
         } catch (ex: Exception) {
             if (!leaks(v)) v else if (k in OBJ_KEYS) "{}" else "[]"
         }
+    }
+
+    // ------------------------------------------------- [COLECCIONES-2] Colecciones con canales, enlaces y fotos
+
+    /** ¿Viaja en el respaldo este elemento de una colección? Las fotos no (son direcciones de este teléfono); los canales y enlaces con usuario y clave tampoco. */
+    private fun viajaEnColeccion(k: String, r: String, leaks: (String) -> Boolean): Boolean = when (k) {
+        "f" -> false
+        "c", "l" -> !leaks(r)
+        else -> true
+    }
+
+    /** Quita de las colecciones ([v] = texto JSON de la clave data) lo que no debe viajar; si no se puede leer, no viaja nada. */
+    internal fun scrubColecciones(v: String, leaks: (String) -> Boolean): String = try {
+        val a = JSONArray(v)
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val c = a.optJSONObject(i) ?: continue
+            val es = c.optJSONArray("e") ?: JSONArray()
+            val ne = JSONArray()
+            for (j in 0 until es.length()) {
+                val x = es.optJSONObject(j) ?: continue
+                if (viajaEnColeccion(x.optString("k"), x.optString("r"), leaks)) ne.put(x)
+            }
+            out.put(JSONObject().put("n", c.optString("n")).put("e", ne))
+        }
+        out.toString()
+    } catch (e: Exception) { "[]" }
+
+    /**
+     * Une las colecciones del respaldo ([inc]) con las de este teléfono ([cur]): lo del respaldo manda y se le suma lo que NO viaja
+     * (fotos y canales o enlaces con usuario y clave de aquí), en la colección del mismo nombre; sin pasar de los topes ni repetir.
+     */
+    internal fun mergeColecciones(cur: JSONArray, inc: JSONArray, leaks: (String) -> Boolean): JSONArray {
+        val out = JSONArray()
+        val porNombre = HashMap<String, JSONArray>()
+        for (i in 0 until inc.length()) {
+            val c = inc.optJSONObject(i) ?: continue
+            val n = c.optString("n")
+            if (n.isEmpty() || porNombre.containsKey(n)) continue
+            val es = c.optJSONArray("e") ?: JSONArray()
+            porNombre[n] = es
+            out.put(JSONObject().put("n", n).put("e", es))
+        }
+        for (i in 0 until cur.length()) {
+            val c = cur.optJSONObject(i) ?: continue
+            val n = c.optString("n")
+            if (n.isEmpty()) continue
+            val es = c.optJSONArray("e") ?: continue
+            for (j in 0 until es.length()) {
+                val x = es.optJSONObject(j) ?: continue
+                if (viajaEnColeccion(x.optString("k"), x.optString("r"), leaks)) continue   // eso ya viene en el respaldo
+                var dest = porNombre[n]
+                if (dest == null) {
+                    if (out.length() >= ColeccionesLogica.MAX_COL) continue
+                    dest = JSONArray()
+                    porNombre[n] = dest
+                    out.put(JSONObject().put("n", n).put("e", dest))
+                }
+                if (dest.length() >= ColeccionesLogica.MAX_ENT) continue
+                var ya = false
+                for (q in 0 until dest.length()) {
+                    val y = dest.optJSONObject(q) ?: continue
+                    if (y.optString("k") == x.optString("k") && y.optString("r") == x.optString("r")) { ya = true; break }
+                }
+                if (!ya) dest.put(x)
+            }
+        }
+        return out
+    }
+
+    private fun withLocalColecciones(ctx: Context, sp: android.content.SharedPreferences, m: Map<String, Any>): Map<String, Any> {
+        val inc = m["data"] as? String ?: return m
+        return try {
+            val out = LinkedHashMap<String, Any>(m)
+            out["data"] = mergeColecciones(JSONArray(sp.getString("data", "[]") ?: "[]"), JSONArray(inc), Xtream.leakFilter(ctx)).toString()
+            out
+        } catch (e: Exception) { m }
     }
 
     // ------------------------------------------------- [RESPALDO-EQUIPOS-1] Mis equipos y cámaras
@@ -171,7 +248,7 @@ object Backup {
                 if (!keep(name, k)) continue@loop
                 val e = JSONObject()
                 when (v) {
-                    is String -> e.put("t", "s").put("v", if (isLib(name)) scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1]
+                    is String -> e.put("t", "s").put("v", if (isLib(name)) scrub(k, Xtream.portabilize(k, v, xt), leaks) else if (name in SECRET_LISTS) stripSecrets(v) else if (name == "castv_colecciones" && k == "data") scrubColecciones(v, leaks) else v)   // [XTREAM-1] [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
                     is Int -> e.put("t", "i").put("v", v)
                     is Long -> e.put("t", "l").put("v", v)
                     is Float -> e.put("t", "f").put("v", v.toDouble())
@@ -286,7 +363,7 @@ object Backup {
         // 2) Aplicar: reemplaza lo actual (salvo lo que no se respalda)
         for ((name, m0) in staged) {
             val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
-            val m = if (isLib(name)) withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1]
+            val m = if (isLib(name)) withXtream(ctx, sp, m0) else if (name in SECRET_LISTS) withLocalSecrets(name, sp, m0) else if (name == "castv_colecciones") withLocalColecciones(ctx, sp, m0) else m0   // [XTFAV-1] [RESPALDO-EQUIPOS-1] [COLECCIONES-2]
             val ed = sp.edit()
             for (k in sp.all.keys) {
                 if (!keep(name, k)) continue

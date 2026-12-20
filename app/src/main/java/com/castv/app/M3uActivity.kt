@@ -2288,6 +2288,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             opts.add(CastvIcons.item(ic, R.drawable.ic_ch_down, "Bajar")); acts.add { moved(Store.moveChFavNear(c.url, next, true)) }
         }
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }   // [ENVIAR-CANAL-1]
+        if (Colecciones.disponible(this)) { opts.add(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")); acts.add { Colecciones.anadirDialog(this, 'c', c.url, c.name) } }   // [COLECCIONES-2]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinShortcut(c) }   // [ACCESO-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
@@ -2326,6 +2327,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val acts = ArrayList<() -> Unit>()
         opts.add(CastvIcons.item(ic, R.drawable.ic_vp_tv, "Enviar al TV")); acts.add { menuSendChannel(c) }   // [ENVIAR-TV-13b]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_share, "Compartir canal")); acts.add { shareChannel(c) }
+        if (Colecciones.disponible(this)) { opts.add(CastvIcons.item(ic, R.drawable.ic_mas_list, "Añadir a colección…")); acts.add { Colecciones.anadirDialog(this, 'c', c.url, c.name) } }   // [COLECCIONES-2]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, noteLabel(c))); acts.add { editNote(c) }   // [NOTA-CANAL-1]
         if (alarmAllowed(c)) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_alarm, alarmLabel(c))); acts.add { alarmMenu(c) } }   // [CANAL-HORA-1]
         opts.add(CastvIcons.item(ic, R.drawable.ic_ch_swap, "Buscar otra fuente…")); acts.add { findAltSource(c) }   // [FUENTE-ALT-1]

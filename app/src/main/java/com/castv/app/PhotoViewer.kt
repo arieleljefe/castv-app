@@ -32,7 +32,7 @@ import kotlin.concurrent.thread
 object PhotoViewer {
     private const val SLIDE_MS = 4000L
 
-    fun show(a: Activity, uris: List<Uri>, alVolver: (() -> Unit)? = null, toTv: (List<Uri>) -> Unit) {
+    fun show(a: Activity, uris: List<Uri>, alVolver: (() -> Unit)? = null, alColeccion: ((Uri) -> Unit)? = null, toTv: (List<Uri>) -> Unit) {   // [COLECCIONES-2] alColeccion: la foto que se ve
         if (uris.isEmpty()) return
         val dm = a.resources.displayMetrics
         val maxDim = (maxOf(dm.widthPixels, dm.heightPixels) * 1.5f).toInt().coerceIn(1024, 3072)
@@ -61,6 +61,7 @@ object PhotoViewer {
         val close = chip("✕")
         val play = chip("▶")
         val tv = chip("📺")
+        val col = chip("📚")   // [COLECCIONES-2]
         val bar = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -69,6 +70,7 @@ object PhotoViewer {
             addView(close)
             addView(counter, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(play)
+            if (alColeccion != null) addView(col)   // [COLECCIONES-2]
             addView(tv)
         }
         root.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
@@ -126,6 +128,7 @@ object PhotoViewer {
         }
         close.setOnClickListener { dlg.cancel() }
         play.setOnClickListener { setSlide(!slide) }
+        col.setOnClickListener { setSlide(false); alColeccion?.invoke(uris[index]) }   // [COLECCIONES-2] el diálogo se abre encima del visor
         tv.setOnClickListener {
             val from = index
             dlg.dismiss()
