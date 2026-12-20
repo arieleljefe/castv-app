@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1247
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1248
 
+- **v1248 (20 dic):** 🧪 VIGILANTE-RED-1 (idea 12: Mi red › «🛡 Vigilante de red» con barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de entradas y salidas; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2, solo se añadió lo que faltaba). Siguiente en orden: idea 13 (cliente WebDAV / Nextcloud en «Mis equipos»; revisar antes `RemoteFs`, `FtpClient`, `SmbClient` y `RespaldoPc`).
 - **v1247 (20 dic):** 🧪 RADAR-BT-1 (idea 11: Mi red › «📡 Radar Bluetooth» con zonas, seguimiento caliente/frío y permiso de «Dispositivos cercanos»; solo BLE, la señal no es distancia). Siguiente en orden: idea 12 (Vigilante de red; revisar antes lo que ya cubren AVISO-NUEVO-1 e INVENTARIO-RED-1/2).
 - **v1246 (20 dic):** 🧪 COBERTURA-1 (idea 10: Mi red › «📶 Mapa de cobertura» con un punto por cuarto y «📡 Canales de Wi-Fi»; no es un plano; no entra en el respaldo). ✔ Idea 9 ya estaba entregada (FICHA-RED-1, ROUTER-PANEL-1, INVENTARIO-RED-1/2, AVISO-NUEVO-1). Siguiente en orden: idea 11 (Radar Bluetooth).
 - **v1245 (20 dic):** 🧪 FILTRO-BUSCAR-1 (idea 8c: «Buscar en todo» con chips de colección y etiqueta, y escribir una etiqueta encuentra lo que la lleva; fotos y enlaces no se buscan ahí). Idea 8 entregada entera (8a, 8b-1, 8b-2, 8c), todo 🧪. Siguiente en orden: idea 9 (barrido de red potente y detallado).
@@ -503,7 +504,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 9. 🧪 **YA ENTREGADO (FICHA-RED-1, ROUTER-PANEL-1, INVENTARIO-RED-1/2 y AVISO-NUEVO-1; confirmado en v1246, R13).** **Barrido de red potente y detallado (pedido de Ariel, 15 dic)**: que el barrido diga de cada aparato qué es, qué puede y qué no puede hacer CASTV con él, y qué acciones tiene. Si es un router: abrir su panel de administración desde CASTV para entrar y cambiar la contraseña y ajustes. Ficha completa por equipo: tipo, marca/modelo si se sabe, servicios y puertos, capacidades reales y acciones directas (abrir panel, enviar, despertar, etc.).
 10. 🧪 **ENTREGADO (v1246, COBERTURA-1).** **Mapa de cobertura Wi-Fi de la casa**: caminar la casa y dibujar dónde llega bien o mal el Wi-Fi, con el canal menos saturado recomendado.
 11. 🧪 **ENTREGADO (v1247, RADAR-BT-1).** **Radar Bluetooth**: escanear dispositivos cercanos con fuerza de señal (caliente/frío) para encontrar audífonos, mandos o relojes perdidos.
-12. **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
+12. 🧪 **ENTREGADO (v1248, VIGILANTE-RED-1; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2).** **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
 13. **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
 14. **Cliente Jellyfin / Plex / Emby en «Mis equipos»**: navegar la biblioteca del servidor de la PC con portadas, temporadas y «continuar viendo», enviando a la TV como todo lo demás.
 
