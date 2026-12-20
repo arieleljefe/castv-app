@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1250
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1251
 
+- **v1251 (20 dic):** 🧪 JELLYFIN-1a (idea 14, parte a: cliente Jellyfin / Emby en «Mis equipos»). ⬜ 14b Plex y 14c portadas, «continuar viendo» y marcar como visto (faltan `Store.kt` y `Thumbs.kt`).
 - **v1250 (20 dic):** 🧪 VIGILANTE-RED-1-fix2 (arregla la prueba de VIGILANTE-RED-1: build rojo por `V.Evento` y `V.Estado`). WEBDAV-1 subido, falta ver su build. Siguiente en orden: idea 14 (cliente Jellyfin / Plex / Emby).
 - **v1249 (20 dic):** 🧪 WEBDAV-1 (idea 13: cliente WebDAV / Nextcloud en «Mis equipos» con explorar, bajar, subir, ver en la TV y respaldo diario; OkHttp nuevo). ⬜ WEBDAV-2: grabaciones y sincronización de carpetas hacia WebDAV (faltan `RecUpload.kt` y `FolderSync.kt`; con «Dale»). Siguiente en orden: idea 14 (cliente Jellyfin / Plex / Emby; revisar antes `RemoteFs` y `DevicesActivity`).
 - **v1248 (20 dic):** 🧪 VIGILANTE-RED-1 (idea 12: Mi red › «🛡 Vigilante de red» con barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de entradas y salidas; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2, solo se añadió lo que faltaba). Siguiente en orden: idea 13 (cliente WebDAV / Nextcloud en «Mis equipos»; revisar antes `RemoteFs`, `FtpClient`, `SmbClient` y `RespaldoPc`).
@@ -508,7 +509,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 11. 🧪 **ENTREGADO (v1247, RADAR-BT-1).** **Radar Bluetooth**: escanear dispositivos cercanos con fuerza de señal (caliente/frío) para encontrar audífonos, mandos o relojes perdidos.
 12. 🧪 **ENTREGADO (v1248, VIGILANTE-RED-1; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2).** **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
 13. 🧪 **ENTREGADO (v1249, WEBDAV-1; ⬜ WEBDAV-2: grabaciones y sincronización).** **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
-14. **Cliente Jellyfin / Plex / Emby en «Mis equipos»**: navegar la biblioteca del servidor de la PC con portadas, temporadas y «continuar viendo», enviando a la TV como todo lo demás.
+14. 🧪 **14a ENTREGADO (v1251, JELLYFIN-1a: Jellyfin y Emby); ⬜ 14b Plex; ⬜ 14c portadas, «continuar viendo» y marcar como visto.** **Cliente Jellyfin / Plex / Emby en «Mis equipos»**: navegar la biblioteca del servidor de la PC con portadas, temporadas y «continuar viendo», enviando a la TV como todo lo demás.
 
 #### Casa y cámaras
 

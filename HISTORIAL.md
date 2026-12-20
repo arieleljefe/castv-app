@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1250
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1251
 
+- **v1251 (20 dic):** sin puntos nuevos en ✅. JELLYFIN-1a 🧪 (Mis equipos › «Servidor Jellyfin / Emby»: biblioteca como carpetas, descargar y ver en la TV el archivo original, solo ver y bajar).
 - **v1250 (20 dic):** sin puntos nuevos en ✅. VIGILANTE-RED-1-fix2 🧪 (solo la prueba: `V.Evento` y `V.Estado` pasan a `Evento` y `Estado`; el build de VIGILANTE-RED-1 salió rojo por eso). WEBDAV-1 subido, sigue 🧪.
 - **v1249 (20 dic):** sin puntos nuevos en ✅ (Ariel: VIGILANTE-RED-1 compila en verde, sigue 🧪 hasta su prueba). WEBDAV-1 🧪 (Mis equipos › «Nube WebDAV / Nextcloud»: explorar, bajar, subir, ver en la TV y respaldo diario).
 - **v1248 (20 dic):** sin puntos nuevos en ✅ (Ariel: RADAR-BT-1 compila en verde, sigue 🧪 hasta su prueba). VIGILANTE-RED-1 🧪 (Mi red › «🛡 Vigilante de red»: barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de quién se conectó y cuándo).
