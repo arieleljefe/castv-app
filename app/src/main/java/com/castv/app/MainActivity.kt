@@ -2549,17 +2549,25 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             66 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else showBiblioOrden()   // [BIBLIO-ORDEN]
             40 -> if (ScreenMirror.camera != null) toast("Primero apaga la cámara") else toggleMirror()   // [ESPEJO-1] [CAMTEL-1]
             57 -> toggleCamTv()   // [CAMTEL-1]
-            41 -> {   // [ESPEJO-1]
-                ScreenMirror.cycleQuality(this)
-                toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
+            41 -> {   // [ESPEJO-1] [INTERFAZ-1d] se elige en un panel con ✓ (antes giraba de uno en uno) y vuelve a Más
+                val back = moreBack()
+                Hojas.choice(this, "Calidad al duplicar", ScreenMirror.qualityNames(), ScreenMirror.quality(this), { back?.invoke() }) { i ->
+                    ScreenMirror.setQuality(this, i)
+                    toast("Calidad al duplicar: " + ScreenMirror.qualityLabel(this) + (if (ScreenMirror.active) " (se aplica al duplicar de nuevo)" else ""))
+                    back?.invoke()
+                }
             }
-            48 -> {   // [ESPEJO-LLENAR-1] [ESPEJO-LLENAR-2] No › Centro 16:9 › Automático
-                val m = ScreenMirror.cycleFill(this)
-                toast(when (m) {
-                    1 -> "Llenar la TV: centro 16:9 (en horizontal recorta el centro de la pantalla)"
-                    2 -> "Llenar la TV: automático (en horizontal busca el video y lo ajusta a la TV)"
-                    else -> "Llenar la TV: no"
-                } + (if (ScreenMirror.active) " · se aplica al duplicar de nuevo" else ""))
+            48 -> {   // [ESPEJO-LLENAR-1] [ESPEJO-LLENAR-2] [INTERFAZ-1d] No · Centro 16:9 · Automático, en un panel con ✓; vuelve a Más
+                val back = moreBack()
+                Hojas.choice(this, "Llenar la TV al duplicar", ScreenMirror.fillNames(), ScreenMirror.fillMode(this), { back?.invoke() }) { m ->
+                    ScreenMirror.setFill(this, m)
+                    toast(when (m) {
+                        1 -> "Llenar la TV: centro 16:9 (en horizontal recorta el centro de la pantalla)"
+                        2 -> "Llenar la TV: automático (en horizontal busca el video y lo ajusta a la TV)"
+                        else -> "Llenar la TV: no"
+                    } + (if (ScreenMirror.active) " · se aplica al duplicar de nuevo" else ""))
+                    back?.invoke()
+                }
             }
             42 -> pickFotosTv()   // [FOTOS-TV-1a]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
@@ -2582,6 +2590,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 toast(if (Store.incognito) "🕵️‍♂️ Incógnito activado: no se guardan reproducciones, puntos de reanudación, historial de enlaces ni «visto»"
                       else "🕵️‍♂️ Incógnito desactivado")
                 updateIncogBadge()   // [INCOG-2]
+                moreBack()?.invoke()   // [INTERFAZ-1d] el interruptor ya no deja a Más cerrada
             }
             21 -> showTop()   // [TOP-1]
             32 -> showSmartList(true)    // [LISTAS-INT-1]
@@ -2606,6 +2615,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 RowStyle.setGrid(this, on)
                 toast(if (on) "▦ Videos en cuadrícula" else "☰ Videos en lista")
                 if (!showingMusic) applyFilters()
+                moreBack()?.invoke()   // [INTERFAZ-1d]
             }
             31 -> {   // [ORG-1] antes en Ajustes › Biblioteca › «Re-escanear ahora»
                 toast("🔄 Actualizando la biblioteca…")
@@ -2614,6 +2624,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             20 -> {   // [NOVISTOS-1]
                 if (showingMusic) toast("«No vistos» solo sirve en videos")
                 else { onlyUnseen = !onlyUnseen; applyFilters() }
+                moreBack()?.invoke()   // [INTERFAZ-1d]
             }
         }
     }
