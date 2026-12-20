@@ -351,12 +351,30 @@ class CamerasActivity : CastvActivity() {
             toast("Permite los avisos y vuelve a tocar «Vigilar movimiento»")
             return
         }
-        val niveles = arrayOf("Sensibilidad baja", "Sensibilidad media", "Sensibilidad alta")
+        // [VIGILAR-RECORDAR-1] si esta cámara ya se vigiló, se ofrece repetir la misma elección
+        val previa = AlertaReglas.decodificar(vigPrefs().getString("vig_" + c.id, null))
+        if (previa != null) {
+            AlertDialog.Builder(this)
+                .setTitle("Vigilar " + c.name)
+                .setMessage("La última vez:\n" + AlertaReglas.resumen(previa))
+                .setPositiveButton("Usar esto") { _, _ -> vigilar(c, previa[0], previa[1], previa[2], previa[3], previa[4]) }
+                .setNegativeButton("Elegir de nuevo") { _, _ -> pedirSensibilidad(c) }
+                .setNeutralButton("Cancelar", null)
+                .show()
+            return
+        }
+        pedirSensibilidad(c)
+    }
+
+    private fun pedirSensibilidad(c: Cameras.Cam) {
         AlertDialog.Builder(this)
             .setTitle("Vigilar " + c.name)
-            .setItems(niveles) { _, i -> pedirModo(c, i) }
+            .setItems(AlertaReglas.sensibilidades) { _, i -> pedirModo(c, i) }
             .show()
     }
+
+    /** [VIGILAR-RECORDAR-1] Lo último elegido para vigilar, por cámara; solo números, nada se manda a la red. */
+    private fun vigPrefs() = getSharedPreferences("vigilar_cam", MODE_PRIVATE)
 
     /** [CAMARAS-ALERTA-2b] Avisar con cualquier movimiento o solo si es persona o vehículo. */
     private fun pedirModo(c: Cameras.Cam, sens: Int) {
@@ -398,7 +416,12 @@ class CamerasActivity : CastvActivity() {
     }
 
     private fun vigilar(c: Cameras.Cam, sens: Int, modo: Int, zona: Int, desde: Int, hasta: Int) {
-        try { CamAlertaService.start(this, c.id, sens, zona, desde, hasta, modo); toast("Vigilando; detenlo desde la notificación") }
+        try {
+            CamAlertaService.start(this, c.id, sens, zona, desde, hasta, modo)
+            try { vigPrefs().edit().putString("vig_" + c.id, AlertaReglas.codificar(sens, modo, zona, desde, hasta)).apply() }   // [VIGILAR-RECORDAR-1]
+            catch (e: Exception) { DebugLog.err("VIGILAR-RECORDAR-1", e) }
+            toast("Vigilando; detenlo desde la notificación")
+        }
         catch (e: Exception) { DebugLog.err("CAMARA-ALERTA arrancar", e); toast("No se pudo iniciar la vigilancia") }
     }
 

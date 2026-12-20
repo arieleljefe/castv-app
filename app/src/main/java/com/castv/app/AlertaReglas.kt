@@ -10,6 +10,30 @@ object AlertaReglas {
     /** [CAMARAS-ALERTA-2b] 0 = cualquier movimiento (como antes), 1 = solo si el detector ve persona o vehículo. */
     val modos = arrayOf("Cualquier movimiento", "Solo persona o vehículo (prueba)")
 
+    val sensibilidades = arrayOf("Sensibilidad baja", "Sensibilidad media", "Sensibilidad alta")
+
+    /** [VIGILAR-RECORDAR-1] La última elección de una cámara, como «sens|modo|zona|desde|hasta». */
+    fun codificar(sens: Int, modo: Int, zona: Int, desde: Int, hasta: Int): String = "$sens|$modo|$zona|$desde|$hasta"
+
+    /** [VIGILAR-RECORDAR-1] Lo contrario de [codificar]; null si falta, está mal escrito o algo queda fuera de rango. */
+    fun decodificar(txt: String?): IntArray? {
+        if (txt.isNullOrBlank()) return null
+        val p = txt.split("|")
+        if (p.size != 5) return null
+        val v = IntArray(5)
+        for (i in 0 until 5) v[i] = p[i].trim().toIntOrNull() ?: return null
+        if (v[0] !in sensibilidades.indices || v[1] !in modos.indices || v[2] !in zonas.indices) return null
+        if (v[3] !in 0..1439 || v[4] !in 0..1439) return null
+        return v
+    }
+
+    private fun horaTexto(min: Int): String = (min / 60).toString().padStart(2, '0') + ":" + (min % 60).toString().padStart(2, '0')
+
+    /** [VIGILAR-RECORDAR-1] Una línea con lo que se recuerda, para mostrarla antes de reutilizarla. */
+    fun resumen(v: IntArray): String =
+        sensibilidades[v[0]] + " · " + modos[v[1]] + " · " + zonas[v[2]] + " · " +
+            (if (v[3] == v[4]) "Siempre" else horaTexto(v[3]) + " a " + horaTexto(v[4]))
+
     /** Clases del modelo COCO SSD (numeración del modelo, 0 = persona): persona, bicicleta, coche, moto, autobús y camión. */
     fun esBlanco(clase: Int): Boolean = clase == 0 || clase == 1 || clase == 2 || clase == 3 || clase == 5 || clase == 7
 
