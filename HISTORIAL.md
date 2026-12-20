@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1265
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1266
+- **v1266 (20 dic):** sin puntos nuevos en ✅ (Ariel: ANUNCIO-TV-1b compila en verde, sigue 🧪 hasta su prueba). ANUNCIO-TV-1c 🧪 («Anuncio en la TV» › «🔊 Leer en voz alta en la TV»: la voz del sistema lee el mensaje y suena en la TV). Idea 16 entregada entera.
 - **v1265 (20 dic):** sin puntos nuevos en ✅ (Ariel: ANUNCIO-TV-1a compila en verde, sigue 🧪 hasta su prueba). ANUNCIO-TV-1b 🧪 («Mensaje de voz a la TV»: graba hasta 60 s con el micrófono y suena en la TV; no se guarda en el teléfono).
 - **v1264 (20 dic):** sin puntos nuevos en ✅ (Ariel: AMBIENTE-1 compila en verde, sigue 🧪 hasta su prueba). ANUNCIO-TV-1a 🧪 («Anuncio en la TV»).
 - **v1263 (20 dic):** sin puntos nuevos en ✅ (Ariel: DESHACER-2 compila en verde, sigue 🧪 hasta su prueba). AMBIENTE-1 🧪 («Modo ambiente» en Fotos a la TV).
