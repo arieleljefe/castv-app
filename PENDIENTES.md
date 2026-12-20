@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1258
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1259
 
+- **v1259 (20 dic):** 🧪 INTERFAZ-2d (idea 2, parte d: Ajustes › Video de 16 filas a 8). ✔ INTERFAZ-2c subió en verde. Idea 2 entregada entera (2a a 2d), todo 🧪. Siguiente en orden: 3 («Últimos envíos» con tarjetas) y 6 («Deshacer»); luego la 15.
 - **v1258 (20 dic):** 🧪 INTERFAZ-2c (idea 2, parte c: menú ⋮ del Navegador en 7 filas). ✔ INTERFAZ-2b subió en verde. ⬜ De la idea 2 falta 2d (Gestos de Ajustes › Video). Siguiente en orden: 2d, después 3 y 6; luego la 15.
 - **v1257 (20 dic):** 🧪 INTERFAZ-2b (idea 2, parte b: menús de Canales agrupados). ⬜ De la idea 2 faltan 2c (menú del Navegador) y 2d (Gestos de Ajustes › Video). Siguiente en orden: 2c, 2d, después 3 y 6; luego la 15.
 - **v1256 (20 dic):** 🧪 INTERFAZ-1e-fix (el build de INTERFAZ-1e salió rojo: `MainActivity.kt:6150` por un comentario que cortó la llamada de «Unir»; corregido, sale junto con INTERFAZ-2a). Corrección a v1255: 1e NO estaba en verde. ⬜ De la idea 2 faltan 2b (Canales), 2c (Navegador) y 2d (Gestos de Ajustes › Video). Siguiente en orden: 2b, 2c, 2d, después 3 y 6; luego la 15.

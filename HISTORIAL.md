@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1258
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1259
 
+- **v1259 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-2c compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2d 🧪 (Ajustes › Video: de 16 filas a 8, con Deslizar, Toques y zoom y Controles en su hoja). Idea 2 entregada entera.
 - **v1258 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-2b compila en verde, sigue 🧪 hasta su prueba). INTERFAZ-2c 🧪 (Navegador: el menú ⋮ pasa de 25 opciones a 7 filas, con «Enviar al TV» y «Descargar video» a la vista).
 - **v1257 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-2b 🧪 (Canales: el menú de un canal pasa a 4 filas, el de un favorito a 4 o 5 y el de «Favs» a 3, con grupos que abren su hoja).
 - **v1256 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-1e-fix 🧪 (el build de INTERFAZ-1e salió rojo por un comentario que se comió el cierre de la llamada de «Unir»; corregido). Subida junto con INTERFAZ-2a 🧪.

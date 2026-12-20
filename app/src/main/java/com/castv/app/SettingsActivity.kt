@@ -380,20 +380,34 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         l.add(Entry("Video", "Gestos del reproductor",
             if (gAllOn()) "Activados (cada uno se puede apagar abajo)" else "Apagados: solo un toque muestra u oculta los controles",
             { toggleGAll() }))
-        // [GESTO-1] Vídeo
-        l.add(Entry("Video", "Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }))
-        // [GESTOS-AJ-1] cada gesto se puede activar o desactivar; velocidad, controles y botones
-        l.add(Entry("Video", "Deslizar de lado: adelantar", gState("g_seek"), { toggleG("g_seek", "Deslizar de lado") }))
-        l.add(Entry("Video", "Deslizar a la derecha: brillo", gState("g_bright"), { toggleG("g_bright", "Brillo") }))
-        l.add(Entry("Video", "Deslizar a la izquierda: volumen", gState("g_vol"), { toggleG("g_vol", "Volumen") }))
-        l.add(Entry("Video", "Deslizar al centro: cambiar de canal", gState("g_zap") + " (arriba = siguiente, abajo = anterior; solo con canales de una lista)", { toggleG("g_zap", "Cambiar de canal") }))   // [ZAP-3]
+        // [INTERFAZ-2d] 16 filas de Video → 8: tres grupos (Deslizar, Toques y zoom, Controles) que abren su hoja; el resto sigue directo
+        val gOff = !gAllOn()
+        val nDesliza = listOf("g_seek", "g_bright", "g_vol", "g_zap").count { gOn(it) }
+        l.add(Entry("Video", "Deslizar: adelantar, brillo, volumen y cambiar de canal",   // [GESTOS-AJ-1] [ZAP-3]
+            if (gOff) "Apagados (interruptor general)" else "$nDesliza de 4 activos",
+            { hojaGestos("Deslizar", listOf(
+                Triple("Deslizar de lado: adelantar", gState("g_seek"), { toggleG("g_seek", "Deslizar de lado") }),
+                Triple("Deslizar a la derecha: brillo", gState("g_bright"), { toggleG("g_bright", "Brillo") }),
+                Triple("Deslizar a la izquierda: volumen", gState("g_vol"), { toggleG("g_vol", "Volumen") }),
+                Triple("Deslizar al centro: cambiar de canal", gState("g_zap") + " (arriba = siguiente, abajo = anterior; solo con canales de una lista)", { toggleG("g_zap", "Cambiar de canal") })
+            )) }))
         l.add(Entry("Canales", "Guía de programación (EPG)", epgState() + " (muestra «Ahora» en Canales y en el reproductor; con datos móviles solo se actualiza a mano desde 📅)", { toggleEpg() }))   // [EPG-1]
-        l.add(Entry("Video", "Doble toque", gState("g_dtap") + " (con el doble toque apagado, dos toques muestran u ocultan los controles)", { toggleG("g_dtap", "Doble toque") }))
-        l.add(Entry("Video", "Mantener pulsado: acelerar", gState("g_hold"), { toggleG("g_hold", "Mantener pulsado") }))
-        l.add(Entry("Video", "Velocidad al mantener pulsado", fastNames[fastIdx()], { pickFast() }))
-        l.add(Entry("Video", "Zoom con pellizco", gState("g_pinch"), { toggleG("g_pinch", "Zoom con pellizco") }))
-        l.add(Entry("Video", "Tiempo de los controles", "Se esconden a los ${hideLabels[hideIdx()]}", { pickHide() }))
-        l.add(Entry("Video", "Salto de los botones −N / +N", btnLabel(btnSecPref()), { pickBtn() }))
+        l.add(Entry("Video", "Toques y zoom: doble toque, mantener pulsado y pellizco",   // [GESTO-1] [GESTOS-AJ-1]
+            if (gOff) "Apagados (interruptor general)"
+            else "Doble toque: " + (if (gOn("g_dtap")) "${dtapSec()} s" else "no") + " · Acelerar: " + (if (gOn("g_hold")) fastNames[fastIdx()] else "no") + " · Zoom: " + (if (gOn("g_pinch")) "sí" else "no"),
+            { hojaGestos("Toques y zoom", listOf(
+                Triple("Doble toque", gState("g_dtap") + " (con el doble toque apagado, dos toques muestran u ocultan los controles)", { toggleG("g_dtap", "Doble toque") }),
+                Triple("Salto con doble toque", "${dtapSec()} segundos (en el reproductor de video)", { pickDtap() }),
+                Triple("Mantener pulsado: acelerar", gState("g_hold"), { toggleG("g_hold", "Mantener pulsado") }),
+                Triple("Velocidad al mantener pulsado", fastNames[fastIdx()], { pickFast() }),
+                Triple("Zoom con pellizco", gState("g_pinch"), { toggleG("g_pinch", "Zoom con pellizco") })
+            )) }))
+        l.add(Entry("Video", "Controles: tiempo en pantalla y salto de los botones",
+            "Se esconden a los ${hideLabels[hideIdx()]} · Salto: " + btnLabel(btnSecPref()),
+            { hojaGestos("Controles", listOf(
+                Triple("Tiempo de los controles", "Se esconden a los ${hideLabels[hideIdx()]}", { pickHide() }),
+                Triple("Salto de los botones −N / +N", btnLabel(btnSecPref()), { pickBtn() })
+            )) }))
         l.add(Entry("Video", "Recordar brillo",   // [GESTO-2]
             if (rememberBright()) "Sí: el video se abre con el último brillo que pusiste"
             else "No: el video usa el brillo del teléfono", { toggleRememberBright() }))
@@ -2397,6 +2411,11 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val hideOptions = intArrayOf(2000, 3500, 5000, 8000)
     private val hideLabels = arrayOf("2 s", "3,5 s", "5 s", "8 s")
     private val btnOptions = intArrayOf(0, 5, 10, 15, 30)   // 0 = igual que el doble toque
+
+    /** [INTERFAZ-2d] Hoja de gestos: cada fila lleva su estado y hace lo de siempre al tocarla (la hoja se cierra y la lista se refresca). */
+    private fun hojaGestos(titulo: String, filas: List<Triple<String, String, () -> Unit>>) {
+        Hojas.menu(this, titulo, filas.map { it.first to it.second }, null) { i -> if (i in filas.indices) filas[i].third() }
+    }
 
     private fun gOn(key: String): Boolean = prefs().getBoolean(key, true)
     private fun gState(key: String): String =
