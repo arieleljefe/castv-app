@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1263
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1264
+- **v1264 (20 dic):** sin puntos nuevos en ✅ (Ariel: AMBIENTE-1 compila en verde, sigue 🧪 hasta su prueba). ANUNCIO-TV-1a 🧪 («Anuncio en la TV»).
 - **v1263 (20 dic):** sin puntos nuevos en ✅ (Ariel: DESHACER-2 compila en verde, sigue 🧪 hasta su prueba). AMBIENTE-1 🧪 («Modo ambiente» en Fotos a la TV).
 - **v1262 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-3 compila en verde, sigue 🧪 hasta su prueba). DESHACER-2 🧪 («Deshacer» al quitar favoritos, ★ de canales, listas y al mandar archivos a la papelera).
 - **v1261 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-3 🧪 («Últimos envíos a la TV»: hoja con una tarjeta por envío, con miniatura o carátula, origen y hace cuánto, ✕ para quitar).
