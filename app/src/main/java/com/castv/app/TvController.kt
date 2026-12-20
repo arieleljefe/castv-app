@@ -704,6 +704,7 @@ $innerXml
      *  Si la TV RECHAZA el envío y NO es de perfil «clásico» (la Hisense verificada no cambia nunca), prueba hasta 3 recetas
      *  más; si una arranca (PLAYING en 6 s) la guarda para esa TV. No reintenta si la TV no responde ni cuando solo tarda en arrancar. */
     fun setUriAndPlay(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta? = null): Boolean {
+        Anuncio.alEnviar(mediaUrl)   // [ANUNCIO-TV-1a] cualquier otro envío cancela el «quitar solo» del anuncio
         // [ENCENDER-TV-1] si la TV está apagada y hay camino para encenderla, se espera a que encienda (cancelable); las pruebas de receta no esperan. Si no enciende, el envío falla como siempre
         val ok = try {
             if (receta == null && !TvEncender.antesDeEnviar()) false else enviarAlTv(mediaUrl, title, mime, isMusic, receta)   // [TRASPASO-TV-1] el minuto de arranque vale para un solo envío
