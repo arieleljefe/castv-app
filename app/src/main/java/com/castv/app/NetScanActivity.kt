@@ -51,6 +51,10 @@ class NetScanActivity : CastvActivity() {
     private val elegirFoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) ponerFoto(uri)
     }
+    // [COBERTURA-1] permiso de ubicación: Android lo pide para ver las redes Wi-Fi de alrededor
+    private val pedirUbicacion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) canalesWifi() else toast("Sin el permiso no se ven las redes de alrededor")
+    }
     // [COMPAT-TV-2] guardar y abrir perfiles de TV como archivo
     private var perfilPendiente = ""
     private val guardarPerfil = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -139,6 +143,9 @@ class NetScanActivity : CastvActivity() {
         val invLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         invLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(pill("🏠 Aparatos por cuarto", false) { porCuarto() }, invLp)   // [INVENTARIO-RED-1]
+        val cobLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        cobLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(pill("📶 Mapa de cobertura", false) { coberturaWifi() }, cobLp)   // [COBERTURA-1]
         fun rotuloInternet() = if (AvisoInternet.encendido(this)) "🌐 Avisar si se cae internet: sí" else "🌐 Avisar si se cae internet: no"
         val netBtn = pill(rotuloInternet(), false) { }   // [INVENTARIO-RED-2]
         netBtn.setOnClickListener {
@@ -1018,6 +1025,163 @@ class NetScanActivity : CastvActivity() {
             val x = l[i]
             editarAparato(x.ip, if (x.key == x.ip) "" else x.key)
         }
+    }
+
+    // ------------------------------------------------------------------ [COBERTURA-1] mapa de cobertura Wi-Fi
+
+    /** Mi red › «📶 Mapa de cobertura»: los cuartos medidos (del mejor al peor), «Medir aquí», los canales y borrar. */
+    private fun coberturaWifi() {
+        val ps = CoberturaLogica.ordenados(Cobertura.todos(this))
+        val items = ArrayList<Pair<String, String>>()
+        for (p in ps) items.add((CoberturaLogica.emoji(CoberturaLogica.gravedad(p)) + " " + p.cuarto) to CoberturaLogica.detalle(p))
+        items.add("＋ Medir aquí…" to (if (ps.isEmpty()) "Ponte en un cuarto y toca aquí" else CoberturaLogica.resumen(ps)))
+        items.add("📡 Canales de Wi-Fi" to "Cuál está menos cargado")
+        if (ps.isNotEmpty()) items.add("🗑 Borrar el mapa" to "")
+        if (ps.isEmpty()) extras.remove("Mapa de cobertura") else extras["Mapa de cobertura"] = CoberturaLogica.textoMapa(ps)
+        Hojas.menu(this, "Mapa de cobertura", items) { i ->
+            when {
+                i < ps.size -> puntoCobertura(ps[i])
+                i == ps.size -> pedirCuarto()
+                i == ps.size + 1 -> canalesWifi()
+                else -> AlertDialog.Builder(this)
+                    .setTitle("¿Borrar el mapa?")
+                    .setMessage("Se quitan los " + ps.size + " cuartos medidos de este teléfono.")
+                    .setPositiveButton("Borrar") { _, _ -> Cobertura.borrarTodo(this); extras.remove("Mapa de cobertura"); toast("Mapa borrado") }
+                    .setNegativeButton("Cancelar") { _, _ -> coberturaWifi() }
+                    .show()
+            }
+        }
+    }
+
+    private fun puntoCobertura(p: CoberturaLogica.Punto) {
+        AlertDialog.Builder(this)
+            .setTitle(p.cuarto)
+            .setItems(arrayOf<CharSequence>("Medir otra vez aquí", "Quitar este cuarto")) { _, w ->
+                if (w == 0) medirAqui(p.cuarto) else { Cobertura.quitar(this, p.cuarto); coberturaWifi() }
+            }
+            .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
+            .show()
+    }
+
+    /** Elegir el cuarto entre los que ya tienen nombre en «Aparatos por cuarto», o escribir otro. */
+    private fun pedirCuarto() {
+        val sug = InventarioRed.todas(this).map { it.cuarto.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        if (sug.isEmpty()) { escribirCuarto(); return }
+        val labels = ArrayList<CharSequence>()
+        for (s in sug) labels.add(s)
+        labels.add("Escribir otro nombre…")
+        AlertDialog.Builder(this)
+            .setTitle("¿En qué cuarto estás?")
+            .setItems(labels.toTypedArray()) { _, w -> if (w < sug.size) medirAqui(sug[w]) else escribirCuarto() }
+            .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
+            .show()
+    }
+
+    private fun escribirCuarto() {
+        val et = android.widget.EditText(this)
+        et.hint = "Cuarto, por ejemplo: Sala"
+        et.setSingleLine(true)
+        val caja = android.widget.FrameLayout(this)
+        caja.setPadding(dp(20), dp(10), dp(20), 0)
+        caja.addView(et)
+        AlertDialog.Builder(this)
+            .setTitle("¿En qué cuarto estás?")
+            .setView(caja)
+            .setPositiveButton("Medir") { _, _ ->
+                val n = CoberturaLogica.limpiarNombre(et.text.toString())
+                if (n.isEmpty()) { toast("Escribe el nombre del cuarto"); coberturaWifi() } else medirAqui(n)
+            }
+            .setNegativeButton("Cancelar") { _, _ -> coberturaWifi() }
+            .show()
+    }
+
+    /** Mide aquí (unos 5 segundos) y guarda el punto; después reabre el mapa. */
+    private fun medirAqui(cuarto: String) {
+        val msg = TextView(this)
+        msg.textSize = Tipo.SECUNDARIO
+        msg.setTextColor(txtColor)
+        msg.setPadding(dp(20), dp(12), dp(20), dp(8))
+        msg.text = "Midiendo en «$cuarto»… quédate en el cuarto"
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Midiendo")
+            .setView(msg)
+            .setNegativeButton("Cancelar") { _, _ -> stop.set(true) }
+            .setCancelable(false)
+            .create()
+        dlg.show()
+        Thread {
+            val p = try {
+                Cobertura.medir(this, cuarto, { stop.get() }) { t -> runOnUiThread { if (!stop.get()) msg.text = t } }
+            } catch (e: Exception) {
+                DebugLog.err("COBERTURA medir", e)
+                null
+            }
+            runOnUiThread {
+                try { dlg.dismiss() } catch (e: Exception) { }
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!stop.get()) {
+                    if (p == null) toast("No se pudo medir: ¿estás conectado al Wi-Fi?")
+                    else when (Cobertura.guardarPunto(this, p)) {
+                        2 -> toast("Ya hay ${CoberturaLogica.MAX_PUNTOS} cuartos (el máximo): quita alguno")
+                        else -> toast(CoberturaLogica.emoji(CoberturaLogica.gravedad(p)) + " " + p.cuarto + ": " + p.rssi + " dBm")
+                    }
+                }
+                coberturaWifi()
+            }
+        }.start()
+    }
+
+    /** Qué canal de Wi-Fi está menos cargado según las redes de alrededor. Pide el permiso de ubicación si falta. */
+    private fun canalesWifi() {
+        if (!Cobertura.hayPermiso(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Permiso de ubicación")
+                .setMessage("Android exige el permiso de ubicación para ver las redes Wi-Fi de alrededor. CASTV solo cuenta cuántas hay y en qué canal están: no guarda sus nombres ni tu posición.")
+                .setPositiveButton("Dar permiso") { _, _ -> pedirUbicacion.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }
+                .setNegativeButton("Ahora no") { _, _ -> coberturaWifi() }
+                .show()
+            return
+        }
+        val msg = TextView(this)
+        msg.textSize = Tipo.SECUNDARIO
+        msg.setTextColor(txtColor)
+        msg.setPadding(dp(20), dp(12), dp(20), dp(8))
+        msg.text = "Buscando redes de alrededor… unos 4 segundos"
+        val espera = AlertDialog.Builder(this).setTitle("Canales de Wi-Fi").setView(msg).setCancelable(false).create()
+        espera.show()
+        Thread {
+            val redes = try { Cobertura.escanear(this) } catch (e: Exception) { DebugLog.err("COBERTURA canales", e); null }
+            val w = try { NetMeter.readWifi(this) } catch (e: Exception) { null }
+            runOnUiThread {
+                try { espera.dismiss() } catch (e: Exception) { }
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (redes == null) { toast("Falta el permiso de ubicación"); return@runOnUiThread }
+                val txt = CoberturaLogica.textoCanales(redes, w?.freqMhz ?: 0, w?.rssi ?: 0)
+                extras["Canales de Wi-Fi"] = txt
+                val out = TextView(this)
+                out.textSize = Tipo.METADATO
+                out.typeface = Typeface.MONOSPACE
+                out.setTextColor(txtColor)
+                out.setTextIsSelectable(true)
+                out.setPadding(dp(20), dp(12), dp(20), dp(8))
+                out.text = txt
+                val sv = ScrollView(this)
+                sv.addView(out)
+                AlertDialog.Builder(this)
+                    .setTitle("Canales de Wi-Fi")
+                    .setView(sv)
+                    .setPositiveButton("Copiar") { _, _ ->
+                        try {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Canales de Wi-Fi", txt))
+                            toast("📋 Copiado")
+                        } catch (e: Exception) { toast("No se pudo copiar") }
+                    }
+                    .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
+                    .show()
+            }
+        }.start()
     }
 
     /**
