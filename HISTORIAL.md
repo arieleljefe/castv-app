@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1245
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1246
 
+- **v1246 (20 dic):** sin puntos nuevos en ✅ (Ariel: FILTRO-BUSCAR-1 compila en verde, sigue 🧪 hasta su prueba). COBERTURA-1 🧪 (Mi red › «📶 Mapa de cobertura»: cuartos medidos y canales de Wi-Fi menos cargados). Idea 9 ya existía (FICHA-RED-1, ROUTER-PANEL-1).
 - **v1245 (20 dic):** sin puntos nuevos en ✅ (Ariel: ETIQ-SUELTAS-1 compila en verde, sigue 🧪 hasta su prueba). FILTRO-BUSCAR-1 🧪 («Buscar en todo» con chips de colección y etiqueta, y búsqueda por etiqueta).
 - **v1244 (20 dic):** sin puntos nuevos en ✅. ETIQ-SUELTAS-1 🧪 (etiquetas sueltas en el diálogo «Colecciones y etiquetas»; Más › Colecciones › «🏷 Etiquetas»).
 - **v1243 (20 dic):** sin puntos nuevos en ✅ (Ariel: COLECCIONES-1 compila en verde, sigue 🧪 hasta su prueba). COLECCIONES-2 🧪 («Añadir a colección…» en canales, enlaces y visor de fotos).

@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1245
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1246
 
+- **v1246 (20 dic):** 🧪 COBERTURA-1 (idea 10: Mi red › «📶 Mapa de cobertura» con un punto por cuarto y «📡 Canales de Wi-Fi»; no es un plano; no entra en el respaldo). ✔ Idea 9 ya estaba entregada (FICHA-RED-1, ROUTER-PANEL-1, INVENTARIO-RED-1/2, AVISO-NUEVO-1). Siguiente en orden: idea 11 (Radar Bluetooth).
 - **v1245 (20 dic):** 🧪 FILTRO-BUSCAR-1 (idea 8c: «Buscar en todo» con chips de colección y etiqueta, y escribir una etiqueta encuentra lo que la lleva; fotos y enlaces no se buscan ahí). Idea 8 entregada entera (8a, 8b-1, 8b-2, 8c), todo 🧪. Siguiente en orden: idea 9 (barrido de red potente y detallado).
 - **v1244 (20 dic):** 🧪 ETIQ-SUELTAS-1 (idea 8b-2: «🏷 Etiquetas…» en el mismo diálogo de «Añadir a colección…»; Más › Colecciones › «🏷 Etiquetas»; respaldo con la misma limpieza). ⬜ 8c (filtro por colección o etiqueta en «Buscar en todo»; las etiquetas aún no se buscan). Siguiente en orden: 8c.
 - **v1243 (20 dic):** 🧪 COLECCIONES-2 (idea 8b-1: «Añadir a colección…» en canales, enlaces del historial y visor de fotos; respaldo sin fotos ni canales con clave). ⬜ 8b-2 (etiquetas sueltas) y ⬜ 8c (filtro por colección o etiqueta en «Buscar en todo»). Siguiente en orden: 8b-2.
@@ -498,8 +499,8 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 
 #### Red y equipos
 
-9. **Barrido de red potente y detallado (pedido de Ariel, 15 dic)**: que el barrido diga de cada aparato qué es, qué puede y qué no puede hacer CASTV con él, y qué acciones tiene. Si es un router: abrir su panel de administración desde CASTV para entrar y cambiar la contraseña y ajustes. Ficha completa por equipo: tipo, marca/modelo si se sabe, servicios y puertos, capacidades reales y acciones directas (abrir panel, enviar, despertar, etc.).
-10. **Mapa de cobertura Wi-Fi de la casa**: caminar la casa y dibujar dónde llega bien o mal el Wi-Fi, con el canal menos saturado recomendado.
+9. 🧪 **YA ENTREGADO (FICHA-RED-1, ROUTER-PANEL-1, INVENTARIO-RED-1/2 y AVISO-NUEVO-1; confirmado en v1246, R13).** **Barrido de red potente y detallado (pedido de Ariel, 15 dic)**: que el barrido diga de cada aparato qué es, qué puede y qué no puede hacer CASTV con él, y qué acciones tiene. Si es un router: abrir su panel de administración desde CASTV para entrar y cambiar la contraseña y ajustes. Ficha completa por equipo: tipo, marca/modelo si se sabe, servicios y puertos, capacidades reales y acciones directas (abrir panel, enviar, despertar, etc.).
+10. 🧪 **ENTREGADO (v1246, COBERTURA-1).** **Mapa de cobertura Wi-Fi de la casa**: caminar la casa y dibujar dónde llega bien o mal el Wi-Fi, con el canal menos saturado recomendado.
 11. **Radar Bluetooth**: escanear dispositivos cercanos con fuerza de señal (caliente/frío) para encontrar audífonos, mandos o relojes perdidos.
 12. **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
 13. **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
