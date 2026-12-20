@@ -55,6 +55,10 @@ class NetScanActivity : CastvActivity() {
     private val pedirUbicacion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) canalesWifi() else toast("Sin el permiso no se ven las redes de alrededor")
     }
+    // [RADAR-BT-1] permiso de «Dispositivos cercanos» (Android 12 o más) o de ubicación (antes) para buscar aparatos Bluetooth
+    private val pedirBluetooth = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.isNotEmpty() && r.values.all { it }) radarBt() else toast("Sin el permiso no se buscan aparatos cercanos")
+    }
     // [COMPAT-TV-2] guardar y abrir perfiles de TV como archivo
     private var perfilPendiente = ""
     private val guardarPerfil = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -146,6 +150,9 @@ class NetScanActivity : CastvActivity() {
         val cobLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         cobLp.setMargins(dp(12), dp(4), dp(12), dp(4))
         root.addView(pill("📶 Mapa de cobertura", false) { coberturaWifi() }, cobLp)   // [COBERTURA-1]
+        val btLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        btLp.setMargins(dp(12), dp(4), dp(12), dp(4))
+        root.addView(pill("📡 Radar Bluetooth", false) { radarBt() }, btLp)   // [RADAR-BT-1]
         fun rotuloInternet() = if (AvisoInternet.encendido(this)) "🌐 Avisar si se cae internet: sí" else "🌐 Avisar si se cae internet: no"
         val netBtn = pill(rotuloInternet(), false) { }   // [INVENTARIO-RED-2]
         netBtn.setOnClickListener {
@@ -1025,6 +1032,101 @@ class NetScanActivity : CastvActivity() {
             val x = l[i]
             editarAparato(x.ip, if (x.key == x.ip) "" else x.key)
         }
+    }
+
+    // ------------------------------------------------------------------ [RADAR-BT-1] radar Bluetooth
+
+    /**
+     * Mi red › «📡 Radar Bluetooth»: lista los aparatos Bluetooth de bajo consumo que se oyen, del más fuerte al más débil, y al tocar uno lo sigue
+     * con «caliente» (te acercas) o «frío» (te alejas). Se detiene al cerrar y a los 5 minutos. Solo escucha: no conecta ni empareja.
+     */
+    private fun radarBt() {
+        if (!RadarBt.disponible(this)) { toast("Este teléfono no tiene Bluetooth de bajo consumo"); return }
+        if (!RadarBt.hayPermisos(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Permiso para buscar aparatos")
+                .setMessage("Android lo llama «Dispositivos cercanos» (en versiones anteriores, la ubicación). CASTV solo escucha los anuncios Bluetooth para ordenarlos por señal: no se conecta, no empareja y no guarda nada.")
+                .setPositiveButton("Dar permiso") { _, _ -> pedirBluetooth.launch(RadarBt.permisos()) }
+                .setNegativeButton("Ahora no", null)
+                .show()
+            return
+        }
+        val ses = RadarBt.Sesion(this)
+        if (!ses.iniciar()) {
+            if (ses.error == "apagado") {
+                AlertDialog.Builder(this)
+                    .setTitle("Bluetooth apagado")
+                    .setMessage("Enciéndelo para buscar aparatos cercanos.")
+                    .setPositiveButton("Abrir ajustes") { _, _ ->
+                        try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (e: Exception) { toast("No se pudo abrir los ajustes") }
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            } else toast("No se pudo iniciar la búsqueda: " + ses.error)
+            return
+        }
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val t0 = System.currentTimeMillis()
+        var sigue: String? = null
+        var sigueNombre = ""
+        var parado = false
+        val cab = TextView(this)
+        cab.textSize = Tipo.SECUNDARIO
+        cab.setTextColor(txtColor)
+        cab.setPadding(dp(20), dp(10), dp(20), dp(6))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val sv = ScrollView(this)
+        sv.addView(col)
+        val raiz = LinearLayout(this)
+        raiz.orientation = LinearLayout.VERTICAL
+        raiz.addView(cab)
+        raiz.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)))
+        val dlg = AlertDialog.Builder(this).setTitle("Radar Bluetooth").setView(raiz).setNegativeButton("Cerrar", null).create()
+
+        fun fila(texto: String, grande: Boolean, alTocar: () -> Unit): TextView {
+            val t = TextView(this)
+            t.text = texto
+            t.textSize = if (grande) Tipo.FILA else Tipo.SECUNDARIO
+            t.setTextColor(txtColor)
+            t.minHeight = dp(48)
+            t.gravity = Gravity.CENTER_VERTICAL
+            t.setPadding(dp(20), dp(6), dp(20), dp(6))
+            t.isClickable = true
+            t.setOnClickListener { alTocar() }
+            return t
+        }
+
+        val tick = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed || !dlg.isShowing) { ses.detener(); return }
+                val ahora = System.currentTimeMillis()
+                if (!parado && ahora - t0 > RadarBtLogica.MAX_MS) { parado = true; ses.detener() }
+                val lista = ses.lista(ahora)
+                col.removeAllViews()
+                val id = sigue
+                if (id != null) {
+                    val foco = lista.firstOrNull { it.id == id }
+                    cab.textSize = Tipo.FILA
+                    cab.setTypeface(null, Typeface.BOLD)
+                    cab.text = if (foco == null) "Buscando «$sigueNombre»…\nNo se oye ahora" else RadarBtLogica.textoSeguimiento(foco)
+                    col.addView(fila("◀ Ver todos", false) { sigue = null })
+                } else {
+                    cab.textSize = Tipo.SECUNDARIO
+                    cab.setTypeface(null, Typeface.NORMAL)
+                    cab.text = when {
+                        parado -> "Se detuvo a los 5 minutos para cuidar la batería. Ciérralo y ábrelo para seguir."
+                        lista.isEmpty() -> "Buscando aparatos cerca…" + (if (ses.error.isNotEmpty()) " (" + ses.error + ")" else "")
+                        else -> lista.size.toString() + " aparatos cerca. Toca uno para seguirlo: caliente = más cerca."
+                    }
+                    for (v in lista.take(40)) col.addView(fila(RadarBtLogica.fila(v), false) { sigue = v.id; sigueNombre = RadarBtLogica.nombreVisible(v) })
+                }
+                h.postDelayed(this, 700L)
+            }
+        }
+        dlg.setOnDismissListener { parado = true; h.removeCallbacks(tick); ses.detener() }
+        dlg.show()
+        h.post(tick)
     }
 
     // ------------------------------------------------------------------ [COBERTURA-1] mapa de cobertura Wi-Fi
