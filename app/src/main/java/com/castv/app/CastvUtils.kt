@@ -254,7 +254,7 @@ open class CastvActivity : AppCompatActivity() {
     internal var overSheet = false
     /** El último aviso de Android mostrado desde aquí. */
     protected var noteToast: Toast? = null
-    private var noteView: TextView? = null
+    private var noteView: View? = null   // [DESHACER-2] puede ser el aviso solo o el aviso con su botón
     private var noteText = ""
     private val noteHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val noteHide = Runnable { hideNote() }
@@ -270,15 +270,21 @@ open class CastvActivity : AppCompatActivity() {
         noteHandler.post { deliver(msg, over, true) }
     }
 
-    private fun deliver(msg: String, over: Boolean, retry: Boolean) {
+    /** [DESHACER-2] Aviso con un botón «Deshacer» (unos 6 s). Si no hay pantalla a la vista queda el aviso de Android, sin botón. */
+    internal fun castvAvisoDeshacer(msg: String, onUndo: () -> Unit) {
+        val over = overSheet
+        noteHandler.post { deliver(msg, over, true, onUndo) }
+    }
+
+    private fun deliver(msg: String, over: Boolean, retry: Boolean, undo: (() -> Unit)? = null) {
         val host = findViewById<ViewGroup>(android.R.id.content)
         val visible = !over && !noteCovered() && host != null && !isFinishing && !isDestroyed &&
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
             !(Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)
         if (visible && host != null) {
-            if (hasWindowFocus()) { showNote(msg, host); return }
+            if (hasWindowFocus()) { showNote(msg, host, undo); return }
             // un diálogo que se está cerrando todavía tiene el foco: se espera un momento
-            if (retry) { noteHandler.postDelayed({ deliver(msg, over, false) }, 300L); return }
+            if (retry) { noteHandler.postDelayed({ deliver(msg, over, false, undo) }, 300L); return }
         }
         plainToast(msg)
     }
@@ -289,7 +295,7 @@ open class CastvActivity : AppCompatActivity() {
         t.show()
     }
 
-    private fun showNote(msg: String, host: ViewGroup) {
+    private fun showNote(msg: String, host: ViewGroup, undo: (() -> Unit)? = null) {
         hideNote(false)
         val d = resources.displayMetrics.density
         val tv = TextView(this)
@@ -308,7 +314,25 @@ open class CastvActivity : AppCompatActivity() {
         tv.elevation = 12 * d
         tv.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         tv.setOnClickListener { hideNote() }
-        if (host.width > 0) tv.maxWidth = host.width - (32 * d).toInt()
+        if (host.width > 0) tv.maxWidth = host.width - (32 * d).toInt() - (if (undo != null) (96 * d).toInt() else 0)
+        // [DESHACER-2] con botón: el mismo fondo y borde, el texto a la izquierda y «Deshacer» con el color de acento a la derecha
+        val note: View = if (undo == null) tv else android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            tv.background = null
+            tv.setPadding((18 * d).toInt(), (11 * d).toInt(), (8 * d).toInt(), (11 * d).toInt())
+            addView(tv)
+            addView(TextView(this@CastvActivity).apply {
+                text = "Deshacer"
+                textSize = Tipo.SECUNDARIO
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(noteAccent())
+                setPadding((10 * d).toInt(), (11 * d).toInt(), (18 * d).toInt(), (11 * d).toInt())
+                setOnClickListener { hideNote(); undo() }
+            })
+            background = bg
+            elevation = 12 * d
+        }
         val lp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL)
@@ -321,13 +345,13 @@ open class CastvActivity : AppCompatActivity() {
             ref.getLocationOnScreen(rp)
             lp.bottomMargin = maxOf(0, host.height - (rp[1] - hp[1])) + (10 * d).toInt()
         }
-        tv.alpha = 0f
-        tv.translationY = 12 * d
-        host.addView(tv, lp)
-        tv.animate().alpha(1f).translationY(0f).setDuration(180).start()
-        noteView = tv
+        note.alpha = 0f
+        note.translationY = 12 * d
+        host.addView(note, lp)
+        note.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        noteView = note
         noteText = msg
-        noteHandler.postDelayed(noteHide, (1800L + msg.length * 45L).coerceIn(2200L, 5000L))
+        noteHandler.postDelayed(noteHide, if (undo != null) 6500L else (1800L + msg.length * 45L).coerceIn(2200L, 5000L))
     }
 
     private fun hideNote(animate: Boolean = true) {

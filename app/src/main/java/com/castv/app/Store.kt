@@ -1598,6 +1598,82 @@ object Store {
         if (lists.remove(name) != null) saveLists()
     }
 
+    /** [DESHACER-2] Lugar de la lista y sus pistas (claves), para poder devolverla tras quitarla. null si no existe. */
+    @Synchronized
+    fun listSnapshot(name: String): Pair<Int, List<String>>? {
+        val l = lists[name] ?: return null
+        return lists.keys.indexOf(name) to ArrayList(l)
+    }
+
+    /** [DESHACER-2] Devuelve una lista quitada en su mismo lugar. false si ya hay otra con ese nombre. */
+    @Synchronized
+    fun restoreList(name: String, index: Int, keys: List<String>): Boolean {
+        if (lists.containsKey(name)) return false
+        val rebuilt = LinkedHashMap<String, MutableList<String>>()
+        var i = 0
+        var put = false
+        for ((k, v) in lists) {
+            if (i == index) { rebuilt[name] = ArrayList(keys); put = true }
+            rebuilt[k] = v
+            i++
+        }
+        if (!put) rebuilt[name] = ArrayList(keys)
+        lists = rebuilt
+        saveLists()
+        return true
+    }
+
+    /**
+     * [DESHACER-2] Lo que la app guarda de un archivo en el perfil activo, para devolverlo si el archivo vuelve de la papelera:
+     * favorito, listas en las que estaba, punto de «continuar», conteos, marcadores, etiqueta editada y velocidad. No guarda los conteos por mes
+     * ni lo de los otros perfiles (esos sí se pierden al borrar).
+     */
+    class ItemSnap internal constructor(
+        internal val k: String, internal val fav: Boolean, internal val listas: List<String>,
+        internal val resume: Int?, internal val stats: Map<String, Any>, internal val extra: Map<String, Any>
+    )
+
+    @Synchronized
+    fun snapshot(item: MediaItem): ItemSnap {
+        val k = key(item)
+        val st = HashMap<String, Any>()
+        val sa = statsPrefs.all
+        for (pre in arrayOf("c|", "t|", "v|", "w|")) sa[pre + k]?.let { st[pre + k] = it }
+        val ex = HashMap<String, Any>()
+        val pa = prefs.all
+        for (pre in arrayOf("bm|", "tag|", "spd|")) pa[pre + k]?.let { ex[pre + k] = it }
+        val ls = ArrayList<String>()
+        for ((n, l) in lists) if (l.contains(k)) ls.add(n)
+        return ItemSnap(k, favs.contains(k), ls, if (resumePrefs.contains(k)) resumePrefs.getInt(k, 0) else null, st, ex)
+    }
+
+    /** [DESHACER-2] Devuelve lo guardado de [snap] (solo lo que ahora falta; las listas lo reciben al final). */
+    @Synchronized
+    fun restore(snap: ItemSnap) {
+        if (snap.fav && favs.add(snap.k)) userPrefs.edit().putStringSet("fav", HashSet(favs)).apply()
+        var changed = false
+        for (n in snap.listas) { val l = lists[n] ?: continue; if (!l.contains(snap.k)) { l.add(snap.k); changed = true } }
+        if (changed) saveLists()
+        snap.resume?.let { resumePrefs.edit().putInt(snap.k, it).apply() }
+        putAllRaw(statsPrefs, snap.stats)
+        putAllRaw(prefs, snap.extra)
+        if (snap.extra.keys.any { it.startsWith("tag|") }) tagCache = null
+    }
+
+    private fun putAllRaw(sp: SharedPreferences, m: Map<String, Any>) {
+        if (m.isEmpty()) return
+        val e = sp.edit()
+        for ((k, v) in m) when (v) {
+            is String -> e.putString(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+            is Float -> e.putFloat(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            else -> {}
+        }
+        e.apply()
+    }
+
     /** [LISTAS-1] Cambia el nombre de una lista sin mover su lugar ni sus pistas. false si el nombre está vacío, ya existe o la lista no existe. */
     @Synchronized
     fun renameList(old: String, new: String): Boolean {

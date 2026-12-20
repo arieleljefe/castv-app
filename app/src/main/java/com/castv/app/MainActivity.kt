@@ -3247,7 +3247,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                                 toast("➕ En cola: ${prettyTitle(item)}")
                             } else {
                                 toggleFav(item)
-                                toast(if (Store.isFav(item)) "★ Favorito: ${prettyTitle(item)}" else "☆ Quitado de favoritos")
+                                if (Store.isFav(item)) toast("★ Favorito: ${prettyTitle(item)}")   // [DESHACER-2] al quitar, el aviso con «Deshacer» ya lo dice
                             }
                         }
                     }
@@ -5303,18 +5303,31 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [FAV-REPRO-3] Marca o quita la ★ del canal del TV (mini reproductor, pantalla «Reproduciendo» y notificación). */
     private fun toggleTvChannelFav(c: M3uChannel) {
+        val antes = Store.snapshotChFavs()   // [DESHACER-2]
         val on = Store.toggleChFav(c.url)
         if (on) Store.rememberChFav(c) else Store.forgetChFav(c.url)
         updateNowFav()
         lastNotifKey = ""
         refreshNotification()
-        toast(if (on) "★ En Favoritos: " + c.name else "☆ Quitado de Favoritos")
+        if (on) toast("★ En Favoritos: " + c.name)
+        else castvAvisoDeshacer("☆ Quitado de Favoritos: " + c.name) {
+            Store.restoreChFavs(antes)
+            updateNowFav()
+            lastNotifKey = ""
+            refreshNotification()
+        }
     }
 
     private fun toggleFav(item: MediaItem) {
+        val era = Store.isFav(item)
         Store.toggleFav(item)
         updateNowFav()
         if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
+        if (era) castvAvisoDeshacer("☆ Quitado de favoritos: " + prettyTitle(item)) {   // [DESHACER-2]
+            if (!Store.isFav(item)) Store.toggleFav(item)
+            updateNowFav()
+            if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
+        }
     }
 
     /** [TEMAS-8a-2] Con un hex exacto elegido, pinta con él los textos y barras de progreso de esta pantalla que el XML ata al acento del tema. */
@@ -5550,6 +5563,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private val reqDelete = 4711
     private val reqDeleteOne = 4712
+    private val reqUntrash = 4735   // [DESHACER-2] permiso del sistema para sacar archivos de la papelera
     internal val reqVideo = 4713
     private val reqM3u = 4714   // [Etapa 13-B] listas M3U
     private val reqBackupOut = 4716   // [Respaldo JSON] exportar
@@ -5602,6 +5616,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private val deletedItems = ArrayList<MediaItem>()
     private var failedCount = 0
     private var lastWasTrash = false
+    private var trashSnaps: List<Pair<MediaItem, Store.ItemSnap>> = emptyList()   // [DESHACER-2] lo guardado de lo que fue a la papelera
+    private var untrashPending: List<Pair<MediaItem, Store.ItemSnap>> = emptyList()
 
     private fun updateSelectionTitle() {
         actionMode?.title = if (selectedIds.size == 1) "1 seleccionado" else "${selectedIds.size} seleccionados"
@@ -6298,16 +6314,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (sel.isEmpty()) return
         val remove = sel.all { Store.isFav(it) }   // todos ya son favoritos -> se quitan
         var n = 0
+        val cambiados = ArrayList<MediaItem>()
         for (m in sel) {
             if (Store.isFav(m) == remove) {
                 Store.toggleFav(m)
+                cambiados.add(m)
                 n++
             }
         }
         actionMode?.finish()
         updateNowFav()
         if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
-        toast(if (remove) "☆ " + countText(n, "quitada", "quitadas") + " de favoritos"
+        if (remove && n > 0) castvAvisoDeshacer("☆ " + countText(n, "quitada", "quitadas") + " de favoritos") {   // [DESHACER-2]
+            for (m in cambiados) if (!Store.isFav(m)) Store.toggleFav(m)
+            updateNowFav()
+            if (viewMode == ViewMode.FAVS) applyFilters() else adapter.notifyDataSetChanged()
+        } else toast(if (remove) "☆ " + countText(n, "quitada", "quitadas") + " de favoritos"
               else "★ " + countText(n, "añadida", "añadidas") + " a favoritos")
     }
 
@@ -6647,6 +6669,15 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     if (items.isNotEmpty()) sink(items)
                 }
             }
+            reqUntrash -> {   // [DESHACER-2]
+                val snaps = untrashPending
+                untrashPending = emptyList()
+                if (resultCode == RESULT_OK && snaps.isNotEmpty()) {
+                    for ((_, sn) in snaps) Store.restore(sn)
+                    toast("↩ " + countText(snaps.size, "recuperado", "recuperados"))
+                    loadMedia(showingMusic, keepFilters = true)
+                }
+            }
             reqDelete -> {
                 if (resultCode == RESULT_OK) deletedItems.addAll(pendingDelete)
                 pendingDelete = emptyList()
@@ -6732,13 +6763,29 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         deletedItems.clear()
         val failed = failedCount
         failedCount = 0
+        trashSnaps = emptyList()
         if (gone.isNotEmpty()) afterDeleted(gone)
-        toast(
-            if (gone.isEmpty()) (if (lastWasTrash) "No se movió nada" else "No se eliminó nada")
+        val msg = if (gone.isEmpty()) (if (lastWasTrash) "No se movió nada" else "No se eliminó nada")
             else if (failed > 0) "🗑 Eliminados: ${gone.size} · sin permiso: $failed"
             else if (lastWasTrash) "🗑 En la papelera: ${gone.size}"
             else "🗑 Eliminados: ${gone.size}"
-        )
+        val snaps = trashSnaps
+        if (gone.isNotEmpty() && lastWasTrash && Build.VERSION.SDK_INT >= 30 && snaps.isNotEmpty()) {
+            castvAvisoDeshacer(msg) { untrash(snaps) }   // [DESHACER-2]
+        } else toast(msg)
+    }
+
+    /** [DESHACER-2] Android 11 o más: saca de la papelera lo que se acaba de mandar allí (el sistema pide su confirmación) y devuelve lo guardado. */
+    private fun untrash(snaps: List<Pair<MediaItem, Store.ItemSnap>>) {
+        if (Build.VERSION.SDK_INT < 30 || snaps.isEmpty()) return
+        untrashPending = snaps
+        try {
+            val pi = MediaStore.createTrashRequest(contentResolver, snaps.map { uriOf(it.first) }, false)
+            startIntentSenderForResult(pi.intentSender, reqUntrash, null, 0, 0, 0)
+        } catch (e: Exception) {
+            untrashPending = emptyList()
+            toast("No se pudo pedir el permiso: ${e.message}")
+        }
     }
 
     /** Quita los archivos borrados de la lista, la cola, favoritos, listas, puntos guardados y estadísticas. */
@@ -6755,6 +6802,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [TALLER-LIMPIA-1] el Taller quita ya lo borrado y vuelve a buscar
         workProjects = workProjects.filter { p -> p.parts.none { isGone(it) } }
         workLastScan = 0L
+        if (lastWasTrash && Build.VERSION.SDK_INT >= 30) trashSnaps = gone.map { it to Store.snapshot(it) }   // [DESHACER-2] antes de olvidarlo
         for (g in gone) {
             if (allItems.none { Store.key(it) == Store.key(g) }) Store.forget(g)
         }
@@ -7656,14 +7704,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [LISTAS-1] Antes se quitaba al instante; ahora se confirma (las pistas no se borran del teléfono). */
     private fun confirmRemovePlaylist(name: String) {
         Hojas.confirm(this, "¿Quitar la lista «$name»?", "Tiene " + Store.listSize(name) + " elementos. Los archivos no se borran del teléfono.", "Quitar") {
+                val snap = Store.listSnapshot(name)   // [DESHACER-2]
                 Store.deleteList(name)
+                val estabaAbierta = selectedPlaylist == name
                 if (selectedPlaylist == name) {
                     selectedPlaylist = null
                     applyFilters()
                 } else if (groupsShown) {
                     applyFilters()   // [TABS-1] repinta la pestaña Listas
                 }
-                toast("Lista quitada")
+                if (snap == null) toast("Lista quitada")
+                else castvAvisoDeshacer("Lista «$name» quitada") {
+                    if (Store.restoreList(name, snap.first, snap.second)) {
+                        if (estabaAbierta) selectedPlaylist = name
+                        applyFilters()
+                    } else toast("Ya hay otra lista con ese nombre")
+                }
             }
     }
 

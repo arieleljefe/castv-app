@@ -2652,9 +2652,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun confirmHide(c: M3uChannel) {
         val wasFav = favs.contains(c.url)
         hideChannel(c)
-        Snackbar.make(findViewById<View>(android.R.id.content), "🗑 «${c.name}» quitado" + (if (wasFav) " (y de favoritos)" else ""), Snackbar.LENGTH_LONG)
-            .setAction("DESHACER") { undoHide(c, wasFav) }
-            .show()
+        castvAvisoDeshacer("🗑 «${c.name}» quitado" + (if (wasFav) " (y de favoritos)" else "")) { undoHide(c, wasFav) }   // [DESHACER-2] aviso propio, igual que en las demás pantallas
     }
 
     private fun undoHide(c: M3uChannel, wasFav: Boolean) {
@@ -2877,13 +2875,14 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun hideFailed(cs: List<M3uChannel>) {
+        val wasFav = cs.filter { favs.contains(it.url) }   // [DESHACER-2]
         Store.hideChannels(cs)
         hidden = Store.hiddenUrls()
         favs = Store.chFavs()
         if (favOnly) reloadFavChannels()
         applyFilter()
         updateHiddenBtn()
-        toast("🗑 ${cs.size} canales ocultos (👁 para restaurar)")
+        castvAvisoDeshacer("🗑 ${cs.size} canales ocultos (👁 para restaurar)") { undoHideMany(cs, wasFav) }   // [DESHACER-2]
     }
 
     override fun onDestroy() {
@@ -3044,9 +3043,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 endSelect()
                 applyFilter()
                 updateHiddenBtn()
-                Snackbar.make(findViewById<View>(android.R.id.content), "🗑 ${cs.size} canales ocultos", Snackbar.LENGTH_LONG)
-                    .setAction("DESHACER") { undoHideMany(cs, wasFav) }
-                    .show()
+                castvAvisoDeshacer("🗑 ${cs.size} canales ocultos") { undoHideMany(cs, wasFav) }   // [DESHACER-2]
             }
     }
 
@@ -3259,10 +3256,17 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun toggleFav(c: M3uChannel) {
+        val antes = Store.snapshotChFavs()   // [DESHACER-2]
         val on = Store.toggleChFav(c.url)
         if (on) Store.rememberChFav(c) else Store.forgetChFav(c.url)   // [FAV-1]
         favs = Store.chFavs()
         if (favOnly) { reloadFavChannels(); applyFilter() } else { chAdapter.notifyDataSetChanged(); refreshSections() }   // [ESTILO-2]
+        if (!on) castvAvisoDeshacer("☆ «${c.name}» quitado de favoritos") {
+            Store.restoreChFavs(antes)
+            favs = Store.chFavs()
+            notes = Store.chNotes()
+            if (favOnly) { reloadFavChannels(); applyFilter() } else { chAdapter.notifyDataSetChanged(); refreshSections() }
+        }
     }
 
     private fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8")
