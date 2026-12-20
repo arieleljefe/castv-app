@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1274
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1275
+- **v1275 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f a 1i y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-4 🧪 entregado (barrido de red): «Resultado del barrido» y «Dispositivos vinculados» abren a pantalla completa, y los botones de arriba quedan compactos.
 - **v1274 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f, 1g, 1h e 1i siguen 🧪 hasta su prueba; GRABAR-PC-1 compila en verde, sigue 🧪). Solo papeles: cabecera de v1271 corregida y anotado el orden completo del residuo de la idea 1 (Main, NetScan, Cámaras, Mis equipos y el resto).
 - **v1273 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f, 1g, 1h y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-1i 🧪 entregado (idea 1, residuo, 4.ª parte): los 19 diálogos del Reproductor pasan a hoja inferior.
 - **v1272 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f, INTERFAZ-1g y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-1h 🧪 entregado (idea 1, residuo, 3.ª parte): los 10 diálogos del Navegador pasan a hoja inferior.
