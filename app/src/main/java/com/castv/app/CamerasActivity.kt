@@ -334,7 +334,7 @@ class CamerasActivity : CastvActivity() {
                     "Dejar de vigilar" -> CamAlertaService.stop(this)
                     "Grabar en el teléfono" -> pedirGrabar(c)
                     "Dejar de grabar" -> { GrabacionService.stopCam(this, c.id); toast("Dejó de grabar") }
-                    "Ver grabaciones" -> verGrabaciones(c)
+                    "Ver grabaciones" -> lineaDeTiempo(c, null)   // [GRABAR-LINEA-1]
                     "Editar" -> editDialog(c, "", "")
                     "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
                     else -> askRemove(c)
@@ -472,6 +472,104 @@ class CamerasActivity : CastvActivity() {
         } catch (e: Exception) { DebugLog.err("GRABAR arrancar", e); toast("No se pudo empezar a grabar") }
     }
 
+    /** [GRABAR-LINEA-1] Botón de la línea de tiempo (tarjeta translúcida de [Tarjeta]); apagado si no hay a dónde ir. */
+    private fun botonTl(t: String, activo: Boolean, onClick: () -> Unit): TextView {
+        val v = TextView(this)
+        v.text = t
+        v.textSize = Tipo.SECUNDARIO
+        v.gravity = Gravity.CENTER
+        v.minHeight = dp(48)
+        v.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
+        v.background = Tarjeta.pulsable(this)
+        v.alpha = if (activo) 1f else 0.35f
+        if (activo) v.setOnClickListener { onClick() }
+        return v
+    }
+
+    /**
+     * [GRABAR-LINEA-1] Línea de tiempo de una cámara: un día a la vez (◀ ▶ para cambiar), una barra de 24 horas con lo grabado
+     * y, debajo, los trozos de ese día. Tocar la barra abre el trozo más cercano (a 20 min o menos); tocar un trozo, igual.
+     * «Ver lista completa» abre la lista de siempre.
+     */
+    private fun lineaDeTiempo(c: Cameras.Cam, dia0: String?) {
+        val todas = Grabaciones.listar(this, c.id)
+        if (todas.isEmpty()) { toast("Esta cámara no tiene grabaciones"); return }
+        val dias = GrabReglas.dias(todas.map { it.name })
+        if (dias.isEmpty()) { verGrabaciones(c); return }
+        val dia = if (dia0 != null && dia0 in dias) dia0 else dias[0]
+        val i = dias.indexOf(dia)
+        val trozos = ArrayList<java.io.File>()
+        val segs = ArrayList<Pair<Int, Int>>()
+        for (f in todas.filter { GrabReglas.dia(it.name) == dia }.sortedBy { it.name }) {
+            val s = GrabReglas.segmento(f.name, f.lastModified()) ?: continue
+            trozos.add(f)
+            segs.add(s)
+        }
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val hoy = fmt.format(java.util.Date())
+        val ayer = fmt.format(java.util.Date(System.currentTimeMillis() - 86_400_000L))
+        lateinit var sheet: com.google.android.material.bottomsheet.BottomSheetDialog
+        val reabrir: () -> Unit = { sheet.dismiss(); lineaDeTiempo(c, dia) }
+
+        val root = Podcasts.sheetRoot(this)
+        root.addView(Podcasts.title(this, c.name + " · grabaciones"))
+
+        val nav = LinearLayout(this)
+        nav.orientation = LinearLayout.HORIZONTAL
+        nav.gravity = Gravity.CENTER_VERTICAL
+        nav.setPadding(dp(16), 0, dp(16), dp(8))
+        val ant = botonTl("◀", i + 1 < dias.size) { sheet.dismiss(); lineaDeTiempo(c, dias[i + 1]) }
+        val sig = botonTl("▶", i > 0) { sheet.dismiss(); lineaDeTiempo(c, dias[i - 1]) }
+        val et = TextView(this)
+        et.text = GrabReglas.nombreDia(dia, hoy, ayer) + " · " + dia
+        et.textSize = Tipo.FILA
+        et.gravity = Gravity.CENTER
+        et.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
+        nav.addView(ant, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        nav.addView(et, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f))
+        nav.addView(sig, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(nav)
+
+        val resumen = TextView(this)
+        resumen.text = trozos.size.toString() + " trozos · grabado " + GrabReglas.duracionTexto(GrabReglas.cubierto(segs)) +
+            " · " + GrabReglas.tamano(trozos.sumOf { it.length() })
+        resumen.textSize = Tipo.SECUNDARIO
+        resumen.setTextColor(ContextCompat.getColor(this, R.color.vlc_muted))
+        resumen.setPadding(dp(20), 0, dp(20), dp(8))
+        root.addView(resumen)
+
+        val barra = LineaTiempoView(this)
+        barra.datos(segs)
+        barra.alTocar = { seg ->
+            val k = GrabReglas.masCercano(segs, seg, 20 * 60)
+            if (k < 0) toast("No hay grabación cerca de las " + GrabReglas.hora(seg))
+            else accionesGrabacion(c, trozos[k], reabrir)
+        }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
+        lp.setMargins(dp(16), 0, dp(16), dp(8))
+        root.addView(barra, lp)
+
+        for (k in trozos.indices.reversed().take(30)) {
+            val f = trozos[k]
+            val s = segs[k]
+            val fila = Podcasts.action(this, GrabReglas.hora(s.first) + " – " + GrabReglas.hora(s.second), GrabReglas.tamano(f.length())) {
+                accionesGrabacion(c, f, reabrir)
+            }
+            root.addView(fila)
+        }
+        if (trozos.size > 30) {
+            val mas = TextView(this)
+            mas.text = "Se muestran los 30 últimos de este día; toca la barra para ver los demás."
+            mas.textSize = Tipo.SECUNDARIO
+            mas.setTextColor(ContextCompat.getColor(this, R.color.vlc_muted))
+            mas.setPadding(dp(20), dp(4), dp(20), dp(8))
+            root.addView(mas)
+        }
+        val lista = Podcasts.action(this, "Ver lista completa", "Todas las grabaciones, una debajo de otra") { sheet.dismiss(); verGrabaciones(c) }
+        root.addView(lista)
+        sheet = Hojas.mostrar(this, root)
+    }
+
     /** [PUENTE-1] Lista de las grabaciones terminadas de una cámara (la más nueva primero). */
     private fun verGrabaciones(c: Cameras.Cam) {
         val lista = Grabaciones.listar(this, c.id)
@@ -492,7 +590,7 @@ class CamerasActivity : CastvActivity() {
             .show()
     }
 
-    private fun accionesGrabacion(c: Cameras.Cam, f: java.io.File) {
+    private fun accionesGrabacion(c: Cameras.Cam, f: java.io.File, volver: () -> Unit = { verGrabaciones(c) }) {   // [GRABAR-LINEA-1] volver: qué pantalla se reabre tras borrar
         AlertDialog.Builder(this)
             .setTitle(f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':'))
             .setItems(arrayOf("Ver", "Compartir", "Mandar a la TV", "Borrar")) { _, i ->
@@ -500,7 +598,7 @@ class CamerasActivity : CastvActivity() {
                     0 -> abrirGrabacion(f, false)
                     1 -> abrirGrabacion(f, true)
                     2 -> mandarGrabacionTv(f)   // [PUENTE-1b]
-                    else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); verGrabaciones(c) }
+                    else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); volver() }
                 }
             }
             .show()

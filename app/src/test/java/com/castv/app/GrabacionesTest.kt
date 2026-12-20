@@ -123,4 +123,50 @@ class GrabacionesTest {
         assertEquals("1,4 GB", GrabReglas.tamano(1_450_000_000L))
         assertEquals("0 MB", GrabReglas.tamano(10L))
     }
+    @Test fun diaYSegundoDelNombre() {   // [GRABAR-LINEA-1]
+        assertEquals("2026-12-16", GrabReglas.dia("2026-12-16_14.03.00.ts"))
+        assertEquals(14 * 3600 + 3 * 60, GrabReglas.segundoDelDia("2026-12-16_14.03.00.ts"))
+        assertNull(GrabReglas.dia("nota.txt"))
+        assertNull(GrabReglas.segundoDelDia("2026-12-16_25.03.00.ts"))
+    }
+
+    @Test fun elFinDeUnTrozoSaleDeLaUltimaModificacion() {   // [GRABAR-LINEA-1]
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val n = "2026-12-16_14.03.00.ts"
+        val ini = GrabReglas.inicioMs(n, utc)!!
+        assertEquals(50580 to 51120, GrabReglas.segmento(n, ini + 540_000L, utc))   // cerrado a los 9 min
+        assertEquals(50580 to 51180, GrabReglas.segmento(n, ini + 5 * 3_600_000L, utc))   // fecha rara: 10 min
+        assertEquals(50580 to 51180, GrabReglas.segmento(n, 0L, utc))
+        assertNull(GrabReglas.segmento("raro.ts", ini, utc))
+    }
+
+    @Test fun diasSinRepetirYElNuevoPrimero() {   // [GRABAR-LINEA-1]
+        val d = GrabReglas.dias(listOf("2026-12-15_10.00.00.ts", "2026-12-16_01.00.00.ts", "2026-12-16_02.00.00.ts", "x.ts"))
+        assertEquals(listOf("2026-12-16", "2026-12-15"), d)
+    }
+
+    @Test fun tocarLaBarraBuscaElTrozoMasCercano() {   // [GRABAR-LINEA-1]
+        val segs = listOf(100 to 700, 5000 to 5600)
+        assertEquals(0, GrabReglas.masCercano(segs, 300, 600))
+        assertEquals(0, GrabReglas.masCercano(segs, 900, 600))
+        assertEquals(-1, GrabReglas.masCercano(segs, 2000, 600))
+        assertEquals(1, GrabReglas.masCercano(segs, 4800, 600))
+        assertEquals(-1, GrabReglas.masCercano(emptyList(), 10, 600))
+    }
+
+    @Test fun lasFranjasQueSePisanNoCuentanDosVeces() {   // [GRABAR-LINEA-1]
+        assertEquals(1000, GrabReglas.cubierto(listOf(0 to 600, 300 to 900, 2000 to 2100)))
+        assertEquals(0, GrabReglas.cubierto(emptyList()))
+    }
+
+    @Test fun duracionesYHorasEnPalabras() {   // [GRABAR-LINEA-1]
+        assertEquals("3 h 20 min", GrabReglas.duracionTexto(12000))
+        assertEquals("45 min", GrabReglas.duracionTexto(2700))
+        assertEquals("1 h", GrabReglas.duracionTexto(3600))
+        assertEquals("menos de 1 min", GrabReglas.duracionTexto(30))
+        assertEquals("14:03", GrabReglas.hora(50580))
+        assertEquals("Hoy", GrabReglas.nombreDia("2026-12-20", "2026-12-20", "2026-12-19"))
+        assertEquals("Ayer", GrabReglas.nombreDia("2026-12-19", "2026-12-20", "2026-12-19"))
+        assertEquals("2026-12-01", GrabReglas.nombreDia("2026-12-01", "2026-12-20", "2026-12-19"))
+    }
 }

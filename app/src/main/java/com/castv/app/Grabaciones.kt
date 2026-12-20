@@ -57,6 +57,96 @@ object GrabReglas {
         return "de " + h(desde) + " a " + h(hasta)
     }
 
+    // [GRABAR-LINEA-1] Reglas de la línea de tiempo (por día, con el nombre del trozo «2026-12-16_14.03.00.ts»). Sin Android, para TESTS-1.
+    private val NOMBRE = Regex("(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})\\.(\\d{2})\\.(\\d{2})\\.ts")
+
+    /** Día del trozo («2026-12-16») o null si el nombre no tiene la forma de siempre. */
+    fun dia(nombre: String): String? {
+        val g = NOMBRE.matchEntire(nombre)?.groupValues ?: return null
+        return g[1] + "-" + g[2] + "-" + g[3]
+    }
+
+    /** Segundo del día en que empieza el trozo (0 a 86399) o null. */
+    fun segundoDelDia(nombre: String): Int? {
+        val g = NOMBRE.matchEntire(nombre)?.groupValues ?: return null
+        val h = g[4].toInt(); val m = g[5].toInt(); val s = g[6].toInt()
+        if (h > 23 || m > 59 || s > 59) return null
+        return h * 3600 + m * 60 + s
+    }
+
+    /** Momento (milisegundos) en que empieza el trozo, en la zona dada, o null si el nombre no vale. */
+    fun inicioMs(nombre: String, zona: java.util.TimeZone = java.util.TimeZone.getDefault()): Long? {
+        val g = NOMBRE.matchEntire(nombre)?.groupValues ?: return null
+        return try {
+            val c = java.util.Calendar.getInstance(zona)
+            c.clear()
+            c.isLenient = false
+            c.set(g[1].toInt(), g[2].toInt() - 1, g[3].toInt(), g[4].toInt(), g[5].toInt(), g[6].toInt())
+            c.timeInMillis
+        } catch (e: Exception) { null }
+    }
+
+    /**
+     * Cuándo empieza y cuándo acaba un trozo, en segundos del día. El final sale de la última modificación del archivo
+     * si da entre 1 s y 11 min; si no (reloj raro, archivo copiado), se cuentan 10 min, que es lo que dura un trozo.
+     */
+    fun segmento(nombre: String, modificadoMs: Long, zona: java.util.TimeZone = java.util.TimeZone.getDefault()): Pair<Int, Int>? {
+        val ini = segundoDelDia(nombre) ?: return null
+        val ms = inicioMs(nombre, zona) ?: return null
+        val med = (modificadoMs - ms) / 1000L
+        val dur = if (med in 1L..660L) med.toInt() else 600
+        return ini to minOf(ini + dur, 86400)
+    }
+
+    /** Días que tienen trozos, el más nuevo primero y sin repetir. */
+    fun dias(nombres: List<String>): List<String> = nombres.mapNotNull { dia(it) }.distinct().sortedDescending()
+
+    /** Posición del trozo más cercano al segundo [seg] (0 si cae dentro) si queda a [max] segundos o menos; si no, -1. */
+    fun masCercano(segs: List<Pair<Int, Int>>, seg: Int, max: Int): Int {
+        var mejor = -1
+        var dist = Int.MAX_VALUE
+        for ((i, s) in segs.withIndex()) {
+            val d = if (seg < s.first) s.first - seg else if (seg > s.second) seg - s.second else 0
+            if (d < dist) { dist = d; mejor = i }
+        }
+        return if (mejor >= 0 && dist <= max) mejor else -1
+    }
+
+    /** Segundos realmente cubiertos (sin contar dos veces lo que se pisa). */
+    fun cubierto(segs: List<Pair<Int, Int>>): Int {
+        var total = 0
+        var fin = -1
+        for (s in segs.sortedBy { it.first }) {
+            val ini = maxOf(s.first, fin)
+            if (s.second > ini) total += s.second - ini
+            if (s.second > fin) fin = s.second
+        }
+        return total
+    }
+
+    /** «3 h 20 min», «45 min», «1 h», «menos de 1 min». */
+    fun duracionTexto(seg: Int): String {
+        val m = seg / 60
+        if (m < 1) return "menos de 1 min"
+        val h = m / 60
+        val r = m % 60
+        return when {
+            h == 0 -> "$r min"
+            r == 0 -> "$h h"
+            else -> "$h h $r min"
+        }
+    }
+
+    /** Hora en palabras simples: «14:03». */
+    fun hora(seg: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", (seg / 3600) % 24, (seg / 60) % 60)
+
+    /** «Hoy», «Ayer» o el día tal cual. */
+    fun nombreDia(dia: String, hoy: String, ayer: String): String = when (dia) {
+        hoy -> "Hoy"
+        ayer -> "Ayer"
+        else -> dia
+    }
+
     /** Tamaño en palabras simples: «812 MB», «1,4 GB». */
     fun tamano(bytes: Long): String {
         if (bytes >= 1_000_000_000L) {
