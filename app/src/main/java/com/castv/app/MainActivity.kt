@@ -2273,6 +2273,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [VIBRA-1] Vibración suave (si está activada en Ajustes › Interfaz y el teléfono permite vibrar al tocar). */
     internal fun haptic(v: View) {
+        SonidosUi.tocar(this, SonidosUi.estilo(this))   // [SONIDO-UI-1] mismo gesto, con su sonido si está activado (Ajustes › Interfaz)
         if (!getSharedPreferences("castv", MODE_PRIVATE).getBoolean("haptic", true)) return
         v.performHapticFeedback(
             if (Build.VERSION.SDK_INT >= 23) android.view.HapticFeedbackConstants.CONTEXT_CLICK

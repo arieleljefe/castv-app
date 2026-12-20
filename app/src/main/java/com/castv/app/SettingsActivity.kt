@@ -324,6 +324,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             if (hapticOn()) "Sí: vibración suave en ▶, ⏮ ⏭ y ★ (si el teléfono tiene activada la vibración al tocar)"
             else "No", { toggleHaptic() }))
 
+        l.add(Entry("Interfaz", "Sonidos al tocar",   // [SONIDO-UI-1]
+            if (SonidosUi.estilo(this) == 0) "No" else "Sí: " + SonidosUi.nombres[SonidosUi.estilo(this)] + " en ▶, ⏮ ⏭ y al deslizar filas",
+            { pickSonidos() }))
+
         l.add(Entry("Interfaz", "Restablecer apariencia",   // [TEMAS-8j]
             "Vuelve al aspecto de fábrica (tema, color, fondo, forma, letra, iconos, tamaños). Tus temas guardados se quedan",
             { confirmResetLook() }))
@@ -529,7 +533,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         "Sistema" to listOf("Guardián, reglas y voz IA", "Respaldo", "Actualizaciones", "Avanzado", "Acerca de"))
 
     private fun sectionSummary(name: String): String? = when (name) {
-        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración, icono de la app y atajos del icono"
+        "Interfaz" -> "Tema (modo, color de acento, fondo, imagen, forma y letra), tamaño del texto, miniaturas anchas, filas compactas, deslizar filas, botones grandes, vibración, sonidos al tocar, icono de la app y atajos del icono"
         "Subtítulos" -> "Tamaño, color, fondo e IA"
         "Red" -> "Datos móviles, redes de uso medido, IP del teléfono, puerto y protección del servidor"
         "Video" -> "Gestos, velocidad, controles y brillo"
@@ -733,7 +737,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             "tamano de los iconos" to R.drawable.ic_vp_aspect, "barra inferior" to R.drawable.ic_vp_phone,
             "miniaturas" to R.drawable.ic_nav_video, "transparencia" to R.drawable.ic_mn_visibility,
             "mis fondos" to R.drawable.ic_mas_folder, "filas compactas" to R.drawable.ic_mas_list,
-            "botones grandes" to R.drawable.ic_vp_play, "vibracion" to R.drawable.ic_mas_speed,
+            "botones grandes" to R.drawable.ic_vp_play, "vibracion" to R.drawable.ic_mas_speed, "sonidos al tocar" to R.drawable.ic_mas_speed,
             "tema" to R.drawable.ic_vp_palette, "color" to R.drawable.ic_vp_palette, "fondo oscuro" to R.drawable.ic_vp_palette,
             "modelo de voz" to R.drawable.ic_vp_subs, "subtitulos con ia" to R.drawable.ic_vp_subs,
             "eliminar" to R.drawable.ic_delete, "eliminado" to R.drawable.ic_delete, "limpiar" to R.drawable.ic_delete,
@@ -2250,6 +2254,18 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 } else {
                     toast("El sistema no aceptó el cambio de icono")
                 }
+            }
+            render()
+        }
+    }
+
+    /** [SONIDO-UI-1] Elegir el sonido al tocar los botones del reproductor (apagado de fábrica). */
+    private fun pickSonidos() {
+        Hojas.choice(this, "Sonidos al tocar", SonidosUi.nombres, SonidosUi.estilo(this)) { which ->
+            SonidosUi.poner(this, which)
+            if (which > 0) {
+                if (SonidosUi.sonaria(this)) SonidosUi.tocar(this, which, true)
+                else toast("El teléfono está en silencio o vibración: no sonará hasta que lo subas")
             }
             render()
         }
