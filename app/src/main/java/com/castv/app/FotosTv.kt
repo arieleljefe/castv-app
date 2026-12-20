@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream
  * para que la TV no reutilice la anterior. La TV elegida ya está en NetGuard (R15): `TvController.tvIp` se anota solo.
  * Una sola foto en memoria a la vez. Solo hay una lista activa; elegir otra reemplaza la anterior.
  * [MEJORA-FOTO-1] El botón «✨ Mejorar foto» del panel (No, Suave, Media) pasa cada foto por [ImagenMejora] antes de recodificarla.
+ * [AMBIENTE-1] El botón «🕰 Modo ambiente» cambia de foto cada minuto (justo al cambiar el minuto) y le pone la hora, la fecha y lo próximo de tus favoritos ([Ambiente]).
  */
 object FotosTv {
     private const val MAX_SIDE = 1920
@@ -37,6 +38,8 @@ object FotosTv {
     private val intervals = intArrayOf(0, 3, 5, 10)   // [FOTOS-TV-1b] segundos; 0 = a mano
     private var autoIdx = 0
     private var autoBtn: android.widget.Button? = null
+    @Volatile private var ambiente = false   // [AMBIENTE-1] solo vale con el panel abierto; Terminar o elegir otras fotos lo apaga
+    private var ambBtn: android.widget.Button? = null
     private val tick = Runnable { autoTick() }
     private val lock = Any()
     private var nextIdx = -1                 // [FOTOS-TV-1c] foto ya preparada de antemano (la siguiente)
@@ -79,6 +82,7 @@ object FotosTv {
         if (picked.size > MAX_FOTOS) Toast.makeText(act, "Máximo $MAX_FOTOS fotos a la vez", Toast.LENGTH_SHORT).show()
         index = 0
         autoIdx = 0
+        ambiente = false   // [AMBIENTE-1]
         synchronized(lock) { nextIdx = -1; nextBytes = null }
         appCtx = act.applicationContext
         DebugLog.add("FOTOS-TV: cada foto se recodifica a JPEG nuevo, sin ubicación ni metadatos")   // [PRIVACIDAD-FOTOS-1]
@@ -117,6 +121,7 @@ object FotosTv {
             try { dlg.dismiss() } catch (e: Exception) { }
             dialog = null
             autoBtn = null
+            ambBtn = null
             finish()
         }
     }
@@ -130,6 +135,7 @@ object FotosTv {
         }
         val b = android.widget.Button(act)
         b.setOnClickListener {
+            if (ambiente) { appCtx?.let { say(it, "En modo ambiente la foto cambia cada minuto; apágalo para elegir otro ritmo") }; return@setOnClickListener }   // [AMBIENTE-1]
             // [INTERFAZ-1c] se elige en un panel encima de este
             val names = Array(intervals.size) { if (intervals[it] == 0) "A mano" else "Cada ${intervals[it]} s" }
             Hojas.choice(act, "Presentación", names, autoIdx) { i ->
@@ -153,6 +159,12 @@ object FotosTv {
         }
         refreshMejora(act, m)
         box.addView(m)
+        // [AMBIENTE-1] hora y próximos programas sobre cada foto, una por minuto
+        val a = android.widget.Button(act)
+        a.setOnClickListener { alternarAmbiente(a) }
+        ambBtn = a
+        refreshAmbiente()
+        box.addView(a)
         return box
     }
 
@@ -161,21 +173,42 @@ object FotosTv {
         b.text = if (n == 0) "✨ Mejorar foto: No" else "✨ Mejorar foto: " + ImagenMejora.NOMBRES[n] + " (tocar para cambiar)"
     }
 
+    /** [AMBIENTE-1] Enciende o apaga el modo ambiente: foto cada minuto con reloj, y el teléfono no apaga la pantalla mientras dura. */
+    private fun alternarAmbiente(b: android.widget.Button) {
+        ambiente = !ambiente
+        try {
+            val w = dialog?.window
+            if (ambiente) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (e: Exception) { }
+        DebugLog.add("AMBIENTE-1: " + if (ambiente) "encendido" else "apagado")
+        refreshAmbiente()
+        refreshAuto()
+        schedule()
+        appCtx?.let { sendCurrent(it) }   // se ve el efecto en la TV de una vez
+    }
+
+    private fun refreshAmbiente() {
+        ambBtn?.text = if (ambiente) "🕰 Modo ambiente: Sí (tocar para apagar)" else "🕰 Modo ambiente: No"
+    }
+
     private fun refreshAuto() {
         val sec = intervals[autoIdx]
-        autoBtn?.text = if (sec == 0) "▶ Presentación: a mano" else "⏸ Presentación: cada $sec s (tocar para cambiar)"
+        autoBtn?.text = if (ambiente) "⏸ Presentación: cada minuto (modo ambiente)" else if (sec == 0) "▶ Presentación: a mano" else "⏸ Presentación: cada $sec s (tocar para cambiar)"
     }
 
     /** Programa el siguiente cambio solo (o lo cancela si está a mano). Se vuelve a llamar tras cada foto. */
     private fun schedule() {
         ui.removeCallbacks(tick)
+        if (dialog == null) return
+        if (ambiente) { ui.postDelayed(tick, Ambiente.msHastaMinuto(System.currentTimeMillis())); return }   // [AMBIENTE-1] justo después del cambio de minuto
         val sec = intervals[autoIdx]
-        if (sec > 0 && dialog != null) ui.postDelayed(tick, sec * 1000L)
+        if (sec > 0) ui.postDelayed(tick, sec * 1000L)
     }
 
     private fun autoTick() {
         val app = appCtx
-        if (app == null || dialog == null || intervals[autoIdx] == 0 || uris.isEmpty()) return
+        if (app == null || dialog == null || (intervals[autoIdx] == 0 && !ambiente) || uris.isEmpty()) return
         if (busy) { ui.postDelayed(tick, 500L); return }   // la TV aún está cargando la foto: se espera, no se acumulan envíos
         go(app, 1)
     }
@@ -195,6 +228,7 @@ object FotosTv {
     private fun finish() {
         ui.removeCallbacks(tick)
         autoIdx = 0
+        ambiente = false   // [AMBIENTE-1]
         synchronized(lock) { nextIdx = -1; nextBytes = null }
         uris.clear()
         names.clear()
@@ -221,7 +255,8 @@ object FotosTv {
                     phoneIp == null -> say(app, "⚠️ No se pudo determinar la red. Conéctate al mismo Wi-Fi que el TV.")
                     ServerState.error != null -> say(app, "⚠️ Sin puerto libre (8000-8010): el TV no podrá leer la foto")
                     else -> {
-                        val data = takeNext(i) ?: prepare(app, u)   // [FOTOS-TV-1c] si ya estaba preparada, sale al instante
+                        val base = takeNext(i) ?: prepare(app, u)   // [FOTOS-TV-1c] si ya estaba preparada, sale al instante
+                        val data = if (base != null && ambiente) (Ambiente.componer(app, base, System.currentTimeMillis()) ?: base) else base   // [AMBIENTE-1]
                         if (data == null) {
                             say(app, "No se pudo leer esa foto")
                         } else {
