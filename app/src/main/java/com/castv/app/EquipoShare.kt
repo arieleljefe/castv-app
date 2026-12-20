@@ -16,6 +16,11 @@ object EquipoShare {
     /** [sellada] es la clave tal como la guarda [CamVault], cifrada. */
     class Origen(val tipo: String, val host: String, val port: Int, val user: String, val sellada: String) {
         fun conectar(): RemoteFs {
+            if (WebDavLogica.esDav(tipo)) {   // [WEBDAV-1]
+                val w = WebDavClient(WebDavLogica.baseUrl(host, port, tipo))
+                w.connect(user, CamVault.open(sellada))
+                return w
+            }
             if (tipo == "smb") {
                 val s = SmbClient(host)
                 s.connect(user, CamVault.open(sellada))

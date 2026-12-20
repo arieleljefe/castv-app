@@ -231,7 +231,7 @@ class DevicesActivity : CastvActivity() {
         }
         if (equipos.isEmpty()) vacio()
         equipos.forEachIndexed { i, e ->
-            val dir = (if (e.tipo == "smb") "Windows · " else "") + e.host + ":" + e.port
+            val dir = (if (e.tipo == "smb") "Windows · " else if (WebDavLogica.esDav(e.tipo)) "WebDAV · " else "") + e.host + ":" + e.port   // [WEBDAV-1]
             val sub = tarjeta(e.name, "$dir · comprobando…", { abrir(e, "/") }, { opciones(i) })
             Thread {
                 val ok = try {
@@ -312,13 +312,46 @@ class DevicesActivity : CastvActivity() {
             if (on && cur == "2121") puerto.setText("445") else if (!on && cur == "445") puerto.setText("2121")
         }
         box.addView(smb)
+        // [WEBDAV-1] nube WebDAV / Nextcloud: se guarda en el tipo (https y ruta base), así viaja igual por respaldo y TV
+        val esDavAhora = e != null && WebDavLogica.esDav(e.tipo)
+        val dav = CheckBox(this)
+        dav.text = "Nube WebDAV / Nextcloud"
+        dav.isChecked = esDavAhora
+        val davHttps = CheckBox(this)
+        davHttps.text = "Usar https (recomendado)"
+        davHttps.isChecked = !esDavAhora || WebDavLogica.https(e!!.tipo)
+        val davRuta = campo("Ruta (Nextcloud: /remote.php/dav/files/TU_USUARIO)", if (esDavAhora) WebDavLogica.ruta(e!!.tipo) else "", plano)
+        fun verDav() {
+            val v = if (dav.isChecked) View.VISIBLE else View.GONE
+            davHttps.visibility = v
+            davRuta.visibility = v
+        }
+        dav.setOnCheckedChangeListener { _, on ->
+            if (on) smb.isChecked = false
+            val cur = puerto.text.toString()
+            if (on && (cur == "2121" || cur == "445")) puerto.setText(if (davHttps.isChecked) "443" else "80")
+            else if (!on && (cur == "443" || cur == "80")) puerto.setText("2121")
+            verDav()
+        }
+        davHttps.setOnCheckedChangeListener { _, on ->
+            val cur = puerto.text.toString()
+            if (on && cur == "80") puerto.setText("443") else if (!on && cur == "443") puerto.setText("80")
+        }
+        smb.setOnCheckedChangeListener { _, on ->
+            if (on) dav.isChecked = false
+            val cur = puerto.text.toString()
+            if (on && (cur == "2121" || cur == "443" || cur == "80")) puerto.setText("445") else if (!on && cur == "445") puerto.setText("2121")
+        }
+        box.addView(dav)
+        box.addView(davHttps)
+        verDav()
         val scroll = ScrollView(this)
         scroll.addView(box)
         AlertDialog.Builder(this)
             .setTitle(if (i !in l.indices) "Añadir equipo" else "Editar equipo")
             .setView(scroll)
             .setPositiveButton("Guardar") { _, _ ->
-                val h = host.text.toString().trim().removePrefix("ftp://").substringBefore('/').substringBefore(':')
+                val h = host.text.toString().trim().removePrefix("ftp://").removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
                 val p = puerto.text.toString().toIntOrNull() ?: 0
                 val sellada = CamVault.seal(clave.text.toString())
                 val m = if (mac.text.isBlank()) WakeOnLan.fromArp(h) else WakeOnLan.format(mac.text.toString())
@@ -326,7 +359,8 @@ class DevicesActivity : CastvActivity() {
                 else if (mac.text.isNotBlank() && m.isEmpty()) aviso("La MAC no es válida: son 12 letras y números, como AA:BB:CC:DD:EE:FF")
                 else {
                     if (sellada == null) aviso("No se pudo cifrar la clave; no se guardó")
-                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m, if (smb.isChecked) "smb" else "ftp")
+                    val nuevo = Equipo(nombre.text.toString().trim().ifEmpty { h }, h, p, usuario.text.toString().trim(), sellada ?: "", m,
+                        if (dav.isChecked) WebDavLogica.tipo(davHttps.isChecked, davRuta.text.toString()) else if (smb.isChecked) "smb" else "ftp")   // [WEBDAV-1]
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
                     tarjetas()
@@ -497,6 +531,11 @@ class DevicesActivity : CastvActivity() {
     private fun unir(base: String, name: String) = if (base.endsWith("/")) base + name else "$base/$name"
 
     private fun conectar(e: Equipo): RemoteFs {
+        if (WebDavLogica.esDav(e.tipo)) {   // [WEBDAV-1]
+            val w = WebDavClient(WebDavLogica.baseUrl(e.host, e.port, e.tipo))
+            w.connect(e.user, CamVault.open(e.pass))
+            return w
+        }
         if (e.tipo == "smb") {
             val s = SmbClient(e.host)
             s.connect(e.user, CamVault.open(e.pass))
@@ -547,6 +586,7 @@ class DevicesActivity : CastvActivity() {
         AlertDialog.Builder(this)
             .setTitle("Clave de " + e.name)
             .setMessage(if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
+                else if (WebDavLogica.esDav(e.tipo)) "Usuario o clave incorrectos. En Nextcloud con verificación en dos pasos usa una «contraseña de aplicación»."
                 else "La clave no sirve. Escribe la que muestra el otro equipo ahora.")
             .setView(campo)
             .setPositiveButton("Entrar") { _, _ ->
@@ -604,9 +644,9 @@ class DevicesActivity : CastvActivity() {
                 }
             }
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
-            if (!(e.tipo == "smb" && path == "/")) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
+            if (!(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
             if (!(e.tipo == "smb" && path == "/")) boton(barra, "💾 Guardar mi respaldo aquí") { destinoRespaldo(e, path) }   // [RESPALDOPC-33]
-            if (!(e.tipo == "smb" && path == "/")) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
+            if (!(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
     }
