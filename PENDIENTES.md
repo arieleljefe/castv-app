@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1261
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1262
+- **v1262 (20 dic):** 🧪 DESHACER-2 (idea 6: «Deshacer» en favoritos, ★ de canales, listas y archivos en la papelera; Canales pasa al aviso propio). ✔ INTERFAZ-3 subió en verde. ⬜ De la 6 no cubierto: favoritos y Mis sitios del Navegador, ✕ de Últimos envíos, quitar de la cola. Siguiente en orden: 15 (modo ambiente para la TV).
 - **v1261 (20 dic):** 🧪 INTERFAZ-3 (idea 3: «Últimos envíos a la TV» con tarjetas, miniaturas y ✕; `Envios.kt` nuevo). ✔ INTERFAZ-2d ya estaba subida: idea 2 entregada entera (2a a 2d), todo 🧪. Siguiente en orden: 6 («Deshacer»); luego la 15.
 - **v1260 (20 dic):** papeles corregidos: idea 2 con 2a, 2b y 2c subidas 🧪; falta solo 2d (entregada en v1259, sin subir). Sin código nuevo.
 
@@ -506,7 +507,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 3. 🧪 **ENTREGADO (v1261, INTERFAZ-3; límites: los enlaces no llevan miniatura, «Armar cola» sigue con casillas y la caja de Inicio sigue en texto).** **[Interfaz] «Últimos envíos a la TV» con tarjetitas y miniaturas (pedido de Ariel, 15 dic, con capturas)**: hoy es una lista de texto plano en un diálogo sólido sin transparencia, que desentona con Ajustes e Inicio. Cada envío como tarjeta translúcida con su miniatura o carátula, título corto y hace cuánto, para identificarlo de un vistazo sin leer; toque para reenviar, sin salir. Mismo estilo en Más, que en la captura se ve sólido sin transparencia frente a Ajustes.
 4. ✔ **YA EXISTE (SEEK-1; miniatura con la hora en videos del teléfono).** **[Interfaz] Vista previa al arrastrar la barra de progreso**: miniatura flotante del fotograma de ese segundo antes de soltar, en el teléfono y al enviar a la TV.
 5. 🧪 **ENTREGADO (v1239, SECCIONES-ORDEN-1).** **[Interfaz] Barra de secciones a tu manera**: reordenar las secciones y ocultar las que no se usan, transparencia y estilo intactos.
-6. **[Interfaz] Deshacer en toda la app**: aviso con «Deshacer» tras borrar favorito, lista, canal o archivo, con papelera temporal.
+6. 🧪 **ENTREGADO (v1262, DESHACER-2; ⬜ falta Navegador, ✕ de Últimos envíos y cola).** **[Interfaz] Deshacer en toda la app**: aviso con «Deshacer» tras borrar favorito, lista, canal o archivo, con papelera temporal.
 7. **[Interfaz] Sonidos de interfaz e icono de app alternativo**, a juego con los temas. 🧪 **7a ENTREGADO (v1240, ICONO-APP-1):** icono de la app. 🧪 **7b ENTREGADO (v1241, SONIDO-UI-1):** sonidos al tocar (apagado de fábrica; tonos generados, sin archivos; callan en silencio y mientras suena media en el teléfono).
 8. 🧪 **8a ENTREGADO (v1242, COLECCIONES-1); 🧪 8b-1 ENTREGADO (v1243, COLECCIONES-2: canales, enlaces y fotos); 🧪 8b-2 ENTREGADO (v1244, ETIQ-SUELTAS-1: etiquetas sueltas); 🧪 8c ENTREGADO (v1245, FILTRO-BUSCAR-1: filtro y búsqueda por etiqueta en «Buscar en todo»).** **[Interfaz] Colecciones y etiquetas propias**: crear colecciones («Cine en familia») y etiquetas que mezclan videos, canciones, canales, fotos y enlaces, con filtro en Buscar en todo.
 

@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1261
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1262
+- **v1262 (20 dic):** sin puntos nuevos en ✅ (Ariel: INTERFAZ-3 compila en verde, sigue 🧪 hasta su prueba). DESHACER-2 🧪 («Deshacer» al quitar favoritos, ★ de canales, listas y al mandar archivos a la papelera).
 - **v1261 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-3 🧪 («Últimos envíos a la TV»: hoja con una tarjeta por envío, con miniatura o carátula, origen y hace cuánto, ✕ para quitar).
 - **v1260 (20 dic):** sin puntos nuevos en ✅. Papeles corregidos (idea 2: falta solo 2d).
 
