@@ -28,12 +28,12 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
 import java.io.File
 import java.text.Normalizer
@@ -141,6 +141,49 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun toast(m: String) = castvAviso(m)   // [INTERFAZ-1b]
+
+    /**
+     * [INTERFAZ-1g] Hoja con filas (sustituye a un `AlertDialog` con `setItems`). Cada fila puede llevar icono (el texto lo trae);
+     * [extra] son filas de acción al pie (lo que antes era el botón de la izquierda). Atrás o tocar fuera cierran.
+     */
+    private fun hojaFilas(title: CharSequence, rows: List<CharSequence>, extra: List<Hojas.Boton> = emptyList(),
+                          onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit): BottomSheetDialog {
+        val root = Podcasts.sheetRoot(this)
+        root.addView(Podcasts.title(this, "").also { it.text = title })
+        lateinit var sheet: BottomSheetDialog
+        rows.forEachIndexed { i, r ->
+            val row = Podcasts.action(this, r.toString(), "") { sheet.dismiss(); onPick(i) }
+            Hojas.hide(row, "")
+            ((row.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).text = r   // conserva el icono del texto
+            root.addView(row)
+        }
+        for (b in extra) {
+            val row = Podcasts.action(this, b.texto.toString(), "") { if (b.cierra) sheet.dismiss(); b.accion() }
+            Hojas.hide(row, "")
+            root.addView(row)
+        }
+        sheet = Hojas.mostrar(this, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+        return sheet
+    }
+
+    /** [INTERFAZ-1g] Filas ☑ / ☐ para `Hojas.panel` (sustituye a `setMultiChoiceItems`); [checked] se modifica al tocar. [onLong]: pulsación larga en una fila. */
+    private fun casillaFilas(labels: List<String>, checked: BooleanArray, onLong: ((Int) -> Unit)? = null): LinearLayout {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        labels.forEachIndexed { i, n ->
+            fun marca(): String = (if (checked[i]) "☑ " else "☐ ") + n
+            lateinit var row: LinearLayout
+            row = Podcasts.action(this, marca(), "") {
+                checked[i] = !checked[i]
+                ((row.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).text = marca()
+            }
+            Hojas.hide(row, "")
+            if (onLong != null) row.setOnLongClickListener { onLong(i); true }
+            col.addView(row)
+        }
+        return col
+    }
 
     /** [VISTA-1] Fondo claro redondeado detrás del logo: así los logos oscuros se ven con el tema oscuro. Sin logo (icono gris de TV) no lleva fondo. */
     private fun styleLogo(logo: ImageView, url: String) {   // [VISTA-5] el fondo depende del brillo del logo
@@ -733,10 +776,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (groups.isEmpty()) { toast("No hay favoritos repetidos"); return }
         val labels = Array(groups.size) { splitName(groups[it][0].name).first + " · " + groups[it].size + " fuentes" }
         val checked = BooleanArray(groups.size) { true }
-        AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this, "🔗 Unir: queda el de arriba y los demás pasan a respaldo"))   // [ICONOS-12]
-            .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Unir") { _, _ ->
+        Hojas.panel(this, CastvIcons.emoji(this, "🔗 Unir: queda el de arriba y los demás pasan a respaldo"),
+            view = casillaFilas(labels.toList(), checked),
+            botones = listOf(
+                Hojas.Boton("Unir") {
                 val snap = Store.snapshotChFavs()   // [DESHACER-UNIR-1]
                 var merged = 0
                 var left = 0
@@ -772,9 +815,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         }
                         .show()
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     /**
@@ -810,17 +853,17 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                             followMenu()
                         }
                     }
-                    else -> AlertDialog.Builder(this)
-                        .setTitle("⏰ Seguir programas")
-                        .setMessage("Escribe palabras (por ejemplo «Champions» o «noticias»). Cuando la guía de tus canales ★ favoritos " +
+                    else -> Hojas.panel(this, "⏰ Seguir programas",
+                        message = "Escribe palabras (por ejemplo «Champions» o «noticias»). Cuando la guía de tus canales ★ favoritos " +
                             "traiga un programa con esa palabra en las próximas 24 horas, CASTV deja puesto el aviso ⏰ sola.\n\n" +
                             "• Se revisa cada vez que se carga o actualiza la guía en Canales (con datos móviles, solo con «Actualizar ya» en 📅).\n" +
                             "• Si quitas una palabra o lo apagas, se quitan los avisos que puso. Los que pusiste tú a mano no se tocan.\n" +
                             "• Si quitas un aviso, no vuelve a ponerse.\n" +
                             "• «Grabar solos» graba esos programas (hasta ${RecSchedule.MAX_AUTO}, sin pisar otras grabaciones y con 1 GB libre). Deja el teléfono encendido y a CASTV sin ahorro de batería.\n" +
-                            "• Los avisos pueden llegar con unos minutos de retraso si el teléfono ahorra batería. Máximo ${Follow.MAX_AUTO} avisos.")
-                        .setPositiveButton("Entendido") { _, _ -> followMenu() }
-                        .show()
+                            "• Los avisos pueden llegar con unos minutos de retraso si el teléfono ahorra batería. Máximo ${Follow.MAX_AUTO} avisos.",
+                        botones = listOf(
+                            Hojas.Boton("Entendido") { followMenu() }
+                        ))
                 }
             }
     }
@@ -847,17 +890,19 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val box = LinearLayout(this)
         box.setPadding(dp(20), dp(8), dp(20), 0)
         box.addView(inp, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
-            .setTitle("➕ Palabra a seguir")
-            .setView(box)
-            .setPositiveButton("Añadir") { _, _ ->
+        Hojas.panel(this, "➕ Palabra a seguir",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Añadir") {
                 val err = Follow.addWord(this, inp.text.toString())
-                if (err != null) { toast(err); followMenu(); return@setPositiveButton }
+                if (err != null) { toast(err); followMenu(); return@Boton }
                 if (!Follow.enabled(this)) Follow.setEnabled(this, true)
                 followNow()
-            }
-            .setNegativeButton("Cancelar") { _, _ -> followMenu() }
-            .show()
+            },
+                Hojas.Boton("Cancelar") { followMenu() }
+            ),
+            foco = inp,
+            onCancel = { followMenu() })
     }
 
     /** [SEGUIR-26] Revisa la guía ya cargada y dice qué dejó puesto. */
@@ -999,10 +1044,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         urlIn.inputType = InputType.TYPE_TEXT_VARIATION_URI
         urlIn.setText(Epg.manualUrl(this, l.url))
         box.addView(urlIn)
-        AlertDialog.Builder(this)
-            .setTitle("Guía de programación")   // [PULIDO-CANALES-1]
-            .setView(box)
-            .setPositiveButton("Guardar y actualizar") { _, _ ->
+        Hojas.panel(this, "Guía de programación",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Guardar y actualizar") {
                 val u = urlIn.text.toString().trim()
                 if (u.isNotEmpty() && !u.startsWith("http://") && !u.startsWith("https://")) {
                     toast("El enlace debe empezar con http:// o https://")
@@ -1010,10 +1055,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     Epg.setManualUrl(this, l.url, u)
                     refreshEpg(l)
                 }
-            }
-            .setNeutralButton("Actualizar ya") { _, _ -> refreshEpg(l) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+            },
+                Hojas.Boton("Actualizar ya") { refreshEpg(l) },
+                Hojas.Boton("Cerrar")
+            ))
     }
 
     /** [EPG-1] Descarga la guía otra vez (sin usar la copia reciente, también con datos móviles). */
@@ -1068,12 +1113,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         info.textSize = Tipo.SECUNDARIO
         info.setTextColor(mutedColor)
         box.addView(info)
-        AlertDialog.Builder(this)
-            .setTitle("Guía de la región")   // [PULIDO-CANALES-1]
-            .setView(box)
-            .setPositiveButton("Actualizar ya") { _, _ -> refreshEpgRegion(name, lists) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.panel(this, "Guía de la región",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Actualizar ya") { refreshEpgRegion(name, lists) },
+                Hojas.Boton("Cerrar")
+            ))
     }
 
     /** [EPG-REGION-1] Descarga otra vez la guía de la región (sin la copia reciente, también con datos móviles). */
@@ -1112,16 +1157,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         for ((r, l) in groups) labels.add("$r (${l.size})")
         labels.add("📋 Ver todas (${saved.size})")
         labels.add("🔎 Buscar en todas mis listas")   // [BUSCA-TODO-1]
-        AlertDialog.Builder(this)
-            .setTitle("Regiones y categorías")
-            .setItems(Array<CharSequence>(labels.size) { if (it >= groups.size) CastvIcons.emoji(this, labels[it]) else labels[it] }) { _, which ->   // [ICONOS-12] solo las dos filas fijas, no los nombres de región
+        hojaFilas("Regiones y categorías", Array<CharSequence>(labels.size) { if (it >= groups.size) CastvIcons.emoji(this, labels[it]) else labels[it] }.toList(),
+            extra = listOf(Hojas.Boton("＋ Nueva") { addListDialog() })) { which ->   // [ICONOS-12] solo las dos filas fijas, no los nombres de región
                 if (which == groups.size + 1) loadAllCached(saved)   // [BUSCA-TODO-1]
                 else if (which == groups.size) showListsOf(saved, "Todas mis listas", true)
                 else showListsOf(groups[which].second, groups[which].first, true, groups[which].first)   // [REGIONES-1b]
             }
-            .setNeutralButton("＋ Nueva") { _, _ -> addListDialog() }
-            .setNegativeButton("Cerrar", null)
-            .show()
     }
 
     /** [REGIONES-1a] Lista de listas; con "← Regiones" vuelve al nivel 1. */
@@ -1129,16 +1170,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         // [REGIONES-1b2] "Toda la región" va como primera fila (arriba) para que Cerrar y ← Regiones quepan en una fila
         val names = lists.map { it.name }.toMutableList()
         if (regionName != null) names.add(0, "🌐 Toda la región (${lists.size} listas)")
-        val b = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setItems(Array<CharSequence>(names.size) { if (regionName != null && it == 0) CastvIcons.emoji(this, names[0]) else names[it] }) { _, which ->   // [ICONOS-12] solo «Toda la región», no los nombres de las listas
+        hojaFilas(title, Array<CharSequence>(names.size) { if (regionName != null && it == 0) CastvIcons.emoji(this, names[0]) else names[it] }.toList(),
+            extra = listOf(if (canGoBack) Hojas.Boton("← Regiones") { chooseList() } else Hojas.Boton("＋ Nueva") { addListDialog() })) { which ->   // [ICONOS-12] solo «Toda la región», no los nombres de las listas
                 if (regionName != null && which == 0) loadRegion(lists, regionName)
                 else loadList(lists[if (regionName != null) which - 1 else which])
             }
-            .setNegativeButton("Cerrar", null)
-        if (canGoBack) b.setNeutralButton("← Regiones") { _, _ -> chooseList() }
-        else b.setNeutralButton("＋ Nueva") { _, _ -> addListDialog() }
-        b.show()
     }
 
     /** [REGIONES-1b] Descarga y une todas las listas de una región o categoría, sin repetidos por enlace de stream. */
@@ -1360,7 +1396,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         box.addView(nameIn)
         box.addView(urlIn)
-        var addDlg: AlertDialog? = null
+        var addDlg: BottomSheetDialog? = null
         val qrLink = TextView(this)   // [QR-1] pasar la lista desde otro dispositivo
         qrLink.text = "📲 Desde otro dispositivo (QR)"
         qrLink.textSize = Tipo.FILA
@@ -1382,10 +1418,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             sendLink.setOnClickListener { addDlg?.dismiss(); sendList(curList) }
             box.addView(sendLink)
         }
-        addDlg = AlertDialog.Builder(this)
-            .setTitle("Añadir lista M3U")
-            .setView(box)
-            .setPositiveButton("Guardar y abrir") { _, _ ->
+        addDlg = Hojas.panel(this, "Añadir lista M3U",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Guardar y abrir") {
                 val u = urlIn.text.toString().trim()
                 if (!u.startsWith("http://") && !u.startsWith("https://")) {
                     toast("El enlace debe empezar con http:// o https://")
@@ -1395,10 +1431,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     Store.addM3uList(n, u)
                     loadList(M3uList(n, u))
                 }
-            }
-            .setNeutralButton("🔑 Xtream") { _, _ -> xtreamDialog(null, null) }   // [XTREAM-1]
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("🔑 Xtream") { xtreamDialog(null, null) },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     /** [QR-1] Comprueba que el servidor de CASTV responde y, si sí, abre el recuadro con el QR. */
@@ -1419,7 +1455,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [QR-1] Recuadro con el QR y la dirección. Se cierra solo al recibir la lista, a los 5 minutos o con «Cerrar». */
     private fun showQrDialog(ip: String) {
-        var dlg: AlertDialog? = null
+        var dlg: BottomSheetDialog? = null
         val tok = QrAdd.open { name, url ->
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
@@ -1448,12 +1484,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
         box.addView(t)
-        dlg = AlertDialog.Builder(this)
-            .setTitle("Desde otro dispositivo")   // [PULIDO-CANALES-1]
-            .setView(box)
-            .setNegativeButton("Cerrar", null)
-            .setOnDismissListener { QrAdd.close("recuadro cerrado") }
-            .show()
+        dlg = Hojas.panel(this, "Desde otro dispositivo",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Cerrar")
+            ),
+            onDismiss = { QrAdd.close("recuadro cerrado") })
         val d = dlg
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (d != null && d.isShowing) d.dismiss() }, 5L * 60_000L)
     }
@@ -1470,7 +1506,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [QR-2a] Recuadro con el QR y la dirección de envío. Se cierra solo al entregar la lista, a los 5 minutos o con «Cerrar». */
     private fun showSendDialog(ip: String, l: M3uList) {
-        var dlg: AlertDialog? = null
+        var dlg: BottomSheetDialog? = null
         val tok = QrSend.open(l.name, l.url) {
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
@@ -1497,12 +1533,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
         box.addView(t)
-        dlg = AlertDialog.Builder(this)
-            .setTitle("Enviar «${l.name}»")   // [PULIDO-CANALES-1]
-            .setView(box)
-            .setNegativeButton("Cerrar", null)
-            .setOnDismissListener { QrSend.close("recuadro cerrado") }
-            .show()
+        dlg = Hojas.panel(this, "Enviar «${l.name}»",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Cerrar")
+            ),
+            onDismiss = { QrSend.close("recuadro cerrado") })
         val d = dlg
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (d != null && d.isShowing) d.dismiss() }, 5L * 60_000L)
     }
@@ -1532,11 +1568,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         box.addView(srvIn)
         box.addView(userIn)
         box.addView(passIn)
-        AlertDialog.Builder(this)
-            .setTitle("Lista Xtream")   // [PULIDO-CANALES-1]
-            .setMessage("El usuario y la clave se guardan solo en este teléfono: no entran en respaldos ni en el /log.")
-            .setView(box)
-            .setPositiveButton("Guardar y abrir") { _, _ ->
+        Hojas.panel(this, "Lista Xtream",
+            message = "El usuario y la clave se guardan solo en este teléfono: no entran en respaldos ni en el /log.",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Guardar y abrir") {
                 val s = srvIn.text.toString()
                 val u = userIn.text.toString().trim()
                 val p = passIn.text.toString()
@@ -1551,9 +1587,9 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     Store.addM3uList(n, url)
                     loadList(M3uList(n, url))
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     private fun removeCurrent() {
@@ -1844,26 +1880,20 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun favGroupMenu(name: String) {
         val names = Store.chFavGroupNames()
         val pos = names.indexOf(name)
-        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-3] iconos en las filas
-        val ic = b.context
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        if (pos > 0) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_left, "Mover antes")); acts.add { if (Store.moveChFavGroup(name, -1)) applyFilter() } }   // [GRUPOS-ORDEN-1]
-        if (pos >= 0 && pos < names.size - 1) { opts.add(CastvIcons.item(ic, R.drawable.ic_ch_right, "Mover después")); acts.add { if (Store.moveChFavGroup(name, 1)) applyFilter() } }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_edit, "Renombrar")); acts.add { renameFavGroup(name) }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinGroupShortcut(name) }   // [ACCESO-2]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_ch_upload, "Exportar este grupo (.m3u)")); acts.add { exportFavsDialog(name) }   // [EXPORTA-GRUPO-1]
-        opts.add(CastvIcons.item(ic, R.drawable.ic_delete, "Quitar el grupo (los canales siguen en favoritos)")); acts.add {
+        if (pos > 0) { opts.add(CastvIcons.item(this, R.drawable.ic_ch_left, "Mover antes")); acts.add { if (Store.moveChFavGroup(name, -1)) applyFilter() } }   // [GRUPOS-ORDEN-1]
+        if (pos >= 0 && pos < names.size - 1) { opts.add(CastvIcons.item(this, R.drawable.ic_ch_right, "Mover después")); acts.add { if (Store.moveChFavGroup(name, 1)) applyFilter() } }
+        opts.add(CastvIcons.item(this, R.drawable.ic_ch_edit, "Renombrar")); acts.add { renameFavGroup(name) }
+        opts.add(CastvIcons.item(this, R.drawable.ic_ch_pin, "Añadir al inicio")); acts.add { pinGroupShortcut(name) }   // [ACCESO-2]
+        opts.add(CastvIcons.item(this, R.drawable.ic_ch_upload, "Exportar este grupo (.m3u)")); acts.add { exportFavsDialog(name) }   // [EXPORTA-GRUPO-1]
+        opts.add(CastvIcons.item(this, R.drawable.ic_delete, "Quitar el grupo (los canales siguen en favoritos)")); acts.add {
             val n = Store.deleteChFavGroup(name)
             if (favGroup == name) favGroup = null
             reloadFavChannels(); applyFilter()
             toast("Grupo quitado ($n canales siguen en favoritos)")
         }
-        b
-            .setTitle(name)   // [PULIDO-CANALES-1]
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        hojaFilas(name, opts) { which -> if (which in acts.indices) acts[which]() }
     }
 
     private fun renameFavGroup(name: String) {
@@ -1873,17 +1903,18 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nameIn.setSingleLine(true)
         nameIn.setText(name)
         box.addView(nameIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
-            .setTitle("Renombrar grupo")
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+        Hojas.panel(this, "Renombrar grupo",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Guardar") {
                 if (Store.renameChFavGroup(name, nameIn.text.toString()) > 0) {
                     if (favGroup == name) favGroup = nameIn.text.toString().trim()
                     reloadFavChannels(); applyFilter()
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("Cancelar")
+            ),
+            foco = nameIn)
     }
 
     private fun setFavGroup(c: M3uChannel, name: String) {
@@ -1892,37 +1923,32 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun pickFavGroup(c: M3uChannel) {
         val cur = Store.chFavGroup(c.url)
-        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-4] iconos en las filas
-        val ic = b.context
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
         for (n in Store.chFavGroupNames()) {   // [GRUPOS-ORDEN-1]
             if (n == cur) continue
-            opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, n)); acts.add { setFavGroup(c, n) }
+            opts.add(CastvIcons.item(this, R.drawable.ic_vp_folder, n)); acts.add { setFavGroup(c, n) }
         }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
+        opts.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
             val box = LinearLayout(this)
             box.setPadding(dp(20), dp(8), dp(20), 0)
             val nameIn = EditText(this)
             nameIn.hint = "Nombre (ej. Noticias)"
             nameIn.setSingleLine(true)
             box.addView(nameIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            AlertDialog.Builder(this)
-                .setTitle("Grupo nuevo")
-                .setView(box)
-                .setPositiveButton("Crear") { _, _ ->
+            Hojas.panel(this, "Grupo nuevo",
+                view = box,
+                botones = listOf(
+                    Hojas.Boton("Crear") {
                     val g = nameIn.text.toString().trim()
                     if (g.isEmpty()) toast("Escribe un nombre") else setFavGroup(c, g)
-                }
-                .setNegativeButton("Cancelar", null)
-                .show()
+                },
+                    Hojas.Boton("Cancelar")
+                ),
+                foco = nameIn)
         }
-        if (cur.isNotEmpty()) { opts.add(CastvIcons.item(ic, R.drawable.ic_vp_close, "Quitar de «$cur»")); acts.add { setFavGroup(c, "") } }
-        b
-            .setTitle("Mover «${c.name}» a…")
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        if (cur.isNotEmpty()) { opts.add(CastvIcons.item(this, R.drawable.ic_vp_close, "Quitar de «$cur»")); acts.add { setFavGroup(c, "") } }
+        hojaFilas("Mover «${c.name}» a…", opts) { which -> if (which in acts.indices) acts[which]() }
     }
 
     // ------------------------------------------------------------ [ESTILO-2] Continuar y Favoritos
@@ -2379,12 +2405,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         box.addView(hint)
         box.addView(value)
         box.addView(row)
-        AlertDialog.Builder(this)
-            .setTitle("Audio en la TV · " + c.name)
-            .setView(box)
-            .setNeutralButton("A cero") { _, _ -> AvSync.set(this, c.url, 0) }
-            .setPositiveButton("Listo", null)
-            .show()
+        Hojas.panel(this, "Audio en la TV · " + c.name,
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Listo"),
+                Hojas.Boton("A cero") { AvSync.set(this, c.url, 0) }
+            ))
     }
 
     // ------------------------------------------------------------ [CANAL-HORA-1] Avisarme a una hora
@@ -2465,13 +2491,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun altSourceMenu(c: M3uChannel, alt: M3uChannel) {
-        val b = AlertDialog.Builder(this)   // [ICONOS-12]
-        val ic = b.context
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_play, "Reproducir")); acts.add { openChannel(alt) }
+        opts.add(CastvIcons.item(this, R.drawable.ic_vp_play, "Reproducir")); acts.add { openChannel(alt) }
         if (favs.contains(c.url)) {
-            opts.add(CastvIcons.item(ic, R.drawable.ic_vp_star, "Reemplazar en favoritos")); acts.add {
+            opts.add(CastvIcons.item(this, R.drawable.ic_vp_star, "Reemplazar en favoritos")); acts.add {
                 if (favs.contains(alt.url)) toast("Esa fuente ya está en tus favoritos")
                 else if (Store.replaceChFav(c.url, alt)) {
                     favs = Store.chFavs()
@@ -2483,17 +2507,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
         }
         if (favs.contains(c.url)) {   // [FUENTES-FAV-1]
-            opts.add(CastvIcons.item(ic, R.drawable.ic_ch_shield, "Guardar como respaldo")); acts.add {
+            opts.add(CastvIcons.item(this, R.drawable.ic_ch_shield, "Guardar como respaldo")); acts.add {
                 if (Xtream.leakFilter(this)(alt.url) || Xtream.isXtream(alt.url)) toast("Los canales de Xtream no se guardan como respaldo (llevan usuario y clave)")
                 else if (Store.addChAlt(c.url, alt)) toast("✅ Respaldo guardado (${Store.chAlts(c.url).size} de 2)")
                 else toast("No se pudo guardar: ya está o ya hay 2 respaldos")
             }
         }
-        b
-            .setTitle(alt.name)
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        hojaFilas(alt.name, opts) { which -> if (which in acts.indices) acts[which]() }
     }
 
     /** [FUENTES-FAV-1] Respaldos guardados de un favorito: tocar uno para verlo, usarlo como principal o quitarlo. */
@@ -2508,15 +2528,11 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun backupMenu(c: M3uChannel, alt: M3uChannel) {
-        val b = AlertDialog.Builder(this)   // [ICONOS-12]
-        val ic = b.context
         val opts = arrayOf<CharSequence>(
-            CastvIcons.item(ic, R.drawable.ic_vp_play, "Reproducir"),
-            CastvIcons.item(ic, R.drawable.ic_vp_star, "Usar como principal"),
-            CastvIcons.item(ic, R.drawable.ic_delete, "Quitar respaldo"))
-        b
-            .setTitle(alt.name)
-            .setItems(opts) { _, which ->
+            CastvIcons.item(this, R.drawable.ic_vp_play, "Reproducir"),
+            CastvIcons.item(this, R.drawable.ic_vp_star, "Usar como principal"),
+            CastvIcons.item(this, R.drawable.ic_delete, "Quitar respaldo"))
+        hojaFilas(alt.name, opts.toList()) { which ->
                 when (which) {
                     0 -> openChannel(alt)
                     1 -> {
@@ -2535,8 +2551,6 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun noteLabel(c: M3uChannel): String = if (notes[c.url].isNullOrEmpty()) "Añadir nota…" else "Editar nota…"
@@ -2552,18 +2566,19 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         noteIn.filters = arrayOf(android.text.InputFilter.LengthFilter(60))
         noteIn.setText(notes[c.url] ?: "")
         box.addView(noteIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
-            .setTitle("✎ Nota de «${c.name}»")
-            .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+        Hojas.panel(this, "✎ Nota de «${c.name}»",
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Guardar") {
                 if (Store.setChNote(c.url, noteIn.text.toString())) {
                     notes = Store.chNotes()
                     if (favOnly) reloadFavChannels()
                     applyFilter()
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("Cancelar")
+            ),
+            foco = noteIn)
     }
 
     /** [ENVIAR-CANAL-1] Manda el nombre y el enlace del canal por el menú de compartir de Android. Los de Xtream (llevan usuario y clave) no se comparten. */
@@ -2685,17 +2700,17 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = Array(hl.size) { i -> if (hl[i].group.isBlank()) hl[i].name else "${hl[i].name} · ${hl[i].group}" }
         val checked = BooleanArray(hl.size)
-        AlertDialog.Builder(this)
-            .setTitle("Canales ocultos (${hl.size})")
-            .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Restaurar") { _, _ ->
+        Hojas.panel(this, "Canales ocultos (${hl.size})",
+            view = casillaFilas(labels.toList(), checked),
+            botones = listOf(
+                Hojas.Boton("Restaurar") {
                 val urls = ArrayList<String>()
                 for (i in hl.indices) if (checked[i]) urls.add(hl[i].url)
                 if (urls.isEmpty()) toast("Marca los canales que quieres devolver") else restoreChannels(urls)
-            }
-            .setNeutralButton("Todos") { _, _ -> restoreChannels(hl.map { it.url }) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+            },
+                Hojas.Boton("Todos") { restoreChannels(hl.map { it.url }) },
+                Hojas.Boton("Cerrar")
+            ))
     }
 
     private fun restoreChannels(urls: List<String>) {
@@ -2732,28 +2747,25 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val labels = Array(fl.size) { i -> "${fl[i].name} · falló ${failed[fl[i].url] ?: 2} veces seguidas" }
         val checked = BooleanArray(fl.size)
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("⚠ Fallan seguido (${fl.size})\nMarca para ocultar · mantén pulsado uno para buscar otra fuente")
-            .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Ocultar marcados") { _, _ ->
+        var sh: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+        sh = Hojas.panel(this, "⚠ Fallan seguido (${fl.size})\nMarca para ocultar · mantén pulsado uno para buscar otra fuente",
+            view = casillaFilas(labels.toList(), checked) { i -> if (i in fl.indices) { sh?.dismiss(); findAltSource(fl[i]) } },
+            botones = listOf(
+                Hojas.Boton("Ocultar marcados") {
                 val sel = ArrayList<M3uChannel>()
                 for (i in fl.indices) if (checked[i]) sel.add(fl[i])
                 if (sel.isEmpty()) toast("No marcaste ningún canal") else hideFailed(sel)
-            }
-            .setNeutralButton("Olvidar avisos") { _, _ ->
+            },
+                Hojas.Boton("Olvidar avisos") {
                 Store.clearHealth()
                 failed = emptyMap()
                 chAdapter.notifyDataSetChanged()
                 refreshSections()
                 updateFailBtn()
                 toast("Avisos ⚠ borrados (los canales siguen igual)")
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-        dlg.listView.setOnItemLongClickListener { _, _, i, _ ->   // [CAIDOS-ALT-1] reutiliza FUENTE-ALT-1
-            if (i in fl.indices) { dlg.dismiss(); findAltSource(fl[i]) }
-            true
-        }
+            },
+                Hojas.Boton("Cerrar")
+            ))
     }
 
     // ------------------------------------------------------------ Revisar canales [CHECK-1]
@@ -2843,35 +2855,32 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val resumen = byWhy.entries.sortedByDescending { it.value }.joinToString("\n") { "• ${it.key}: ${it.value}" }
         val favN = fails.count { favs.contains(it.ch.url) }
-        AlertDialog.Builder(this)
-            .setTitle(CastvIcons.emoji(this, "🔎 ${fails.size} de $total no responden"))   // [ICONOS-12]
-            .setMessage(resumen +
+        Hojas.panel(this, CastvIcons.emoji(this, "🔎 ${fails.size} de $total no responden"),
+            message = resumen +
                 (if (favN > 0) "\n\n$favN de ellos son favoritos ★ y también se quitarían de tus favoritos." else "") +
-                "\n\nPuedes ocultarlos todos (se devuelven con el botón 👁) o elegir cuáles.")
-            .setPositiveButton("Ocultar") { _, _ -> hideFailed(fails.map { it.ch }) }
-            .setNeutralButton("Ver cuáles") { _, _ -> pickFailed(fails) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+                "\n\nPuedes ocultarlos todos (se devuelven con el botón 👁) o elegir cuáles.",
+            botones = listOf(
+                Hojas.Boton("Ocultar") { hideFailed(fails.map { it.ch }) },
+                Hojas.Boton("Ver cuáles") { pickFailed(fails) },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     /** Lista con todos marcados; se desmarcan los que se quieran conservar y se ocultan los demás. */
     private fun pickFailed(fails: List<CheckFail>) {
         val labels = Array(fails.size) { i -> "${fails[i].ch.name} · ${fails[i].why}" }
         val checked = BooleanArray(fails.size) { true }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Sin respuesta (${fails.size})\nMantén pulsado uno para buscar otra fuente")
-            .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Ocultar marcados") { _, _ ->
+        var sh: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+        sh = Hojas.panel(this, "Sin respuesta (${fails.size})\nMantén pulsado uno para buscar otra fuente",
+            view = casillaFilas(labels.toList(), checked) { i -> if (i in fails.indices) { sh?.dismiss(); findAltSource(fails[i].ch) } },
+            botones = listOf(
+                Hojas.Boton("Ocultar marcados") {
                 val sel = ArrayList<M3uChannel>()
                 for (i in fails.indices) if (checked[i]) sel.add(fails[i].ch)
                 if (sel.isEmpty()) toast("No marcaste ningún canal") else hideFailed(sel)
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-        dlg.listView.setOnItemLongClickListener { _, _, i, _ ->   // [CAIDOS-ALT-1]
-            if (i in fails.indices) { dlg.dismiss(); findAltSource(fails[i].ch) }
-            true
-        }
+            },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     private fun hideFailed(cs: List<M3uChannel>) {
@@ -3000,34 +3009,29 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             applyFilter()
             toast(if (n == 0) "Sin cambios" else if (name.isEmpty()) "📁 $n canales sin grupo" else "📁 $n canales en «$name»")
         }
-        val b = AlertDialog.Builder(this)   // [PULIDO-CANALES-4] iconos en las filas
-        val ic = b.context
         val opts = ArrayList<CharSequence>()
         val acts = ArrayList<() -> Unit>()
-        for (n in Store.chFavGroupNames()) { opts.add(CastvIcons.item(ic, R.drawable.ic_vp_folder, n)); acts.add { moveTo(n) } }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
+        for (n in Store.chFavGroupNames()) { opts.add(CastvIcons.item(this, R.drawable.ic_vp_folder, n)); acts.add { moveTo(n) } }
+        opts.add(CastvIcons.item(this, R.drawable.ic_vp_add, "Grupo nuevo…")); acts.add {
             val box = LinearLayout(this)
             box.setPadding(dp(20), dp(8), dp(20), 0)
             val nameIn = EditText(this)
             nameIn.hint = "Nombre (ej. Noticias)"
             nameIn.setSingleLine(true)
             box.addView(nameIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            AlertDialog.Builder(this)
-                .setTitle("Grupo nuevo")
-                .setView(box)
-                .setPositiveButton("Crear") { _, _ ->
+            Hojas.panel(this, "Grupo nuevo",
+                view = box,
+                botones = listOf(
+                    Hojas.Boton("Crear") {
                     val g = nameIn.text.toString().trim()
                     if (g.isEmpty()) toast("Escribe un nombre") else moveTo(g)
-                }
-                .setNegativeButton("Cancelar", null)
-                .show()
+                },
+                    Hojas.Boton("Cancelar")
+                ),
+                foco = nameIn)
         }
-        opts.add(CastvIcons.item(ic, R.drawable.ic_vp_close, "Quitar de su grupo")); acts.add { moveTo("") }
-        b
-            .setTitle("Mover ${cs.size} canales a…")
-            .setItems(opts.toTypedArray()) { _, which -> if (which in acts.indices) acts[which]() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        opts.add(CastvIcons.item(this, R.drawable.ic_vp_close, "Quitar de su grupo")); acts.add { moveTo("") }
+        hojaFilas("Mover ${cs.size} canales a…", opts) { which -> if (which in acts.indices) acts[which]() }
     }
 
     /** Ocultar de la barra: oculta los elegidos (los favoritos también pierden la ★) con DESHACER. */
@@ -3092,13 +3096,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val extra = if (skipped > 0) "\n\n$skipped canal(es) no se incluyen (Xtream: llevan usuario y clave)." else ""
-        AlertDialog.Builder(this)
-            .setTitle(if (group == null) "Exportar favoritos" else "Exportar «$group»")   // [PULIDO-CANALES-1]
-            .setMessage("$n canales en un archivo .m3u.$extra")
-            .setPositiveButton("Compartir") { _, _ -> shareFavM3u(text, fileName) }
-            .setNeutralButton("Guardar…") { _, _ -> saveFavM3u(text, fileName) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, if (group == null) "Exportar favoritos" else "Exportar «$group»",
+            message = "$n canales en un archivo .m3u.$extra",
+            botones = listOf(
+                Hojas.Boton("Compartir") { shareFavM3u(text, fileName) },
+                Hojas.Boton("Guardar…") { saveFavM3u(text, fileName) },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     private fun shareFavM3u(text: String, fileName: String = "castv-favoritos.m3u") {
@@ -3226,15 +3230,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         nameIn.setText(base)
         nameIn.setSelection(nameIn.text.length)
         box.addView(nameIn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(this)
-            .setTitle("Importar como grupo")   // [PULIDO-CANALES-1]
-            .setMessage(info.toString())
-            .setView(box)
-            .setPositiveButton("Importar") { _, _ ->
+        Hojas.panel(this, "Importar como grupo",
+            message = info.toString(),
+            view = box,
+            botones = listOf(
+                Hojas.Boton("Importar") {
                 val g = nameIn.text.toString().replace(Regex("[\\r\\n\"]+"), " ").trim().take(30)
-                if (g.isEmpty()) { toast("Escribe un nombre para el grupo"); return@setPositiveButton }
+                if (g.isEmpty()) { toast("Escribe un nombre para el grupo"); return@Boton }
                 val n = Store.addChFavsToGroup(toAdd, g)
-                if (n == 0) { toast("No se agregó ningún canal"); return@setPositiveButton }
+                if (n == 0) { toast("No se agregó ningún canal"); return@Boton }
                 favs = Store.chFavs()
                 reloadFavChannels()
                 if (!favOnly) toggleFavOnly()
@@ -3244,9 +3248,10 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 favGroup = if (Store.chFavGroupNames().contains(g)) g else null
                 applyFilter()
                 toast("✅ $n canales en «$g»")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+                Hojas.Boton("Cancelar")
+            ),
+            foco = nameIn)
     }
 
     /** [FAV-1] Vuelve a leer los favoritos de todas las listas (con su nombre). */
@@ -3273,20 +3278,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun openChannel(c: M3uChannel, queue: List<M3uChannel>? = null) {
         pendingQueue = queue   // [ALEATORIO-1] una apertura normal borra la lista mezclada
-        val b = AlertDialog.Builder(this)   // [ICONOS-6]
-        val ic = b.context
         val labels = arrayOf<CharSequence>(
-            CastvIcons.item(ic, R.drawable.ic_vp_tv, "Al TV"),   // [HLS-TEXTO-1] los canales HLS ya van bien al TV
-            CastvIcons.item(ic, R.drawable.ic_vp_phone, "En el teléfono"))
-        b
-            .setTitle(c.name)
-            .setItems(labels) { _, which ->
+            CastvIcons.item(this, R.drawable.ic_vp_tv, "Al TV"),   // [HLS-TEXTO-1] los canales HLS ya van bien al TV
+            CastvIcons.item(this, R.drawable.ic_vp_phone, "En el teléfono"))
+        hojaFilas(c.name, labels.toList()) { which ->
                 if (which == 0) {
                     val q = pendingQueue
                     TvElegir.antesDeEnviar(this) { pendingQueue = q; playChannel(c, true) }
                 } else playChannel(c, false)
             }
-            .show()
     }
 
     /** Reproduce el canal y esta pantalla se queda abierta para cambiar de canal. */
@@ -3327,13 +3327,13 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** [AVISO-HLS] El canal no se pudo preparar: se dice por qué y se ofrece verlo en el móvil o probar igual en el TV. */
     private fun warnChannel(url: String, title: String, why: String) {
-        AlertDialog.Builder(this)
-            .setTitle("⚠️ Este canal puede no verse en el TV")
-            .setMessage("«$title»\n\n$why\n\nPuedes verlo en el teléfono o probar en el TV de todas formas.")
-            .setPositiveButton("📱 En el teléfono") { _, _ -> playOnPhone(url, title) }
-            .setNeutralButton("📺 Enviar igual") { _, _ -> sendToTv(url, title, true) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, "⚠️ Este canal puede no verse en el TV",
+            message = "«$title»\n\n$why\n\nPuedes verlo en el teléfono o probar en el TV de todas formas.",
+            botones = listOf(
+                Hojas.Boton("📱 En el teléfono") { playOnPhone(url, title) },
+                Hojas.Boton("📺 Enviar igual") { sendToTv(url, title, true) },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     private fun sendToTv(url: String, title: String, skipCheck: Boolean = false) {
