@@ -24,6 +24,7 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -35,7 +36,8 @@ import java.util.concurrent.ConcurrentHashMap
  * mandar datos la reconecta. Entre un trozo y el siguiente hay un hueco de unos segundos (se cierra y se vuelve a abrir).
  */
 class GrabacionService : Service() {
-    private class Gr(val cam: Cameras.Cam, val ligera: Boolean) {
+    private class Gr(val cam: Cameras.Cam, val ligera: Boolean, val desde: Int = 0, val hasta: Int = 0) {
+        var fuera = false   // [GRABAR-HORARIO-1] ahora mismo está fuera de su franja: no graba y espera
         var player: MediaPlayer? = null
         var archivo: File? = null
         var turno = 0
@@ -86,7 +88,8 @@ class GrabacionService : Service() {
         topeGb = intent.getIntExtra("tope_gb", 20).coerceIn(1, 500)
         if (activas.containsKey(c.id)) quitar(c.id)
         else if (activas.size >= MAX) { DebugLog.add("GRABAR: ya hay $MAX cámaras"); return START_NOT_STICKY }
-        val g = Gr(c, intent.getBooleanExtra("ligera", true))
+        val g = Gr(c, intent.getBooleanExtra("ligera", true), intent.getIntExtra("desde", 0).coerceIn(0, 1439), intent.getIntExtra("hasta", 0).coerceIn(0, 1439))
+        g.fuera = !dentro(g)   // [GRABAR-HORARIO-1]
         activas[c.id] = g
         ids.add(c.id)
         if (!corriendo) {
@@ -96,9 +99,16 @@ class GrabacionService : Service() {
         candado()
         DebugLog.add("GRABAR: empieza (" + activas.size + (if (activas.size == 1) " cámara)" else " cámaras)"))
         quitarViejos()
-        if (pausa == null) abrirCam(g)
+        if (pausa == null && !g.fuera) abrirCam(g)
         poner()
         return START_NOT_STICKY
+    }
+
+    /** [GRABAR-HORARIO-1] ¿Ahora está dentro de su franja? Sin franja (0 y 0) siempre. Es la misma regla que «Vigilar movimiento». */
+    private fun dentro(g: Gr): Boolean {
+        if (g.desde == 0 && g.hasta == 0) return true
+        val r = Calendar.getInstance()
+        return AlertaReglas.enHorario(r.get(Calendar.HOUR_OF_DAY) * 60 + r.get(Calendar.MINUTE), g.desde, g.hasta)
     }
 
     /** Un candado de CPU de 3 min que se renueva en cada vuelta: si el servicio muere, se suelta solo. */
@@ -141,6 +151,11 @@ class GrabacionService : Service() {
             return
         }
         for (g in activas.values.toList()) {
+            when (GrabReglas.accionHorario(dentro(g), g.fuera)) {   // [GRABAR-HORARIO-1] cada 15 s: sale o entra de su franja
+                1 -> { g.fuera = true; cerrarTrozo(g); DebugLog.add("GRABAR: fuera de horario, espera"); poner(); continue }
+                2 -> { g.fuera = false; DebugLog.add("GRABAR: entra en su horario"); abrirCam(g); poner(); continue }
+            }
+            if (g.fuera) continue
             val f = g.archivo
             if (!g.abierto || f == null) continue
             val t = f.length()
@@ -168,7 +183,7 @@ class GrabacionService : Service() {
     private fun reanudar() {
         pausa = null
         DebugLog.add("GRABAR: sigue tras la pausa")
-        for (g in activas.values.toList()) abrirCam(g)
+        for (g in activas.values.toList()) { g.fuera = !dentro(g); if (!g.fuera) abrirCam(g) }   // [GRABAR-HORARIO-1] solo las que están en su franja
         poner()
     }
 
@@ -223,7 +238,7 @@ class GrabacionService : Service() {
             DebugLog.add("GRABAR abrir: " + DebugLog.redact(e.javaClass.simpleName + ": " + (e.message ?: "")))
             g.abierto = false
             val mi = g.turno
-            ui.postDelayed({ if (g.turno == mi && activas[c.id] === g && pausa == null && !g.abierto) abrirCam(g) }, 30_000L)
+            ui.postDelayed({ if (g.turno == mi && activas[c.id] === g && pausa == null && !g.abierto && !g.fuera) abrirCam(g) }, 30_000L)
         }
     }
 
@@ -270,7 +285,8 @@ class GrabacionService : Service() {
 
     private fun poner() {
         val n = activas.size
-        val t = (if (n == 1) "1 cámara" else "$n cámaras") + (pausa?.let { " · en pausa: $it" } ?: "")
+        val espera = activas.values.count { it.fuera }   // [GRABAR-HORARIO-1]
+        val t = (if (n == 1) "1 cámara" else "$n cámaras") + (if (espera > 0) " · $espera esperando su horario" else "") + (pausa?.let { " · en pausa: $it" } ?: "")
         if (t == estado) return
         estado = t
         try { getSystemService(NotificationManager::class.java).notify(ID_FIJA, fija(t)) } catch (e: Exception) { DebugLog.err("GRABAR aviso", e) }
@@ -308,9 +324,11 @@ class GrabacionService : Service() {
         fun graba(camId: String): Boolean = camId in ids
         fun cuenta(): Int = ids.size
 
-        fun start(ctx: Context, camId: String, ligera: Boolean, topeGb: Int) {
+        /** [GRABAR-HORARIO-1] [desde] y [hasta] en minutos desde las 0:00; 0 y 0 = sin franja (graba siempre). */
+        fun start(ctx: Context, camId: String, ligera: Boolean, topeGb: Int, desde: Int = 0, hasta: Int = 0) {
             ContextCompat.startForegroundService(ctx,
-                Intent(ctx, GrabacionService::class.java).putExtra("cam_id", camId).putExtra("ligera", ligera).putExtra("tope_gb", topeGb))
+                Intent(ctx, GrabacionService::class.java).putExtra("cam_id", camId).putExtra("ligera", ligera).putExtra("tope_gb", topeGb)
+                    .putExtra("desde", desde).putExtra("hasta", hasta))
         }
 
         fun stopCam(ctx: Context, camId: String) {

@@ -445,11 +445,31 @@ class CamerasActivity : CastvActivity() {
         val gb = intArrayOf(5, 10, 20, 50)
         AlertDialog.Builder(this)
             .setTitle("Espacio máximo (borra lo más viejo)")
-            .setItems(arrayOf("Hasta 5 GB", "Hasta 10 GB", "Hasta 20 GB", "Hasta 50 GB")) { _, i ->
-                try { GrabacionService.start(this, c.id, ligera, gb[i]); toast("Grabando; detenlo desde la notificación o este menú") }
-                catch (e: Exception) { DebugLog.err("GRABAR arrancar", e); toast("No se pudo empezar a grabar") }
+            .setItems(arrayOf("Hasta 5 GB", "Hasta 10 GB", "Hasta 20 GB", "Hasta 50 GB")) { _, i -> pedirHorarioGrabar(c, ligera, gb[i]) }
+            .show()
+    }
+
+    /** [GRABAR-HORARIO-1] Cuándo graba: siempre o solo en una franja del día (la misma lista que «Vigilar movimiento»). */
+    private fun pedirHorarioGrabar(c: Cameras.Cam, ligera: Boolean, gb: Int) {
+        val opciones = arrayOf("Siempre (sin parar)", "De noche (19:00 a 06:00)", "De día (06:00 a 19:00)", "Elegir horas…")
+        AlertDialog.Builder(this)
+            .setTitle("Cuándo grabar")
+            .setItems(opciones) { _, i ->
+                when (i) {
+                    1 -> grabar(c, ligera, gb, 19 * 60, 6 * 60)
+                    2 -> grabar(c, ligera, gb, 6 * 60, 19 * 60)
+                    3 -> pedirHora("Grabar desde", 19) { d -> pedirHora("Grabar hasta", 6) { h -> grabar(c, ligera, gb, d, h) } }
+                    else -> grabar(c, ligera, gb, 0, 0)
+                }
             }
             .show()
+    }
+
+    private fun grabar(c: Cameras.Cam, ligera: Boolean, gb: Int, desde: Int, hasta: Int) {
+        try {
+            GrabacionService.start(this, c.id, ligera, gb, desde, hasta)
+            toast("Grabando (" + GrabReglas.textoHorario(desde, hasta) + "); detenlo desde la notificación o este menú")
+        } catch (e: Exception) { DebugLog.err("GRABAR arrancar", e); toast("No se pudo empezar a grabar") }
     }
 
     /** [PUENTE-1] Lista de las grabaciones terminadas de una cámara (la más nueva primero). */

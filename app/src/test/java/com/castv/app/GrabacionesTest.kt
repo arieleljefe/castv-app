@@ -105,6 +105,19 @@ class GrabacionesTest {
         assertTrue(GrabReglas.faltaEspacio(1_100_000_000L, true))
     }
 
+    @Test fun horarioSalirYEntrarDeLaFranja() {   // [GRABAR-HORARIO-1]
+        assertEquals(1, GrabReglas.accionHorario(false, false))   // grababa y la franja terminó: parar
+        assertEquals(2, GrabReglas.accionHorario(true, true))     // esperaba y la franja empezó: empezar
+        assertEquals(0, GrabReglas.accionHorario(true, false))    // grabando dentro: nada
+        assertEquals(0, GrabReglas.accionHorario(false, true))    // esperando fuera: nada
+    }
+
+    @Test fun horarioEnPalabras() {   // [GRABAR-HORARIO-1]
+        assertEquals("siempre", GrabReglas.textoHorario(0, 0))
+        assertEquals("de 19:00 a 06:00", GrabReglas.textoHorario(19 * 60, 6 * 60))
+        assertEquals("de 06:30 a 18:05", GrabReglas.textoHorario(6 * 60 + 30, 18 * 60 + 5))
+    }
+
     @Test fun tamanosEnPalabras() {
         assertEquals("5 MB", GrabReglas.tamano(5_000_000L))
         assertEquals("1,4 GB", GrabReglas.tamano(1_450_000_000L))

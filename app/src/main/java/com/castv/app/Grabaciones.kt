@@ -43,6 +43,20 @@ object GrabReglas {
     /** true si queda menos de 1 GB libre (se vuelve a grabar con 1,2 GB). */
     fun faltaEspacio(libre: Long, pausado: Boolean): Boolean = libre < (if (pausado) 1_200_000_000L else 1_000_000_000L)
 
+    /** [GRABAR-HORARIO-1] Qué hacer con una cámara según su horario: 0 = nada, 1 = parar (salió de la franja), 2 = empezar (entró en la franja). */
+    fun accionHorario(dentro: Boolean, estabaFuera: Boolean): Int = when {
+        !dentro && !estabaFuera -> 1
+        dentro && estabaFuera -> 2
+        else -> 0
+    }
+
+    /** [GRABAR-HORARIO-1] El horario en palabras: «siempre» o «de 19:00 a 06:00» (minutos desde las 0:00; 0 y 0 = siempre). */
+    fun textoHorario(desde: Int, hasta: Int): String {
+        if (desde == 0 && hasta == 0) return "siempre"
+        fun h(m: Int): String = String.format(java.util.Locale.ROOT, "%02d:%02d", (m / 60) % 24, m % 60)
+        return "de " + h(desde) + " a " + h(hasta)
+    }
+
     /** Tamaño en palabras simples: «812 MB», «1,4 GB». */
     fun tamano(bytes: Long): String {
         if (bytes >= 1_000_000_000L) {
