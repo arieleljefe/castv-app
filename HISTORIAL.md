@@ -1,5 +1,6 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1248
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1249
 
+- **v1249 (20 dic):** sin puntos nuevos en ✅ (Ariel: VIGILANTE-RED-1 compila en verde, sigue 🧪 hasta su prueba). WEBDAV-1 🧪 (Mis equipos › «Nube WebDAV / Nextcloud»: explorar, bajar, subir, ver en la TV y respaldo diario).
 - **v1248 (20 dic):** sin puntos nuevos en ✅ (Ariel: RADAR-BT-1 compila en verde, sigue 🧪 hasta su prueba). VIGILANTE-RED-1 🧪 (Mi red › «🛡 Vigilante de red»: barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de quién se conectó y cuándo).
 - **v1247 (20 dic):** sin puntos nuevos en ✅ (Ariel: COBERTURA-1 compila en verde, sigue 🧪 hasta su prueba). RADAR-BT-1 🧪 (Mi red › «📡 Radar Bluetooth»: aparatos cercanos por señal y seguimiento caliente/frío).
 - **v1246 (20 dic):** sin puntos nuevos en ✅ (Ariel: FILTRO-BUSCAR-1 compila en verde, sigue 🧪 hasta su prueba). COBERTURA-1 🧪 (Mi red › «📶 Mapa de cobertura»: cuartos medidos y canales de Wi-Fi menos cargados). Idea 9 ya existía (FICHA-RED-1, ROUTER-PANEL-1).

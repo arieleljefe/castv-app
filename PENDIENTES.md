@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1248
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1249
 
+- **v1249 (20 dic):** 🧪 WEBDAV-1 (idea 13: cliente WebDAV / Nextcloud en «Mis equipos» con explorar, bajar, subir, ver en la TV y respaldo diario; OkHttp nuevo). ⬜ WEBDAV-2: grabaciones y sincronización de carpetas hacia WebDAV (faltan `RecUpload.kt` y `FolderSync.kt`; con «Dale»). Siguiente en orden: idea 14 (cliente Jellyfin / Plex / Emby; revisar antes `RemoteFs` y `DevicesActivity`).
 - **v1248 (20 dic):** 🧪 VIGILANTE-RED-1 (idea 12: Mi red › «🛡 Vigilante de red» con barrido cada ~30 min en Wi-Fi sin límite de datos, aviso de equipo nuevo sin abrir la app e historial de entradas y salidas; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2, solo se añadió lo que faltaba). Siguiente en orden: idea 13 (cliente WebDAV / Nextcloud en «Mis equipos»; revisar antes `RemoteFs`, `FtpClient`, `SmbClient` y `RespaldoPc`).
 - **v1247 (20 dic):** 🧪 RADAR-BT-1 (idea 11: Mi red › «📡 Radar Bluetooth» con zonas, seguimiento caliente/frío y permiso de «Dispositivos cercanos»; solo BLE, la señal no es distancia). Siguiente en orden: idea 12 (Vigilante de red; revisar antes lo que ya cubren AVISO-NUEVO-1 e INVENTARIO-RED-1/2).
 - **v1246 (20 dic):** 🧪 COBERTURA-1 (idea 10: Mi red › «📶 Mapa de cobertura» con un punto por cuarto y «📡 Canales de Wi-Fi»; no es un plano; no entra en el respaldo). ✔ Idea 9 ya estaba entregada (FICHA-RED-1, ROUTER-PANEL-1, INVENTARIO-RED-1/2, AVISO-NUEVO-1). Siguiente en orden: idea 11 (Radar Bluetooth).
@@ -505,7 +506,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 10. 🧪 **ENTREGADO (v1246, COBERTURA-1).** **Mapa de cobertura Wi-Fi de la casa**: caminar la casa y dibujar dónde llega bien o mal el Wi-Fi, con el canal menos saturado recomendado.
 11. 🧪 **ENTREGADO (v1247, RADAR-BT-1).** **Radar Bluetooth**: escanear dispositivos cercanos con fuerza de señal (caliente/frío) para encontrar audífonos, mandos o relojes perdidos.
 12. 🧪 **ENTREGADO (v1248, VIGILANTE-RED-1; ya existían AVISO-NUEVO-1 e INVENTARIO-RED-1/2).** **Vigilante de red**: aviso cuando un aparato nuevo se conecta al Wi-Fi, con historial de quién se conecta y cuándo.
-13. **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
+13. 🧪 **ENTREGADO (v1249, WEBDAV-1; ⬜ WEBDAV-2: grabaciones y sincronización).** **Cliente WebDAV / Nextcloud** en «Mis equipos» y respaldo automático en esa nube.
 14. **Cliente Jellyfin / Plex / Emby en «Mis equipos»**: navegar la biblioteca del servidor de la PC con portadas, temporadas y «continuar viendo», enviando a la TV como todo lo demás.
 
 #### Casa y cámaras
