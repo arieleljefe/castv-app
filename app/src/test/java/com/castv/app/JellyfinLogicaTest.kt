@@ -86,7 +86,7 @@ class JellyfinLogicaTest {
     @Test fun laMemoriaRecuerdaLasRutas() {
         L.vaciar()
         assertNull(L.buscar("http://h:1/Cine/a.mkv"))
-        L.recordar("http://h:1/Cine/a.mkv", L.Ref("id1", "src1", 99L, false, "Movie"))
+        L.recordar("http://h:1/Cine/a.mkv", JellyfinLogica.Ref("id1", "src1", 99L, false, "Movie"))
         val r = L.buscar("http://h:1/Cine/a.mkv")
         assertNotNull(r)
         assertEquals("id1", r!!.id)
