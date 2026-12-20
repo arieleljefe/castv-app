@@ -53,8 +53,20 @@ object SectionBar {
         bar.setBackgroundResource(R.drawable.bg_bottom_nav)
         bar.tag = current
         val d = a.resources.displayMetrics.density
-        for (e in entries) {
+        refresh(a, bar)   // [SECCIONES-ORDEN-1] arma las pestañas visibles en el orden elegido
+        bar.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (60 * d).toInt())
+        return bar
+    }
+
+    /** [SECCIONES-ORDEN-1] Arma las pestañas: las visibles, en el orden de Más › «Barra de secciones»; la pantalla actual siempre se ve. */
+    private fun fill(a: AppCompatActivity, bar: LinearLayout) {
+        val current = bar.tag as? String
+        val d = a.resources.displayMetrics.density
+        bar.removeAllViews()
+        for (id in SeccionesOrden.visibles(a, current)) {
+            val e = entries.firstOrNull { it.id == id } ?: continue
             val t = TextView(a)
+            t.tag = e.id
             t.gravity = Gravity.CENTER
             t.maxLines = 1
             t.compoundDrawablePadding = (2 * d).toInt()
@@ -62,18 +74,19 @@ object SectionBar {
             t.setOnClickListener { if (e.id != current) open(a, e.id) }
             bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
-        refresh(a, bar)
-        bar.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (60 * d).toInt())
-        return bar
     }
 
-    /** Repone textos, iconos y colores (estilo de la barra, acento y número de la cola). */
+    /** Repone textos, iconos y colores (estilo de la barra, acento y número de la cola); si cambió el orden o lo oculto, rehace las pestañas. */
     fun refresh(a: AppCompatActivity, bar: LinearLayout) {
+        val esperadas = SeccionesOrden.visibles(a, bar.tag as? String)
+        val actuales = (0 until bar.childCount).map { bar.getChildAt(it).tag }   // [SECCIONES-ORDEN-1]
+        if (esperadas != actuales) fill(a, bar)
         val style = CastvNavStyle.saved(a)
         val on = Themes.accentNow(a)
         val off = ContextCompat.getColor(a, R.color.vlc_muted)
-        for ((i, e) in entries.withIndex()) {
-            val t = bar.getChildAt(i) as? TextView ?: continue
+        for (k in 0 until bar.childCount) {
+            val t = bar.getChildAt(k) as? TextView ?: continue
+            val e = entries.firstOrNull { it.id == t.tag } ?: continue
             var label = e.label
             if (e.id == QUEUE && queueCount > 0) label = if (style == 1) "$queueCount" else "Cola ($queueCount)"
             t.contentDescription = e.label

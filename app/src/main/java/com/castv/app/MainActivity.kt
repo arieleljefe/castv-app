@@ -2438,6 +2438,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 45, 11, "Radio")   // [RADIO-1a]
         menu.add(0, 46, 11, "Mis radios")   // [RADIO-1b]
         menu.add(0, 51, 11, "Modo invitado: " + (if (Guest.isOn(this)) "Activado · tocar para salir con el PIN" else "Desactivado"))   // [INVITADO-17]
+        menu.add(0, 67, 11, "Barra de secciones: ordenar y ocultar")   // [SECCIONES-ORDEN-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2576,6 +2577,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             55 -> openCarMode()   // [COCHE-42]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
+            67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -5531,6 +5533,33 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         tint(navMore, false)
         navCasa?.let { tint(it, false) }
         updateQueueBadge()   // «Cola» pone su propio color
+        aplicarOrdenBarra()   // [SECCIONES-ORDEN-1]
+    }
+
+    /** [SECCIONES-ORDEN-1] Orden y ocultas de la barra inferior de esta pantalla (ver [SeccionesOrden]). Solo mueve y esconde; no cambia qué hace cada pestaña. */
+    private val navOcultas = HashSet<View>()
+    private fun aplicarOrdenBarra() {
+        try {
+            val mapa = linkedMapOf<String, View>(SectionBar.HOME to navHome, SectionBar.VIDEO to navVideo, SectionBar.AUDIO to navAudio,
+                SectionBar.CHANNELS to navFolders, SectionBar.BROWSER to navBrowser, SectionBar.MORE to navMore)
+            navCasa?.let { mapa[SectionBar.CASA] = it }
+            val orden = SeccionesOrden.orden(this).filter { mapa.containsKey(it) }
+            val oc = SeccionesOrden.ocultas(this)
+            // oculto: solo lo que esta función ocultó antes vuelve a verse; lo que el diseño ya escondía no se toca
+            for ((id, v) in mapa) {
+                if (id != SectionBar.MORE && id in oc) { if (v.visibility == View.VISIBLE) { v.visibility = View.GONE; navOcultas.add(v) } }
+                else if (navOcultas.remove(v)) v.visibility = View.VISIBLE
+            }
+            // orden: las pestañas gestionadas toman, en el orden elegido, los mismos huecos que ya ocupaban (si comparten padre)
+            val padre = navHome.parent as? ViewGroup ?: return
+            if (mapa.values.any { it.parent !== padre }) return
+            val huecos = (0 until padre.childCount).filter { padre.getChildAt(it) in mapa.values }
+            val ahora = huecos.map { padre.getChildAt(it) }
+            val deseado = orden.mapNotNull { mapa[it] }
+            if (ahora == deseado) return
+            for (v in deseado) padre.removeView(v)
+            for ((k, v) in deseado.withIndex()) padre.addView(v, huecos[k])
+        } catch (e: Exception) { DebugLog.err("SECCIONES-ORDEN-1", e) }
     }
 
     private fun updateQueueBadge() {
