@@ -25,6 +25,16 @@ object EtiquetasLogica {
         return vistas.values.sortedBy { it.lowercase() }
     }
 
+    /** [FILTRO-BUSCAR-1] Clave de un elemento para cruzar listas: tipo, barra y referencia (por ejemplo «v|clave»). */
+    fun clave(tipo: Char, ref: String): String = tipo.toString() + "|" + ref
+
+    /** [FILTRO-BUSCAR-1] Las etiquetas de cada elemento, por su [clave]. */
+    fun mapa(es: List<Elem>): Map<String, List<String>> {
+        val m = HashMap<String, List<String>>()
+        for (e in es) m[clave(e.tipo, e.ref)] = e.tags.toList()
+        return m
+    }
+
     fun cuenta(es: List<Elem>, tag: String): Int = es.count { e -> e.tags.any { mismo(it, tag) } }
 
     fun de(es: List<Elem>, tipo: Char, ref: String): List<String> =

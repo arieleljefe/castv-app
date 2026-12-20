@@ -57,6 +57,9 @@ object Etiquetas {
 
     @Synchronized fun de(c: Context, tipo: Char, ref: String): List<String> = EtiquetasLogica.de(leer(c), tipo, ref)
 
+    /** [FILTRO-BUSCAR-1] Las etiquetas de cada elemento por su clave (`EtiquetasLogica.clave`): para que «Buscar en todo» las encuentre. */
+    @Synchronized fun mapa(c: Context): Map<String, List<String>> = EtiquetasLogica.mapa(leer(c))
+
     @Synchronized fun entradas(c: Context, tag: String): List<Entrada> =
         EtiquetasLogica.con(leer(c), tag).map { Entrada(it.tipo, it.ref, it.titulo) }
 

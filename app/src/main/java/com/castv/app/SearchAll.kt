@@ -26,6 +26,8 @@ import kotlin.concurrent.thread
  * con los resultados agrupados. Un toque reproduce según la Salida (teléfono o TV); mantener pulsado ofrece enviar al TV,
  * poner en la cola o elegir destino. Solo mira lo que ya hay guardado en el teléfono: no usa la red ni descarga nada.
  * Canales sale de las copias ya guardadas de mis listas, sin los ocultos; con PIN de Canales pide el PIN antes de mirarlos.
+ * [FILTRO-BUSCAR-1] Fila de chips bajo el campo: «Todo», una por colección y una por etiqueta; elegir una deja solo videos, música y canales de ella
+ * (con el campo vacío muestra todo lo suyo). Además, escribir una etiqueta encuentra lo que la lleva. Fotos y enlaces no se buscan aquí.
  */
 object SearchAll {
     private const val FIRST = 5     // filas que se ven de cada grupo
@@ -56,6 +58,16 @@ object SearchAll {
         var unlocked = !guard
         val limits = HashMap<String, Int>()
 
+        // [FILTRO-BUSCAR-1] etiquetas y colecciones (no salen en modo invitado ni donde Perms lo bloquea)
+        val etqOn = Colecciones.disponible(a)
+        val tagMap: Map<String, List<String>> = if (etqOn) try { Etiquetas.mapa(a) } catch (e: Exception) { emptyMap() } else emptyMap()
+        val colNames: List<String> = if (etqOn) try { Colecciones.nombres(a) } catch (e: Exception) { emptyList() } else emptyList()
+        val tagNames: List<String> = if (etqOn) try { Etiquetas.nombres(a).map { it.first } } catch (e: Exception) { emptyList() } else emptyList()
+        var filtro: String? = null          // "c:" + colección o "t:" + etiqueta
+        var filtroSet: Set<String>? = null  // claves (tipo|ref) de lo que lleva el filtro
+        var filtroOtros = 0                 // fotos y enlaces del filtro (no se buscan aquí)
+        fun tagsTxt(tipo: Char, ref: String): String = tagMap[EtiquetasLogica.clave(tipo, ref)]?.joinToString(" ") ?: ""
+
         fun norm(s: String) = CastvText.norm(s)
 
         fun loadChannels() {
@@ -73,7 +85,7 @@ object SearchAll {
                     for (c in parsed) {
                         if (out.size >= 40000) break
                         if (c.url in hiddenCh || !seen.add(c.url)) continue
-                        out.add(c); hay.add(norm(c.name))
+                        out.add(c); hay.add(norm(c.name + " " + tagsTxt('c', c.url)))   // [FILTRO-BUSCAR-1]
                     }
                 }
                 a.runOnUiThread { chans = out; cHay = hay; renderLater(h, 0L) }
@@ -88,7 +100,7 @@ object SearchAll {
         }
         val input = EditText(a).apply {
             setBackgroundResource(R.drawable.bg_search)
-            hint = "Buscar en videos, música, canales, radios, equipos…"
+            hint = if (tagNames.isNotEmpty()) "Buscar en todo (también por etiqueta)…" else "Buscar en videos, música, canales, radios, equipos…"   // [FILTRO-BUSCAR-1]
             setHintTextColor(mutedC); setTextColor(textC)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             inputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -98,6 +110,10 @@ object SearchAll {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+        // [FILTRO-BUSCAR-1] fila de chips (se llena más abajo, en buildChips)
+        val chipsBox = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        val chipsScroll = android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(chipsBox) }
+        root.addView(chipsScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         val results = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(a).apply { addView(results); isFillViewport = false }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
@@ -130,8 +146,41 @@ object SearchAll {
             results.addView(tv(msg, Tipo.SECUNDARIO.toFloat(), mutedC).apply { setPadding(dp(8), dp(14), dp(8), dp(6)) })
         }
 
+        /** [FILTRO-BUSCAR-1] Guarda qué filtro se eligió (null = Todo) y de qué claves está hecho. */
+        fun aplicarFiltro(f: String?) {
+            filtro = f
+            limits.clear()
+            if (f == null) { filtroSet = null; filtroOtros = 0; return }
+            val es = if (f.startsWith("c:")) Colecciones.entradas(a, f.substring(2)) else Etiquetas.entradas(a, f.substring(2))
+            filtroSet = es.map { EtiquetasLogica.clave(it.tipo, it.ref) }.toSet()
+            filtroOtros = es.count { it.tipo == 'f' || it.tipo == 'l' }
+        }
+
+        fun buildChips() {
+            chipsBox.removeAllViews()
+            if (colNames.isEmpty() && tagNames.isEmpty()) { chipsScroll.visibility = View.GONE; return }
+            chipsScroll.visibility = View.VISIBLE
+            fun chip(label: CharSequence, key: String?) {
+                val on = filtro == key
+                val t = TextView(a).apply {
+                    text = label
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, Tipo.SECUNDARIO.toFloat())
+                    setTextColor(if (on) accent else mutedC)
+                    if (on) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setBackgroundResource(R.drawable.bg_search)
+                    setPadding(dp(12), dp(6), dp(12), dp(6))
+                    isClickable = true
+                    setOnClickListener { aplicarFiltro(if (on) null else key); buildChips(); renderLater(h, 0L) }
+                }
+                chipsBox.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6) })
+            }
+            chip("Todo", null)
+            for (n in colNames) chip(CastvIcons.emoji(a, "📚 $n", accent), "c:$n")
+            for (n in tagNames) chip(CastvIcons.emoji(a, "🏷 $n", accent), "t:$n")
+        }
+
         fun finish(q: String, go: () -> Unit) {
-            if (!Guest.isOn(a)) Store.addRecentSearch(q)   // [INVITADO-17]
+            if (!Guest.isOn(a) && q.isNotBlank()) Store.addRecentSearch(q)   // [INVITADO-17] · [FILTRO-BUSCAR-1] sin texto no se anota
             dlg?.dismiss()
             go()
         }
@@ -188,7 +237,7 @@ object SearchAll {
             results.removeAllViews()
             val q = input.text.toString().trim()
             val toks = norm(q).split(' ').filter { it.isNotEmpty() }
-            if (toks.isEmpty()) {
+            if (toks.isEmpty() && filtroSet == null) {   // [FILTRO-BUSCAR-1] con filtro y sin texto se muestra todo lo del filtro
                 val rec = Store.recentSearches()
                 if (rec.isEmpty()) { note("Escribe para buscar en todo a la vez."); return }
                 results.addView(tv("Búsquedas recientes", Tipo.SECUNDARIO.toFloat(), accent, true).apply { setPadding(dp(8), dp(14), dp(8), dp(2)) })
@@ -197,10 +246,16 @@ object SearchAll {
                 return
             }
             if (!loaded) { note("Buscando…"); return }
-            fun idxs(hay: List<String>) = hay.indices.filter { i -> toks.all { hay[i].contains(it) } }
+            val fs = filtroSet
+            fun idxs(hay: List<String>, tipo: Char, refOf: (Int) -> String): List<Int> =   // [FILTRO-BUSCAR-1]
+                hay.indices.filter { i -> toks.all { hay[i].contains(it) } && (fs == null || EtiquetasLogica.clave(tipo, refOf(i)) in fs) }
+            if (fs != null && filtroOtros > 0) {
+                note("Filtro «${filtro?.substring(2) ?: ""}»: $filtroOtros foto(s) o enlace(s) suyos no se buscan aquí; se abren desde Más › Colecciones.")
+            }
+            val base = results.childCount
 
-            val vHits = idxs(vHay).map { vids[it] }
-            val mHits = idxs(mHay).map { music[it] }
+            val vHits = idxs(vHay, 'v') { Store.key(vids[it]) }.map { vids[it] }
+            val mHits = idxs(mHay, 'a') { Store.key(music[it]) }.map { music[it] }
             group("v", "🎬 Videos", vHits) { m, i ->
                 row(a.prettyTitle(m), listOf(dur(m.durationSec), m.folder).filter { it.isNotBlank() }.joinToString(" · "),
                     { finish(q) { a.searchPlayItem(vHits, i) } }, { itemMenu(m, vHits, i, q) })
@@ -215,31 +270,32 @@ object SearchAll {
                     ParentalPin.ask(a, "PIN para buscar en Canales") { unlocked = true; loadChannels() }
                 }, null))
             } else {
-                val cHits = idxs(cHay).map { chans[it] }
+                val cHits = idxs(cHay, 'c') { chans[it].url }.map { chans[it] }
                 group("c", "📡 Canales", cHits) { c, _ ->
                     row(c.name, c.group, { finish(q) { a.searchPlayLink(c.url, c.name) } }, { linkMenu(c.url, c.name) })
                 }
             }
-            val rHits = radios.filter { f -> val hh = norm(f.name + " " + f.info); toks.all { hh.contains(it) } }
+            val rHits = radios.filter { f -> val hh = norm(f.name + " " + f.info); fs == null && toks.all { hh.contains(it) } }
             group("r", "📻 Radios", rHits) { f, _ ->
                 row(f.name, f.info, { finish(q) { a.searchPlayLink(f.url, f.name) } }, { linkMenu(f.url, f.name) })
             }
-            val pHits = pods.filter { s -> val hh = norm(s.title); toks.all { hh.contains(it) } }
+            val pHits = pods.filter { s -> val hh = norm(s.title); fs == null && toks.all { hh.contains(it) } }
             group("p", "🎙 Podcasts", pHits) { s, _ ->
                 row(s.title, "Ver episodios ›", { finish(q) { a.searchOpenPodcast(s.url) } }, null)
             }
             // [BUSCAR-TODO-2] Mis equipos y Cámaras, por nombre (tocar los abre; sin claves ni red)
-            val eHits = eqs.filter { e -> val hh = norm(e.name + " " + e.sub); toks.all { hh.contains(it) } }
+            val eHits = eqs.filter { e -> val hh = norm(e.name + " " + e.sub); fs == null && toks.all { hh.contains(it) } }
             group("e", "📂 Mis equipos", eHits) { e, _ ->
                 row(e.name, e.sub + " · abrir ›", { finish(q) { a.startActivity(Intent(a, DevicesActivity::class.java).putExtra("open_equipo", e.name)) } }, null)
             }
-            val camHits = cams.filter { c -> val hh = norm(c.name + " " + c.ip); toks.all { hh.contains(it) } }
+            val camHits = cams.filter { c -> val hh = norm(c.name + " " + c.ip); fs == null && toks.all { hh.contains(it) } }
             group("k", "📷 Cámaras", camHits) { c, _ ->
                 row(c.name, c.ip + ":" + c.port + " · ver en directo ›", { finish(q) { a.startActivity(Intent(a, CameraViewActivity::class.java).putExtra("cam_id", c.id)) } }, null)
             }
-            if (results.childCount == 0) note("Sin resultados para «$q» en lo que hay guardado.")
+            if (results.childCount == base) note(if (q.isEmpty()) "Este filtro no tiene videos, música ni canales que mostrar." else "Sin resultados para «$q» en lo que hay guardado.")
         }
         renderHook = ::render
+        buildChips()   // [FILTRO-BUSCAR-1]
 
         // ---- carga de datos en segundo plano
         val app = a.applicationContext
@@ -247,8 +303,8 @@ object SearchAll {
             val hidden = app.getSharedPreferences("castv", Context.MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
             val v = try { MediaScanner.scanVideos(app).filter { it.folder !in hidden } } catch (e: Exception) { emptyList() }
             val m = try { MediaScanner.scanMusic(app).filter { it.folder !in hidden }.map { Store.applyTag(it) } } catch (e: Exception) { emptyList() }
-            val vh = v.map { norm(it.name + " " + a.prettyTitle(it)) }
-            val mh = m.map { norm(it.name + " " + a.prettyTitle(it) + " " + it.artist + " " + it.album) }
+            val vh = v.map { norm(it.name + " " + a.prettyTitle(it) + " " + tagsTxt('v', Store.key(it))) }   // [FILTRO-BUSCAR-1]
+            val mh = m.map { norm(it.name + " " + a.prettyTitle(it) + " " + it.artist + " " + it.album + " " + tagsTxt('a', Store.key(it))) }
             val guestOn = Guest.isOn(app)   // [INVITADO-17] radios, podcasts, equipos y cámaras no salen
             val rd = if (guestOn) emptyList<RadioStore.Fav>() else try { RadioStore.favs(app) } catch (e: Exception) { emptyList() }
             val pd = if (guestOn) emptyList<PodStore.Sub>() else try { PodStore.subs(app) } catch (e: Exception) { emptyList() }
