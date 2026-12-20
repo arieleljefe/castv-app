@@ -17,7 +17,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -939,16 +938,16 @@ class NetScanActivity : CastvActivity() {
                         (if (sabeMac) "Si la PC está apagada, toca «Encender la PC»: CASTV la despierta por red (Wake-on-LAN) y espera a Sunshine.\n\n"
                         else "Si es una PC con juegos: instala Sunshine y déjala encendida en la misma Wi-Fi. Toca este botón una vez con la PC encendida y CASTV aprende cómo despertarla después.\n\n") +
                         "Si Sunshine ya está, revisa que el firewall de Windows lo permita." + limite
-                val b = AlertDialog.Builder(this).setTitle("Juegos de la PC").setMessage(texto)
-                    .setPositiveButton("Copiar IP") { _, _ ->
-                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
-                        toast("IP copiada")
-                    }
-                    .setNegativeButton("Cerrar", null)
-                if (pc == null && sabeMac) b.setNeutralButton("Encender la PC") { _, _ -> encenderPc(d) }
-                else if (pc != null) b.setNeutralButton("Abrir Moonlight") { _, _ -> abrirMoonlight(d) }   // [JUEGOS-PC-1d]
-                b.show()
+                val botones = ArrayList<Hojas.Boton>()   // [INTERFAZ-1k]
+                botones.add(Hojas.Boton("Copiar IP") {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("IP", d.ip))
+                    toast("IP copiada")
+                })
+                if (pc == null && sabeMac) botones.add(Hojas.Boton("Encender la PC") { encenderPc(d) })
+                else if (pc != null) botones.add(Hojas.Boton("Abrir Moonlight") { abrirMoonlight(d) })   // [JUEGOS-PC-1d]
+                botones.add(Hojas.Boton("Cerrar"))
+                Hojas.panel(this, "Juegos de la PC", texto, botones = botones)
             }
         }.start()
     }
@@ -1132,16 +1131,11 @@ class NetScanActivity : CastvActivity() {
                         else "Encendido: el primer barrido toma la base y no avisa de lo que ya estaba")
                     vigBtn?.text = if (VigilanteRed.encendido(this)) "🛡 Vigilante de red: sí" else "🛡 Vigilante de red: no"
                 }
-                1 -> AlertDialog.Builder(this)
-                    .setTitle("Quién se conectó y cuándo")
-                    .setMessage(VigilanteRed.historialTexto(this) + "\n\nSolo ve lo que contesta al barrido: un teléfono que ignora todo no sale.")
-                    .setPositiveButton("Cerrar", null)
-                    .show()
-                else -> AlertDialog.Builder(this)
-                    .setTitle("¿Borrar el historial?")
-                    .setPositiveButton("Borrar") { _, _ -> VigilanteRed.borrarHistorial(this); toast("Historial borrado") }
-                    .setNegativeButton("Cancelar") { _, _ -> vigilanteRed() }
-                    .show()
+                1 -> Hojas.aviso(this, "Quién se conectó y cuándo",   // [INTERFAZ-1k]
+                    VigilanteRed.historialTexto(this) + "\n\nSolo ve lo que contesta al barrido: un teléfono que ignora todo no sale.", "Cerrar")
+                else -> Hojas.confirm(this, "¿Borrar el historial?", "", "Borrar", onCancel = { vigilanteRed() }) {
+                    VigilanteRed.borrarHistorial(this); toast("Historial borrado")
+                }
             }
         }
     }
@@ -1155,25 +1149,17 @@ class NetScanActivity : CastvActivity() {
     private fun radarBt() {
         if (!RadarBt.disponible(this)) { toast("Este teléfono no tiene Bluetooth de bajo consumo"); return }
         if (!RadarBt.hayPermisos(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Permiso para buscar aparatos")
-                .setMessage("Android lo llama «Dispositivos cercanos» (en versiones anteriores, la ubicación). CASTV solo escucha los anuncios Bluetooth para ordenarlos por señal: no se conecta, no empareja y no guarda nada.")
-                .setPositiveButton("Dar permiso") { _, _ -> pedirBluetooth.launch(RadarBt.permisos()) }
-                .setNegativeButton("Ahora no", null)
-                .show()
+            Hojas.confirm(this, "Permiso para buscar aparatos",   // [INTERFAZ-1k]
+                "Android lo llama «Dispositivos cercanos» (en versiones anteriores, la ubicación). CASTV solo escucha los anuncios Bluetooth para ordenarlos por señal: no se conecta, no empareja y no guarda nada.",
+                "Dar permiso", "Ahora no") { pedirBluetooth.launch(RadarBt.permisos()) }
             return
         }
         val ses = RadarBt.Sesion(this)
         if (!ses.iniciar()) {
             if (ses.error == "apagado") {
-                AlertDialog.Builder(this)
-                    .setTitle("Bluetooth apagado")
-                    .setMessage("Enciéndelo para buscar aparatos cercanos.")
-                    .setPositiveButton("Abrir ajustes") { _, _ ->
-                        try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (e: Exception) { toast("No se pudo abrir los ajustes") }
-                    }
-                    .setNegativeButton("Cancelar", null)
-                    .show()
+                Hojas.confirm(this, "Bluetooth apagado", "Enciéndelo para buscar aparatos cercanos.", "Abrir ajustes") {   // [INTERFAZ-1k]
+                    try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (e: Exception) { toast("No se pudo abrir los ajustes") }
+                }
             } else toast("No se pudo iniciar la búsqueda: " + ses.error)
             return
         }
@@ -1188,13 +1174,11 @@ class NetScanActivity : CastvActivity() {
         cab.setPadding(dp(20), dp(10), dp(20), dp(6))
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        val sv = ScrollView(this)
-        sv.addView(col)
-        val raiz = LinearLayout(this)
+        val raiz = LinearLayout(this)   // [INTERFAZ-1k] la hoja ya se desliza: sin ScrollView propio
         raiz.orientation = LinearLayout.VERTICAL
         raiz.addView(cab)
-        raiz.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)))
-        val dlg = AlertDialog.Builder(this).setTitle("Radar Bluetooth").setView(raiz).setNegativeButton("Cerrar", null).create()
+        raiz.addView(col)
+        lateinit var dlg: com.google.android.material.bottomsheet.BottomSheetDialog
 
         fun fila(texto: String, grande: Boolean, alTocar: () -> Unit): TextView {
             val t = TextView(this)
@@ -1236,8 +1220,8 @@ class NetScanActivity : CastvActivity() {
                 h.postDelayed(this, 700L)
             }
         }
-        dlg.setOnDismissListener { parado = true; h.removeCallbacks(tick); ses.detener() }
-        dlg.show()
+        dlg = Hojas.panel(this, "Radar Bluetooth", view = raiz, botones = listOf(Hojas.Boton("Cerrar")),
+            onDismiss = { parado = true; h.removeCallbacks(tick); ses.detener() })   // [INTERFAZ-1k]
         h.post(tick)
     }
 
@@ -1257,76 +1241,51 @@ class NetScanActivity : CastvActivity() {
                 i < ps.size -> puntoCobertura(ps[i])
                 i == ps.size -> pedirCuarto()
                 i == ps.size + 1 -> canalesWifi()
-                else -> AlertDialog.Builder(this)
-                    .setTitle("¿Borrar el mapa?")
-                    .setMessage("Se quitan los " + ps.size + " cuartos medidos de este teléfono.")
-                    .setPositiveButton("Borrar") { _, _ -> Cobertura.borrarTodo(this); extras.remove("Mapa de cobertura"); toast("Mapa borrado") }
-                    .setNegativeButton("Cancelar") { _, _ -> coberturaWifi() }
-                    .show()
+                else -> Hojas.confirm(this, "¿Borrar el mapa?", "Se quitan los " + ps.size + " cuartos medidos de este teléfono.", "Borrar",   // [INTERFAZ-1k]
+                    onCancel = { coberturaWifi() }) { Cobertura.borrarTodo(this); extras.remove("Mapa de cobertura"); toast("Mapa borrado") }
             }
         }
     }
 
     private fun puntoCobertura(p: CoberturaLogica.Punto) {
-        AlertDialog.Builder(this)
-            .setTitle(p.cuarto)
-            .setItems(arrayOf<CharSequence>("Medir otra vez aquí", "Quitar este cuarto")) { _, w ->
-                if (w == 0) medirAqui(p.cuarto) else { Cobertura.quitar(this, p.cuarto); coberturaWifi() }
-            }
-            .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
-            .show()
+        Hojas.menu(this, p.cuarto, listOf("Medir otra vez aquí" to "", "Quitar este cuarto" to "", "← Volver" to ""),   // [INTERFAZ-1k]
+            onCancel = { coberturaWifi() }) { w ->
+            if (w == 0) medirAqui(p.cuarto) else if (w == 1) { Cobertura.quitar(this, p.cuarto); coberturaWifi() } else coberturaWifi()
+        }
     }
 
     /** Elegir el cuarto entre los que ya tienen nombre en «Aparatos por cuarto», o escribir otro. */
     private fun pedirCuarto() {
         val sug = InventarioRed.todas(this).map { it.cuarto.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         if (sug.isEmpty()) { escribirCuarto(); return }
-        val labels = ArrayList<CharSequence>()
-        for (s in sug) labels.add(s)
-        labels.add("Escribir otro nombre…")
-        AlertDialog.Builder(this)
-            .setTitle("¿En qué cuarto estás?")
-            .setItems(labels.toTypedArray()) { _, w -> if (w < sug.size) medirAqui(sug[w]) else escribirCuarto() }
-            .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
-            .show()
+        val labels = ArrayList<Pair<String, String>>()
+        for (s in sug) labels.add(s to "")
+        labels.add("Escribir otro nombre…" to "")
+        labels.add("← Volver" to "")
+        Hojas.menu(this, "¿En qué cuarto estás?", labels, onCancel = { coberturaWifi() }) { w ->   // [INTERFAZ-1k]
+            if (w < sug.size) medirAqui(sug[w]) else if (w == sug.size) escribirCuarto() else coberturaWifi()
+        }
     }
 
     private fun escribirCuarto() {
-        val et = android.widget.EditText(this)
-        et.hint = "Cuarto, por ejemplo: Sala"
-        et.setSingleLine(true)
-        val caja = android.widget.FrameLayout(this)
-        caja.setPadding(dp(20), dp(10), dp(20), 0)
-        caja.addView(et)
-        AlertDialog.Builder(this)
-            .setTitle("¿En qué cuarto estás?")
-            .setView(caja)
-            .setPositiveButton("Medir") { _, _ ->
-                val n = CoberturaLogica.limpiarNombre(et.text.toString())
-                if (n.isEmpty()) { toast("Escribe el nombre del cuarto"); coberturaWifi() } else medirAqui(n)
-            }
-            .setNegativeButton("Cancelar") { _, _ -> coberturaWifi() }
-            .show()
+        val et = Hojas.campo(this, "Cuarto, por ejemplo: Sala")   // [INTERFAZ-1k]
+        Hojas.panel(this, "¿En qué cuarto estás?", view = Hojas.caja(this, et), foco = et,
+            botones = listOf(
+                Hojas.Boton("Medir") {
+                    val n = CoberturaLogica.limpiarNombre(et.text.toString())
+                    if (n.isEmpty()) { toast("Escribe el nombre del cuarto"); coberturaWifi() } else medirAqui(n)
+                },
+                Hojas.Boton("Cancelar") { coberturaWifi() }),
+            onCancel = { coberturaWifi() })
     }
 
     /** Mide aquí (unos 5 segundos) y guarda el punto; después reabre el mapa. */
     private fun medirAqui(cuarto: String) {
-        val msg = TextView(this)
-        msg.textSize = Tipo.SECUNDARIO
-        msg.setTextColor(txtColor)
-        msg.setPadding(dp(20), dp(12), dp(20), dp(8))
-        msg.text = "Midiendo en «$cuarto»… quédate en el cuarto"
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Midiendo")
-            .setView(msg)
-            .setNegativeButton("Cancelar") { _, _ -> stop.set(true) }
-            .setCancelable(false)
-            .create()
-        dlg.show()
+        val dlg = Hojas.progreso(this, "Midiendo", "Midiendo en «$cuarto»… quédate en el cuarto", "Cancelar", cierra = true) { stop.set(true) }   // [INTERFAZ-1k]
         Thread {
             val p = try {
-                Cobertura.medir(this, cuarto, { stop.get() }) { t -> runOnUiThread { if (!stop.get()) msg.text = t } }
+                Cobertura.medir(this, cuarto, { stop.get() }) { t -> runOnUiThread { if (!stop.get()) dlg.setMessage(t) } }
             } catch (e: Exception) {
                 DebugLog.err("COBERTURA medir", e)
                 null
@@ -1349,21 +1308,12 @@ class NetScanActivity : CastvActivity() {
     /** Qué canal de Wi-Fi está menos cargado según las redes de alrededor. Pide el permiso de ubicación si falta. */
     private fun canalesWifi() {
         if (!Cobertura.hayPermiso(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Permiso de ubicación")
-                .setMessage("Android exige el permiso de ubicación para ver las redes Wi-Fi de alrededor. CASTV solo cuenta cuántas hay y en qué canal están: no guarda sus nombres ni tu posición.")
-                .setPositiveButton("Dar permiso") { _, _ -> pedirUbicacion.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }
-                .setNegativeButton("Ahora no") { _, _ -> coberturaWifi() }
-                .show()
+            Hojas.confirm(this, "Permiso de ubicación",   // [INTERFAZ-1k]
+                "Android exige el permiso de ubicación para ver las redes Wi-Fi de alrededor. CASTV solo cuenta cuántas hay y en qué canal están: no guarda sus nombres ni tu posición.",
+                "Dar permiso", "Ahora no", onCancel = { coberturaWifi() }) { pedirUbicacion.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }
             return
         }
-        val msg = TextView(this)
-        msg.textSize = Tipo.SECUNDARIO
-        msg.setTextColor(txtColor)
-        msg.setPadding(dp(20), dp(12), dp(20), dp(8))
-        msg.text = "Buscando redes de alrededor… unos 4 segundos"
-        val espera = AlertDialog.Builder(this).setTitle("Canales de Wi-Fi").setView(msg).setCancelable(false).create()
-        espera.show()
+        val espera = Hojas.panel(this, "Canales de Wi-Fi", "Buscando redes de alrededor… unos 4 segundos", cancelable = false)   // [INTERFAZ-1k] sin botón: dura unos 4 s
         Thread {
             val redes = try { Cobertura.escanear(this) } catch (e: Exception) { DebugLog.err("COBERTURA canales", e); null }
             val w = try { NetMeter.readWifi(this) } catch (e: Exception) { null }
@@ -1378,22 +1328,17 @@ class NetScanActivity : CastvActivity() {
                 out.typeface = Typeface.MONOSPACE
                 out.setTextColor(txtColor)
                 out.setTextIsSelectable(true)
-                out.setPadding(dp(20), dp(12), dp(20), dp(8))
+                out.setPadding(0, dp(4), 0, 0)
                 out.text = txt
-                val sv = ScrollView(this)
-                sv.addView(out)
-                AlertDialog.Builder(this)
-                    .setTitle("Canales de Wi-Fi")
-                    .setView(sv)
-                    .setPositiveButton("Copiar") { _, _ ->
+                Hojas.panel(this, "Canales de Wi-Fi", view = Hojas.caja(this, out), botones = listOf(   // [INTERFAZ-1k]
+                    Hojas.Boton("Copiar") {
                         try {
                             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Canales de Wi-Fi", txt))
                             toast("📋 Copiado")
                         } catch (e: Exception) { toast("No se pudo copiar") }
-                    }
-                    .setNegativeButton("Volver") { _, _ -> coberturaWifi() }
-                    .show()
+                    },
+                    Hojas.Boton("Volver") { coberturaWifi() }))
             }
         }.start()
     }
@@ -1416,12 +1361,9 @@ class NetScanActivity : CastvActivity() {
             }
         }
         if (!http) { abrir(); return }
-        AlertDialog.Builder(this)
-            .setTitle("El panel va por http")
-            .setMessage("Este router solo ofrece http: el usuario y la clave que escribas viajan sin cifrar por tu Wi-Fi. Ábrelo solo en tu casa. CASTV no guarda ni pide usuario ni clave.")
-            .setPositiveButton("Abrir igual") { _, _ -> abrir() }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.confirm(this, "El panel va por http",   // [INTERFAZ-1k]
+            "Este router solo ofrece http: el usuario y la clave que escribas viajan sin cifrar por tu Wi-Fi. Ábrelo solo en tu casa. CASTV no guarda ni pide usuario ni clave.",
+            "Abrir igual") { abrir() }
     }
 
     /**
@@ -1433,25 +1375,14 @@ class NetScanActivity : CastvActivity() {
             "Opciones: AdGuard DNS (94.140.14.14 y 94.140.15.15, bloquea anuncios y rastreadores) o Quad9 (9.9.9.9, bloquea sitios peligrosos, no anuncios).\n\n" +
             "Router: Ajustes › Avanzado › Desarrollo › Red y TVs › tarjeta del router › «Abrir panel del router» y busca DNS. TV: Ajustes de red, IP manual, DNS (no todas las TV, y puede que la Roku no, lo dejan cambiar).\n\n" +
             DnsTv.ADVERTENCIA + "\n\n" + DnsTv.VOLVER
-        val d = AlertDialog.Builder(this)
-            .setTitle("Filtrar anuncios en la TV")
-            .setMessage(texto)
-            .setPositiveButton("Probar un DNS", null)
-            .setNegativeButton("Cerrar", null)
-            .create()
-        d.setOnShowListener {
-            try { d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent); d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent) } catch (e: Exception) { }
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { d.dismiss(); elegirDns() }
-        }
-        d.show()
+        Hojas.panel(this, "Filtrar anuncios en la TV", texto,   // [INTERFAZ-1k]
+            botones = listOf(Hojas.Boton("Probar un DNS") { elegirDns() }, Hojas.Boton("Cerrar")))
     }
 
     /** [VPN-DNS-TV-1] Elegir qué DNS probar: uno conocido, el de la red del teléfono u otro escrito a mano. */
     private fun elegirDns() {
         val items = arrayOf(DnsTv.ADGUARD, DnsTv.QUAD9, DnsTv.CLOUDFLARE + " (sin filtro)", DnsTv.DE_MI_RED, "Otro (escribir la dirección)…")
-        AlertDialog.Builder(this)
-            .setTitle("¿Qué DNS pruebo?")
-            .setItems(items) { _, i ->
+        Hojas.lista(this, "¿Qué DNS pruebo?", items) { i ->   // [INTERFAZ-1k]
                 when (i) {
                     0 -> probarDns(DnsTv.ADGUARD, DnsTv.direccion(DnsTv.ADGUARD))
                     1 -> probarDns(DnsTv.QUAD9, DnsTv.direccion(DnsTv.QUAD9))
@@ -1461,41 +1392,24 @@ class NetScanActivity : CastvActivity() {
                         if (ip == null) toast("No pude leer el DNS de tu red") else probarDns(DnsTv.DE_MI_RED, ip)
                     }
                     else -> {
-                        val et = android.widget.EditText(this)
-                        et.hint = "Por ejemplo 9.9.9.9"
-                        et.setSingleLine(true)
+                        val et = Hojas.campo(this, "Por ejemplo 9.9.9.9")
                         et.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-                        et.setTextColor(txtColor)
-                        et.setHintTextColor(mutedColor)
-                        val box = LinearLayout(this)
-                        box.setPadding(dp(20), dp(8), dp(20), 0)
-                        box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                        AlertDialog.Builder(this)
-                            .setTitle("Dirección del DNS")
-                            .setView(box)
-                            .setPositiveButton("Probar") { _, _ ->
+                        Hojas.panel(this, "Dirección del DNS", view = Hojas.caja(this, et), foco = et, botones = listOf(
+                            Hojas.Boton("Probar") {
                                 val ip = et.text.toString().trim()
                                 if (CamRemoto.aEntero(ip) == null) toast("Escribe una dirección IPv4, por ejemplo 9.9.9.9") else probarDns(DnsTv.OTRO, ip)
-                            }
-                            .setNegativeButton("Cancelar", null)
-                            .show()
+                            },
+                            Hojas.Boton("Cancelar")))
                     }
                 }
-            }
-            .show()
+        }
     }
 
     /** [VPN-DNS-TV-1] Prueba el DNS en un hilo y enseña el informe copiable (sin IPs). */
     private fun probarDns(nombre: String, ip: String?) {
         if (ip == null) return
         val cancelado = BooleanArray(1)
-        val prog = AlertDialog.Builder(this)
-            .setTitle("Probando el DNS…")
-            .setMessage("Unos segundos.")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancelado[0] = true }
-            .create()
-        prog.show()
+        val prog = Hojas.progreso(this, "Probando el DNS…", "Unos segundos.", "Cancelar", cierra = true) { cancelado[0] = true }   // [INTERFAZ-1k]
         val app = applicationContext
         Thread {
             val r = try { DnsTv.probar(nombre, ip) } catch (e: Throwable) { DebugLog.err("VPN-DNS-TV probar", e); null }
@@ -1505,18 +1419,15 @@ class NetScanActivity : CastvActivity() {
                 if (cancelado[0] || isFinishing) return@runOnUiThread
                 if (r == null) { toast("No se pudo hacer la prueba"); return@runOnUiThread }
                 val txt = DnsTv.informe(r, vpn)
-                AlertDialog.Builder(this)
-                    .setTitle("Resultado")
-                    .setMessage(txt)
-                    .setPositiveButton("Copiar informe") { _, _ ->
+                Hojas.panel(this, "Resultado", txt, botones = listOf(   // [INTERFAZ-1k]
+                    Hojas.Boton("Copiar informe") {
                         try {
                             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("DNS de la TV", txt))
                             toast("📋 Copiado")
                         } catch (e: Exception) { toast("No se pudo copiar") }
-                    }
-                    .setNegativeButton("Cerrar", null)
-                    .show()
+                    },
+                    Hojas.Boton("Cerrar")))
             }
         }.start()
     }
@@ -1601,27 +1512,21 @@ class NetScanActivity : CastvActivity() {
             "y luego «Install with zip».\n\n" +
             "4. Toca «Cerrar» y después «Comprobar».\n\n" +
             "Si el navegador solo te ofrece fotos y cámara, abre esa dirección con otro navegador o desde una PC."
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Instalar receptor CASTV")
-            .setMessage(pasos)
-            .setPositiveButton("Guardar zip", null)
-            .setNeutralButton("Abrir página", null)
-            .setNegativeButton("Cerrar") { _, _ -> comprobarReceptor(ip, estado) }
-            .create()
-        dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            Thread {
-                val nombre = RokuReceptor.guardarZip(applicationContext)
-                runOnUiThread {
-                    toast(if (nombre != null) "Guardado en Descargas/CASTV: $nombre" else "No se pudo guardar el zip")
-                }
-            }.start()
-        }
-        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            try {
-                startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://$ip")), "Abrir con"))
-            } catch (e: Exception) { toast("Abre http://$ip en un navegador") }
-        }
+        Hojas.panel(this, "Instalar receptor CASTV", pasos, botones = listOf(   // [INTERFAZ-1k] los dos primeros no cierran la hoja
+            Hojas.Boton("Guardar zip", false) {
+                Thread {
+                    val nombre = RokuReceptor.guardarZip(applicationContext)
+                    runOnUiThread {
+                        toast(if (nombre != null) "Guardado en Descargas/CASTV: $nombre" else "No se pudo guardar el zip")
+                    }
+                }.start()
+            },
+            Hojas.Boton("Abrir página", false) {
+                try {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://$ip")), "Abrir con"))
+                } catch (e: Exception) { toast("Abre http://$ip en un navegador") }
+            },
+            Hojas.Boton("Cerrar") { comprobarReceptor(ip, estado) }))
     }
 
     private fun showOut(out: TextView, ip: String, text: String) {
@@ -1640,10 +1545,10 @@ class NetScanActivity : CastvActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (t == null) { toast("La TV no dice su modelo: no hay perfil que compartir"); return@runOnUiThread }
-                AlertDialog.Builder(this).setTitle("Esto es todo lo que se comparte").setMessage(t)
-                    .setPositiveButton("Guardar archivo") { _, _ -> perfilPendiente = t; guardarPerfil.launch("perfil-tv.json") }
-                    .setNeutralButton("Ver QR") { _, _ -> qrPerfil(t) }
-                    .setNegativeButton("Cerrar", null).show()
+                Hojas.panel(this, "Esto es todo lo que se comparte", t, botones = listOf(   // [INTERFAZ-1k]
+                    Hojas.Boton("Guardar archivo") { perfilPendiente = t; guardarPerfil.launch("perfil-tv.json") },
+                    Hojas.Boton("Ver QR") { qrPerfil(t) },
+                    Hojas.Boton("Cerrar")))
             }
         }.start()
     }
@@ -1655,34 +1560,30 @@ class NetScanActivity : CastvActivity() {
         img.setImageBitmap(bmp)
         img.adjustViewBounds = true
         img.setPadding(dp(16), dp(16), dp(16), dp(8))
-        AlertDialog.Builder(this).setView(img)
-            .setMessage("El otro teléfono lo lee con su cámara, copia el texto y usa Importar perfil › Pegar texto.")
-            .setPositiveButton("Cerrar", null).show()
+        Hojas.panel(this, "", "El otro teléfono lo lee con su cámara, copia el texto y usa Importar perfil › Pegar texto.", view = img,   // [INTERFAZ-1k]
+            botones = listOf(Hojas.Boton("Cerrar")))
     }
 
     private fun importarPerfil() {
-        AlertDialog.Builder(this).setTitle("Importar perfil")
-            .setItems(arrayOf("Desde un archivo", "Pegar texto")) { _, i ->
-                if (i == 0) abrirPerfil.launch("*/*")
-                else {
-                    val campo = android.widget.EditText(this)
-                    campo.maxLines = 8
-                    AlertDialog.Builder(this).setTitle("Pega el perfil").setView(campo)
-                        .setPositiveButton("Revisar") { _, _ -> revisarPerfil(campo.text.toString()) }
-                        .setNegativeButton("Cancelar", null).show()
-                }
-            }.show()
+        Hojas.lista(this, "Importar perfil", arrayOf("Desde un archivo", "Pegar texto")) { i ->   // [INTERFAZ-1k]
+            if (i == 0) abrirPerfil.launch("*/*")
+            else {
+                val campo = Hojas.estilo(this, android.widget.EditText(this))
+                campo.maxLines = 8
+                Hojas.panel(this, "Pega el perfil", view = Hojas.caja(this, campo), foco = campo, botones = listOf(
+                    Hojas.Boton("Revisar") { revisarPerfil(campo.text.toString()) },
+                    Hojas.Boton("Cancelar")))
+            }
+        }
     }
 
     private fun revisarPerfil(texto: String) {
         val o = TvCompat.leer(texto)
         if (o == null) { toast("Ese texto no es un perfil de TV válido"); return }
-        AlertDialog.Builder(this).setTitle("Guardar este perfil")
-            .setMessage("Marca: " + o.optString("marca") + "\nModelo: " + o.optString("modelo") +
+        Hojas.confirm(this, "Guardar este perfil",   // [INTERFAZ-1k]
+            "Marca: " + o.optString("marca") + "\nModelo: " + o.optString("modelo") +
                 "\nPerfil: " + o.optString("perfil") + "\nReceta: " + o.optString("receta") +
-                "\nPrueba: " + o.optString("prueba"))
-            .setPositiveButton("Guardar") { _, _ -> TvCompat.guardar(this, o); toast("Guardado. Vuelve a elegir la TV para aplicarlo") }
-            .setNegativeButton("Cancelar", null).show()
+                "\nPrueba: " + o.optString("prueba"), "Guardar") { TvCompat.guardar(this, o); toast("Guardado. Vuelve a elegir la TV para aplicarlo") }
     }
 
     private fun readFicha(d: NetScan.Device, out: TextView) {
@@ -1732,20 +1633,11 @@ class NetScanActivity : CastvActivity() {
         out.typeface = Typeface.MONOSPACE
         out.setTextColor(txtColor)
         out.setTextIsSelectable(true)
-        out.setPadding(dp(20), dp(12), dp(20), dp(8))
+        out.setPadding(0, dp(4), 0, 0)
         out.text = "Preparando…"
-        val sv = ScrollView(this)
-        sv.addView(out)
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
         val busy = java.util.concurrent.atomic.AtomicBoolean(false)
         var last = ""
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Medidor de red")
-            .setView(sv)
-            .setPositiveButton("Copiar", null)
-            .setNeutralButton("Medir otra vez", null)
-            .setNegativeButton("Cerrar", null)
-            .create()
         fun go() {
             if (!busy.compareAndSet(false, true)) return
             last = ""
@@ -1766,18 +1658,16 @@ class NetScanActivity : CastvActivity() {
                 }
             }.start()
         }
-        dlg.setOnShowListener {
-            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        Hojas.panel(this, "Medidor de red", view = Hojas.caja(this, out), botones = listOf(   // [INTERFAZ-1k] Copiar y Medir otra vez no cierran
+            Hojas.Boton("Copiar", false) {
                 if (last.isEmpty()) toast("Aún no hay resultado") else try {
                     val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("Medidor de red", last))
                     toast("📋 Resultado copiado")
                 } catch (e: Exception) { toast("No se pudo copiar") }
-            }
-            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { go() }
-        }
-        dlg.setOnDismissListener { stop.set(true) }
-        dlg.show()
+            },
+            Hojas.Boton("Medir otra vez", false) { go() },
+            Hojas.Boton("Cerrar")), onDismiss = { stop.set(true) })
         go()
     }
 
