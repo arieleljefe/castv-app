@@ -1,5 +1,6 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1235
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 19 dic 2026 · v1236
 
+- **v1236 (19 dic):** 🧪 ROKU-RELAY-DIAG-1 (el diagnóstico de MP4 solo en enlaces `.mp4`, no en cada trozo HLS) y 🧪 VIGILAR-RECORDAR-1 (Vigilar movimiento ofrece repetir la última elección de esa cámara). Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12); PANEL-TV-2 sigue como idea sin pedir.
 - **v1235 (19 dic):** 🧪 SUBS-GUARDAR-1 (Subtítulos › «Guardar subtítulos (.srt)…», con «usar aquí»), 🧪 PREF-TV-2 (ajustes por TV reconocidos por UDN y nombre) y 🧪 TEMAS-TV-1 (mantener «+10» con el video en la TV › «Temas y resumen…»). ⛔ FIRETV-ADB-1 (sin Fire TV). Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12).
 - **v1234 (19 dic):** 🧪 JUEGOS-PC-1d («🌙 Abrir Moonlight» en la tarjeta de la PC; abre Moonlight en el teléfono y copia la IP; sin perder «Copiar IP» ni «Encender la PC»). ⛔ «CASTV cliente de Sunshine» descartado por Ariel. Sin cola ⬜ con peso: queda la ronda de pruebas y la etiqueta (R12).
 - **v1233 (19 dic):** 🧪 ROKU-AVISO-LIVE-1 (Roku sin receptor: canal en vivo o enlace de internet dan un aviso claro y no abren Roku Media Player). §0 corregido: MANDO-UNIVERSAL-1 y «Reordenar la casa» ya están entregados.
