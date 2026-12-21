@@ -22,7 +22,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -276,28 +275,18 @@ class DevicesActivity : CastvActivity() {
 
     private fun opciones(i: Int) {
         val e = leer().getOrNull(i) ?: return
-        AlertDialog.Builder(this)
-            .setTitle(e.name)
-            .setItems(arrayOf("Encender (Wake-on-LAN)", "Sincronización de carpetas", "Editar", "Quitar")) { _, w ->
-                if (w == 0) encender(e)
-                else if (w == 1) sincronizaciones(e)   // [SYNC-1]
-                else if (w == 2) editar(i)
-                else {
-                    AlertDialog.Builder(this)   // [VINCULADOS-1] confirmar antes de quitar
-                        .setTitle("¿Quitar «" + e.name + "»?")
-                        .setMessage("Solo se borra de esta lista; no se toca nada en el equipo. Sus sincronizaciones de carpetas se detienen.")
-                        .setPositiveButton("Quitar") { _, _ ->
-                            FolderSync.quitarDe(this, e.host, e.port, e.tipo)   // [SYNC-1]
-                            val l = leer()
-                            if (i in l.indices) l.removeAt(i)
-                            guardar(l)
-                            tarjetas()
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                }
+        Hojas.lista(this, e.name, arrayOf("Encender (Wake-on-LAN)", "Sincronización de carpetas", "Editar", "Quitar")) { w ->
+            if (w == 0) encender(e)
+            else if (w == 1) sincronizaciones(e)   // [SYNC-1]
+            else if (w == 2) editar(i)
+            else Hojas.confirm(this, "¿Quitar «" + e.name + "»?", "Solo se borra de esta lista; no se toca nada en el equipo. Sus sincronizaciones de carpetas se detienen.", "Quitar") {   // [VINCULADOS-1]
+                FolderSync.quitarDe(this, e.host, e.port, e.tipo)   // [SYNC-1]
+                val l = leer()
+                if (i in l.indices) l.removeAt(i)
+                guardar(l)
+                tarjetas()
             }
-            .show()
+        }
     }
 
     private fun editar(i: Int, pre: Equipo? = null) {
@@ -423,12 +412,10 @@ class DevicesActivity : CastvActivity() {
         verDav()
         verJf()
         verPx()
-        val scroll = ScrollView(this)
-        scroll.addView(box)
-        AlertDialog.Builder(this)
-            .setTitle(if (i !in l.indices) "Añadir equipo" else "Editar equipo")
-            .setView(scroll)
-            .setPositiveButton("Guardar") { _, _ ->
+        var hoja: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+        colorear(box)
+        hoja = Hojas.panel(this, if (i !in l.indices) "Añadir equipo" else "Editar equipo", view = box, botones = listOf(
+            Hojas.Boton("Guardar", cierra = false) {
                 val h = host.text.toString().trim().removePrefix("ftp://").removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
                 val p = puerto.text.toString().toIntOrNull() ?: 0
                 val sellada = CamVault.seal(clave.text.toString())
@@ -444,13 +431,20 @@ class DevicesActivity : CastvActivity() {
                     if (i in l.indices) l[i] = nuevo else l.add(nuevo)
                     guardar(l)
                     tarjetas()
+                    hoja?.dismiss()
                 }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            },
+            Hojas.Boton("Cancelar")
+        ))
     }
 
     // ------------------------------------------------------------------ recibir de «Compartir» (SHARE-1)
+
+    /** [INTERFAZ-1m] Colores de la hoja para los campos y casillas del formulario. */
+    private fun colorear(v: View) {
+        if (v is TextView && (v is EditText || v is CheckBox)) Hojas.estilo(this, v)
+        if (v is ViewGroup) for (k in 0 until v.childCount) colorear(v.getChildAt(k))
+    }
 
     private fun textoCompartidos(): String = if (compartidos.size == 1) "1 archivo" else compartidos.size.toString() + " archivos"
 
@@ -673,15 +667,13 @@ class DevicesActivity : CastvActivity() {
     private fun pedirClave(e: Equipo, path: String) {
         val campo = EditText(this)
         campo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        AlertDialog.Builder(this)
-            .setTitle("Clave de " + e.name)
-            .setMessage(if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
+        Hojas.estilo(this, campo)
+        Hojas.panel(this, "Clave de " + e.name, if (e.tipo == "smb") "Usuario o clave de Windows incorrectos. Escribe la clave de nuevo."
                 else if (PlexLogica.esPx(e.tipo)) "El token no sirve. Escribe de nuevo el token (X-Plex-Token) de tu servidor Plex."   // [PLEX-1]
                 else if (JellyfinLogica.esJf(e.tipo)) "Usuario o clave incorrectos. Escribe de nuevo los de tu servidor Jellyfin o Emby."   // [JELLYFIN-1]
                 else if (WebDavLogica.esDav(e.tipo)) "Usuario o clave incorrectos. En Nextcloud con verificación en dos pasos usa una «contraseña de aplicación»."
-                else "La clave no sirve. Escribe la que muestra el otro equipo ahora.")
-            .setView(campo)
-            .setPositiveButton("Entrar") { _, _ ->
+                else "La clave no sirve. Escribe la que muestra el otro equipo ahora.", Hojas.caja(this, campo), listOf(
+            Hojas.Boton("Entrar") {
                 val l = leer()
                 val i = l.indexOfFirst { it.host == e.host && it.port == e.port && it.name == e.name }
                 val sellada = CamVault.seal(campo.text.toString())
@@ -690,10 +682,9 @@ class DevicesActivity : CastvActivity() {
                     guardar(l)
                     abrir(l[i], path)
                 } else tarjetas()
-            }
-            .setNegativeButton("Cancelar") { _, _ -> tarjetas() }
-            .setOnCancelListener { tarjetas() }
-            .show()
+            },
+            Hojas.Boton("Cancelar") { tarjetas() }
+        ), foco = campo, onCancel = { tarjetas() })
     }
 
     private fun peso(b: Long): String = android.text.format.Formatter.formatShortFileSize(this, b)
@@ -815,14 +806,10 @@ class DevicesActivity : CastvActivity() {
     /** Mantener pulsado un archivo de Jellyfin, Emby o Plex: marcar como visto o elegir varios. */
     private fun menuMedio(e: Equipo, path: String, files: List<FtpClient.Entry>, f: FtpClient.Entry, m: Medio) {
         val opciones = arrayOf(if (m.visto) "Marcar como no visto" else "✓ Marcar como visto", "Elegir varios para bajar")
-        AlertDialog.Builder(this)
-            .setTitle(f.name)
-            .setItems(opciones) { _, cual ->
-                if (cual == 0) marcarVisto(e, path, unir(path, f.name), !m.visto)
-                else { sel = mutableSetOf(f.name); mostrar(e, path, files) }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.lista(this, f.name, opciones) { cual ->
+            if (cual == 0) marcarVisto(e, path, unir(path, f.name), !m.visto)
+            else { sel = mutableSetOf(f.name); mostrar(e, path, files) }
+        }
     }
 
     private fun marcarVisto(e: Equipo, path: String, rutaMedio: String, visto: Boolean) {
@@ -868,12 +855,7 @@ class DevicesActivity : CastvActivity() {
         }
         var cancelado = false
         val app = applicationContext
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(titulo)
-            .setMessage("Conectando…")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancelado = true; enCurso?.close() }
-            .show()
+        val dialog = Hojas.progreso(this, titulo, "Conectando…", cierra = true) { cancelado = true; enCurso?.close() }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         detalle = ""
         totalVivo = 0L
@@ -937,21 +919,19 @@ class DevicesActivity : CastvActivity() {
     }
 
     private fun confirmarBajada(e: Equipo, path: String, f: FtpClient.Entry) {
-        val d = AlertDialog.Builder(this)
-            .setTitle(f.name)
-            .setMessage("¿Descargar " + peso(f.size) + " a este teléfono?")
-            .setPositiveButton("Descargar") { _, _ ->
-                transferir("Descargando " + f.name, f.size, { c, avance ->
-                    val t = bajarUno(c, path, RutasRemotas.limpio(f.name), f.size, carpetaBajadas(), avance)
-                    "Guardado en " + t.absolutePath
-                }, e) { }
-            }
-            .setNegativeButton("Cancelar", null)
+        val botones = mutableListOf(Hojas.Boton("Descargar") {
+            transferir("Descargando " + f.name, f.size, { c, avance ->
+                val t = bajarUno(c, path, RutasRemotas.limpio(f.name), f.size, carpetaBajadas(), avance)
+                "Guardado en " + t.absolutePath
+            }, e) { }
+        })
+        var mensaje = "¿Descargar " + peso(f.size) + " a este teléfono?"
         if (EquipoShare.esMedio(f.name)) {
-            d.setMessage(peso(f.size) + ". En la TV se ve sin copiarlo; el equipo y este teléfono deben seguir encendidos.")
-            d.setNeutralButton("Ver en la TV") { _, _ -> TvElegir.antesDeEnviar(this) { verEnTv(e, path, f) } }
+            mensaje = peso(f.size) + ". En la TV se ve sin copiarlo; el equipo y este teléfono deben seguir encendidos."
+            botones.add(Hojas.Boton("Ver en la TV") { TvElegir.antesDeEnviar(this) { verEnTv(e, path, f) } })
         }
-        d.show()
+        botones.add(Hojas.Boton("Cancelar"))
+        Hojas.panel(this, f.name, mensaje, botones = botones)
     }
 
     // ------------------------------------------------------------------ ver en la TV (FTP-6)
@@ -1016,12 +996,9 @@ class DevicesActivity : CastvActivity() {
 
     private fun bajarVarios(e: Equipo, path: String, elegidos: List<FtpClient.Entry>, todos: List<FtpClient.Entry>) {
         val carpetas = elegidos.count { it.dir }
-        AlertDialog.Builder(this)
-            .setTitle("Descargar " + elegidos.size + " elementos")
-            .setMessage(if (carpetas > 0) "Las carpetas se bajan completas, con lo que tengan dentro. Se guarda en Download/CASTV/Mis equipos. ¿Seguir?"
-                else "Se guardan en Download/CASTV/Mis equipos. ¿Seguir?")
-            .setPositiveButton("Descargar") { _, _ ->
-                sel = null
+        Hojas.confirm(this, "Descargar " + elegidos.size + " elementos", if (carpetas > 0) "Las carpetas se bajan completas, con lo que tengan dentro. Se guarda en Download/CASTV/Mis equipos. ¿Seguir?"
+                else "Se guardan en Download/CASTV/Mis equipos. ¿Seguir?", "Descargar") {
+            sel = null
                 transferir("Descargando " + elegidos.size + " elementos", 0L, { c, avance ->
                     detalle = "Buscando archivos… "
                     avance(0L)
@@ -1045,9 +1022,7 @@ class DevicesActivity : CastvActivity() {
                     }
                     "Listo: " + items.size + (if (items.size == 1) " archivo" else " archivos") + " (" + peso(hechos) + ") en " + dir.absolutePath
                 }, e) { if (actual === e && ruta == path) mostrar(e, path, todos) }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
     }
 
     private fun nombreYPeso(uri: Uri): Pair<String, Long> {
@@ -1076,49 +1051,44 @@ class DevicesActivity : CastvActivity() {
             RecUpload.reintentar(this)
             preguntarCamaras()   // [GRABAR-PC-1]
         }
-        AlertDialog.Builder(this)
-            .setTitle("Grabaciones a este equipo")
-            .setMessage("Al terminar cada grabación se sube sola a " + e.name + " · " + path + ". Nunca reemplaza un archivo que ya esté allí." + ahora)
-            .setPositiveButton("Subir y conservar") { _, _ -> fijar(false) }
-            .setNegativeButton("Subir y borrar del teléfono") { _, _ -> fijar(true) }
-            .setNeutralButton(if (hay != null) "Dejar de enviar" else "Cancelar") { _, _ ->
-                if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
-            }
-            .show()
+        Hojas.panel(this, "Grabaciones a este equipo",
+            "Al terminar cada grabación se sube sola a " + e.name + " · " + path + ". Nunca reemplaza un archivo que ya esté allí." + ahora,
+            botones = listOf(
+                Hojas.Boton("Subir y conservar") { fijar(false) },
+                Hojas.Boton("Subir y borrar del teléfono") { fijar(true) },
+                Hojas.Boton(if (hay != null) "Dejar de enviar" else "Cancelar") {
+                    if (hay != null) { RecUpload.quitar(this); aviso("Las grabaciones se quedan solo en el teléfono") }
+                }
+            ))
     }
 
     /** [GRABAR-PC-1] Pregunta si los trozos de las cámaras (Más › Cámaras › Grabar en el teléfono) también suben a este equipo. */
     private fun preguntarCamaras() {
         val ahora = if (RecUpload.camarasOn(this)) "\n\nAhora: sí suben." else "\n\nAhora: no suben."
-        AlertDialog.Builder(this)
-            .setTitle("¿Subir también las cámaras?")
-            .setMessage("Cada trozo de «Grabar en el teléfono» se copiaría a este equipo al cerrarse (solo los nuevos), solo con Wi-Fi sin límite de datos. " +
-                "Se copia, no se borra del teléfono. Ocupa mucho espacio en el equipo: el subflujo suele dar unos pocos GB por día y la calidad principal unos 20 GB." + ahora)
-            .setPositiveButton("Sí, subirlos") { _, _ -> RecUpload.fijarCamaras(this, true); aviso("Las cámaras también subirán a ese equipo") }
-            .setNegativeButton("No") { _, _ -> RecUpload.fijarCamaras(this, false); aviso("Las cámaras se quedan solo en el teléfono") }
-            .show()
+        Hojas.panel(this, "¿Subir también las cámaras?", "Cada trozo de «Grabar en el teléfono» se copiaría a este equipo al cerrarse (solo los nuevos), solo con Wi-Fi sin límite de datos. " +
+                "Se copia, no se borra del teléfono. Ocupa mucho espacio en el equipo: el subflujo suele dar unos pocos GB por día y la calidad principal unos 20 GB." + ahora, botones = listOf(
+            Hojas.Boton("Sí, subirlos") { RecUpload.fijarCamaras(this, true); aviso("Las cámaras también subirán a ese equipo") },
+            Hojas.Boton("No") { RecUpload.fijarCamaras(this, false); aviso("Las cámaras se quedan solo en el teléfono") }
+        ))
     }
 
     /** [RESPALDOPC-33] Elige esta carpeta para el respaldo automático diario (una copia al día, con Wi-Fi sin límite de datos). */
     private fun destinoRespaldo(e: Equipo, path: String) {
         val hay = RespaldoPc.destino(this)
         val ahora = if (hay != null) "\n\nAhora va a: " + hay.nombre + " · " + hay.carpeta else ""
-        val b = AlertDialog.Builder(this)
-            .setTitle("Respaldo a este equipo")
-            .setMessage("Una vez al día, con Wi-Fi sin límite de datos, se sube sola una copia de tus favoritos, listas y ajustes a " + e.name + " · " + path +
-                " (castv_AAAA-MM-DD.json). Nunca reemplaza un archivo que ya esté allí y no lleva claves. No borra las copias viejas del equipo." + ahora)
-            .setPositiveButton("Activar") { _, _ ->
-                RespaldoPc.guardar(this, RespaldoPc.Destino(e.name, e.tipo, e.host, e.port, e.user, e.pass, path))
+        val botones = mutableListOf(Hojas.Boton("Activar") {
+            RespaldoPc.guardar(this, RespaldoPc.Destino(e.name, e.tipo, e.host, e.port, e.user, e.pass, path))
                 aviso("El respaldo diario irá a " + e.name + " · " + path)
                 val app = applicationContext
                 Thread { try { RespaldoPc.correr(app, false) } catch (x: Exception) { DebugLog.err("RESPALDO-PC activar", x) } }.start()
-            }
-            .setNegativeButton("Cancelar", null)
-        if (hay != null) b.setNeutralButton("Dejar de enviar") { _, _ ->
+        })
+        if (hay != null) botones.add(Hojas.Boton("Dejar de enviar") {
             RespaldoPc.quitar(this)
             aviso("El respaldo ya no se envía")
-        }
-        b.show()
+        })
+        botones.add(Hojas.Boton("Cancelar"))
+        Hojas.panel(this, "Respaldo a este equipo", "Una vez al día, con Wi-Fi sin límite de datos, se sube sola una copia de tus favoritos, listas y ajustes a " + e.name + " · " + path +
+                " (castv_AAAA-MM-DD.json). Nunca reemplaza un archivo que ya esté allí y no lleva claves. No borra las copias viejas del equipo." + ahora, botones = botones)
     }
 
     // ------------------------------------------------------------------ [SYNC-1] Sincronizar carpetas
@@ -1159,62 +1129,46 @@ class DevicesActivity : CastvActivity() {
                 }
             }.start()
         }
-        AlertDialog.Builder(this)
-            .setTitle("Sincronizar «" + local + "» con " + e.name)
-            .setMessage("Se suben a " + e.name + " · " + path + " los archivos de esa carpeta y, si dejas marcada la casilla, los de sus subcarpetas " +
+        Hojas.estilo(this, conSub)
+        Hojas.panel(this, "Sincronizar «" + local + "» con " + e.name, "Se suben a " + e.name + " · " + path + " los archivos de esa carpeta y, si dejas marcada la casilla, los de sus subcarpetas " +
                 "(se crean carpetas con el mismo nombre en el equipo). Nunca se borra ni se reemplaza nada.\n\n" +
                 "Corre sola cada ~30 min cuando el teléfono está en una Wi-Fi sin límite de datos y el equipo contesta; hasta 50 archivos por vez. " +
-                "Al terminar avisa.")
-            .setView(conSub)
-            .setPositiveButton("Solo lo nuevo desde ahora") { _, _ -> guardarPar(true) }
-            .setNegativeButton("También lo que ya hay") { _, _ -> guardarPar(false) }
-            .setNeutralButton("Cancelar", null)
-            .show()
+                "Al terminar avisa.", Hojas.caja(this, conSub), listOf(
+            Hojas.Boton("Solo lo nuevo desde ahora") { guardarPar(true) },
+            Hojas.Boton("También lo que ya hay") { guardarPar(false) },
+            Hojas.Boton("Cancelar")
+        ))
     }
 
     /** Mantener pulsada la tarjeta › «Sincronización de carpetas»: las carpetas que se sincronizan con este equipo. */
     private fun sincronizaciones(e: Equipo) {
         val mias = FolderSync.pares(this).filter { it.host == e.host && it.port == e.port && it.tipo == e.tipo }
         if (mias.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Sincronización con " + e.name)
-                .setMessage("Todavía no hay carpetas sincronizadas con este equipo.\n\nEntra al equipo, abre la carpeta de destino y toca «🔄 Sincronizar una carpeta del teléfono aquí».")
-                .setPositiveButton("Entendido", null)
-                .show()
+            Hojas.aviso(this, "Sincronización con " + e.name, "Todavía no hay carpetas sincronizadas con este equipo.\n\nEntra al equipo, abre la carpeta de destino y toca «🔄 Sincronizar una carpeta del teléfono aquí».", "Entendido")
             return
         }
-        val nombres = mias.map { (if (it.activo) "🟢 " else "⏸ ") + it.local + (if (it.sub) " (con subcarpetas)" else "") + " → " + it.carpeta + "\n" + it.ultimo }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Sincronización con " + e.name)
-            .setItems(nombres) { _, w -> accionesSync(mias[w]) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        val nombres = mias.map { (if (it.activo) "🟢 " else "⏸ ") + it.local + (if (it.sub) " (con subcarpetas)" else "") + " → " + it.carpeta }
+        Hojas.filas(this, "Sincronización con " + e.name, nombres, mias.map { "${it.ultimo}" }, listOf(Hojas.Boton("Cerrar"))) { w -> accionesSync(mias[w]) }
     }
 
     private fun accionesSync(p: FolderSync.Par) {
         val nuevo = !p.activo
-        AlertDialog.Builder(this)
-            .setTitle(p.local + " → " + p.carpeta)
-            .setItems(arrayOf("Sincronizar ahora", if (p.activo) "Pausar" else "Reanudar",
-                if (p.sub) "Subcarpetas: sí (tocar para apagar)" else "Subcarpetas: no (tocar para incluirlas)", "Quitar")) { _, w ->
-                if (w == 0) {
-                    FolderSync.ahora(this, p.id)
-                    aviso("Sincronizando en segundo plano; te aviso al terminar")
-                } else if (w == 1) {
-                    FolderSync.activar(this, p.id, nuevo)
-                    aviso(if (nuevo) "Sincronización reanudada" else "Sincronización en pausa")
-                } else if (w == 2) {
-                    cambiarSub(p)   // [SYNC-2]
-                } else {
-                    AlertDialog.Builder(this)
-                        .setTitle("¿Quitar esta sincronización?")
-                        .setMessage("Solo se deja de sincronizar; no se borra nada del teléfono ni del equipo.")
-                        .setPositiveButton("Quitar") { _, _ -> FolderSync.quitar(this, p.id); aviso("Sincronización quitada") }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+        Hojas.lista(this, p.local + " → " + p.carpeta, arrayOf("Sincronizar ahora", if (p.activo) "Pausar" else "Reanudar",
+            if (p.sub) "Subcarpetas: sí (tocar para apagar)" else "Subcarpetas: no (tocar para incluirlas)", "Quitar")) { w ->
+            if (w == 0) {
+                FolderSync.ahora(this, p.id)
+                aviso("Sincronizando en segundo plano; te aviso al terminar")
+            } else if (w == 1) {
+                FolderSync.activar(this, p.id, nuevo)
+                aviso(if (nuevo) "Sincronización reanudada" else "Sincronización en pausa")
+            } else if (w == 2) {
+                cambiarSub(p)   // [SYNC-2]
+            } else {
+                Hojas.confirm(this, "¿Quitar esta sincronización?", "Solo se deja de sincronizar; no se borra nada del teléfono ni del equipo.", "Quitar") {
+                    FolderSync.quitar(this, p.id); aviso("Sincronización quitada")
                 }
             }
-            .show()
+        }
     }
 
     /** [SYNC-2] Incluir o dejar de incluir las subcarpetas de una sincronización que ya existe. Al incluirlas se pregunta si lo que
@@ -1231,13 +1185,13 @@ class DevicesActivity : CastvActivity() {
             }.start()
         }
         if (p.sub) { aplicar(false, true); return }
-        AlertDialog.Builder(this)
-            .setTitle("Incluir subcarpetas")
-            .setMessage("Se crean carpetas con el mismo nombre en el equipo y se suben sus archivos. Nunca se borra ni se reemplaza nada.")
-            .setPositiveButton("Solo lo nuevo desde ahora") { _, _ -> aplicar(true, true) }
-            .setNegativeButton("También lo que ya hay") { _, _ -> aplicar(true, false) }
-            .setNeutralButton("Cancelar", null)
-            .show()
+        Hojas.panel(this, "Incluir subcarpetas",
+            "Se crean carpetas con el mismo nombre en el equipo y se suben sus archivos. Nunca se borra ni se reemplaza nada.",
+            botones = listOf(
+                Hojas.Boton("Solo lo nuevo desde ahora") { aplicar(true, true) },
+                Hojas.Boton("También lo que ya hay") { aplicar(true, false) },
+                Hojas.Boton("Cancelar")
+            ))
     }
 
     /** [SHARE-2] Copia lo compartido a la caché antes de subir. null = no hay sitio o falló la copia: se sube directo (como antes). */
