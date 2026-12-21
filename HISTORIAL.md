@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1294
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1295
+- **v1295 (21 dic):** sin puntos nuevos en ✅. LLAMADA-TV-1 🧪 entregado (idea 30, parte a).
 - **v1294 (21 dic):** sin puntos nuevos en ✅. Idea 29 cerrada con límite anotado; PUNTERO-1 sigue 🧪.
 - **v1287 (20 dic):** sin puntos nuevos en ✅. LIMITE-1 🧪 entregado (idea 22).
 - **v1286 (20 dic):** sin puntos nuevos en ✅. PRIMERO-1 🧪 entregado (idea 21, parte c).

@@ -783,6 +783,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         if (Guest.isOn(this)) Store.incognito = true   // [INVITADO-17] por si el incógnito no sobrevivió al reinicio
         registerShortcuts()   // [ATAJOS-1]
+        Llamadas.iniciar(this)   // [LLAMADA-TV-1]
         checkPermissionsAndStart()
         if (Mayores.isOn(this)) window.decorView.post { if (!isFinishing && !isDestroyed) openMayores() }   // [MAYORES-1]
     }
@@ -2438,6 +2439,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 73, 11, "Etiquetas NFC: Acerca el teléfono y listo")   // [NFC-1]
         menu.add(0, 74, 11, "Memoria USB: Ver en la TV o copiar")   // [USB-1]
         menu.add(0, 75, 11, "Pizarra y PDF en la TV: Páginas, dibujo y puntero")   // [PIZARRA-1]
+        menu.add(0, 76, 11, "Pausar la TV en llamadas: " + (if (Llamadas.activo(this)) "Activado" else "Desactivado"))   // [LLAMADA-TV-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2642,6 +2644,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             71 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Trivia.panel(this)   // [TRIVIA-1]
             69 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Anuncio.panel(this, moreBack())   // [ANUNCIO-TV-1a]
             70 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else AnuncioVoz.panel(this, moreBack())   // [ANUNCIO-TV-1b]
+            76 -> { toast(if (Llamadas.cambiar(this)) "La TV se pausará al contestar" else "Pausa en llamadas desactivada"); moreBack()?.invoke() }   // [LLAMADA-TV-1]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
