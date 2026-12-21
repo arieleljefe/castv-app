@@ -77,7 +77,7 @@ internal fun MainActivity.showMoreSheet() {
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
     groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
-    groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64))   // [PORTAPAPELES-1]
+    groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64, 73))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36))
     groups.add("Privacidad" to listOf(19, 51, 72))
     groups.add("Reproducir" to listOf(25, 55, 62, 66))

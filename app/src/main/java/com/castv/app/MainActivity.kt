@@ -778,6 +778,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             pendingShortcut = intent?.action?.takeIf { it.startsWith("com.castv.app.SC_") }
             handleReminderTap(intent)   // [AVISO-TV-1]
             handleShareIn(intent)   // [SHARE-IN-1]
+            handleNfc(intent)   // [NFC-1]
             handleMirrorTile(intent)   // [ESPEJO-1d]
         }
         if (Guest.isOn(this)) Store.incognito = true   // [INVITADO-17] por si el incógnito no sobrevivió al reinicio
@@ -845,6 +846,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         handleReminderTap(intent)   // [AVISO-TV-1]
         handleShareIn(intent)   // [SHARE-IN-1]
+            handleNfc(intent)   // [NFC-1]
         handleMirrorTile(intent)   // [ESPEJO-1d]
         window.decorView.post { handleSection(intent) }   // [SECCIONES-2]
         if (intent.getBooleanExtra(PanelCasaActivity.EXTRA_ELEGIR_TV, false)) {   // [PANEL-CASA-31] «Elegir TV» desde el panel
@@ -2421,6 +2423,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 71, 11, "Juegos en la TV: Trivia o adivina la canción")   // [TRIVIA-1]
         menu.add(0, 70, 11, "Mensaje de voz a la TV: Grábalo y suena en la sala")   // [ANUNCIO-TV-1b]
         menu.add(0, 72, 11, "Modo mayores: Cuatro botones enormes")   // [MAYORES-1]
+        menu.add(0, 73, 11, "Etiquetas NFC: Acerca el teléfono y listo")   // [NFC-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2460,6 +2463,55 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         canal = { url -> if (url.isEmpty()) runMenuAction(16) else radioPlay(url, "Mi canal") },
         musica = { openCarMode() },
         fotos = { runMenuAction(47) })
+
+    // ------------------------------------------------- [NFC-1] Etiquetas NFC
+
+    private fun grabarNfc() {
+        Hojas.lista(this, "Al acercar el teléfono…", arrayOf("Enviar a esta TV", "Abrir un canal favorito", "Arrancar el modo fiesta")) { which ->
+            when (which) {
+                0 -> {
+                    val ip = TvController.tvIp
+                    if (ip == null) toast("Primero elige tu TV (Más › Elegir TV)") else Nfc.grabar(this, "tv\n$ip")
+                }
+                1 -> {
+                    val favs = Store.chFavChannels()
+                    if (favs.isEmpty()) toast("Aún no tienes canales favoritos")
+                    else Hojas.lista(this, "¿Qué canal?", favs.map { it.name }.toTypedArray()) { i -> Nfc.grabar(this, "canal\n" + favs[i].url) }
+                }
+                2 -> Nfc.grabar(this, "fiesta")
+            }
+        }
+    }
+
+    private fun handleNfc(i: Intent?) {
+        if (i == null || i.action != ACT_NFC) return
+        val id = i.data?.lastPathSegment ?: return
+        i.action = null   // que no se repita al girar o volver
+        if (Guest.isOn(this) || Mayores.isOn(this)) { toast("Las etiquetas NFC no actúan en este modo"); return }
+        val a = Nfc.action(this, id) ?: run { toast("Esta etiqueta no se grabó con este teléfono"); return }
+        window.decorView.post {
+            when (a[0]) {
+                "tv" -> nfcTv(a.getOrNull(1) ?: "")
+                "canal" -> if (Perms.blocks(this, 16)) toast("🔒 No disponible en este perfil")
+                    else startActivity(Intent(this, M3uActivity::class.java).putExtra("nfc_url", a.getOrNull(1)))
+                "fiesta" -> runMenuAction(50)
+            }
+        }
+    }
+
+    private fun nfcTv(ip: String) {
+        toast("Buscando tu TV…")
+        thread {
+            val ok = try { TvController.discoverTv(preferIp = ip) && TvController.tvIp == ip }
+                catch (e: Exception) { DebugLog.err("NFC tv", e); false }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!ok) { toast("No encontré esa TV. ¿Está encendida y en el mismo Wi-Fi?"); return@runOnUiThread }
+                getSharedPreferences("castv", MODE_PRIVATE).edit().putString("tvIp", ip).apply()
+                if (outPhone) btnOutput.performClick() else updateOutputButton()
+            }
+        }
+    }
 
     // ------------------------------------------------- [COCHE-42] Modo coche
 
@@ -2560,6 +2612,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             55 -> openCarMode()   // [COCHE-42]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
+            73 -> grabarNfc()   // [NFC-1]
             72 -> setupMayores { openMayores() }   // [MAYORES-1]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]

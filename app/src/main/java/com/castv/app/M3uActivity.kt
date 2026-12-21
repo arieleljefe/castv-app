@@ -629,9 +629,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     /** Abre el favorito de un acceso directo (el intent solo trae el identificador); pregunta TV o teléfono como siempre. */
     private fun openShortcutChannel() {
-        val id = intent.getStringExtra("short_id") ?: return
+        val id = intent.getStringExtra("short_id")
+        val url = intent.getStringExtra("nfc_url")   // [NFC-1]
+        if (id == null && url == null) return
         intent.removeExtra("short_id")
-        val c = Store.chFavChannels().firstOrNull { shortId(it.url) == id }
+        intent.removeExtra("nfc_url")
+        val c = Store.chFavChannels().firstOrNull { if (url != null) it.url == url else shortId(it.url) == id }
         if (c == null) { toast("Ese canal ya no está en favoritos"); return }
         openChannel(c)
     }
