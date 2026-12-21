@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1300
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1301
+- **v1301 (21 dic):** sin puntos nuevos en ✅. SALA-1 🧪 entregado (idea 35).
 - **v1300 (21 dic):** sin puntos nuevos en ✅. SINCRONIA-MIC-1 🧪 entregado (idea 34).
 - **v1299 (21 dic):** sin puntos nuevos en ✅. AUDIO-PRIVADO-1 🧪 entregado (idea 33).
 - **v1298 (21 dic):** sin puntos nuevos en ✅. CANCION-1 🧪 entregado (idea 32).
