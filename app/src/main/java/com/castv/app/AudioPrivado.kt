@@ -36,8 +36,9 @@ internal object AudioPrivado {
     @Volatile private var ajuste = 0
     @Volatile private var resincronizar = false
     @Volatile private var clave = ""
+    @Volatile private var compartiendo = false
 
-    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
+    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { CastvToast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
 
     private fun prefs(c: Context) = c.getSharedPreferences("castv", Context.MODE_PRIVATE)
 
@@ -57,13 +58,13 @@ internal object AudioPrivado {
             ajuste = (ajuste + d).coerceIn(-AudioPrivadoReglas.MAX_MS, AudioPrivadoReglas.MAX_MS)
             prefs(a).edit().putInt(clave, ajuste).apply()
             resincronizar = true
-            Toast.makeText(a, "Ajuste: $ajuste ms", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(a, "Ajuste: $ajuste ms", Toast.LENGTH_SHORT).show()
         }
-        Hojas.panel(a, "Audio privado activado", "Ajuste actual: $ajuste ms. Si el sonido llega tarde, adelántalo.", botones = listOf(
+        Hojas.panel(a, if (compartiendo) "Música en la TV y el teléfono" else "Audio privado activado", "Ajuste actual: $ajuste ms. Si el sonido llega tarde, adelántalo.", botones = listOf(
             Hojas.Boton("Adelantar el sonido", cierra = false) { mover(AudioPrivadoReglas.PASO_MS) },
             Hojas.Boton("Atrasar el sonido", cierra = false) { mover(-AudioPrivadoReglas.PASO_MS) },
             Hojas.Boton("Volver a sincronizar", cierra = false) { resincronizar = true },
-            Hojas.Boton("Terminar y devolver el volumen") { activo = false },
+            Hojas.Boton(if (compartiendo) "Terminar en el teléfono" else "Terminar y devolver el volumen") { activo = false },
             Hojas.Boton("Cerrar")))
     }
 
@@ -72,10 +73,11 @@ internal object AudioPrivado {
         val item = a.playingItem
         val ip = TvController.tvIp
         if (item == null || item.isMusic != compartir || ip == null) { aviso(a, "Primero envía a la TV " + (if (compartir) "música" else "un video") + " del teléfono"); return }
-        if (!hayAuriculares(a)) { aviso(a, "Conecta los auriculares primero"); return }
+        if (!compartir && !hayAuriculares(a)) { aviso(a, "Conecta los auriculares primero"); return }
         clave = (if (compartir) "altavoz_" else "audpriv_") + ip
         ajuste = prefs(a).getInt(clave, 0)
         activo = true
+        compartiendo = compartir
         val mia = ++sesion
         thread { seguir(a, item, ip, mia, compartir) }
     }

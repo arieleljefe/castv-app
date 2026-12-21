@@ -43,7 +43,7 @@ internal object AudioSala {
 
     private fun prefs(c: Context) = c.getSharedPreferences("castv", Context.MODE_PRIVATE)
     private fun vocesOn(c: Context) = prefs(c).getBoolean("voces_claras", false)
-    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
+    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { CastvToast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
 
     /** Devuelve los efectos puestos sobre [sesion]; quien los pide los suelta con `release()`. */
     fun voces(c: Context, sesion: Int): List<AudioEffect> {
@@ -99,6 +99,7 @@ internal object AudioSala {
         }
         if (midiendo) return
         midiendo = true
+        VoiceCommands.ceder(20)
         aviso(a, "Midiendo unos 10 segundos: silencio y teléfono donde escuchas")
         thread { try { medir(a) } finally { midiendo = false } }
     }

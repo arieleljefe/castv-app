@@ -5,25 +5,29 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import kotlin.concurrent.thread
 
-/** [CUARTOS-1] La música que suena en la TV, copiada a parlantes DLNA de otros cuartos. Sincronía aproximada. */
+/** [CUARTOS-1] La música que suena en la TV, también en este teléfono. Los parlantes Wi-Fi (DLNA) están en pausa. */
 internal object Cuartos {
     private class Parlante(val tv: TvController.Tv, val ruta: String)
     @Volatile private var elegidos: List<Parlante> = emptyList()
     @Volatile private var sesion = 0
+    private const val PARLANTES_WIFI = false   // [CUARTOS-2] en pausa por decisión de Ariel
 
-    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
+    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { CastvToast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
 
     fun panel(a: MainActivity, back: (() -> Unit)?) {
         val botones = mutableListOf(
-            Hojas.Boton("Buscar parlantes Wi-Fi") { buscar(a) },
-            Hojas.Boton("Altavoz Bluetooth del teléfono") { AudioPrivado.empezar(a, true) })
-        if (AudioPrivado.activo) botones.add(Hojas.Boton("Ajustar o terminar el Bluetooth") { AudioPrivado.panel(a, back) })
-        if (elegidos.isNotEmpty()) {
-            botones.add(Hojas.Boton("Volver a sincronizar") { sincronizar() })
-            botones.add(Hojas.Boton("Detener los parlantes") { detener() })
+            Hojas.Boton("Sonar también en este teléfono") { AudioPrivado.empezar(a, true) })
+        if (AudioPrivado.activo) botones.add(Hojas.Boton("Ajustar o terminar") { AudioPrivado.panel(a, back) })
+        if (PARLANTES_WIFI) {
+            botones.add(Hojas.Boton("Buscar parlantes Wi-Fi") { buscar(a) })
+            if (elegidos.isNotEmpty()) {
+                botones.add(Hojas.Boton("Volver a sincronizar") { sincronizar() })
+                botones.add(Hojas.Boton("Detener los parlantes") { detener() })
+            }
         }
         botones.add(Hojas.Boton("Cerrar") { back?.invoke() })
-        Hojas.panel(a, "Música en más cuartos", "Primero envía música a la TV. Puede oírse un pequeño eco entre cuartos.",
+        Hojas.panel(a, "Música en TV y teléfono",
+            "Primero envía música a la TV. El teléfono suena por su altavoz, auriculares o Bluetooth; puede oírse un pequeño eco.",
             botones = botones, onCancel = back)
     }
 

@@ -22,6 +22,7 @@ object VoiceCommands {
     private var act: MainActivity? = null
     private var unaVez = false
     private var armadoHasta = 0L
+    private var sinLocal = false   // [VOZ-MANOS-3] el reconocimiento del teléfono falló: se usa el del sistema
     private var marca: android.widget.TextView? = null   // [VOZ-MANOS-2] indicador en pantalla
     private val otraVez = Runnable { oir() }
 
@@ -62,6 +63,16 @@ object VoiceCommands {
         armadoHasta = 0L
     }
 
+    /** [VOZ-MANOS-3] Otra función va a usar el micrófono: se suelta y se vuelve a escuchar pasados [segundos]. */
+    fun ceder(segundos: Int) {
+        val a = act ?: return
+        ui.removeCallbacks(otraVez)
+        try { rec?.destroy() } catch (e: Exception) { DebugLog.err("VOZ-MANOS-3 ceder", e) }
+        rec = null
+        indicar(a, "🎤 En pausa: micrófono en uso")
+        ui.postDelayed(otraVez, segundos * 1000L)
+    }
+
     private fun oir() {
         val a = act ?: return
         try {
@@ -69,14 +80,23 @@ object VoiceCommands {
             rec?.destroy()
             rec = null
             val pausa = if (unaVez) null else motivoPausa(a)
-            if (!unaVez) indicar(a, if (pausa == null) "🎤 Escuchando «${palabra(a)}»" else "🎤 En pausa: $pausa")
+            val local = !sinLocal && android.os.Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(a)
+            indicar(a, when {
+                pausa != null -> "🎤 En pausa: $pausa"
+                unaVez -> "🎤 Te escucho"
+                else -> "🎤 Escuchando «${palabra(a)}»" + if (local) " (en el teléfono)" else " (puede usar internet)"
+            })
+            // cargando, la pantalla no se apaga mientras escucha: así se le habla sin tocar el teléfono
+            marca?.keepScreenOn = pausa == null && !unaVez && cargando(a)
             if (pausa != null) { ui.postDelayed(otraVez, 30_000L); return }
-            val r = SpeechRecognizer.createSpeechRecognizer(a)
+            val r = if (local && android.os.Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(a)
+                else SpeechRecognizer.createSpeechRecognizer(a)
             rec = r
             r.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(b: Bundle?) { oido(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()) }
                 override fun onError(error: Int) {
                     val x = act ?: return
+                    if (local && (error == 12 || error == 13)) sinLocal = true   // idioma no disponible en el teléfono
                     if (unaVez) { x.toast("No te entendí"); iniciar(x) }
                     else if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) ui.postDelayed(otraVez, 1500L)
                 }
@@ -126,6 +146,9 @@ object VoiceCommands {
                 a.toast("Manos libres apagado")
             }
             vol != null -> volumen(a, vol)
+            VozReglas.detener(o) -> {
+                if (a.outPhone) a.vozReproducir(false) else thread { TvController.stop() }
+            }
             canal != null -> canal(a, canal.groupValues[1])
             o == "pausa" || o == "pausar" -> a.vozReproducir(false)
             o == "sigue" || o == "continua" || o == "reanudar" -> a.vozReproducir(true)
@@ -139,16 +162,18 @@ object VoiceCommands {
     /** [VOZ-MANOS-2] Por qué no se escucha ahora, o null. */
     private fun motivoPausa(a: MainActivity): String? {
         if (BatteryGuard.apurado(a)) return "batería baja o teléfono caliente"
-        if (sp(a).getBoolean("voz_cargando", false)) {
-            val b = a.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            if ((b?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) == 0) return "sin cargador"
-        }
+        if (sp(a).getBoolean("voz_cargando", false) && !cargando(a)) return "sin cargador"
         if (sp(a).getBoolean("voz_casa", false)) {
             val casa = sp(a).getString("casa_red", "").orEmpty()
             if (casa.isEmpty()) return "falta configurar «Llegar y salir de casa»"
             if (CasaReglas.red(a) != casa) return "fuera de casa"
         }
         return null
+    }
+
+    private fun cargando(a: MainActivity): Boolean {
+        val b = a.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return (b?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
     }
 
     private fun indicar(a: MainActivity, texto: String) {
@@ -258,6 +283,8 @@ object VozReglas {
         if (Regex("^(baja|bajar)( el)? volumen$|^menos volumen$").matches(o)) return Volumen(null, -1)
         return null
     }
+
+    fun detener(o: String): Boolean = o == "detener" || o == "para" || o == "parar" || o == "stop"
 
     fun terminar(o: String): Boolean = o == "terminar" || o == "termina" || o == "deja de escuchar"
 }

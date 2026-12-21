@@ -15,5 +15,6 @@ class VozReglasTest {
 
     @Test fun terminar() {
         assertTrue(VozReglas.terminar("deja de escuchar"))
+        assertTrue(VozReglas.detener("detener"))
     }
 }

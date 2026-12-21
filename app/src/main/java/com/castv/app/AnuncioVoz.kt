@@ -90,6 +90,7 @@ object AnuncioVoz {
             ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), act.reqVoz)
             return
         }
+        VoiceCommands.ceder(90)   // [VOZ-MANOS-3]
         val dp = act.resources.displayMetrics.density
         val box = android.widget.LinearLayout(act).apply {
             orientation = android.widget.LinearLayout.VERTICAL

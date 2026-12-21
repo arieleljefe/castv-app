@@ -2446,7 +2446,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 80, 11, "¿Qué canción suena?: Identificarla y buscarla")   // [CANCION-1]
         menu.add(0, 81, 11, "Audio privado: La TV en silencio y el sonido en tus auriculares")   // [AUDIO-PRIVADO-1]
         menu.add(0, 82, 11, "Voces claras y sala: Realzar diálogos y calibrar el sonido")   // [SALA-1]
-        menu.add(0, 83, 11, "Música en más cuartos: Parlantes Wi-Fi o Bluetooth")   // [CUARTOS-1]
+        menu.add(0, 83, 11, "Música en TV y teléfono: Suena en los dos a la vez")   // [CUARTOS-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 

@@ -61,7 +61,7 @@ object CalibrarReglas {
 internal object Calibrar {
     @Volatile private var activo = false
 
-    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
+    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { CastvToast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
 
     fun iniciar(a: MainActivity) {
         if (!AnuncioVoz.hayPermiso(a)) {
@@ -71,6 +71,7 @@ internal object Calibrar {
         }
         if (activo || TvController.tvIp == null) { aviso(a, if (activo) "Ya está calibrando" else "Primero elige una TV"); return }
         activo = true
+        VoiceCommands.ceder(40)
         aviso(a, "Calibrando unos 20 segundos: silencio y teléfono apuntando a la TV")
         thread { try { medir(a) } finally { activo = false } }
     }

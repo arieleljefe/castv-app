@@ -44,7 +44,7 @@ object QueSuenaReglas {
 internal object QueSuena {
     private const val LISTA = "Identificadas"
 
-    private fun aviso(a: MainActivity, m: String) = Toast.makeText(a, m, Toast.LENGTH_LONG).show()
+    private fun aviso(a: MainActivity, m: String) = CastvToast.makeText(a, m, Toast.LENGTH_LONG).show()
 
     private fun pendientes(c: Context): List<String> =
         c.getSharedPreferences("castv_cancion", Context.MODE_PRIVATE).getString("faltan", "").orEmpty()
