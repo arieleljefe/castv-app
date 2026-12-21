@@ -186,6 +186,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             trackWatch()   // [TIEMPO-1]
             juntosPublish()   // [JUNTOS-25]
             updateSub()
+            saltoTick()   // [SALTAR-39a]
             if (controlsShowing()) {   // [UI-2b]
                 updateSleepChip()   // [GESTO-2]
                 updateProgress()
@@ -1278,6 +1279,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (editIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_tl_cut, "Editar este video…"))   // [PULIDO-VIDEO-1]
         val ch = currentChannel()   // [EPG-1] solo si la guía tiene este canal
         if (ch != null && Epg.nowNext(ch) != null) labels.add(CastvIcons.item(ic, R.drawable.ic_event, "Guía: ahora y lo que sigue"))
+        val saltoIdx = if (editIdx >= 0) labels.size else -1   // [SALTAR-39a]
+        if (saltoIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_build, "Saltar intro o anuncios…"))
         Hojas.filas(this, "", labels) { which ->   // [INTERFAZ-1i] hoja inferior
                 when (which) {
                     0 -> lock()
@@ -1285,7 +1288,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     2 -> showSleepMenu()
                     3 -> showToolsMenu()
                     4 -> showSubtitleMenu()
-                    else -> if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
+                    else -> if (which == saltoIdx) saltoMenu() else if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
                 }
         }
         keepControls()
@@ -1614,6 +1617,72 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         video.setVideoURI(Uri.parse(it.uriString))
         loadSavedSub(it)
         loadChapters(it)   // [CAPITULOS-1]
+        saltoLoad(it)   // [SALTAR-39a]
+    }
+
+    // ------------------------------------------------------------ [SALTAR-39a] Saltar intro y anuncios
+
+    private var saltos: List<Salto> = emptyList()
+    private var saltoInicio = -1
+    private var saltoEsIntro = true
+    private var saltoActual: Salto? = null
+    private var saltoBtn: android.widget.Button? = null
+
+    private fun saltoLoad(m: MediaItem) {
+        saltoInicio = -1
+        saltos = if (m.id == 0L) emptyList() else Saltos.de(this, m.uriString, m.name)
+    }
+
+    private fun saltoTick() {
+        val s = if (locked) null else Saltos.en(saltos, curPos())
+        saltoActual = s
+        if (s == null) {
+            saltoBtn?.visibility = View.GONE
+            return
+        }
+        val b = saltoBtn ?: android.widget.Button(this).also { nuevo ->
+            val d = resources.displayMetrics.density
+            val lp = android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.END)
+            lp.setMargins(0, 0, (24 * d).toInt(), (120 * d).toInt())
+            addContentView(nuevo, lp)
+            nuevo.setOnClickListener { saltoActual?.let { video.seekTo(it.hasta) } }
+            saltoBtn = nuevo
+        }
+        b.text = if (s.intro) "Saltar intro ⏭" else "Saltar anuncio ⏭"
+        b.visibility = View.VISIBLE
+    }
+
+    private fun saltoMenu() {
+        val m = items.getOrNull(index) ?: return
+        val pos = curPos()
+        val filas = mutableListOf<CharSequence>("Aquí empieza la intro", "Aquí empieza un anuncio", "Borrar marcas de este video y su serie")
+        if (saltoInicio >= 0 && pos > saltoInicio + 2000) filas.add("Aquí termina (guardar)")
+        Hojas.filas(this, "Saltar intro o anuncios", filas) { w ->
+            when (w) {
+                0, 1 -> {
+                    saltoInicio = pos
+                    saltoEsIntro = w == 0
+                    toast("Inicio marcado. Ve al final y elige «Aquí termina».")
+                }
+                2 -> {
+                    Saltos.borrar(this, m.uriString, m.name)
+                    saltoLoad(m)
+                }
+                else -> saltoGuardar(m, Salto(saltoInicio, pos, saltoEsIntro))
+            }
+        }
+    }
+
+    private fun saltoGuardar(m: MediaItem, s: Salto) {
+        fun guardar(todos: Boolean) {
+            Saltos.anotar(this, m.uriString, m.name, s, todos)
+            saltoLoad(m)
+            toast("Marca guardada")
+        }
+        val serie = Saltos.serie(m.name)
+        if (!s.intro || serie == null) guardar(false)
+        else Hojas.filas(this, "¿Dónde saltar esta intro?",
+            listOf<CharSequence>("Solo en este video", "En todos los que empiezan por «$serie»")) { guardar(it == 1) }
     }
 
     // ------------------------------------------------------------ [CAPITULOS-1] Capítulos
