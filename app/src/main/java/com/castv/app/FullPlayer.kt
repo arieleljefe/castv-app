@@ -516,6 +516,27 @@ internal fun MainActivity.showFullPlayer() {
         bottomMargin = dp(8)
     })
 
+    // [SEPARA-1c] guarda la voz y la música de la canción en dos archivos
+    val sepBtn = TextView(this).apply {
+        text = "✂ Separar voz y música"
+        gravity = android.view.Gravity.CENTER
+        textSize = Tipo.FILA
+        setTextColor(col(R.color.vlc_text))
+        setBackgroundResource(R.drawable.bg_chip)
+        setPadding(dp(20), 0, dp(20), 0)
+    }
+    sepBtn.setOnClickListener {
+        haptic(it)
+        val item = playingItem
+        if (item == null || !item.isMusic || !localActive) {
+            android.widget.Toast.makeText(this, "Solo con música en el teléfono", android.widget.Toast.LENGTH_SHORT).show()
+        } else SeparaWorker.pedir(this, item.uriString, item.name)
+    }
+    root.addView(sepBtn, android.widget.LinearLayout.LayoutParams(wrap, dp(44)).apply {
+        gravity = android.view.Gravity.CENTER_HORIZONTAL
+        bottomMargin = dp(8)
+    })
+
     fun endSing(showScore: Boolean) {
         val s = sing ?: return
         sing = null
