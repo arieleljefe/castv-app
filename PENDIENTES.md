@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1284
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1285
+- **v1285 (20 dic):** 🧪 ADIVINA-1 (idea 21, parte b: adivina la canción). ⏸ Idea 19 en pausa. ⬜ Siguiente: quién responde primero.
 - **v1284 (20 dic):** 🧪 TRIVIA-1 (idea 21, parte a: trivia en la TV). ⏸ Idea 19 en pausa. ⬜ Siguiente: adivina la canción.
 - **v1283 (20 dic):** 🧪 CASA-1b (idea 20 entera). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 21 (juegos familiares en la TV).
 - **v1282 (20 dic):** 🧪 CASA-1a (idea 20, parte a: llegar y salir de casa por Wi-Fi). ⏸ Idea 19 en pausa (Ariel no tiene tiras WLED ni luces Hue). ⬜ Falta CASA-1b (con la app cerrada).
@@ -562,7 +563,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 
 #### Familia
 
-21. 🧪 **Trivia entregada (TRIVIA-1); faltan adivina la canción y quién responde primero.** **Juegos familiares en la TV**: trivia, adivina la canción, quién responde primero; cada quien desde su teléfono por la página web que CASTV ya sirve.
+21. 🧪 **Trivia (TRIVIA-1) y adivina la canción (ADIVINA-1) entregadas; falta quién responde primero.** **Juegos familiares en la TV**: trivia, adivina la canción, quién responde primero; cada quien desde su teléfono por la página web que CASTV ya sirve.
 22. **Límite de tiempo y hora de dormir por perfil de niño**: minutos al día y hora de corte por perfil infantil; al llegar, pausa y pide el PIN de un adulto.
 23. **Modo mayores**: pantalla simple con 4 botones enormes —mi canal, mi música, fotos de la familia, ayuda— sin menús donde perderse.
 
