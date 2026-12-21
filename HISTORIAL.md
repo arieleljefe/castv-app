@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1304
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1305
+- **v1305 (21 dic):** 🧪 SEPARA-1b (idea 37, parte b; 37a en verde por R21): `SeparaModelo.kt` (UVR MDX-Net 9482, 29,7 MB, con SHA-256), `SeparaMotor.kt` (ONNX Runtime 1.22.0), `SeparaPlan.kt` y su prueba; `build.gradle` y `castv-rules.pro`. Parámetros n_fft 4096, hop 1024, dim_f 2048, dim_t 256, tomados de una fuente publicada: confirmar al oído en 37c. Licencia del modelo sin aclarar: revisar antes de repartir la app. Todavía no se ve en la app. Sin compilar (R4). ⬜ 37c: leer la canción, botón, progreso y guardar voz e instrumental.
 - **v1304 (21 dic):** 🧪 SEPARA-1a (idea 37, parte a: opción A, IA en el teléfono). Base de audio `SeparaDsp.kt` (espectro ida y vuelta) y `SeparaDspTest.kt`; todavía no se ve en la app. Sin compilar (R4). ⬜ 37b: modelo y motor ONNX, verificando sus parámetros; ⬜ 37c: botón, progreso y guardar las dos pistas.
 - **v1303 (21 dic):** sin puntos nuevos en ✅. VOZ-MANOS-3, AVISOS-PROPIOS y CUARTOS-2 🧪 entregados.
 - **v1302 (21 dic):** sin puntos nuevos en ✅. VOZ-MANOS-2 (completa la idea 31) y CUARTOS-1 (idea 36) 🧪 entregados.
