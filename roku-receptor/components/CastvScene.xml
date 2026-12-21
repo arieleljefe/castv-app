@@ -11,6 +11,10 @@
     <Poster id="caratula" translation="[440,90]" width="400" height="400" loadDisplayMode="scaleToFit" visible="false" />
     <Label id="titulo" translation="[80,520]" width="1120" horizAlign="center" wrap="true" maxLines="2" font="font:LargeBoldSystemFont" />
     <Label id="estado" translation="[80,620]" width="1120" horizAlign="center" wrap="true" maxLines="3" font="font:MediumSystemFont" />
+    <Rectangle id="notaFondo" translation="[520,30]" width="730" height="70" color="0x000000CC" visible="false">
+      <Label id="nota" translation="[20,0]" width="690" height="70" vertAlign="center" font="font:MediumSystemFont" />
+    </Rectangle>
+    <Timer id="notaFin" duration="6" repeat="false" />
     <Audio id="audio" />
     <Timer id="limite" duration="30" repeat="false" />
   </children>

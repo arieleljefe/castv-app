@@ -235,6 +235,9 @@ object RokuEcp {
         call(ip, "POST", rutaReceptor(url, tipo, titulo, formato, inicioSeg), 4000)
 
     /** Manda una tecla del mando (Power, Home, Back, Select, VolumeUp, VolumeDown, VolumeMute, Up, Down, Left, Right…). */
+    /** [AVISOS-TV-1] Aviso sobre el video en el receptor CASTV (ya abierto). */
+    fun notificar(ip: String, t: String): Res = call(ip, "POST", "/input?aviso=" + encP(t))
+
     fun tecla(ip: String, key: String): Res {
         if (!Regex("[A-Za-z_]{1,20}|InputHDMI[1-4]|InputAV1|Lit_[0-9]").matches(key)) return Res(-2, "")   // [MANDO-UNIVERSAL-1a] entradas y números, sin texto libre
         return call(ip, "POST", "/keypress/$key")

@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1295
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1296
+- **v1296 (21 dic):** 🧪 AVISOS-TV-1 (idea 30 entregada entera: 30a y 30b). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 31 (voz manos libres).
 - **v1295 (21 dic):** 🧪 LLAMADA-TV-1 (idea 30a). ⏸ Idea 19 en pausa. ⬜ Siguiente: 30b (avisos del teléfono sobre el video).
 - **v1294 (21 dic):** idea 29 cerrada (🧪 PUNTERO-1; ⛔ escribir en el Navegador enviado). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 30 (avisos del teléfono en la TV).
 - **v1293 (20 dic):** 🧪 PUNTERO-1 (idea 29, parcial: falta el Navegador enviado). ⏸ Idea 19 en pausa. ⬜ Siguiente: cerrar lo que falta de la 29 (R18), luego idea 30.

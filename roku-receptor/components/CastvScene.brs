@@ -12,6 +12,8 @@ sub init()
     m.audio.observeField("state", "alEstadoAudio")
     m.foto.observeField("loadStatus", "alEstadoFoto")
     m.limite.observeField("fire", "alLimite")
+    m.notaFin = m.top.findNode("notaFin")
+    m.notaFin.observeField("fire", "quitaNota")
     espera("")
 end sub
 
@@ -25,6 +27,14 @@ end function
 sub alOrden()
     o = m.top.orden
     if o = invalid then return
+    texto = dato(o, "aviso")
+    if texto <> ""
+        m.top.findNode("nota").text = texto
+        m.top.findNode("notaFondo").visible = true
+        m.notaFin.control = "stop"
+        m.notaFin.control = "start"
+        return
+    end if
     enlace = dato(o, "contentId")
     if enlace = "" then enlace = dato(o, "url")
     if enlace = "" then return
@@ -144,6 +154,10 @@ function esLocal(enlace as String) as Boolean
     if a = 172 and b >= 16 and b <= 31 then return true
     return false
 end function
+
+sub quitaNota()
+    m.top.findNode("notaFondo").visible = false
+end sub
 
 ' Detiene todo sin cambiar el texto de la pantalla
 sub limpiar()

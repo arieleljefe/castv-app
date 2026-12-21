@@ -59,6 +59,13 @@ object WebPlayer {
         repEnded = false; repPos = 0.0; repDur = 0.0; repPlaying = false; repErr = ""
     }
 
+    private var nota = ""
+    private var notaN = 0
+    private var notaHasta = 0L
+
+    /** [AVISOS-TV-1] Texto que la página muestra unos segundos sobre el video. */
+    @Synchronized fun notificar(t: String) { nota = t; notaN++; notaHasta = System.currentTimeMillis() + 8000L }
+
     @Synchronized fun pausar(): Boolean { if (url.isEmpty()) return false; wantPlay = false; return true }
 
     @Synchronized fun seguir(): Boolean { if (url.isEmpty()) return false; wantPlay = true; return true }
@@ -241,6 +248,7 @@ object WebPlayer {
             o.put("ver", ver).put("url", url).put("title", title).put("mime", mime).put("live", live)
                 .put("play", wantPlay).put("vol", vol).put("mute", muted).put("seekSeq", seekSeq).put("seekTo", seekTo)
                 .put("sub", sub).put("art", art)
+                .put("nota", if (System.currentTimeMillis() < notaHasta) nota else "").put("notaN", notaN)
         }
         return MandoWeb.Reply(200, "application/json; charset=utf-8", o.toString())
     }
@@ -262,6 +270,7 @@ video,#im{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;
 <img id="im" alt="">
 <img id="ca" alt="">
 <button id="ok">OK para empezar</button>
+<div id="n" style="position:fixed;right:24px;top:24px;max-width:60%;padding:14px 22px;font-size:26px;border-radius:12px;background:rgba(0,0,0,.75);display:none;z-index:9"></div>
 <div id="t">CASTV · esperando al teléfono…</div>
 <script>
 var v=document.getElementById('v'),im=document.getElementById('im'),ca=document.getElementById('ca'),okb=document.getElementById('ok'),ver=0,seek=0,first=true,started=false,ended=0,err='',hideT=0;
@@ -290,6 +299,7 @@ function tick(){
         v.load();say(j.title,!aud);
       }
     }
+    if(j.nota&&j.notaN!==window.nn){window.nn=j.notaN;var n=document.getElementById('n');n.textContent=j.nota;n.style.display='block';clearTimeout(window.nt);window.nt=setTimeout(function(){n.style.display='none';},6000);}
     v.volume=j.vol/100;v.muted=!!j.mute;
     if(j.seekSeq!==seek){seek=j.seekSeq;try{v.currentTime=j.seekTo;}catch(e){}}
     if(j.url&&tipo.indexOf('image/')!==0){
