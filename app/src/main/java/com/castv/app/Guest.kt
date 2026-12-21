@@ -25,7 +25,8 @@ object Guest {
         53, 54,                  // panel de la casa y enviar archivos por QR
         57,                      // [CAMTEL-1] cámara del teléfono en la TV
         72,                      // [MAYORES-1] modo mayores
-        73                       // [NFC-1] etiquetas NFC
+        73,                      // [NFC-1] etiquetas NFC
+        74                       // [USB-1] memoria USB
     )
 
     fun blocks(c: Context, id: Int): Boolean = id in HIDDEN && isOn(c)

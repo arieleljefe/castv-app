@@ -388,6 +388,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val parts = session.uri.trim('/').split("/")
             // [TV-DIAG-1b] /diag/tono.wav: tono de prueba generado en el teléfono (para «Probar esta TV»)
             if (parts.size == 2 && parts[0] == "diag" && parts[1] == "tono.wav") return serveTono(session)
+            // [USB-1] /usb/<clave>.<ext>: archivo de la memoria USB, leído al vuelo
+            if (parts.size == 2 && parts[0] == "usb") UsbShare.get(parts[1].substringBeforeLast('.'))?.let { return serveFile(session, it.first, it.second) }
             // [ADIVINA-1] /adivina/<clave>.mp3: la canción de la ronda, sin su etiqueta ID3
             if (parts.size == 2 && parts[0] == "adivina") return serveAdivina(session, parts[1].substringBeforeLast('.'))
             // [ANUNCIO-TV-1b] /voz/<n>.wav: el mensaje de voz grabado en el teléfono (solo vale el último envío)

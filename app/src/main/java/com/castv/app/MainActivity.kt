@@ -2436,6 +2436,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 70, 11, "Mensaje de voz a la TV: Grábalo y suena en la sala")   // [ANUNCIO-TV-1b]
         menu.add(0, 72, 11, "Modo mayores: Cuatro botones enormes")   // [MAYORES-1]
         menu.add(0, 73, 11, "Etiquetas NFC: Acerca el teléfono y listo")   // [NFC-1]
+        menu.add(0, 74, 11, "Memoria USB: Ver en la TV o copiar")   // [USB-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2475,6 +2476,13 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         canal = { url -> if (url.isEmpty()) runMenuAction(16) else radioPlay(url, "Mi canal") },
         musica = { openCarMode() },
         fotos = { runMenuAction(47) })
+
+    /** [USB-1] Al enviar desde la memoria, la salida pasa a la TV. */
+    private fun usbSalidaTv() {
+        outPhone = false
+        getSharedPreferences("castv", MODE_PRIVATE).edit().putBoolean("outPhone", false).apply()
+        updateOutputButton()
+    }
 
     // ------------------------------------------------- [NFC-1] Etiquetas NFC
 
@@ -2625,6 +2633,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
             73 -> grabarNfc()   // [NFC-1]
+            74 -> usbAbrir(::usbSalidaTv)   // [USB-1]
             72 -> setupMayores { openMayores() }   // [MAYORES-1]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]
@@ -6516,6 +6525,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     ScreenMirror.start(this, resultCode, data)
                     toast("📺 Duplicando la pantalla en la TV…")
                 } else toast("Duplicación cancelada")
+            }
+            REQ_USB -> {   // [USB-1]
+                val tree = data?.data
+                if (resultCode == RESULT_OK && tree != null) usbElegido(tree, ::usbSalidaTv)
             }
             reqFotosTv -> {   // [FOTOS-TV-1a]
                 if (resultCode != RESULT_OK) moreReturn = true   // [MAS-VOLVER-3] cancelar el selector vuelve a Más
