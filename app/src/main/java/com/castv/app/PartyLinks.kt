@@ -65,6 +65,7 @@ internal fun MainActivity.handleShareIn(i: Intent?) {
     val direct = i.component?.className?.endsWith(".ShareToTv") == true   // [SHARE-IN-2] llegó por «Enviar a la TV (CASTV)»
     noRecordUrl = null   // [SHARE-IN-2b]
     i.action = null   // que no se repita al girar o volver
+    if (i.component?.className?.endsWith(".ShareSong") == true) { QueSuena.recibido(this, text); return }   // [CANCION-1]
     val m = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)
     if (m == null) { toast("No encontré un enlace http(s) en lo compartido"); return }
     val url = m.value.trimEnd('.', ',', ';', ')', ']', '>', '"', '\'')
