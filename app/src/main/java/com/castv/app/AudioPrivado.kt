@@ -50,7 +50,7 @@ internal object AudioPrivado {
     fun panel(a: MainActivity, back: (() -> Unit)?) {
         if (!activo) {
             Hojas.panel(a, "Audio privado", "La TV queda sin volumen y el sonido del video sale por tus auriculares.",
-                botones = listOf(Hojas.Boton("Empezar") { empezar(a) }, Hojas.Boton("Cerrar") { back?.invoke() }), onCancel = back)
+                botones = listOf(Hojas.Boton("Empezar") { empezar(a) }, Hojas.Boton("Calibrar con el micrófono") { Calibrar.iniciar(a) }, Hojas.Boton("Cerrar") { back?.invoke() }), onCancel = back)
             return
         }
         fun mover(d: Int) {

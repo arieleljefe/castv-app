@@ -37,6 +37,9 @@ object AnuncioVoz {
     /** Lo pide `MediaServer.serveVoz`: solo vale el número del último envío; otro número = ya no existe. */
     fun bytesFor(n: Int): ByteArray? = if (n == seq) wav else null
 
+    /** [SINCRONIA-MIC-1] Deja [datos] como el WAV vigente y devuelve su número de /voz/<n>.wav. */
+    fun publicar(datos: ByteArray): Int = synchronized(this) { wav = datos; seq += 1; seq }
+
     /** Cabecera WAV de 44 bytes + el audio PCM de 16 bits, mono, a [rate] Hz. */
     fun envolverWav(pcm: ByteArray, rate: Int = RATE): ByteArray {
         val total = 44 + pcm.size
