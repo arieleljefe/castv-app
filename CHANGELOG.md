@@ -1,4 +1,5 @@
-# CASTV: CHANGELOG (cerebro) · v1288
+# CASTV: CHANGELOG (cerebro) · v1289
+- **v1289 (20 dic):** NFC-1 🧪 entregado (idea 24): Más › Casa › «Etiquetas NFC» graba una etiqueta para enviar a una TV, abrir un canal favorito o arrancar la fiesta (`Nfc.kt`, `NfcActivity`). La etiqueta solo lleva un número; sirve con el teléfono que la grabó. No actúa en modo invitado ni mayores. Sin compilar aquí (R4). **Probar:** grabar las 3 y acercar con la app abierta y cerrada. Va después de MAYORES-1.
 - **v1288 (20 dic):** MAYORES-1 🧪 entregado (idea 23): Más › Privacidad › «Modo mayores»: Mi canal, Mi música, Fotos de la familia y Ayuda (`ModoMayores.kt`). Sin compilar aquí (R4). **Probar:** activar con teléfono y enlace; los 4 botones; cerrar y abrir la app; salir manteniendo pulsado (con PIN). Sin comprobar: que «Fotos» se abra por encima del modo.
 - **v1287 (20 dic):** LIMITE-1 🧪 entregado (idea 22): tiempo al día y hora de dormir por perfil.
 - **v1286 (20 dic):** PRIMERO-1 🧪 entregado (idea 21, parte c): «Quién responde primero». Idea 21 entregada entera.
