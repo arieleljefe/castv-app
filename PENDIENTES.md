@@ -1,1 +1,1 @@
-- **v1279 (20 dic):** 🧪 INTERFAZ-1m (Mis equipos, 17 diálogos a hoja inferior). ✔ INTERFAZ-1f a 1l, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ La interfaz va primero, entera y en orden. Siguiente: resto de la idea 1 (`dialogos_lista.txt`) y luego los Toast.
+- **v1280 (20 dic):** 🧪 INTERFAZ-1n (resto de diálogos desde abajo). ✔ INTERFAZ-1f a 1m, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ Siguiente: los Toast; luego los 3 diálogos de Ajustes.
