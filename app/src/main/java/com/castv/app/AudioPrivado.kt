@@ -1,0 +1,147 @@
+package com.castv.app
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.PowerManager
+import android.os.SystemClock
+import android.widget.Toast
+import kotlin.concurrent.thread
+
+/** [AUDIO-PRIVADO-1] Cuentas sin Android. */
+object AudioPrivadoReglas {
+    const val MAX_MS = 3000
+    const val PASO_MS = 100
+
+    /** A dónde saltar, o null si la diferencia es tan pequeña que saltar molestaría más. */
+    fun salto(tvMs: Int, ajusteMs: Int, telefonoMs: Int): Int? {
+        val meta = (tvMs + ajusteMs).coerceAtLeast(0)
+        return if (Math.abs(meta - telefonoMs) > 350) meta else null
+    }
+}
+
+/**
+ * [AUDIO-PRIVADO-1] El video del teléfono se ve en la TV sin volumen y su sonido sale por los auriculares del teléfono.
+ * La TV solo dice su posición en segundos enteros (salvo el Roku), así que se mira el momento en que cambia el segundo.
+ */
+internal object AudioPrivado {
+    @Volatile private var sesion = 0
+    @Volatile var activo = false
+        private set
+    @Volatile private var ajuste = 0
+    @Volatile private var resincronizar = false
+
+    private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("castv", Context.MODE_PRIVATE)
+    private fun clave() = "audpriv_" + TvController.tvIp
+
+    private fun hayAuriculares(c: Context): Boolean =
+        (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == 22 /* USB */ || it.type == 26 /* BLE */
+        }
+
+    fun panel(a: MainActivity, back: (() -> Unit)?) {
+        if (!activo) {
+            Hojas.panel(a, "Audio privado", "La TV queda sin volumen y el sonido del video sale por tus auriculares.",
+                botones = listOf(Hojas.Boton("Empezar") { empezar(a) }, Hojas.Boton("Cerrar") { back?.invoke() }), onCancel = back)
+            return
+        }
+        fun mover(d: Int) {
+            ajuste = (ajuste + d).coerceIn(-AudioPrivadoReglas.MAX_MS, AudioPrivadoReglas.MAX_MS)
+            prefs(a).edit().putInt(clave(), ajuste).apply()
+            resincronizar = true
+            Toast.makeText(a, "Ajuste: $ajuste ms", Toast.LENGTH_SHORT).show()
+        }
+        Hojas.panel(a, "Audio privado activado", "Ajuste actual: $ajuste ms. Si el sonido llega tarde, adelántalo.", botones = listOf(
+            Hojas.Boton("Adelantar el sonido", cierra = false) { mover(AudioPrivadoReglas.PASO_MS) },
+            Hojas.Boton("Atrasar el sonido", cierra = false) { mover(-AudioPrivadoReglas.PASO_MS) },
+            Hojas.Boton("Volver a sincronizar", cierra = false) { resincronizar = true },
+            Hojas.Boton("Terminar y devolver el volumen") { activo = false },
+            Hojas.Boton("Cerrar")))
+    }
+
+    private fun empezar(a: MainActivity) {
+        val item = a.playingItem
+        val ip = TvController.tvIp
+        if (item == null || item.isMusic || ip == null) { aviso(a, "Primero envía a la TV un video del teléfono"); return }
+        if (!hayAuriculares(a)) { aviso(a, "Conecta los auriculares primero"); return }
+        ajuste = prefs(a).getInt(clave(), 0)
+        activo = true
+        val mia = ++sesion
+        thread { seguir(a, item, ip, mia) }
+    }
+
+    /** Segundo exacto de la TV: espera a que cambie. Null = no contesta o está en pausa. */
+    private fun posTv(mia: Int): Int? {
+        val primero = TvController.getPositionInfo()?.first ?: return null
+        val limite = SystemClock.elapsedRealtime() + 2500
+        while (activo && mia == sesion && SystemClock.elapsedRealtime() < limite) {
+            Thread.sleep(100)
+            val antes = SystemClock.elapsedRealtime()
+            val ahora = TvController.getPositionInfo()?.first ?: return null
+            if (ahora != primero) return ahora * 1000 + ((SystemClock.elapsedRealtime() - antes) / 2).toInt()
+        }
+        return null
+    }
+
+    private fun seguir(a: MainActivity, item: MediaItem, ip: String, mia: Int) {
+        val app = a.applicationContext
+        var mp: MediaPlayer? = null
+        var volumen: Int? = null
+        var silenciada = false
+        val desconectado = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) { activo = false }
+        }
+        var registrado = false
+        try {
+            val p = MediaPlayer()
+            mp = p
+            p.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
+            p.setDataSource(app, Uri.parse(item.uriString))
+            p.prepare()
+            app.registerReceiver(desconectado, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            registrado = true
+            volumen = TvController.getVolume()?.takeIf { it > 0 } ?: TvController.lastVol.takeIf { it > 0 }
+            silenciada = if (TvController.esRoku) TvController.setMute(true) else TvController.setVolume(0)
+            if (!silenciada) aviso(a, "No pude silenciar la TV: bájala con su mando")
+            var proxima = 0L
+            var fallos = 0
+            while (activo && mia == sesion && a.playingItem?.uriString == item.uriString && TvController.tvIp == ip) {
+                if (resincronizar || SystemClock.elapsedRealtime() >= proxima) {
+                    resincronizar = false
+                    val tv = posTv(mia)
+                    if (!activo) break
+                    if (tv == null) {
+                        if (p.isPlaying) p.pause()
+                        if (++fallos >= 60) break
+                        proxima = SystemClock.elapsedRealtime() + 500
+                    } else {
+                        fallos = 0
+                        AudioPrivadoReglas.salto(tv, ajuste, p.currentPosition)?.let { p.seekTo(it) }
+                        if (!p.isPlaying) p.start()
+                        proxima = SystemClock.elapsedRealtime() + 4000
+                    }
+                }
+                Thread.sleep(200)
+            }
+        } catch (e: Exception) {
+            DebugLog.err("AUDIO-PRIVADO-1", e)
+            aviso(a, "Este teléfono no pudo reproducir el sonido de ese video")
+        } finally {
+            try { mp?.release() } catch (e: Exception) { DebugLog.err("AUDIO-PRIVADO-1 soltar", e) }
+            if (registrado) app.unregisterReceiver(desconectado)
+            if (mia == sesion) activo = false
+            if (silenciada && TvController.tvIp == ip) {
+                val ok = if (TvController.esRoku) TvController.setMute(false) else volumen?.let { TvController.setVolume(it) } == true
+                aviso(a, if (ok) "Audio privado terminado" else "Audio privado terminado: sube el volumen de la TV con su mando")
+            }
+        }
+    }
+}

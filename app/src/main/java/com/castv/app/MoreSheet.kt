@@ -76,7 +76,7 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71, 75, 76, 77, 78, 79, 80))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
+    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71, 75, 76, 77, 78, 79, 80, 81))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64, 73))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36, 74))
     groups.add("Privacidad" to listOf(19, 51, 72))
@@ -165,6 +165,7 @@ internal fun MainActivity.showMoreSheet() {
         78, 79 -> R.drawable.ic_mas_eq   // [VOZ-MANOS-1]
         77 -> R.drawable.ic_mas_eq   // [AVISOS-TV-1]
         80 -> R.drawable.ic_mas_eq   // [CANCION-1]
+        81 -> R.drawable.ic_mas_eq   // [AUDIO-PRIVADO-1]
         76 -> R.drawable.ic_mas_eq   // [LLAMADA-TV-1]
         70 -> R.drawable.ic_mas_eq   // [ANUNCIO-TV-1b]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]

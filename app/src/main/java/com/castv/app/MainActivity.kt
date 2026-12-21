@@ -2444,6 +2444,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 78, 11, "Orden por voz: Pausa, siguiente, pon el canal…")   // [VOZ-MANOS-1]
         menu.add(0, 79, 11, VoiceCommands.titulo(this))   // [VOZ-MANOS-1]
         menu.add(0, 80, 11, "¿Qué canción suena?: Identificarla y buscarla")   // [CANCION-1]
+        menu.add(0, 81, 11, "Audio privado: La TV en silencio y el sonido en tus auriculares")   // [AUDIO-PRIVADO-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2653,6 +2654,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             78 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else VoiceCommands.ordenUnica(this)   // [VOZ-MANOS-1]
             79 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else VoiceCommands.panel(this, moreBack())
             80 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else QueSuena.panel(this, moreBack())   // [CANCION-1]
+            81 -> AudioPrivado.panel(this, moreBack())   // [AUDIO-PRIVADO-1]
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
