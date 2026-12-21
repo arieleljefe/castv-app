@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1292
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1293
+- **v1293 (20 dic):** 🧪 PUNTERO-1 (idea 29, parcial: falta el Navegador enviado). ⏸ Idea 19 en pausa. ⬜ Siguiente: cerrar lo que falta de la 29 (R18), luego idea 30.
 - **v1292 (20 dic):** 🧪 PIZARRA-1 (idea 28). Idea 27 ✔ cubierta por CAMTEL-1 a 4 (🧪). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 29 (puntero y teclado remoto).
 - **v1291 (20 dic):** 🧪 USB-1 (idea 26). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 27 (cámara a la TV: revisar primero CAMTEL-1, R24).
 - **v1290 (20 dic):** 🧪 MANDO-BT-1 (idea 25). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 26 (pendrive y disco USB a la TV).
