@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1282
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1283
+- **v1283 (20 dic):** sin puntos nuevos en ✅. CASA-1b 🧪 entregado (idea 20 entera).
 - **v1282 (20 dic):** sin puntos nuevos en ✅. CASA-1a 🧪 entregado (idea 20, parte a).
 - **v1281 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-1o 🧪 entregado (Toast al aviso propio; 3 diálogos de Ajustes).
 - **v1280 (20 dic):** sin puntos nuevos en ✅. INTERFAZ-1n 🧪 entregado (resto de diálogos desde abajo).

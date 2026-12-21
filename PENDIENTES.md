@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1282
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1283
+- **v1283 (20 dic):** 🧪 CASA-1b (idea 20 entera). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 21 (juegos familiares en la TV).
 - **v1282 (20 dic):** 🧪 CASA-1a (idea 20, parte a: llegar y salir de casa por Wi-Fi). ⏸ Idea 19 en pausa (Ariel no tiene tiras WLED ni luces Hue). ⬜ Falta CASA-1b (con la app cerrada).
 - **v1281 (20 dic):** 🧪 INTERFAZ-1o (Toast al aviso propio; 3 diálogos de Ajustes). ✔ INTERFAZ-1f a 1n, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ Siguiente: ronda de pruebas de la idea 1.
 - **v1280 (20 dic):** 🧪 INTERFAZ-1n (resto de diálogos desde abajo). ✔ INTERFAZ-1f a 1m, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ Siguiente: los Toast; luego los 3 diálogos de Ajustes.
@@ -556,7 +557,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 17. 🧪 **ENTREGADO ENTERO (CAMARAS-ALERTA-1a, 1b, 1c, 2a, 2b y VIGILAR-RECORDAR-1; comprobado en v1267).** **Alertas de movimiento de las cámaras**: avisa si una cámara detecta movimiento (comparando fotogramas del RTSP en el teléfono; con zona, horario y «solo persona o vehículo»), guarda un clip de 20 s y el aviso trae «Ver en la TV».
 18. 🧪 **ENTREGADO EN PARTE (PUENTE-1 y PUENTE-1b: grabar en el teléfono, trozos de 10 min, tope de espacio, pausa por batería, calor y espacio, ver y mandar a la TV; v1267: 18a GRABAR-HORARIO-1, horarios); 🧪 18b ENTREGADO (v1268, GRABAR-LINEA-1: línea de tiempo por cámara y día, con barra de horas y toque para verlos); 🧪 18c ENTREGADO (v1269, GRABAR-PC-1: los trozos se copian a la PC con `RecUpload`, solo con Wi-Fi sin límite de datos).** **CASTV como grabador NVR de las cámaras**: grabar las Yoosee continuo o por horarios en el teléfono o la PC, con línea de tiempo para revisar.
 19. ⏸ **En pausa (sin las luces).** **Luces sincronizadas (WLED/Hue)**: tiras LED de la red con efecto ambilight según lo que se ve en la TV y al ritmo de la música en modo fiesta.
-20. 🧪 **Parte a entregada (CASA-1a); falta la b.** **Automatizaciones por llegada y salida de casa**, por ubicación o al conectarse al Wi-Fi.
+20. 🧪 **Entregado entero (CASA-1a y 1b).** **Automatizaciones por llegada y salida de casa**, por ubicación o al conectarse al Wi-Fi.
 
 #### Familia
 
