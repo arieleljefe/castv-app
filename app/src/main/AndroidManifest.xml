@@ -56,6 +56,7 @@
         <package android:name="com.limelight" />   <!-- [JUEGOS-PC-1d] Android 11 o más: ver si Moonlight está instalado para abrirlo -->
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>   <!-- [DOBLAJE-1b] Android 11 o más: ver la voz del sistema -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>   <!-- [AVISOS-TV-1] lista de apps -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>   <!-- [VOZ-MANOS-1] -->
     </queries>
 
     <application

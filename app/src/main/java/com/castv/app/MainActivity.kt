@@ -2441,6 +2441,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 75, 11, "Pizarra y PDF en la TV: Páginas, dibujo y puntero")   // [PIZARRA-1]
         menu.add(0, 76, 11, "Pausar la TV en llamadas: " + (if (Llamadas.activo(this)) "Activado" else "Desactivado"))   // [LLAMADA-TV-1]
         menu.add(0, 77, 11, "Avisos del teléfono en la TV: Elige qué apps")   // [AVISOS-TV-1]
+        menu.add(0, 78, 11, "Orden por voz: Pausa, siguiente, pon el canal…")   // [VOZ-MANOS-1]
+        menu.add(0, 79, 11, VoiceCommands.titulo(this))   // [VOZ-MANOS-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2647,6 +2649,8 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             70 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else AnuncioVoz.panel(this, moreBack())   // [ANUNCIO-TV-1b]
             76 -> { toast(if (Llamadas.cambiar(this)) "La TV se pausará al contestar" else "Pausa en llamadas desactivada"); moreBack()?.invoke() }   // [LLAMADA-TV-1]
             77 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else AvisosTv.panel(this, moreBack())   // [AVISOS-TV-1]
+            78 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else VoiceCommands.ordenUnica(this)   // [VOZ-MANOS-1]
+            79 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else VoiceCommands.panel(this, moreBack())
             11 -> showSocials()
             12 -> pickTheme()
             13 -> pickAccent()
@@ -4133,6 +4137,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     override fun onResume() {
         window.decorView.postDelayed(stableMark, CrashLog.STABLE_MS)   // [MODO-SEGURO-1]
         super.onResume()
+        VoiceCommands.iniciar(this)   // [VOZ-MANOS-1]
         recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
         recDotHandler.post(recDotTick)
         showCamTvBadge()   // [CAMTEL-1]
@@ -4614,6 +4619,22 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         volSeek.progress = v
         leaveMuteIfRaised(v)
         thread { if (!TvController.setVolume(v)) runOnUiThread { toast("La TV no aceptó el volumen") } }
+    }
+
+    // [VOZ-MANOS-1]
+    internal fun vozReproducir(seguir: Boolean) {
+        if (localActive) { if (localIsPlaying() != seguir) togglePlayPause() }
+        else kotlin.concurrent.thread { if (seguir) TvController.play() else TvController.pause() }
+    }
+
+    internal fun vozPaso(delta: Int) = step(delta)
+
+    internal fun vozEnviar() {
+        val item = playingItem
+        if (item == null || !localActive) { toast("No hay nada sonando en el teléfono para enviar"); return }
+        val pos = lastPos
+        switchOutputToTv()
+        TvElegir.antesDeEnviar(this) { startPlayback(item, pos) }
     }
 
     private fun togglePlayPause() {
@@ -5511,6 +5532,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [AVISO-COLA-1] Un aviso (ej. «La cola está vacía…») no se queda encima de otra pantalla (Ajustes, reproductor de video…). */
     override fun onPause() {
         window.decorView.removeCallbacks(stableMark)   // [MODO-SEGURO-1]
+        VoiceCommands.parar()   // [VOZ-MANOS-1]
         noteToast?.cancel()
         noteToast = null
         recDotHandler.removeCallbacks(recDotTick)   // [REC-5]
