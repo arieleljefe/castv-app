@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1293
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1294
+- **v1294 (21 dic):** idea 29 cerrada (🧪 PUNTERO-1; ⛔ escribir en el Navegador enviado). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 30 (avisos del teléfono en la TV).
 - **v1293 (20 dic):** 🧪 PUNTERO-1 (idea 29, parcial: falta el Navegador enviado). ⏸ Idea 19 en pausa. ⬜ Siguiente: cerrar lo que falta de la 29 (R18), luego idea 30.
 - **v1292 (20 dic):** 🧪 PIZARRA-1 (idea 28). Idea 27 ✔ cubierta por CAMTEL-1 a 4 (🧪). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 29 (puntero y teclado remoto).
 - **v1291 (20 dic):** 🧪 USB-1 (idea 26). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 27 (cámara a la TV: revisar primero CAMTEL-1, R24).
@@ -582,7 +583,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 26. **Pendrive y disco USB (OTG) directo a la TV**: conectar una memoria USB al teléfono, explorar su contenido y enviarlo a la TV o copiarlo.
 27. **Cámara del teléfono en vivo a la TV**: frontal o trasera, con audio opcional. Monitor de bebé, videollamada familiar en pantalla grande.
 28. **Documentos y pizarra en la TV**: PDF o presentación página a página desde el teléfono, con puntero y dibujo encima en vivo.
-29. **Puntero aéreo y teclado remoto para la TV**: mover el teléfono como puntero en pantalla y escribir o dictar desde él para buscar en la TV y en el Navegador enviado.
+29. **Puntero aéreo y teclado remoto para la TV**: mover el teléfono como puntero en pantalla y escribir o dictar desde él para buscar en la TV y en el Navegador enviado. 🧪 **ENTREGADO (PUNTERO-1, v1293); ⛔ Navegador enviado: a la TV solo llega el video (v1294). Cerrada.**
 30. **Avisos del teléfono en la TV**: llamadas y notificaciones importantes como aviso discreto sobre lo que se ve, con opción de pausar al contestar.
 31. **Control por voz manos libres** con palabra de activación.
 
