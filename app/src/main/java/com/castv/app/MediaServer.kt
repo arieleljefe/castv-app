@@ -358,6 +358,12 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         if (session.uri == "/ayuda" || session.uri.startsWith("/ayuda/")) return serveAyuda(session)
         // [PORTAPAPELES-1] puerta del portapapeles de la casa: solo /portapapeles y /portapapeles/api/..., apagada por defecto y solo desde la red de la casa (si no, 404 sin pistas). Antes del registro: ni el código ni los textos quedan en el /log
         if (session.uri == "/portapapeles" || session.uri.startsWith("/portapapeles/")) return servePortapapeles(session)
+        // [TRIVIA-1] los teléfonos de los jugadores entran con el código de la partida; sin partida, 404
+        if (session.uri == "/juego" || session.uri.startsWith("/juego/")) {
+            val r = Trivia.atender(session.uri) { session.parameters[it]?.firstOrNull() }
+                ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+            return newFixedLengthResponse(Response.Status.OK, r.first, r.second).also { it.addHeader("Cache-Control", "no-store") }
+        }
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
         if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")

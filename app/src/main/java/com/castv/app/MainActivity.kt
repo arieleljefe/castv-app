@@ -2391,6 +2391,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 67, 11, "Barra de secciones: ordenar y ocultar")   // [SECCIONES-ORDEN-1]
         menu.add(0, 68, 11, "Colecciones: " + Colecciones.nombres(this).size.let { if (it == 0) "ninguna aún" else "$it" })   // [COLECCIONES-1]
         menu.add(0, 69, 11, "Anuncio en la TV: Mensaje grande para toda la sala")   // [ANUNCIO-TV-1a]
+        menu.add(0, 71, 11, "Trivia en la TV: Cada quien responde desde su teléfono")   // [TRIVIA-1]
         menu.add(0, 70, 11, "Mensaje de voz a la TV: Grábalo y suena en la sala")   // [ANUNCIO-TV-1b]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
@@ -2527,6 +2528,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             51 -> toggleGuest()   // [INVITADO-17]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]
+            71 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Trivia.panel(this)   // [TRIVIA-1]
             69 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Anuncio.panel(this, moreBack())   // [ANUNCIO-TV-1a]
             70 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else AnuncioVoz.panel(this, moreBack())   // [ANUNCIO-TV-1b]
             11 -> showSocials()
