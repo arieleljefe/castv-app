@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1303
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1304
+- **v1304 (21 dic):** 🧪 SEPARA-1a (idea 37, parte a: opción A, IA en el teléfono). Base de audio `SeparaDsp.kt` (espectro ida y vuelta) y `SeparaDspTest.kt`; todavía no se ve en la app. Sin compilar (R4). ⬜ 37b: modelo y motor ONNX, verificando sus parámetros; ⬜ 37c: botón, progreso y guardar las dos pistas.
 - **v1303 (21 dic):** sin puntos nuevos en ✅. VOZ-MANOS-3, AVISOS-PROPIOS y CUARTOS-2 🧪 entregados.
 - **v1302 (21 dic):** sin puntos nuevos en ✅. VOZ-MANOS-2 (completa la idea 31) y CUARTOS-1 (idea 36) 🧪 entregados.
 - **v1301 (21 dic):** sin puntos nuevos en ✅. SALA-1 🧪 entregado (idea 35).

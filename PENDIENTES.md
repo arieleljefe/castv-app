@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1303
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1304
+- **v1304 (21 dic):** 🧪 SEPARA-1a (idea 37, parte a: opción A, IA en el teléfono). Base de audio `SeparaDsp.kt` (espectro ida y vuelta) y `SeparaDspTest.kt`; todavía no se ve en la app. Sin compilar (R4). ⬜ 37b: modelo y motor ONNX, verificando sus parámetros; ⬜ 37c: botón, progreso y guardar las dos pistas.
 - **v1303 (21 dic):** 🧪 idea 31 completada (VOZ-MANOS-3; ⬜ detector local de palabra de bajo consumo y escucha fuera de la pantalla principal, por límite). 🧪 Idea 36 solo TV + teléfono; ⏸ parlantes Wi-Fi en pausa. ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 37.
 - **v1302 (21 dic):** 🧪 VOZ-MANOS-2 (completa la idea 31, que estaba incompleta) y CUARTOS-1 (idea 36). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 37 (separar voz y música).
 - **v1301 (21 dic):** 🧪 SALA-1 (idea 35). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 36 (audio en varios cuartos).
