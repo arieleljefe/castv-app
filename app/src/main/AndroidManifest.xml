@@ -524,6 +524,11 @@
             android:name=".CasaJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- [PROGRAMADAS-42] descargas de la noche: Wi-Fi sin límite y cargando -->
+        <service
+            android:name=".DescargaNocheJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
             android:name=".AvisosTv"
             android:exported="true"

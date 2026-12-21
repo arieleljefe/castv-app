@@ -1579,11 +1579,26 @@ class BrowserActivity : CastvActivity() {
         if (name.lowercase().endsWith(".apk")) sb.append("\n\nUn APK puede instalar programas en tu teléfono. Bájalo solo si confías en el sitio.")
         askDlg = Hojas.panel(this, "¿Descargar este archivo?", sb.toString(), botones = listOf(   // [INTERFAZ-1h]
             Hojas.Boton("Descargar") {
-                val err = NavDownloads.encolar(this, url, t.url, agent ?: "", name, mime ?: "", len)
+                val err = NavDownloads.encolar(this, url, t.url, agent ?: "", name, mime ?: "", len, privada = t.priv)
                 toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
             },
-            Hojas.Boton("Cancelar")))
+        ) + botonNoche(t) { limite ->
+            avisarNoche(NavDownloads.encolar(this, url, t.url, agent ?: "", name, mime ?: "", len, noche = true, limite = limite))
+        } + Hojas.Boton("Cancelar"))
     }
+
+    // [PROGRAMADAS-42] En pestañas privadas no se ofrece: la cola de la noche guarda la dirección en el teléfono.
+    private fun botonNoche(t: Tab, alElegir: (Long) -> Unit): List<Hojas.Boton> =
+        if (t.priv) emptyList() else listOf(Hojas.Boton("🌙 Bajar esta noche") { elegirLimite(alElegir) })
+
+    private fun elegirLimite(alElegir: (Long) -> Unit) {
+        val nombres = arrayOf("Sin límite", "5 MB/s", "2 MB/s", "1 MB/s", "500 KB/s")
+        val limites = longArrayOf(0L, 5L shl 20, 2L shl 20, 1L shl 20, 500L shl 10)
+        Hojas.choice(this, "Velocidad máxima de noche", nombres, -1) { alElegir(limites[it]) }
+    }
+
+    private fun avisarNoche(err: String?) =
+        toast(err ?: "En cola: de 23:00 a 07:00, con Wi-Fi y cargando. Está en ⋮ › Descargas")
 
     private val uiHandler = Handler(Looper.getMainLooper())
 
@@ -1617,6 +1632,7 @@ class BrowserActivity : CastvActivity() {
         NavDownloads.ST_BAJANDO -> NavDownloads.avance(d) + if (d.speed > 0) " · " + NavDownloads.tamano(d.speed) + "/s" else ""
         NavDownloads.ST_PAUSADA -> "En pausa · " + NavDownloads.avance(d)
         NavDownloads.ST_ERROR -> d.msg + " · " + NavDownloads.tamano(d.done)
+        NavDownloads.ST_PROGRAMADA -> "🌙 Para esta noche · " + NavDownloads.avance(d)
         else -> "Listo · " + d.msg
     }
 
@@ -1629,8 +1645,10 @@ class BrowserActivity : CastvActivity() {
         val infos = HashMap<Int, TextView>()
         val bars = HashMap<Int, ProgressBar>()
         var lastSig = ""
+        NavDownloads.restaurar(this)   // [PROGRAMADAS-42]
+        Programadas.programar(this)
 
-        fun sig(): String = NavDownloads.all().joinToString(",") { it.id.toString() + ":" + it.state }
+        fun sig(): String = NavDownloads.all().joinToString(",") { it.id.toString() + ":" + it.state + ":" + it.noche }
 
         fun refresh() {
             for (d in NavDownloads.all()) {
@@ -1649,7 +1667,7 @@ class BrowserActivity : CastvActivity() {
             val list = NavDownloads.all().reversed()
             if (list.isEmpty()) {
                 val empty = TextView(this)
-                empty.text = "No hay descargas en esta sesión."
+                empty.text = "No hay descargas."
                 empty.textSize = Tipo.SECUNDARIO
                 empty.setTextColor(muted)
                 empty.setPadding(dp(4), dp(8), dp(4), dp(8))
@@ -1687,11 +1705,18 @@ class BrowserActivity : CastvActivity() {
                 acts.gravity = Gravity.END
                 when (d.state) {
                     NavDownloads.ST_BAJANDO -> {
-                        acts.addView(textBtn("Pausar") { NavDownloads.pausar(this, d.id) })
+                        if (!d.noche) {
+                            if (!d.privada) acts.addView(textBtn("🌙 Noche") { elegirLimite { l -> NavDownloads.aLaNoche(this, d.id, l) } })
+                            acts.addView(textBtn("Pausar") { NavDownloads.pausar(this, d.id) })
+                        }
                         acts.addView(textBtn("Cancelar") { NavDownloads.cancelar(this, d.id) })
                     }
                     NavDownloads.ST_PAUSADA -> {
                         acts.addView(textBtn("Reanudar") { NavDownloads.reanudar(this, d.id) })
+                        acts.addView(textBtn("Cancelar") { NavDownloads.cancelar(this, d.id) })
+                    }
+                    NavDownloads.ST_PROGRAMADA -> {
+                        acts.addView(textBtn("Bajar ya") { NavDownloads.reanudar(this, d.id) })
                         acts.addView(textBtn("Cancelar") { NavDownloads.cancelar(this, d.id) })
                     }
                     NavDownloads.ST_ERROR -> {
@@ -1949,11 +1974,15 @@ class BrowserActivity : CastvActivity() {
                 sb.append("\n\nSe guarda en Descargas/CASTV.\n\n")
                 if (aviso != null) sb.append("🟡 Puede que tu TV no lo reproduzca:\n").append(aviso.texto)
                 else sb.append("Sin avisos de compatibilidad para tu TV.")
-                Hojas.confirm(this, "¿Descargar este video?", sb.toString(), "Descargar") {
-                        val err = NavDownloads.encolar(this, url, referer ?: "", ua ?: "", name, "video/mp4", 0L, origin)
+                Hojas.panel(this, "¿Descargar este video?", sb.toString(), botones = listOf(
+                    Hojas.Boton("Descargar") {
+                        val err = NavDownloads.encolar(this, url, referer ?: "", ua ?: "", name, "video/mp4", 0L, origin, privada = t.priv)
                         DebugLog.add("DESCARGA-30: " + (err ?: "empezó") + (if (aviso != null) " (con aviso)" else ""))
                         toast(err ?: "Descargando… mira el avance en ⋮ › Descargas")
-                    }
+                    },
+                ) + botonNoche(t) { limite ->
+                    avisarNoche(NavDownloads.encolar(this, url, referer ?: "", ua ?: "", name, "video/mp4", 0L, origin, true, limite))
+                } + Hojas.Boton("Cancelar"))
             }
         }.start()
     }

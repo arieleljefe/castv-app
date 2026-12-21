@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Se baja a una carpeta privada de la app (carpeta `nav_dl`, archivos .part) y, al terminar, pasa a Descargas/CASTV (Android 10+: MediaStore,
  * sin permisos; Android 9 o menos: carpeta propia de la app). Sigue con la pantalla apagada o fuera del navegador gracias a
  * [NavDownloadService] (aviso con Pausar, Reanudar y Cancelar). Solo http y https. Las cookies de la página se mandan solo
- * al sitio al que pertenecen. La dirección y el nombre del archivo no se escriben en el /log.
+ * al sitio al que pertenecen. [PROGRAMADAS-42] La cola de la noche sí se guarda (ver [Programadas]). La dirección y el nombre del archivo no se escriben en el /log.
  * LÍMITES: la lista vive en memoria (si Android cierra la app, lo bajado a medias se borra al cabo de 3 días); no baja
  * enlaces `blob:` ni `data:` (los crea la propia página).
  */
@@ -47,6 +47,7 @@ object NavDownloads {
     const val ST_LISTA = 2
     const val ST_ERROR = 3
     const val ST_CANCELADA = 4
+    const val ST_PROGRAMADA = 5   // [PROGRAMADAS-42]
 
     class Item(val id: Int, val url: String, val referer: String, val agent: String, val name: String, val mime: String, val part: File) {
         @Volatile var state = ST_BAJANDO
@@ -58,6 +59,11 @@ object NavDownloads {
         @Volatile var gen = 0
         @Volatile var conn: HttpURLConnection? = null
         @Volatile var origin = ""   // [DESCARGA-30] Origin que mandó el navegador (solo al mismo sitio)
+        @Volatile var noche = false   // [PROGRAMADAS-42]
+        @Volatile var privada = false // de pestaña privada: no puede pasar a la cola guardada
+        @Volatile var limite = 0L     // bytes por segundo; 0 = sin límite
+        @Volatile var fallos = 0
+        @Volatile var corte = 0L      // hora (elapsedRealtime) en que acaba el tramo de la noche
     }
 
     private val items = CopyOnWriteArrayList<Item>()
@@ -65,7 +71,20 @@ object NavDownloads {
 
     fun all(): List<Item> = items.toList()
 
-    fun activas(): Int = items.count { it.state == ST_BAJANDO }
+    fun activas(): Int = items.count { it.state == ST_BAJANDO && !it.noche }   // las de la noche no usan el servicio
+
+    private var restaurado = false
+
+    /** [PROGRAMADAS-42] Devuelve a la lista la cola de la noche guardada (una vez por arranque). */
+    @Synchronized
+    fun restaurar(ctx: Context) {
+        if (restaurado) return
+        restaurado = true
+        for (it in Programadas.leer(ctx.applicationContext)) {
+            items.add(it)
+            if (it.id >= nextId.get()) nextId.set(it.id + 1)
+        }
+    }
 
     private fun find(id: Int): Item? = items.firstOrNull { it.id == id }
 
@@ -110,11 +129,14 @@ object NavDownloads {
     }
 
     /** Pone a bajar [url]. Devuelve null si empezó, o el motivo por el que no. */
-    fun encolar(ctx: Context, url: String, referer: String, agent: String, name: String, mime: String, size: Long, origin: String = ""): String? {
+    fun encolar(ctx: Context, url: String, referer: String, agent: String, name: String, mime: String, size: Long, origin: String = "",
+                noche: Boolean = false, limite: Long = 0L, privada: Boolean = false): String? {
         val app = ctx.applicationContext
+        restaurar(app)
         if (!NavStore.isWeb(url)) return "Solo se pueden bajar direcciones http y https"
-        if (items.any { it.url == url && (it.state == ST_BAJANDO || it.state == ST_PAUSADA) }) return "Ese archivo ya se está bajando"
-        if (activas() >= MAX_ACTIVAS) return "Ya hay $MAX_ACTIVAS descargas en curso: espera a que termine alguna"
+        if (items.any { it.url == url && (it.state == ST_BAJANDO || it.state == ST_PAUSADA || it.state == ST_PROGRAMADA) }) return "Ese archivo ya se está bajando"
+        if (noche && items.count { it.noche && it.state != ST_LISTA } >= Programadas.MAX_COLA) return "La cola de la noche está llena (${Programadas.MAX_COLA})"
+        if (!noche && activas() >= MAX_ACTIVAS) return "Ya hay $MAX_ACTIVAS descargas en curso: espera a que termine alguna"
         val dir = carpeta(app)
         val libre = dir.usableSpace   // [ESPACIO-1] el aviso dice cuánto pide y cuánto queda
         if (size > 0 && libre < size + 50L * 1024 * 1024) return "No hay espacio suficiente: pide " + Espacio.texto(size) + " y quedan " + Espacio.texto(libre) + " libres"
@@ -124,7 +146,16 @@ object NavDownloads {
         val it = Item(id, url, referer, agent, name, mime, File(dir, id.toString() + "_" + System.currentTimeMillis() + ".part"))
         if (size > 0) it.total = size
         it.origin = origin   // [DESCARGA-30]
+        it.privada = privada
         items.add(it)
+        if (noche) {
+            it.noche = true
+            it.limite = limite
+            it.state = ST_PROGRAMADA
+            Programadas.guardar(app)
+            Programadas.programar(app)
+            return null
+        }
         asegurarServicio(app)
         empezarHilo(app, it)
         return null
@@ -140,9 +171,67 @@ object NavDownloads {
 
     fun reanudar(ctx: Context, id: Int) {
         val it = find(id) ?: return
-        synchronized(it) { if (it.state != ST_PAUSADA && it.state != ST_ERROR) return }
+        synchronized(it) {
+            if (it.state != ST_PAUSADA && it.state != ST_ERROR && it.state != ST_PROGRAMADA) return
+        }
+        val deNoche = it.noche   // «Bajar ya» o «Reintentar» la saca de la cola de la noche
+        it.noche = false
+        it.limite = 0L
+        it.corte = 0L
         asegurarServicio(ctx.applicationContext)
         empezarHilo(ctx.applicationContext, it)
+        if (deNoche) { Programadas.guardar(ctx.applicationContext); Programadas.programar(ctx.applicationContext) }
+    }
+
+    /** [PROGRAMADAS-42] Pasa a la noche una descarga en curso o en pausa; lo ya bajado se conserva. */
+    fun aLaNoche(ctx: Context, id: Int, limite: Long) {
+        val it = find(id) ?: return
+        synchronized(it) {
+            if (it.privada || (it.state != ST_BAJANDO && it.state != ST_PAUSADA)) return
+            it.gen++
+            it.noche = true
+            it.limite = limite
+            it.fallos = 0
+            it.state = ST_PROGRAMADA
+            it.speed = 0
+        }
+        cerrarConexion(it)
+        notificar(ctx.applicationContext, it)
+        Programadas.guardar(ctx.applicationContext)
+        Programadas.programar(ctx.applicationContext)
+        revisarServicio(ctx.applicationContext)
+    }
+
+    /** Baja en este mismo hilo (el del trabajo de la noche) hasta terminar, fallar o llegar a [corte]. */
+    fun bajarDeNoche(ctx: Context, it: Item, corte: Long) {
+        var mia = 0
+        synchronized(it) {
+            if (!it.noche || it.state != ST_PROGRAMADA) return
+            it.gen++
+            mia = it.gen
+            it.state = ST_BAJANDO
+            it.msg = ""
+            it.speed = 0
+            it.done = it.part.length()
+            it.corte = corte
+        }
+        notificar(ctx, it)
+        descargar(ctx, it, mia)
+        Programadas.guardar(ctx)
+    }
+
+    /** El sistema paró el trabajo: lo que bajaba vuelve a la cola sin contar como fallo. */
+    fun cortarNoche(ctx: Context) {
+        for (it in items) {
+            synchronized(it) {
+                if (!it.noche || it.state != ST_BAJANDO) return@synchronized
+                it.gen++
+                it.state = ST_PROGRAMADA
+                it.speed = 0
+                cerrarConexion(it)
+                notificar(ctx, it)
+            }
+        }
     }
 
     /** Cancela lo que baja o está en pausa y borra lo bajado a medias. */
@@ -153,6 +242,7 @@ object NavDownloads {
         try { it.part.delete() } catch (e: Exception) { }
         items.remove(it)
         quitarAviso(ctx.applicationContext, it)
+        if (it.noche) { Programadas.guardar(ctx.applicationContext); Programadas.programar(ctx.applicationContext) }
         revisarServicio(ctx.applicationContext)
     }
 
@@ -160,13 +250,14 @@ object NavDownloads {
     fun quitar(ctx: Context, id: Int) {
         val it = find(id) ?: return
         if (it.state == ST_BAJANDO || it.state == ST_PAUSADA) { cancelar(ctx, id); return }
-        if (it.state == ST_ERROR) { cancelar(ctx, id); return }
+        if (it.state == ST_ERROR || it.state == ST_PROGRAMADA) { cancelar(ctx, id); return }
         items.remove(it)
         quitarAviso(ctx.applicationContext, it)
     }
 
     /** Las acciones de los botones del aviso llegan por [NavDownloadService]. */
     fun accion(ctx: Context, id: Int, op: String) {
+        restaurar(ctx)   // [PROGRAMADAS-42]
         when (op) {
             "pause" -> pausar(ctx, id)
             "resume" -> reanudar(ctx, id)
@@ -256,6 +347,11 @@ object NavDownloads {
             if (code !in 200..299) throw IOException("El sitio respondió $code")
             val sigue = code == 206 && have > 0
             val len = c.contentLengthLong
+            val reinicia = have > 0 && !sigue
+            if (it.noche && reinicia) {   // el sitio no deja continuar: que no reinicie sin fin
+                it.fallos++
+                if (it.fallos >= 5) throw IOException("El sitio no permite continuar la descarga")
+            }
             synchronized(it) {
                 if (it.gen != mia || it.state != ST_BAJANDO) return
                 it.done = if (sigue) have else 0L
@@ -263,6 +359,9 @@ object NavDownloads {
             }
             var lastT = SystemClock.elapsedRealtime()
             var lastB = it.done
+            val t0 = lastT
+            val b0 = it.done
+            var cortada = false
             FileOutputStream(it.part, sigue).use { out ->
                 c.inputStream.use { ins ->
                     val buf = ByteArray(64 * 1024)
@@ -274,6 +373,11 @@ object NavDownloads {
                             out.write(buf, 0, n)
                             it.done += n
                         }
+                        if (it.noche) {
+                            val pausa = NocheReglas.espera(it.done - b0, SystemClock.elapsedRealtime() - t0, it.limite)
+                            if (pausa > 0) Thread.sleep(pausa)
+                            if (SystemClock.elapsedRealtime() >= it.corte) { cortada = true; break }
+                        }
                         val ahora = SystemClock.elapsedRealtime()
                         if (ahora - lastT >= 1000) {
                             it.speed = (it.done - lastB) * 1000 / (ahora - lastT)
@@ -283,6 +387,16 @@ object NavDownloads {
                         }
                     }
                 }
+            }
+            if (cortada && (it.total <= 0 || it.done < it.total)) {   // fin del tramo: sigue en el próximo
+                synchronized(it) {
+                    if (it.gen == mia && it.state == ST_BAJANDO) {
+                        it.state = ST_PROGRAMADA
+                        it.speed = 0
+                        if (!reinicia) it.fallos = 0
+                    }
+                }
+                return
             }
             if (it.total > 0 && it.done < it.total) throw IOException("La descarga se cortó antes de terminar")
             synchronized(it) { if (it.gen != mia || it.state != ST_BAJANDO) return }
@@ -298,13 +412,17 @@ object NavDownloads {
                         else -> e.message ?: e.javaClass.simpleName
                     }
                     DebugLog.add("NAV-DESCARGA: error (" + e.javaClass.simpleName + ")")
+                    if (it.noche && it.fallos < 4) {   // de noche se reintenta solo, hasta 5 veces
+                        it.fallos++
+                        it.state = ST_PROGRAMADA
+                    }
                 }
             }
         } finally {
             try { conn?.disconnect() } catch (e: Exception) { }
             if (it.gen == mia) {
                 notificar(ctx, it)
-                revisarServicio(ctx)
+                if (!it.noche) revisarServicio(ctx)
             }
         }
     }
@@ -392,7 +510,7 @@ object NavDownloads {
                         .setContentText(avance(it) + if (it.speed > 0) " · " + tamano(it.speed) + "/s" else "")
                         .setOngoing(true).setOnlyAlertOnce(true)
                         .setProgress(100, pct.coerceIn(0, 100), pct < 0)
-                        .addAction(0, "Pausar", accionPI(ctx, it, "pause", 0))
+                        .apply { if (!it.noche) addAction(0, "Pausar", accionPI(ctx, it, "pause", 0)) }
                         .addAction(0, "Cancelar", accionPI(ctx, it, "cancel", 2))
                 }
                 ST_PAUSADA -> {
@@ -402,6 +520,13 @@ object NavDownloads {
                         .setOnlyAlertOnce(true)
                         .setProgress(100, pct.coerceIn(0, 100), false)
                         .addAction(0, "Reanudar", accionPI(ctx, it, "resume", 1))
+                        .addAction(0, "Cancelar", accionPI(ctx, it, "cancel", 2))
+                }
+                ST_PROGRAMADA -> {
+                    b.setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                        .setContentText("Para esta noche · " + avance(it))
+                        .setOnlyAlertOnce(true)
+                        .addAction(0, "Bajar ya", accionPI(ctx, it, "resume", 1))
                         .addAction(0, "Cancelar", accionPI(ctx, it, "cancel", 2))
                 }
                 ST_ERROR -> {
