@@ -104,6 +104,7 @@ android {
 }
 
 dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'   // [SEPARA-1b] separar voz y música en el teléfono
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'androidx.media:media:1.7.0'
     implementation 'androidx.webkit:webkit:1.9.0'   // [EXTRACTOR-1] guion en todos los marcos del navegador

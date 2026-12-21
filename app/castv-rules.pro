@@ -19,3 +19,5 @@
 # [CAMARAS-ALERTA-2b] TensorFlow Lite llama a sus clases desde código nativo; sus clases opcionales de GPU no se usan.
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+# [SEPARA-1b] ONNX Runtime llama a sus clases desde código nativo.
+-keep class ai.onnxruntime.** { *; }
