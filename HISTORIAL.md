@@ -1,4 +1,5 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1277
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1278
+- **v1278 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f a 1k, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-1l 🧪 entregado (idea 1, residuo, 7.ª parte): los 18 diálogos de Cámaras pasan a hoja inferior; `CamerasActivity` queda sin `AlertDialog`.
 - **v1277 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f a 1j, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-1k 🧪 entregado (idea 1, residuo, 6.ª parte): los 27 diálogos de NetScan pasan a hoja inferior; `NetScanActivity` queda sin `AlertDialog`.
 - **v1276 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f a 1i, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-1j 🧪 entregado (idea 1, residuo, 5.ª parte): los 45 diálogos de Main pasan a hoja inferior; `Main` queda sin `AlertDialog`.
 - **v1275 (20 dic):** sin puntos nuevos en ✅ (INTERFAZ-1f a 1i y GRABAR-PC-1 siguen 🧪 hasta su prueba). INTERFAZ-4 🧪 entregado (barrido de red): «Resultado del barrido» y «Dispositivos vinculados» abren a pantalla completa, y los botones de arriba quedan compactos.
