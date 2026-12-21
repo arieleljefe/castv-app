@@ -138,6 +138,8 @@ private fun MainActivity.abrirMandoRoku(ip: String, nombre: String) {
                 null)
         }) { a -> resultado(RokuEcp.lanzar(ip, a.id)) }
     })
+    // [PUNTERO-1] el Roku no tiene puntero: solo texto
+    fila(boton("⌨️ Escribir en la TV") { panelPuntero(hilo, null, null) { resultado(RokuEcp.texto(ip, it)) } })
     fila(tecla("1", "Lit_1"), tecla("2", "Lit_2"), tecla("3", "Lit_3"))
     fila(tecla("4", "Lit_4"), tecla("5", "Lit_5"), tecla("6", "Lit_6"))
     fila(tecla("7", "Lit_7"), tecla("8", "Lit_8"), tecla("9", "Lit_9"))
@@ -179,7 +181,7 @@ private fun MainActivity.abrirMandoDlna(nombre: String, rokus: Map<String, Strin
         setTextColor(col(R.color.vlc_text))
     })
     root.addView(TextView(this).apply {
-        text = "Por DLNA: volumen y lo que envíe CASTV. Sin flechas, menú, entradas ni apagado."
+        text = "Por DLNA: volumen y lo que envíe CASTV. Sin flechas, menú, entradas, puntero, teclado ni apagado."
         textSize = Tipo.SECUNDARIO
         setTextColor(col(R.color.vlc_muted))
         setPadding(0, dp(4), 0, dp(8))

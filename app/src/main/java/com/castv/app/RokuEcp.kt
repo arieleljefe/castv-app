@@ -240,6 +240,16 @@ object RokuEcp {
         return call(ip, "POST", "/keypress/$key")
     }
 
+    /** [PUNTERO-1] Escribe en el Roku letra por letra (hasta 100). */
+    fun texto(ip: String, t: String): Res {
+        var r = Res(-2, "")
+        for (ch in t.take(100)) {
+            r = call(ip, "POST", "/keypress/Lit_" + encP(ch.toString()))
+            if (r.code !in 200..299) break
+        }
+        return r
+    }
+
     /** [MANDO-UNIVERSAL-1a] Abre una app instalada por su id (el que da [apps]). */
     fun lanzar(ip: String, id: String): Res {
         if (!Regex("[0-9A-Za-z_]{1,20}|tvinput\\.[a-z0-9]{1,12}").matches(id)) return Res(-2, "")   // [APPS-TV-1] también las entradas (`tvinput.hdmi1`)

@@ -122,6 +122,34 @@ class MandoMarca(private val ctx: Context, private val via: TvLista.Via, private
             "esta TV no lo admite" else "hecho"
     }
 
+    /** [PUNTERO-1] Mueve el puntero de la TV. */
+    fun mover(dx: Int, dy: Int) {
+        conReintento {
+            if (lg) puntero?.enviar("type:move\ndx:$dx\ndy:$dy\ndown:0\n\n") == true
+            else raton(JSONObject().put("Cmd", "Move").put("Position", JSONObject().put("x", dx).put("y", dy).put("Time", "0")))
+        }
+    }
+
+    fun clic() {
+        conReintento {
+            if (lg) puntero?.enviar("type:click\n\n") == true
+            else raton(JSONObject().put("Cmd", "LeftClick"))
+        }
+    }
+
+    private fun raton(p: JSONObject): Boolean = canal?.enviar(JSONObject().put("method", "ms.remote.control")
+        .put("params", p.put("TypeOfRemote", "ProcessMouseDevice")).toString()) == true
+
+    /** Escribe en el campo que la TV tenga abierto. */
+    fun texto(t: String): String {
+        if (lg) return pedirLg("ssap://com.webos.service.ime/insertText", JSONObject().put("text", t).put("replace", 0))
+        return conReintento {
+            val b64 = android.util.Base64.encodeToString(t.toByteArray(), android.util.Base64.NO_WRAP)
+            canal?.enviar(JSONObject().put("method", "ms.remote.control").put("params", JSONObject()
+                .put("Cmd", b64).put("DataOfCmd", "base64").put("TypeOfRemote", "SendInputString")).toString()) == true
+        } ?: "enviado"
+    }
+
     fun tecla(nombre: String): String = conReintento {
         if (lg) puntero?.enviar("type:button\nname:$nombre\n\n") == true
         else canal?.enviar(JSONObject().put("method", "ms.remote.control").put("params", JSONObject()
@@ -312,6 +340,8 @@ internal fun MainActivity.abrirMandoMarca(via: TvLista.Via, ip: String, nombre: 
                 mostrarAppsTv(nombre, { b -> if (!hilo.isShutdown) hilo.execute { b() } }, { mando.listar() }) { a -> mando.abrir(a) }
         }
     })
+    // [PUNTERO-1]
+    fila(boton("🖱 Puntero y teclado") { runOnUiThread { panelPuntero(hilo, { x, y -> mando.mover(x, y) }, { mando.clic() }) { mando.texto(it) } }; "abierto" })
     for (desde in listOf(1, 4, 7)) fila(*(desde..desde + 2).map { k("$it", "$it", "KEY_$it") }.toTypedArray())
     fila(hueco(), k("0", "0", "KEY_0"), hueco())
 
