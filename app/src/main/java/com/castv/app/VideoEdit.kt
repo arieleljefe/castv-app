@@ -134,12 +134,12 @@ object VideoEdit {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val m = VideoReduce.meta(act.applicationContext, uri)
         if (m == null) {
-            Toast.makeText(act.applicationContext, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -365,7 +365,7 @@ object VideoEdit {
             val okCuts = cuts.filter { it.first >= startMs() + MIN_SPAN_MS && it.second <= endMs() - MIN_SPAN_MS }   // [VID-5b] los que ya no caben en el recorte se sueltan
             if (okCuts.size != cuts.size) {
                 cuts = okCuts
-                Toast.makeText(app, "Se soltó un tramo a quitar: quedó fuera del recorte", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(app, "Se soltó un tramo a quitar: quedó fuera del recorte", Toast.LENGTH_SHORT).show()
             }
             strip.cuts = cuts.map { intArrayOf((it.first / 100L).toInt(), (it.second / 100L).toInt()) }   // [VID-5b] se marcan en rojo en la tira
             strip.invalidate()
@@ -610,7 +610,7 @@ object VideoEdit {
         dlg.window?.setLayout(match, match)   // [VED-2 paso 3] pantalla grande (el fondo del diálogo no se toca, R14)
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (!changed()) {
-                Toast.makeText(app, "No cambiaste nada: elige un tramo, un giro o una velocidad", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(app, "No cambiaste nada: elige un tramo, un giro o una velocidad", Toast.LENGTH_SHORT).show()
             } else {
                 val s = startMs()
                 val e = endMs()
@@ -715,7 +715,7 @@ object VideoEdit {
         val edge = (MIN_SPAN_MS / 100L).toInt()   // lo que queda a cada lado
         val gap = 3                                // lo mínimo que se quita (0.3 s)
         if (tot < edge * 2 + gap) {
-            Toast.makeText(act.applicationContext, "El tramo es muy corto para quitar algo del medio", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "El tramo es muy corto para quitar algo del medio", Toast.LENGTH_SHORT).show()
             return
         }
         val accent = Themes.accentNow(act)   // [PULIDO-DIALOGOS-1] barras y botones con el color de acento
@@ -947,7 +947,7 @@ object VideoEdit {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Edición cancelada", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Edición cancelada", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -957,7 +957,7 @@ object VideoEdit {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "🎬 No se pudo editar", message, null)
-            Toast.makeText(app, "No se pudo editar: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo editar: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -998,7 +998,7 @@ object VideoEdit {
                       rotCw: Int, flipH: Boolean, flipV: Boolean, speed: Float, ex: VideoExtras = VideoExtras(),
                       cuts: List<Pair<Long, Long>> = emptyList(), crop: FloatArray? = null) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -1019,7 +1019,7 @@ object VideoEdit {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val tmp = File(app.cacheDir, "castv_editar.mp4")
         try { tmp.delete() } catch (e: Exception) { }

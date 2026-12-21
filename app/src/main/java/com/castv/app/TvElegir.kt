@@ -159,7 +159,7 @@ object TvElegir {
             .setPositiveButton("Usar") { _, _ ->
                 val tv = TvLista.agregarNavegador(act, campo.text.toString())
                 if (tv == null) {
-                    Toast.makeText(act, "Esa IP no es válida o no es de una red local", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(act, "Esa IP no es válida o no es de una red local", Toast.LENGTH_LONG).show()
                     mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                 } else {
                     act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
@@ -211,7 +211,7 @@ object TvElegir {
                                     TvLista.olvidar(act, tv.ip)
                                     TvEncender.olvidar(act, tv.ip)   // [ENCENDER-TV-1]
                                 }
-                                Toast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
+                                CastvToast.makeText(act, "TV olvidada: " + tv.name, Toast.LENGTH_SHORT).show()
                                 dialog.dismiss()
                                 mostrarConTraspaso(act, alVolver, traspaso, alElegir)
                             }
@@ -297,14 +297,14 @@ object TvElegir {
 
     private fun conectarSolo(act: Activity, tv: TvController.Tv, alElegir: () -> Unit) {
         act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("tvIp", tv.ip).apply()
-        Toast.makeText(act, "🔌 " + tv.name, Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(act, "🔌 " + tv.name, Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 TvController.select(tv)
                 act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) alElegir() }
             } catch (e: Exception) {
                 DebugLog.err("TV ELEGIR", e)
-                act.runOnUiThread { Toast.makeText(act, "No se pudo conectar con esa TV", Toast.LENGTH_SHORT).show() }
+                act.runOnUiThread { CastvToast.makeText(act, "No se pudo conectar con esa TV", Toast.LENGTH_SHORT).show() }
             }
         }.start()
     }

@@ -241,11 +241,13 @@ open class CastvActivity : AppCompatActivity() {
         super.onResume()
         window.decorView.removeCallbacks(nightTick)
         window.decorView.post(nightTick)
+        CastvToast.pantalla = java.lang.ref.WeakReference(this)   // [INTERFAZ-1o]
     }
 
     override fun onPause() {
         window.decorView.removeCallbacks(nightTick)
         hideNote(false)
+        if (CastvToast.pantalla?.get() === this) CastvToast.pantalla = null
         super.onPause()
     }
 

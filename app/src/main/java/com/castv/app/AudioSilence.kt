@@ -51,7 +51,7 @@ object AudioSilence {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         HojaAlerta(act)
@@ -66,7 +66,7 @@ object AudioSilence {
     private fun noteDropped(app: Context) {
         val ms = droppedMs
         val msg = if (ms < 500L) "No encontré silencios largos: quedó casi igual" else "Se quitaron " + CutAudio.fmt(ms) + " de silencio"
-        Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
+        CastvToast.makeText(app, msg, Toast.LENGTH_LONG).show()
     }
 
     private fun finish(app: Context, act: Activity, dlg: AlertDialog?, ok: Boolean, cancelled: Boolean, message: String, savedAs: String, uri: Uri?) {
@@ -77,7 +77,7 @@ object AudioSilence {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Se canceló: no se quitaron silencios", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Se canceló: no se quitaron silencios", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -88,7 +88,7 @@ object AudioSilence {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "🔇 No se pudo quitar los silencios", message, null)
-            Toast.makeText(app, "No se pudo quitar los silencios: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo quitar los silencios: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -127,7 +127,7 @@ object AudioSilence {
 
     private fun start(act: Activity, uri: Uri, name: String, level: Int) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -149,7 +149,7 @@ object AudioSilence {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val tmp = File(app.cacheDir, "castv_silencios.m4a")
         try { tmp.delete() } catch (e: Exception) { }

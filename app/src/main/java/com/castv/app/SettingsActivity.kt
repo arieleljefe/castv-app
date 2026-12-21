@@ -1150,7 +1150,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
         val sv = ScrollView(this)
         sv.addView(root)
-        galDialog = AlertDialog.Builder(this)
+        galDialog = HojaAlerta(this)
             .setTitle("Mis fondos")
             .setView(sv)
             .setPositiveButton("Añadir…") { _, _ -> pickGalImgs.launch(arrayOf("image/*")) }
@@ -1638,7 +1638,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val dir = if (port > 0) AyudaRemota.addresses(port).joinToString("\n") else ""
             return (if (dir.isEmpty()) "Abre la pantalla principal y conéctate a la Wi-Fi o la VPN." else dir) + "\n\n" + AyudaRemota.describe()
         }
-        val d = AlertDialog.Builder(this).setTitle("Ayuda remota").setMessage(texto())
+        val d = HojaAlerta(this).setTitle("Ayuda remota").setMessage(texto())
             .setPositiveButton("Permitir", null)
             .setNeutralButton("Cortar ayuda") { _, _ -> AyudaRemota.stop() }
             .setNegativeButton("Cerrar", null).create()
@@ -2140,7 +2140,7 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** Pide el PIN actual y, si es correcto, ejecuta onOk. Con exitOnCancel, Salir cierra Ajustes. */
     private fun askPin(title: String, exitOnCancel: Boolean = false, onOk: () -> Unit) {
         val et = pinBox()
-        val d = AlertDialog.Builder(this)
+        val d = HojaAlerta(this)
             .setTitle(title)
             .setMessage("Escribe tu PIN")
             .setView(et)

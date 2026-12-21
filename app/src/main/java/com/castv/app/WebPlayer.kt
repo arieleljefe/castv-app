@@ -111,7 +111,7 @@ object WebPlayer {
 
     private fun aviso(msg: String) {
         val mc = MediaServer.appContext() ?: return
-        main.post { try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
+        main.post { try { CastvToast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
     }
 
     private fun relativa(u: String, phoneIp: String?): String {

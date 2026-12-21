@@ -80,14 +80,14 @@ class ThemeEditorActivity : AppCompatActivity() {
 
     private val pickImg = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            Toast.makeText(this, "Preparando la imagen…", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "Preparando la imagen…", Toast.LENGTH_SHORT).show()
             val app = applicationContext
             Thread {
                 val ok = BgImage.save(app, uri, false)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         if (ok) { src = 8; render() }
-                        else Toast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
+                        else CastvToast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
                     }
                 }
             }.start()
@@ -97,7 +97,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     // [TEMAS-PAQUETE-1] Importar un tema completo desde un archivo .castvtema
     private val pickPack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            Toast.makeText(this, "Leyendo el tema…", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "Leyendo el tema…", Toast.LENGTH_SHORT).show()
             val app = applicationContext
             Thread {
                 val res = try {
@@ -562,7 +562,7 @@ class ThemeEditorActivity : AppCompatActivity() {
             iv.setOnClickListener {
                 dlg?.dismiss()
                 if (BgImage.useGallery(this, f, false)) { src = 8; render() }
-                else Toast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
+                else CastvToast.makeText(this, "No pude usar esa imagen", Toast.LENGTH_SHORT).show()
             }
             row?.addView(iv)
         }
@@ -610,7 +610,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         if (i < 0) return
         l[i] = Themes.MyTheme(name, mode, accent, bg, shape, font, draftArt(), txtSz, icCol, icSz, hex)
         Themes.saveMyThemes(this, l)
-        Toast.makeText(this, "✓ Actualizado: $name", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(this, "✓ Actualizado: $name", Toast.LENGTH_SHORT).show()
         render()
     }
 
@@ -631,7 +631,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                         val j = cur.indexOfFirst { it.name == t.name }
                         if (n.isEmpty() || j < 0) return@askName
                         if (n != t.name && cur.any { it.name == n }) {
-                            Toast.makeText(this, "Ya hay un tema con ese nombre", Toast.LENGTH_SHORT).show()
+                            CastvToast.makeText(this, "Ya hay un tema con ese nombre", Toast.LENGTH_SHORT).show()
                             return@askName
                         }
                         cur[j] = t.withName(n)   // [EDITOR-2] conserva texto e iconos
@@ -690,7 +690,7 @@ class ThemeEditorActivity : AppCompatActivity() {
             .setPositiveButton("Importar") { _, _ ->
                 val t = Themes.parseShared(et.text.toString())
                 if (t == null) {
-                    Toast.makeText(this, "Ese código no es un tema de CASTV", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(this, "Ese código no es un tema de CASTV", Toast.LENGTH_LONG).show()
                 } else {
                     val n = Themes.uniqueName(this, t.name)
                     if (Themes.addMy(this, t.withName(n), {})) {   // [EDITOR-2]
@@ -706,7 +706,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                 val c2 = try {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()
                 } catch (e: Exception) { null }
-                if (c2.isNullOrBlank()) Toast.makeText(this, "No hay nada para pegar", Toast.LENGTH_SHORT).show()
+                if (c2.isNullOrBlank()) CastvToast.makeText(this, "No hay nada para pegar", Toast.LENGTH_SHORT).show()
                 else et.setText(c2)
             }
         }
@@ -726,7 +726,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     }
 
     private fun enviarPaquete(t: Themes.MyTheme, conImagen: Boolean) {
-        Toast.makeText(this, "Preparando el archivo…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(this, "Preparando el archivo…", Toast.LENGTH_SHORT).show()
         val app = applicationContext
         Thread {
             var f: java.io.File? = null
@@ -743,7 +743,7 @@ class ThemeEditorActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (ff == null || rr < 0) {
-                    Toast.makeText(this, "No pude preparar el archivo", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(this, "No pude preparar el archivo", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
                 try {
@@ -756,7 +756,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                     startActivity(Intent.createChooser(i, "Compartir tema"))
                 } catch (e: Exception) {
                     DebugLog.err("TEMA PAQUETE compartir", e)
-                    Toast.makeText(this, "No se pudo compartir el archivo", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(this, "No se pudo compartir el archivo", Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -766,7 +766,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun paqueteLeido(res: ThemePack.Result) {
         val t = res.tema
         if (t == null) {
-            Toast.makeText(this, res.msg, Toast.LENGTH_LONG).show()
+            CastvToast.makeText(this, res.msg, Toast.LENGTH_LONG).show()
             return
         }
         val img = res.imagen
@@ -802,7 +802,7 @@ class ThemeEditorActivity : AppCompatActivity() {
             try { img?.delete() } catch (e: Exception) { }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (usarImagen && !ok) Toast.makeText(this, "No pude usar la imagen (¿Mis fondos está lleno?). Se importa solo el tema.", Toast.LENGTH_LONG).show()
+                if (usarImagen && !ok) CastvToast.makeText(this, "No pude usar la imagen (¿Mis fondos está lleno?). Se importa solo el tema.", Toast.LENGTH_LONG).show()
                 val n = Themes.uniqueName(this, t.name)
                 if (Themes.addMy(this, t.withName(n), {})) {
                     if (usarImagen && ok && t.art == 0) src = 8   // el tema usa «mi imagen» (la que acaba de quedar preparada)

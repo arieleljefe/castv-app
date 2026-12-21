@@ -468,7 +468,7 @@ class MirrorService : Service() {
     }
 
     private fun toast(msg: String) {
-        ui.post { try { android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
+        ui.post { try { CastvToast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
     }
 
     override fun onDestroy() {

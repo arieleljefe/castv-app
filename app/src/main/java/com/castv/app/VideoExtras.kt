@@ -350,7 +350,7 @@ data class VideoExtras(
                         prev.setImageBitmap(bmp)
                         pickLabel()
                     } else {
-                        Toast.makeText(act.applicationContext, "No pude abrir esa imagen", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(act.applicationContext, "No pude abrir esa imagen", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -369,7 +369,7 @@ data class VideoExtras(
                 .setPositiveButton("Poner") { _, _ ->
                     val lg = picked[0]
                     if (lg == null) {
-                        Toast.makeText(act.applicationContext, "Elige primero una imagen", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(act.applicationContext, "Elige primero una imagen", Toast.LENGTH_SHORT).show()
                     } else {
                         done(cur.copy(logo = lg, logoPos = sPos.selectedItemPosition, logoSize = sSize.selectedItemPosition,
                             logoAlpha = sAlpha.selectedItemPosition))
@@ -564,7 +564,7 @@ data class VideoExtras(
                         pickedName[0] = nameOf(act, uri)
                         pickLabel()
                     } else {
-                        Toast.makeText(act.applicationContext, "No pude abrir ese audio", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(act.applicationContext, "No pude abrir ese audio", Toast.LENGTH_SHORT).show()
                     }
                 }
             }

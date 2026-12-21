@@ -100,7 +100,7 @@ object AudioConvert {
              onShown: () -> Unit = {}, onCancel: () -> Unit = {}) {   // [PULIDO-TALLER-1] onShown: ya se ve el recuadro; onCancel: se cerró sin convertir
         if (act.isFinishing || act.isDestroyed || items.isEmpty()) return
         if (busy()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val dens = act.resources.displayMetrics.density
@@ -247,7 +247,7 @@ object AudioConvert {
 
     private fun start(act: Activity, items: List<Pair<Uri, String>>, fmt: Int, kbps: Int, resH: Int, qual: Int, mono: Boolean, level: Boolean) {
         if (busy() || !running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -268,7 +268,7 @@ object AudioConvert {
             }
         } else {
             LinkJobNotifier.progress(app, TITLE, "Preparando… 1 de $n", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         step(Q(act, app, items, fmt, kbps, resH, qual, mono, level, dlg))
     }
@@ -352,12 +352,12 @@ object AudioConvert {
         val popup = q.dlg != null || front
         if (cancelled) {
             if (q.dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Conversión cancelada" + (if (q.okN > 0) " (" + q.okN + " ya guardados en Descargas)" else ""), Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Conversión cancelada" + (if (q.okN > 0) " (" + q.okN + " ya guardados en Descargas)" else ""), Toast.LENGTH_LONG).show()
             return
         }
         if (q.okN == 0) {
             if (q.dlg == null) LinkJobNotifier.done(app, "🔄 No se pudo convertir", q.lastMsg, null)
-            Toast.makeText(app, "No se pudo convertir: " + q.lastMsg, Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo convertir: " + q.lastMsg, Toast.LENGTH_LONG).show()
             return
         }
         if (n == 1) {
@@ -378,7 +378,7 @@ object AudioConvert {
                 .setMessage(text)
                 .setPositiveButton("Listo", null)
                 .setNeutralButton("📂 Ubicación") { _, _ ->
-                    if (!SavedFile.openFolder(act)) Toast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                    if (!SavedFile.openFolder(act)) CastvToast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
                 }
                 .show()
         } else {

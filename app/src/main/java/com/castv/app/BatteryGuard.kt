@@ -117,6 +117,6 @@ object BatteryGuard {
                 .setAutoCancel(true)
                 .build())
         } catch (e: Exception) { DebugLog.err("GUARDIAN aviso", e) }
-        try { Toast.makeText(c, "$title. $text", Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+        try { CastvToast.makeText(c, "$title. $text", Toast.LENGTH_LONG).show() } catch (e: Exception) { }
     }
 }

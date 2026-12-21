@@ -84,12 +84,12 @@ object TvConvert {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val m = VideoReduce.meta(app, uri)
         if (m == null) {
-            Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         ask(act, uri, name, m.w.toInt(), m.h.toInt(), m.durMs.toLong(), listo, burn)
@@ -104,10 +104,10 @@ object TvConvert {
     private fun showLinkWith(act: Activity, uri: Uri, name: String, burn: List<TvSubs.Cue>?, listo: (Int) -> Unit) {
         val app = act.applicationContext
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        Toast.makeText(app, "Leyendo el video…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(app, "Leyendo el video…", Toast.LENGTH_SHORT).show()
         thread {
             var w = 0
             var h = 0
@@ -127,7 +127,7 @@ object TvConvert {
             }
             Handler(Looper.getMainLooper()).post {
                 if (act.isFinishing || act.isDestroyed) return@post
-                if (w <= 0 || h <= 0 || ms <= 0L) Toast.makeText(app, "No pude leer este video: no se puede convertir", Toast.LENGTH_LONG).show()
+                if (w <= 0 || h <= 0 || ms <= 0L) CastvToast.makeText(app, "No pude leer este video: no se puede convertir", Toast.LENGTH_LONG).show()
                 else ask(act, uri, name, w, h, ms, listo, burn)
             }
         }
@@ -178,7 +178,7 @@ object TvConvert {
 
     private fun start(act: Activity, uri: Uri, name: String, p: Plan, guardar: Boolean, listo: (Int) -> Unit, soloContenedor: Boolean = false, burn: List<TvSubs.Cue>? = null) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -199,7 +199,7 @@ object TvConvert {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "Convirtiendo: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Convirtiendo: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val n = (System.currentTimeMillis() / 1000L % 1_000_000L).toInt()
         val out = file(app, n)
@@ -216,7 +216,7 @@ object TvConvert {
                 else listo(n)
             } else {
                 try { out.delete() } catch (e: Exception) { }
-                Toast.makeText(app, if (error == null) "Conversión cancelada" else "No se pudo convertir: $error", Toast.LENGTH_LONG).show()
+                CastvToast.makeText(app, if (error == null) "Conversión cancelada" else "No se pudo convertir: $error", Toast.LENGTH_LONG).show()
                 if (error != null && dlg == null) LinkJobNotifier.done(app, "📺 No se pudo convertir", error, null)
             }
         }
@@ -267,7 +267,7 @@ object TvConvert {
                         thread {
                             val guardado = copiarADescargas(app, out, name)
                             main.post {
-                                if (!guardado) Toast.makeText(app, "No se pudo guardar en Descargas; se envía igual", Toast.LENGTH_LONG).show()
+                                if (!guardado) CastvToast.makeText(app, "No se pudo guardar en Descargas; se envía igual", Toast.LENGTH_LONG).show()
                                 fin(true, null)
                             }
                         }

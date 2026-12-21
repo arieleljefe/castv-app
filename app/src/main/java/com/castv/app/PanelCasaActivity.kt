@@ -63,7 +63,7 @@ class PanelCasaActivity : CastvActivity() {
     private var btnTv: Button? = null
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+    private fun aviso(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_LONG).show()
 
     private val repetir = object : Runnable {
         override fun run() {
@@ -76,13 +76,13 @@ class PanelCasaActivity : CastvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Guest.isOn(this)) {   // [INVITADO-17] ni desde un atajo, la búsqueda ni otra pantalla
-            Toast.makeText(this, "🔒 Modo invitado: no disponible", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "🔒 Modo invitado: no disponible", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         Store.init(this)
         if (Perms.blocks(this, 53)) {   // [PERMISOS-1] [PANEL-TV-1] un perfil sin «Equipos y panel de la casa» tampoco entra por un atajo
-            Toast.makeText(this, "🔒 No disponible en este perfil", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "🔒 No disponible en este perfil", Toast.LENGTH_SHORT).show()
             finish()
             return
         }

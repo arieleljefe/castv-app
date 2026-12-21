@@ -79,7 +79,7 @@ object Etiquetas {
         if (EtiquetasLogica.quitarDe(l, tipo, ref, tag)) guardar(c, l)
     }
 
-    private fun aviso(a: Context, msg: String) { Toast.makeText(a, msg, Toast.LENGTH_SHORT).show() }
+    private fun aviso(a: Context, msg: String) { CastvToast.makeText(a, msg, Toast.LENGTH_SHORT).show() }
 
     /**
      * Diálogo de etiquetas de UN elemento: casillas con todas las que ya existen, «Guardar» y «＋ Nueva». [marcadas] = lo que estaba elegido

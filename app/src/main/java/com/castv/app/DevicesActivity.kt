@@ -86,12 +86,12 @@ class DevicesActivity : CastvActivity() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun aviso(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+    private fun aviso(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_LONG).show()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Guest.isOn(this)) {   // [INVITADO-17] ni desde un atajo, la búsqueda ni otra pantalla
-            android.widget.Toast.makeText(this, "🔒 Modo invitado: no disponible", android.widget.Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "🔒 Modo invitado: no disponible", android.widget.Toast.LENGTH_SHORT).show()
             finish()
             return
         }

@@ -45,7 +45,7 @@ object SavedFile {
     fun offer(act: Activity, icon: String, name: String, uri: Uri?) {
         Workshop.record(act.applicationContext, icon, name, uri)   // [TALLER-1b]
         if (uri == null || act.isFinishing || act.isDestroyed) {
-            Toast.makeText(act.applicationContext, "$icon Guardado en Descargas: $name", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(act.applicationContext, "$icon Guardado en Descargas: $name", Toast.LENGTH_LONG).show()
             return
         }
         val mime = try { act.contentResolver.getType(uri) } catch (e: Exception) { null } ?: "*/*"
@@ -59,7 +59,7 @@ object SavedFile {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     )
                 } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(act.applicationContext, "No hay una app para abrir este archivo", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(act.applicationContext, "No hay una app para abrir este archivo", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) { DebugLog.add("ABRIR-ARCHIVO: no se pudo abrir (" + e.javaClass.simpleName + ")") }
             }
             .setNeutralButton("Compartir") { _, _ ->
@@ -74,7 +74,7 @@ object SavedFile {
                 // [CARPETA-1] tercer botón: «📂 Ubicación» (abre Descargas); fuera de Descargas queda «Cerrar»
                 if (inDownloads(act, uri)) {
                     setNegativeButton("📂 Ubicación") { _, _ ->
-                        if (!openFolder(act)) Toast.makeText(act.applicationContext, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                        if (!openFolder(act)) CastvToast.makeText(act.applicationContext, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
                     }
                 } else setNegativeButton("Cerrar", null)
             }

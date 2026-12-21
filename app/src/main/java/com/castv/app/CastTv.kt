@@ -83,7 +83,7 @@ object CastTv {
     private fun aviso(msg: String) {
         val mc = MediaServer.appContext() ?: return
         main.post {
-            try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+            try { CastvToast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
         }
     }
 

@@ -130,7 +130,7 @@ object VideoMute {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         HojaAlerta(act)
@@ -143,7 +143,7 @@ object VideoMute {
 
     private fun start(act: Activity, uri: Uri, name: String) {
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -164,7 +164,7 @@ object VideoMute {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         thread {
             val res: Result = try {
@@ -184,7 +184,7 @@ object VideoMute {
                         ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
                 if (res.cancelled) {
                     if (dlg == null) LinkJobNotifier.clear(app)
-                    Toast.makeText(app, "Cancelado", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Cancelado", Toast.LENGTH_LONG).show()
                 } else if (res.ok) {
                     if (dlg != null || front) {
                         if (dlg == null) LinkJobNotifier.clear(app)
@@ -194,7 +194,7 @@ object VideoMute {
                     }
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "🔇 No se pudo completar", res.message, null)
-                    Toast.makeText(app, "No se pudo quitar el audio: " + res.message, Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo quitar el audio: " + res.message, Toast.LENGTH_LONG).show()
                 }
             }
         }

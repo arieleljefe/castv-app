@@ -182,10 +182,10 @@ object ImageTools {
     fun reduce(act: Activity, uris: List<Uri>) {
         if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
         if (busy()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        if (uris.size > MAX_FILES) Toast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
+        if (uris.size > MAX_FILES) CastvToast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
         val pics = picsOf(act.applicationContext, uris)
         val dens = act.resources.displayMetrics.density
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -227,7 +227,7 @@ object ImageTools {
 
     private fun runReduce(act: Activity, pics: List<Pic>, side: Int, quality: Int) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -274,11 +274,11 @@ object ImageTools {
                 Mp3Converter.running.set(false)
                 try { dlg.dismiss() } catch (e: Exception) { }
                 if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, if (ok > 0) "Fotos reducidas y guardadas en Descargas" else "No se pudo reducir", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, if (ok > 0) "Fotos reducidas y guardadas en Descargas" else "No se pudo reducir", Toast.LENGTH_LONG).show()
                 } else if (cancelled) {
-                    Toast.makeText(app, "Cancelado" + (if (ok > 0) " ($ok ya guardadas en Descargas)" else ""), Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Cancelado" + (if (ok > 0) " ($ok ya guardadas en Descargas)" else ""), Toast.LENGTH_LONG).show()
                 } else if (ok == 0) {
-                    Toast.makeText(app, "No se pudo reducir: revisa que sean fotos y que haya espacio libre", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo reducir: revisa que sean fotos y que haya espacio libre", Toast.LENGTH_LONG).show()
                 } else if (total == 1) {
                     SavedFile.offer(act, "📐", name, uri)
                 } else {
@@ -290,7 +290,7 @@ object ImageTools {
                         .setMessage(text)
                         .setPositiveButton("Listo", null)
                         .setNeutralButton("📂 Ubicación") { _, _ ->
-                            if (!SavedFile.openFolder(act)) Toast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                            if (!SavedFile.openFolder(act)) CastvToast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
                         }
                         .show()
                 }
@@ -303,10 +303,10 @@ object ImageTools {
     fun toPdf(act: Activity, uris: List<Uri>) {
         if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
         if (busy()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        if (uris.size > MAX_FILES) Toast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
+        if (uris.size > MAX_FILES) CastvToast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
         val list = picsOf(act.applicationContext, uris)
         val dens = act.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * dens).toInt()
@@ -383,7 +383,7 @@ object ImageTools {
 
     private fun runPdf(act: Activity, pics: List<Pic>, a4: Boolean) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -462,13 +462,13 @@ object ImageTools {
                 Mp3Converter.running.set(false)
                 try { dlg.dismiss() } catch (e: Exception) { }
                 if (cancelled) {
-                    Toast.makeText(app, "Cancelado", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(app, "Cancelado", Toast.LENGTH_SHORT).show()
                 } else if (name.isEmpty()) {
-                    Toast.makeText(app, "No se pudo crear el PDF" + (if (error.isNotEmpty()) " ($error)" else ": revisa que sean fotos y que haya espacio libre"), Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo crear el PDF" + (if (error.isNotEmpty()) " ($error)" else ": revisa que sean fotos y que haya espacio libre"), Toast.LENGTH_LONG).show()
                 } else if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, "PDF guardado en Descargas", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "PDF guardado en Descargas", Toast.LENGTH_LONG).show()
                 } else {
-                    if (fail > 0) Toast.makeText(app, fail.toString() + " foto(s) no se pudieron leer y quedaron fuera", Toast.LENGTH_LONG).show()
+                    if (fail > 0) CastvToast.makeText(app, fail.toString() + " foto(s) no se pudieron leer y quedaron fuera", Toast.LENGTH_LONG).show()
                     SavedFile.offer(act, "📄", name, uri)
                 }
             }
@@ -482,14 +482,14 @@ object ImageTools {
     fun collage(act: Activity, uris: List<Uri>) {
         if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
         if (uris.size < 2) {
-            Toast.makeText(act.applicationContext, "Elige al menos 2 fotos para el collage", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Elige al menos 2 fotos para el collage", Toast.LENGTH_SHORT).show()
             return
         }
         if (busy()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        if (uris.size > MAX_COLLAGE) Toast.makeText(act.applicationContext, "Máximo $MAX_COLLAGE fotos en un collage: se toman las primeras", Toast.LENGTH_LONG).show()
+        if (uris.size > MAX_COLLAGE) CastvToast.makeText(act.applicationContext, "Máximo $MAX_COLLAGE fotos en un collage: se toman las primeras", Toast.LENGTH_LONG).show()
         val pics = picsOf(act.applicationContext, uris.take(MAX_COLLAGE))
         val dens = act.resources.displayMetrics.density
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -528,7 +528,7 @@ object ImageTools {
 
     private fun runCollage(act: Activity, pics: List<Pic>, layout: Int, gapIdx: Int, dark: Boolean) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -608,13 +608,13 @@ object ImageTools {
                 Mp3Converter.running.set(false)
                 try { dlg.dismiss() } catch (e: Exception) { }
                 if (cancelled) {
-                    Toast.makeText(app, "Cancelado", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(app, "Cancelado", Toast.LENGTH_SHORT).show()
                 } else if (name.isEmpty()) {
-                    Toast.makeText(app, "No se pudo crear el collage" + (if (error.isNotEmpty()) " ($error)" else ": revisa que sean fotos y que haya espacio libre"), Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo crear el collage" + (if (error.isNotEmpty()) " ($error)" else ": revisa que sean fotos y que haya espacio libre"), Toast.LENGTH_LONG).show()
                 } else if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, "Collage guardado en Descargas", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Collage guardado en Descargas", Toast.LENGTH_LONG).show()
                 } else {
-                    if (fail > 0) Toast.makeText(app, fail.toString() + " foto(s) no se pudieron leer y quedaron fuera", Toast.LENGTH_LONG).show()
+                    if (fail > 0) CastvToast.makeText(app, fail.toString() + " foto(s) no se pudieron leer y quedaron fuera", Toast.LENGTH_LONG).show()
                     SavedFile.offer(act, "🧩", name, uri)
                 }
             }
@@ -627,7 +627,7 @@ object ImageTools {
     private fun runBatch(act: Activity, title: String, doing: String, doneText: String, icon: String, pics: List<Pic>,
                          suffix: String, cleanup: () -> Unit, encode: (Pic) -> ByteArray) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -665,11 +665,11 @@ object ImageTools {
                 Mp3Converter.running.set(false)
                 try { dlg.dismiss() } catch (e: Exception) { }
                 if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, if (ok > 0) "$doneText guardadas en Descargas" else "No se pudo completar", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, if (ok > 0) "$doneText guardadas en Descargas" else "No se pudo completar", Toast.LENGTH_LONG).show()
                 } else if (cancelled) {
-                    Toast.makeText(app, "Cancelado" + (if (ok > 0) " ($ok ya guardadas en Descargas)" else ""), Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Cancelado" + (if (ok > 0) " ($ok ya guardadas en Descargas)" else ""), Toast.LENGTH_LONG).show()
                 } else if (ok == 0) {
-                    Toast.makeText(app, "No se pudo completar: revisa que sean fotos y que haya espacio libre", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo completar: revisa que sean fotos y que haya espacio libre", Toast.LENGTH_LONG).show()
                 } else if (total == 1) {
                     SavedFile.offer(act, icon, name, uri)
                 } else {
@@ -680,7 +680,7 @@ object ImageTools {
                         .setMessage(text)
                         .setPositiveButton("Listo", null)
                         .setNeutralButton("📂 Ubicación") { _, _ ->
-                            if (!SavedFile.openFolder(act)) Toast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                            if (!SavedFile.openFolder(act)) CastvToast.makeText(app, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
                         }
                         .show()
                 }
@@ -692,10 +692,10 @@ object ImageTools {
     fun watermark(act: Activity, uris: List<Uri>, pickLogo: ((Uri) -> Unit) -> Unit) {
         if (act.isFinishing || act.isDestroyed || uris.isEmpty()) return
         if (busy()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        if (uris.size > MAX_FILES) Toast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
+        if (uris.size > MAX_FILES) CastvToast.makeText(act.applicationContext, "Máximo $MAX_FILES fotos a la vez: se toman las primeras", Toast.LENGTH_LONG).show()
         val app = act.applicationContext
         val pics = picsOf(app, uris)
         val dens = act.resources.displayMetrics.density
@@ -780,9 +780,9 @@ object ImageTools {
             val text = etText.text.toString().trim()
             val logo = logoUri
             if (isText && text.isEmpty()) {
-                Toast.makeText(app, "Escribe el texto de la marca", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(app, "Escribe el texto de la marca", Toast.LENGTH_SHORT).show()
             } else if (!isText && logo == null) {
-                Toast.makeText(app, "Elige el logo", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(app, "Elige el logo", Toast.LENGTH_SHORT).show()
             } else {
                 val pos = posRow.second.selectedItemPosition
                 val pct = floatArrayOf(0.15f, 0.25f, 0.40f)[sizeRow.second.selectedItemPosition.coerceIn(0, 2)]

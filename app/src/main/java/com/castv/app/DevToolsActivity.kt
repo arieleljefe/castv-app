@@ -42,7 +42,7 @@ import java.util.Locale
 class DevToolsActivity : CastvActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    private fun toast(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     private var tabId = 2
     private val vals = HashMap<String, TextView>()   // [DEV-PRO-2] valores del panel que se refrescan solos

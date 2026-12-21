@@ -123,7 +123,7 @@ object VideoJoinRe {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Unión cancelada", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Unión cancelada", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -133,7 +133,7 @@ object VideoJoinRe {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "🔗 No se pudo unir", message, null)
-            Toast.makeText(app, "No se pudo unir: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo unir: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -193,13 +193,13 @@ object VideoJoinRe {
         if (flags.size != uris.size) return
         if (photoMs > 0L && !prepared) {   // [UNIR-6] primero se preparan las fotos en un hilo y luego se sigue aquí
             val appCtx = act.applicationContext
-            Toast.makeText(appCtx, "Preparando las fotos…", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(appCtx, "Preparando las fotos…", Toast.LENGTH_SHORT).show()
             thread {
                 val ready = prepPhotos(appCtx, uris.filterIndexed { i, _ -> flags[i] })
                 Handler(Looper.getMainLooper()).post {
                     if (ready == null) {
                         try { File(appCtx.cacheDir, PHOTO_DIR).deleteRecursively() } catch (e: Exception) { }
-                        Toast.makeText(appCtx, "No se pudo leer alguna de las fotos", Toast.LENGTH_LONG).show()
+                        CastvToast.makeText(appCtx, "No se pudo leer alguna de las fotos", Toast.LENGTH_LONG).show()
                     } else {
                         var n = 0
                         val merged = uris.mapIndexed { i, u -> if (flags[i]) ready[n++] else u }
@@ -210,7 +210,7 @@ object VideoJoinRe {
             return
         }
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -231,7 +231,7 @@ object VideoJoinRe {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val tmp = File(app.cacheDir, "castv_unir.mp4")
         try { tmp.delete() } catch (e: Exception) { }

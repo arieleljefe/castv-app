@@ -60,13 +60,13 @@ object DoblajeVideo {
 
     fun show(act: Activity, uri: Uri, name: String, frases: List<Frase>, idioma: String) {
         if (act.isFinishing || act.isDestroyed) return
-        if (frases.isEmpty()) { Toast.makeText(act.applicationContext, "No hay subtítulos", Toast.LENGTH_SHORT).show(); return }
+        if (frases.isEmpty()) { CastvToast.makeText(act.applicationContext, "No hay subtítulos", Toast.LENGTH_SHORT).show(); return }
         if (frases.size > MAX_FRASES) {
-            Toast.makeText(act.applicationContext, "Son demasiadas frases (${frases.size}); el máximo es $MAX_FRASES", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(act.applicationContext, "Son demasiadas frases (${frases.size}); el máximo es $MAX_FRASES", Toast.LENGTH_LONG).show()
             return
         }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         HojaAlerta(act)
@@ -88,7 +88,7 @@ object DoblajeVideo {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Doblaje cancelado", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Doblaje cancelado", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -98,7 +98,7 @@ object DoblajeVideo {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "🗣 No se pudo doblar", message, null)
-            Toast.makeText(app, "No se pudo doblar: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo doblar: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -138,7 +138,7 @@ object DoblajeVideo {
 
     private fun start(act: Activity, uri: Uri, name: String, frases: List<Frase>, idioma: String) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -159,7 +159,7 @@ object DoblajeVideo {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val pcm = File(app.cacheDir, "castv_doblaje.pcm")
         val tmp = File(app.cacheDir, "castv_doblaje.mp4")

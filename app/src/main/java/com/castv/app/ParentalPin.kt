@@ -49,7 +49,7 @@ object ParentalPin {
                     onOk()
                 } else {
                     et.setText("")
-                    Toast.makeText(activity, "PIN incorrecto", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(activity, "PIN incorrecto", Toast.LENGTH_SHORT).show()
                 }
             }
         }

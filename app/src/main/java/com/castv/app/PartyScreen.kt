@@ -82,7 +82,7 @@ object PartyScreen {
     fun keyFrame() { keyFlag = true }
 
     private fun toast(ctx: Context, msg: String) {
-        ui.post { try { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
+        ui.post { try { CastvToast.makeText(ctx, msg, Toast.LENGTH_LONG).show() } catch (e: Exception) { } }
     }
 
     // ------------------------------------------------------------ una canción

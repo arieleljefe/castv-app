@@ -529,7 +529,7 @@ class CamTvService : Service() {
     }
 
     private fun toast(msg: String) {
-        ui.post { android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() }
+        ui.post { CastvToast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

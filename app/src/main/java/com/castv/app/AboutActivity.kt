@@ -251,7 +251,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {
-            Toast.makeText(this, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
         }
     }
 

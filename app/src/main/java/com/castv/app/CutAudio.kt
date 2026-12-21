@@ -71,7 +71,7 @@ object CutAudio {
                 try {
                     act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/mpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 } catch (e: Exception) {
-                    Toast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
                 }
             }
             b.setNeutralButton("Compartir") { _, _ ->
@@ -173,11 +173,11 @@ object CutAudio {
         val hook = pauseHook   // [CORTAR-2]
         pauseHook = null
         if (durationMs < 2000L) {
-            Toast.makeText(act.applicationContext, "No sé cuánto dura este archivo", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No sé cuánto dura este archivo", Toast.LENGTH_SHORT).show()
             return
         }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val sp = act.applicationContext.getSharedPreferences("castv_cut", Context.MODE_PRIVATE)   // [ONDA-4]
@@ -383,7 +383,7 @@ object CutAudio {
         val preview = Preview(act, uri) { ok ->
             play.text = "▶ Oír el tramo"
             playEnd.text = "▶ Oír el final"
-            if (!ok) Toast.makeText(act.applicationContext, "No se pudo oír el tramo", Toast.LENGTH_SHORT).show()
+            if (!ok) CastvToast.makeText(act.applicationContext, "No se pudo oír el tramo", Toast.LENGTH_SHORT).show()
         }
         play.setOnClickListener {
             if (preview.playing) {
@@ -466,7 +466,7 @@ object CutAudio {
     /** Corta [startMs]..[endMs] y lo guarda en Descargas; avance y Cancelar por notificación (o recuadro si están apagadas). */
     fun start(act: Activity, uri: Uri, name: String, startMs: Long, endMs: Long, video: Boolean = false, dest: Int = Mp3Converter.DEST_DOWNLOADS, fadeInSec: Int = 0, fadeOutSec: Int = 0, normalize: Boolean = false) {   // [CORTAR-1b] [TONO-1] dest; [AUD-1] fundidos; [ONDA-1] normalize = subir el volumen al máximo
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -487,7 +487,7 @@ object CutAudio {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         thread {
             val res = try {
@@ -503,7 +503,7 @@ object CutAudio {
                     if (pk > 0) {
                         gain = CutWave.gainFor(pk)
                         val db = Math.round(20.0 * Math.log10(gain.toDouble())).toInt()
-                        act.runOnUiThread { Toast.makeText(app, if (db >= 1) "Volumen subido +$db dB" else "El volumen ya estaba al máximo", Toast.LENGTH_SHORT).show() }
+                        act.runOnUiThread { CastvToast.makeText(app, if (db >= 1) "Volumen subido +$db dB" else "El volumen ya estaba al máximo", Toast.LENGTH_SHORT).show() }
                     } else if (!stop()) {
                         DebugLog.add("CORTAR: no se pudo medir el volumen; se corta sin subirlo")
                     }
@@ -522,7 +522,7 @@ object CutAudio {
                         ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
                 if (res.cancelled) {
                     if (dlg == null) LinkJobNotifier.clear(app)
-                    Toast.makeText(app, "Corte cancelado", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(app, "Corte cancelado", Toast.LENGTH_SHORT).show()
                 } else if (res.ok) {
                     if (dlg != null || front) {
                         if (dlg == null) LinkJobNotifier.clear(app)
@@ -533,7 +533,7 @@ object CutAudio {
                     }
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "✂️ No se pudo completar", res.message, null)
-                    Toast.makeText(app, "No se pudo cortar: " + res.message, Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo cortar: " + res.message, Toast.LENGTH_LONG).show()
                 }
             }
         }

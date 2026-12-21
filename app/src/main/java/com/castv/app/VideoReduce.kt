@@ -114,12 +114,12 @@ object VideoReduce {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val m = meta(act.applicationContext, uri)
         if (m == null) {
-            Toast.makeText(act.applicationContext, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         val dens = act.resources.displayMetrics.density
@@ -218,7 +218,7 @@ object VideoReduce {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Reducción cancelada", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Reducción cancelada", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -228,7 +228,7 @@ object VideoReduce {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "📉 No se pudo reducir", message, null)
-            Toast.makeText(app, "No se pudo reducir: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo reducir: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -267,7 +267,7 @@ object VideoReduce {
 
     private fun start(act: Activity, uri: Uri, name: String, m: Meta, targetBytes: Long) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -288,7 +288,7 @@ object VideoReduce {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val tmp = File(app.cacheDir, "castv_reducir.mp4")
         try { tmp.delete() } catch (e: Exception) { }

@@ -33,11 +33,11 @@ object VideoFrames {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (Build.VERSION.SDK_INT < 29) {
-            Toast.makeText(app, "Video a fotos necesita Android 10 o más", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Video a fotos necesita Android 10 o más", Toast.LENGTH_LONG).show()
             return
         }
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         var total = 0L
@@ -50,13 +50,13 @@ object VideoFrames {
             try { mr.release() } catch (e: Exception) { }
         }
         if (total < 1000L) {
-            Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         val from = fromMs.coerceIn(0L, total - 500L)
         val to = if (toMs <= 0L || toMs > total) total else toMs
         if (to - from < 500L) {
-            Toast.makeText(app, "El tramo es muy corto", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "El tramo es muy corto", Toast.LENGTH_SHORT).show()
             return
         }
         val items = Array(STEPS.size) { i -> val c = count(from, to, STEPS[i]); LABELS[i] + " · " + c + (if (c == 1) " foto" else " fotos") }
@@ -65,7 +65,7 @@ object VideoFrames {
             .setItems(items) { _, which ->
                 val c = count(from, to, STEPS[which])
                 if (c > MAX_FRAMES) {
-                    Toast.makeText(app, "Serían $c fotos y el máximo es $MAX_FRAMES: elige un tiempo más largo", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Serían $c fotos y el máximo es $MAX_FRAMES: elige un tiempo más largo", Toast.LENGTH_LONG).show()
                 } else {
                     start(act, uri, name, from, to, STEPS[which])
                 }
@@ -79,7 +79,7 @@ object VideoFrames {
 
     private fun start(act: Activity, uri: Uri, name: String, from: Long, to: Long, stepSec: Int) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -161,7 +161,7 @@ object VideoFrames {
                     bad -> "Se guardaron $n fotos en Descargas › $folder (se detuvo: ¿falta espacio?)"
                     else -> "Se guardaron $n fotos en Descargas › $folder"
                 }
-                Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
+                CastvToast.makeText(app, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

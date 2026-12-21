@@ -53,19 +53,19 @@ object VideoReverse {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val m = VideoReduce.meta(app, uri)
         if (m == null) {
-            Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         val from = fromMs.coerceIn(0L, maxOf(0L, m.durMs - 500L))
         val to = if (toMs <= 0L || toMs > m.durMs) m.durMs else toMs
         val span = minOf(to - from, MAX_MS)
         if (span < 500L) {
-            Toast.makeText(app, "El tramo es muy corto", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "El tramo es muy corto", Toast.LENGTH_SHORT).show()
             return
         }
         val tooLong = (to - from) > MAX_MS
@@ -93,7 +93,7 @@ object VideoReverse {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Al revés cancelado", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Al revés cancelado", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -103,7 +103,7 @@ object VideoReverse {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "⏪ No se pudo hacer al revés", message, null)
-            Toast.makeText(app, "No se pudo hacer al revés: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo hacer al revés: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -142,7 +142,7 @@ object VideoReverse {
 
     private fun start(act: Activity, uri: Uri, name: String, m: VideoReduce.Meta, fromMs: Long, spanMs: Long) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -164,7 +164,7 @@ object VideoReverse {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val main = Handler(Looper.getMainLooper())
         fun say(text: String, pct: Int) {

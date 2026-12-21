@@ -681,6 +681,6 @@ object Podcasts {
     }
 
     internal fun toast(a: Activity, msg: String) {
-        a.runOnUiThread { android.widget.Toast.makeText(a, msg, android.widget.Toast.LENGTH_SHORT).show() }
+        a.runOnUiThread { CastvToast.makeText(a, msg, android.widget.Toast.LENGTH_SHORT).show() }
     }
 }

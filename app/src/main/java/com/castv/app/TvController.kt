@@ -785,7 +785,7 @@ $innerXml
                 msg += " Puedes instalar el receptor CASTV desde la ficha de tu Roku, en el barrido de red."
             }
             if (mc != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
-                try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+                try { CastvToast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
             }
         }
         return ok
@@ -795,7 +795,7 @@ $innerXml
     private fun avisoRoku(msg: String) {
         val mc = MediaServer.appContext() ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            try { android.widget.Toast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+            try { CastvToast.makeText(mc, msg, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) { }
         }
     }
 

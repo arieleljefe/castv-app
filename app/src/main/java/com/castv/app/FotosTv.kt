@@ -79,7 +79,7 @@ object FotosTv {
             uris.add(u)
             names.add(nameOf(act, u))
         }
-        if (picked.size > MAX_FOTOS) Toast.makeText(act, "Máximo $MAX_FOTOS fotos a la vez", Toast.LENGTH_SHORT).show()
+        if (picked.size > MAX_FOTOS) CastvToast.makeText(act, "Máximo $MAX_FOTOS fotos a la vez", Toast.LENGTH_SHORT).show()
         index = 0
         autoIdx = 0
         ambiente = false   // [AMBIENTE-1]
@@ -237,7 +237,7 @@ object FotosTv {
     }
 
     private fun say(app: Context, msg: String) {
-        ui.post { Toast.makeText(app, msg, Toast.LENGTH_SHORT).show() }
+        ui.post { CastvToast.makeText(app, msg, Toast.LENGTH_SHORT).show() }
     }
 
     private fun sendCurrent(app: Context) {

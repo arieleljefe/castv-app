@@ -209,7 +209,7 @@ class EnviarQrActivity : Activity() {
 
     private fun start(recv: Boolean, list: List<EnviarQr.Item>) {
         if (CastvNet.localIpAddress(TvController.tvIp) == null || ServerState.error != null) {
-            Toast.makeText(this, "Sin Wi-Fi o sin servidor", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(this, "Sin Wi-Fi o sin servidor", Toast.LENGTH_LONG).show()
             return
         }
         EnviarQr.open(recv, list)

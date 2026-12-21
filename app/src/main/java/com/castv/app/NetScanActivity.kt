@@ -104,7 +104,7 @@ class NetScanActivity : CastvActivity() {
     private var line = Color.LTGRAY
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+    private fun toast(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     /** [INTERFAZ-4] Muestra una de las tres páginas; Atrás vuelve a la principal desde las otras dos. */
     private fun irA(n: Int) {
@@ -846,7 +846,7 @@ class NetScanActivity : CastvActivity() {
                     } else Thread {
                         val res = TvController.rokuBiblioteca(d.ip)
                         runOnUiThread {
-                            if (!isFinishing && !isDestroyed) Toast.makeText(this, res.second + (if (res.first) " Usa las flechas de abajo." else ""), Toast.LENGTH_LONG).show()
+                            if (!isFinishing && !isDestroyed) CastvToast.makeText(this, res.second + (if (res.first) " Usa las flechas de abajo." else ""), Toast.LENGTH_LONG).show()
                         }
                     }.start()
                 }
@@ -983,7 +983,7 @@ class NetScanActivity : CastvActivity() {
 
     /** [JUEGOS-PC-1c] Despierta la PC por red y avisa cuando Sunshine contesta (hasta [JuegosPc.ESPERA_MS]). */
     private fun encenderPc(d: NetScan.Device) {
-        Toast.makeText(this, "⏻ Encendiendo la PC… (hasta " + JuegosPc.ESPERA_MS / 1000 + " s)", Toast.LENGTH_LONG).show()
+        CastvToast.makeText(this, "⏻ Encendiendo la PC… (hasta " + JuegosPc.ESPERA_MS / 1000 + " s)", Toast.LENGTH_LONG).show()
         Thread {
             val r = try { JuegosPc.encender(this, d.ip) } catch (e: Exception) { DebugLog.err("JUEGOS-PC-1c", e); false }
             runOnUiThread {
@@ -993,7 +993,7 @@ class NetScanActivity : CastvActivity() {
                     false -> "La PC no respondió en " + JuegosPc.ESPERA_MS / 1000 + " s. Revisa que tenga activado Wake-on-LAN (BIOS y tarjeta de red) y que esté por cable; algunas PC solo despiertan así."
                     null -> "CASTV no tiene la MAC de esta PC"
                 }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                CastvToast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }
         }.start()
     }

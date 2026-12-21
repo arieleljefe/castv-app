@@ -95,8 +95,8 @@ object TvDoctor {
                     try {
                         val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("Doctor de TV", informe.toString()))
-                        Toast.makeText(act, "Informe copiado", Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) { Toast.makeText(act, "No se pudo copiar", Toast.LENGTH_SHORT).show() }
+                        CastvToast.makeText(act, "Informe copiado", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) { CastvToast.makeText(act, "No se pudo copiar", Toast.LENGTH_SHORT).show() }
                 }
             }
         }.start()
@@ -168,12 +168,12 @@ object TvDoctor {
                 TvController.select(tv)
                 act.runOnUiThread {
                     if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                    Toast.makeText(act, "TV elegida: " + tv.name, Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(act, "TV elegida: " + tv.name, Toast.LENGTH_SHORT).show()
                     alElegir()
                 }
             } catch (e: Exception) {
                 DebugLog.err("DOCTOR TV usar", e)
-                act.runOnUiThread { Toast.makeText(act, "No se pudo conectar con esa TV", Toast.LENGTH_SHORT).show() }
+                act.runOnUiThread { CastvToast.makeText(act, "No se pudo conectar con esa TV", Toast.LENGTH_SHORT).show() }
             }
         }.start()
     }
@@ -190,10 +190,10 @@ object TvDoctor {
                 val ip = campo.text.toString().trim()
                 val partes = ip.split('.')
                 if (partes.size != 4 || partes.any { (it.toIntOrNull() ?: -1) !in 0..255 }) {
-                    Toast.makeText(act, "Esa IP no es válida", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(act, "Esa IP no es válida", Toast.LENGTH_SHORT).show()
                     alVolver?.invoke()
                 } else {
-                    Toast.makeText(act, "Preguntando a $ip…", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(act, "Preguntando a $ip…", Toast.LENGTH_SHORT).show()
                     Thread {
                         val tv = preguntarDirecto(ip)
                         act.runOnUiThread {

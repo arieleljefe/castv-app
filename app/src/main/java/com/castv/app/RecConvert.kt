@@ -54,15 +54,15 @@ object RecConvert {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
         val size = sizeOf(app, uri)
-        if (size <= 0L) { Toast.makeText(app, "No pude leer esta grabación", Toast.LENGTH_SHORT).show(); return }
+        if (size <= 0L) { CastvToast.makeText(app, "No pude leer esta grabación", Toast.LENGTH_SHORT).show(); return }
         val need = size * 2 + 100_000_000L
         if (app.cacheDir.usableSpace < need) {
-            Toast.makeText(app, "Falta espacio: se necesitan unos ${fmtMb(need)} libres para convertir", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Falta espacio: se necesitan unos ${fmtMb(need)} libres para convertir", Toast.LENGTH_LONG).show()
             return
         }
         val dens = act.resources.displayMetrics.density
@@ -93,7 +93,7 @@ object RecConvert {
                 ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
         if (cancelled) {
             if (dlg == null) LinkJobNotifier.clear(app)
-            Toast.makeText(app, "Conversión cancelada", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "Conversión cancelada", Toast.LENGTH_LONG).show()
         } else if (ok) {
             if (dlg != null || front) {
                 if (dlg == null) LinkJobNotifier.clear(app)
@@ -103,7 +103,7 @@ object RecConvert {
             }
         } else {
             if (dlg == null) LinkJobNotifier.done(app, "🔄 No se pudo convertir", message, null)
-            Toast.makeText(app, "No se pudo convertir: $message", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(app, "No se pudo convertir: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -145,7 +145,7 @@ object RecConvert {
 
     private fun start(act: Activity, uri: Uri, name: String, deleteSource: Boolean) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -166,7 +166,7 @@ object RecConvert {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         val tmp = File(app.cacheDir, "castv_grabacion.mp4")
         try { tmp.delete() } catch (e: Exception) { }

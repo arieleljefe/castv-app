@@ -46,7 +46,7 @@ object VideoClips {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (busy() || !Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val at = posMs.coerceAtLeast(0L)
@@ -78,9 +78,9 @@ object VideoClips {
             main.post {
                 Mp3Converter.running.set(false)
                 if (n.isEmpty()) {
-                    Toast.makeText(app, "No se pudo sacar la foto de este momento", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo sacar la foto de este momento", Toast.LENGTH_LONG).show()
                 } else if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, "Foto guardada en Descargas", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "Foto guardada en Descargas", Toast.LENGTH_LONG).show()
                 } else {
                     SavedFile.offer(act, "📷", n, u)
                 }
@@ -95,7 +95,7 @@ object VideoClips {
         if (act.isFinishing || act.isDestroyed) return
         val app = act.applicationContext
         if (busy()) {
-            Toast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         var w = 0
@@ -114,7 +114,7 @@ object VideoClips {
             try { mr.release() } catch (e: Exception) { }
         }
         if (w <= 0 || h <= 0 || totalMs < 1000L) {
-            Toast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "No pude leer este video", Toast.LENGTH_SHORT).show()
             return
         }
         val vw = w
@@ -185,7 +185,7 @@ object VideoClips {
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val st = CutAudio.parse(etStart.text.toString())
             if (st == null || st > total - 1000L) {
-                Toast.makeText(app, "Revisa el inicio: debe quedar al menos 1 s antes del final", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(app, "Revisa el inicio: debe quedar al menos 1 s antes del final", Toast.LENGTH_SHORT).show()
             } else {
                 val span = spans[spanRow.second.selectedItemPosition.coerceIn(0, spans.size - 1)] * 1000L
                 val wd = widths[widthRow.second.selectedItemPosition.coerceIn(0, widths.size - 1)]
@@ -198,7 +198,7 @@ object VideoClips {
 
     private fun runGif(act: Activity, uri: Uri, name: String, startMs: Long, spanMs: Long, vw: Int, vh: Int, wantW: Int, fps: Int) {
         if (!Mp3Converter.running.compareAndSet(false, true)) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -275,11 +275,11 @@ object VideoClips {
                 Mp3Converter.running.set(false)
                 try { dlg.dismiss() } catch (e: Exception) { }
                 if (cancelled) {
-                    Toast.makeText(app, "GIF cancelado", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(app, "GIF cancelado", Toast.LENGTH_SHORT).show()
                 } else if (n.isEmpty()) {
-                    Toast.makeText(app, "No se pudo crear el GIF" + (if (error.isNotEmpty()) " ($error)" else ""), Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo crear el GIF" + (if (error.isNotEmpty()) " ($error)" else ""), Toast.LENGTH_LONG).show()
                 } else if (act.isFinishing || act.isDestroyed) {
-                    Toast.makeText(app, "GIF guardado en Descargas", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "GIF guardado en Descargas", Toast.LENGTH_LONG).show()
                 } else {
                     SavedFile.offer(act, "🎞", n, u)
                 }

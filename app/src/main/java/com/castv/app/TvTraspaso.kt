@@ -33,14 +33,14 @@ object TvTraspaso {
     private fun nombre(tv: TvController.Tv): String = DevUi.nombre(tv.name, tv.ip)
 
     private fun avisar(act: Activity, texto: String) {
-        act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) Toast.makeText(act, texto, Toast.LENGTH_LONG).show() }
+        act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) CastvToast.makeText(act, texto, Toast.LENGTH_LONG).show() }
     }
 
     /** Pasa [que] a la TV [nueva]. [alTerminar] corre en el hilo principal cuando la nueva aceptó (igual que el «alElegir» de siempre). */
     fun pasar(act: Activity, nueva: TvController.Tv, que: Que, plan: Plan, alTerminar: () -> Unit) {
         val vieja = TvController.guardar() ?: return
         val prefs = act.getSharedPreferences("castv", Context.MODE_PRIVATE)
-        Toast.makeText(act, "🔌 " + nueva.name, Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(act, "🔌 " + nueva.name, Toast.LENGTH_SHORT).show()
         Thread {
             // 1) el punto, leído de la TV vieja ANTES de cambiar nada
             var pos = -1

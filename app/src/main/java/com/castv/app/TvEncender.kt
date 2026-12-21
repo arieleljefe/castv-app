@@ -269,7 +269,7 @@ object TvEncender {
 
     private fun aviso(ctx: Context, msg: String) {
         Handler(Looper.getMainLooper()).post {
-            try { Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show() } catch (e: Exception) { }
+            try { CastvToast.makeText(ctx, msg, Toast.LENGTH_LONG).show() } catch (e: Exception) { }
         }
     }
 
@@ -346,17 +346,17 @@ object TvEncender {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val lista = leerMacs(et!!.text.toString())
             if (lista == null) {
-                Toast.makeText(act, "Esa MAC no es válida: son 12 dígitos, por ejemplo AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show()
+                CastvToast.makeText(act, "Esa MAC no es válida: son 12 dígitos, por ejemplo AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             prefs(act).edit().putBoolean("on_" + tv.ip, cb!!.isChecked).apply()
             if (lista.isEmpty()) prefs(act).edit().remove("mac_" + tv.ip).remove("man_" + tv.ip).apply()
             else guardarMacs(act, tv.ip, lista, true)
-            Toast.makeText(act, "Guardado", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act, "Guardado", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            Toast.makeText(act, "Leyendo…", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act, "Leyendo…", Toast.LENGTH_SHORT).show()
             Thread {
                 val antes = macs(act, tv.ip)
                 try { prefs(act).edit().remove("man_" + tv.ip).apply(); aprender(act, tv) } catch (e: Exception) { DebugLog.err("ENCENDER-TV-1 leer", e) }
@@ -364,10 +364,10 @@ object TvEncender {
                 act.runOnUiThread {
                     if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                     if (ahora.isEmpty()) {
-                        Toast.makeText(act, "Android no dejó leerla. Escríbela: en la TV, Ajustes › Red › Estado (o en el router).", Toast.LENGTH_LONG).show()
+                        CastvToast.makeText(act, "Android no dejó leerla. Escríbela: en la TV, Ajustes › Red › Estado (o en el router).", Toast.LENGTH_LONG).show()
                     } else {
                         et!!.setText(ahora.joinToString(", "))
-                        if (ahora == antes) Toast.makeText(act, "Esa MAC ya estaba guardada", Toast.LENGTH_SHORT).show()
+                        if (ahora == antes) CastvToast.makeText(act, "Esa MAC ya estaba guardada", Toast.LENGTH_SHORT).show()
                     }
                 }
             }.apply { isDaemon = true }.start()

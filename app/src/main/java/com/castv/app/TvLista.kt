@@ -510,7 +510,7 @@ object TvLista {
             b.setNeutralButton("Usar el navegador de la TV") { _, _ ->
                 val t = agregarNavegador(act, tv.ip)   // la fila AirPlay de esta IP pasa a «Navegador»
                 if (t == null) {
-                    Toast.makeText(act, "Esa IP no es de una red local", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(act, "Esa IP no es de una red local", Toast.LENGTH_LONG).show()
                 } else {
                     act.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putString("tvIp", t.ip).apply()
                     WebPlayer.dialogoQr(act, t, alElegir)
@@ -524,7 +524,7 @@ object TvLista {
 
     /** Informe copiable de una TV, de cualquier camino. Las IP salen cortas (x.x.x.N) para poder compartirlo. */
     fun probar(act: Activity, tv: TvController.Tv) {
-        Toast.makeText(act, "Probando " + tv.name + "…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(act, "Probando " + tv.name + "…", Toast.LENGTH_SHORT).show()
         Thread {
             val texto = try { informe(act, tv) } catch (e: Exception) { "No se pudo completar la prueba: " + e.javaClass.simpleName }
             act.runOnUiThread {
@@ -536,7 +536,7 @@ object TvLista {
                         try {
                             val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Prueba de TV", texto))
-                            Toast.makeText(act, "Copiado", Toast.LENGTH_SHORT).show()
+                            CastvToast.makeText(act, "Copiado", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) { DebugLog.err("TV LISTA copiar", e) }
                     }
                     .setNegativeButton("Cerrar", null)
@@ -618,7 +618,7 @@ object TvLista {
     private fun emparejarEnProbar(ctx: Context, v: Via, ip: String): String {
         val r = TvMarcas.emparejar(ctx, v, ip) { msg ->
             val a = ctx as? Activity
-            if (a != null && !a.isFinishing && !a.isDestroyed) a.runOnUiThread { Toast.makeText(a, msg, Toast.LENGTH_LONG).show() }
+            if (a != null && !a.isFinishing && !a.isDestroyed) a.runOnUiThread { CastvToast.makeText(a, msg, Toast.LENGTH_LONG).show() }
         }
         return "Emparejamiento: " + r.texto + (if (r.ok) " · el envío abre el reproductor web en el navegador de la TV" else "")
     }

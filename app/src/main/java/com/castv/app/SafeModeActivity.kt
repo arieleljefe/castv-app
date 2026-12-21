@@ -65,7 +65,7 @@ class SafeModeActivity : AppCompatActivity() {
         try {
             Store.init(this)
             startActivity(Intent(this, SettingsActivity::class.java).putExtra("autoUpdate", true))
-        } catch (e: Exception) { Toast.makeText(this, "No se pudo abrir la búsqueda", Toast.LENGTH_LONG).show() }
+        } catch (e: Exception) { CastvToast.makeText(this, "No se pudo abrir la búsqueda", Toast.LENGTH_LONG).show() }
     }
 
     private fun share() {
@@ -74,6 +74,6 @@ class SafeModeActivity : AppCompatActivity() {
         val text = if (full != null) "CASTV: diagnóstico completo\n\n" + full else "CASTV: informe de cierres\n\n" + CrashLog.report(this)
         try {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartir informe"))
-        } catch (e: Exception) { Toast.makeText(this, "No hay una app para compartirlo", Toast.LENGTH_LONG).show() }
+        } catch (e: Exception) { CastvToast.makeText(this, "No hay una app para compartirlo", Toast.LENGTH_LONG).show() }
     }
 }

@@ -91,7 +91,7 @@ object PhotoViewer {
                     val b = decode(a, uris[want], maxDim)
                     ui.post {
                         if (!dlg.isShowing) return@post
-                        if (b == null) { if (index == want) android.widget.Toast.makeText(a, "No se pudo abrir esta foto", android.widget.Toast.LENGTH_SHORT).show(); return@post }
+                        if (b == null) { if (index == want) CastvToast.makeText(a, "No se pudo abrir esta foto", android.widget.Toast.LENGTH_SHORT).show(); return@post }
                         cache[want] = b
                         if (index == want) zoom.setBitmap(b)
                     }

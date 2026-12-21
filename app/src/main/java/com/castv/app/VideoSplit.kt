@@ -416,12 +416,12 @@ object VideoSplit {
     fun show(act: Activity, uri: Uri, name: String) {
         if (act.isFinishing || act.isDestroyed) return
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val total = sizeOf(act.applicationContext, uri)
         if (total <= 0L) {
-            Toast.makeText(act.applicationContext, "No pude leer el peso de este video", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No pude leer el peso de este video", Toast.LENGTH_SHORT).show()
             return
         }
         val durMs = durationMs(act.applicationContext, uri)
@@ -571,7 +571,7 @@ object VideoSplit {
         try {
             act.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) {
-            Toast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No hay una app para abrirlo", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -646,7 +646,7 @@ object VideoSplit {
         if (r.uris.isNotEmpty()) {
             // [CARPETA-1b] «Carpeta» reemplaza a «Cerrar» (Android solo admite 3 botones; tocar fuera cierra)
             b.setNegativeButton("Carpeta") { _, _ ->
-                if (!SavedFile.openFolder(act)) Toast.makeText(act.applicationContext, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
+                if (!SavedFile.openFolder(act)) CastvToast.makeText(act.applicationContext, "No hay una app de archivos para abrir Descargas", Toast.LENGTH_SHORT).show()
             }
             b.setPositiveButton("Compartir") { _, _ ->
                 try {
@@ -665,7 +665,7 @@ object VideoSplit {
     /** Divide y guarda; avance y Cancelar por notificación (o recuadro si Android las tiene apagadas). */
     private fun start(act: Activity, uri: Uri, name: String, limitBytes: Long, segUs: Long) {
         if (Mp3Converter.running.get() || LinkDownload.running.get()) {
-            Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
         val app = act.applicationContext
@@ -686,7 +686,7 @@ object VideoSplit {
             }
         } else {
             LinkJobNotifier.progress(app, title, "Preparando…", -1)
-            Toast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(app, "En segundo plano: mira la notificación para ver el avance o cancelar", Toast.LENGTH_SHORT).show()
         }
         thread {
             val res: SplitResult = try {
@@ -708,7 +708,7 @@ object VideoSplit {
                         ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true)
                 if (res.cancelled) {
                     if (dlg == null) LinkJobNotifier.clear(app)
-                    Toast.makeText(app, if (res.names.isEmpty()) "División cancelada" else "División cancelada: ya quedaron ${res.names.size} partes en Descargas", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, if (res.names.isEmpty()) "División cancelada" else "División cancelada: ya quedaron ${res.names.size} partes en Descargas", Toast.LENGTH_LONG).show()
                 } else if (res.ok) {
                     if (dlg != null || front) {
                         if (dlg == null) LinkJobNotifier.clear(app)
@@ -718,7 +718,7 @@ object VideoSplit {
                     }
                 } else {
                     if (dlg == null) LinkJobNotifier.done(app, "✂️ No se pudo completar", res.message, null)
-                    Toast.makeText(app, "No se pudo dividir: " + res.message, Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(app, "No se pudo dividir: " + res.message, Toast.LENGTH_LONG).show()
                 }
             }
         }

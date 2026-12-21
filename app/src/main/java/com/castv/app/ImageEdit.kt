@@ -951,15 +951,15 @@ object ImageEdit {
 
     /** Punto de entrada: carga la foto en segundo plano y abre el editor. */
     fun open(act: Activity, uri: Uri) {
-        if (running) { Toast.makeText(act.applicationContext, "Ya se está guardando una imagen", Toast.LENGTH_SHORT).show(); return }
-        Toast.makeText(act.applicationContext, "Abriendo imagen…", Toast.LENGTH_SHORT).show()
+        if (running) { CastvToast.makeText(act.applicationContext, "Ya se está guardando una imagen", Toast.LENGTH_SHORT).show(); return }
+        CastvToast.makeText(act.applicationContext, "Abriendo imagen…", Toast.LENGTH_SHORT).show()
         thread {
             val bmp = load(act.applicationContext, uri)
             val name = displayName(act.applicationContext, uri)
             act.runOnUiThread {
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                 if (bmp == null) {
-                    Toast.makeText(act.applicationContext, "No se pudo abrir esa imagen", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(act.applicationContext, "No se pudo abrir esa imagen", Toast.LENGTH_LONG).show()
                 } else show(act, bmp, name)
             }
         }
@@ -1236,7 +1236,7 @@ object ImageEdit {
                     thumbsFn()
                 } catch (e: Throwable) {   // sin memoria: se vuelve al paso anterior
                     if (undo.isNotEmpty()) st.set(undo.removeAt(undo.size - 1))
-                    Toast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(act.applicationContext, "No hay memoria para esto; prueba con otra foto", Toast.LENGTH_LONG).show()
                     syncUi()
                     view.invalidate()
                     topFn()
@@ -1791,13 +1791,13 @@ object ImageEdit {
     /** Guarda el resultado en Descargas (Android 10 o más) como «nombre (editado)». */
     private fun write(act: Activity, orig: Bitmap, st: State, png: Boolean, name: String, done: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < 29) {
-            Toast.makeText(act.applicationContext, "Para guardar la imagen hace falta Android 10 o más", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(act.applicationContext, "Para guardar la imagen hace falta Android 10 o más", Toast.LENGTH_LONG).show()
             done(false)
             return
         }
         if (running) { done(false); return }
         running = true
-        Toast.makeText(act.applicationContext, "Guardando imagen…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(act.applicationContext, "Guardando imagen…", Toast.LENGTH_SHORT).show()
         thread {
             var uri: Uri? = null
             var fileName = ""
@@ -1848,7 +1848,7 @@ object ImageEdit {
                 if (ok) {
                     SavedFile.offer(act, "🖼", fileName, uri)
                 } else {
-                    Toast.makeText(act.applicationContext, "No se pudo guardar la imagen", Toast.LENGTH_LONG).show()
+                    CastvToast.makeText(act.applicationContext, "No se pudo guardar la imagen", Toast.LENGTH_LONG).show()
                 }
                 done(ok)
             }

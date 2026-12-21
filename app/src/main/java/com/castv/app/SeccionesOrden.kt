@@ -100,7 +100,7 @@ object SeccionesOrden {
                 1 -> guardar(a, mover(orden(a), id, 1), ocultas(a))
                 else -> {
                     val n = alternar(ocultas(a), id)
-                    if (n == null) Toast.makeText(a, "Dejo siempre «Más» y al menos tres secciones a la vista", Toast.LENGTH_SHORT).show()
+                    if (n == null) CastvToast.makeText(a, "Dejo siempre «Más» y al menos tres secciones a la vista", Toast.LENGTH_SHORT).show()
                     else guardar(a, orden(a), n)
                 }
             }

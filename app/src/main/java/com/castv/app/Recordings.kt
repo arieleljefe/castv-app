@@ -90,7 +90,7 @@ object Recordings {
         RecUpload.reintentar(act)   // [REC-PC-1] las que quedaron en espera por falta de red
         if (act.isFinishing || act.isDestroyed) return
         if (Build.VERSION.SDK_INT < 29) {
-            Toast.makeText(act.applicationContext, "Mis grabaciones necesita Android 10 o más", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(act.applicationContext, "Mis grabaciones necesita Android 10 o más", Toast.LENGTH_LONG).show()
             return
         }
         val app = act.applicationContext
@@ -168,7 +168,7 @@ object Recordings {
                     actions(act, r)
                 } else if (recording) {
                     LiveRecorder.stop()
-                    Toast.makeText(app, "Parando y guardando…", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(app, "Parando y guardando…", Toast.LENGTH_SHORT).show()
                 } else {
                     dlgNothing()
                 }
@@ -201,7 +201,7 @@ object Recordings {
         if (act.isFinishing || act.isDestroyed) return
         val l = RecSchedule.pending(act.applicationContext)
         if (l.isEmpty()) {
-            Toast.makeText(act.applicationContext, "No hay grabaciones programadas", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(act.applicationContext, "No hay grabaciones programadas", Toast.LENGTH_SHORT).show()
             return
         }
         val b = HojaAlerta(act)
@@ -241,7 +241,7 @@ object Recordings {
             .setMessage("«" + x.name + "» ya no se grabará " + whenLabel(x.at) + again + ".")
             .setPositiveButton("Quitar") { _, _ ->
                 RecSchedule.cancel(act.applicationContext, x.id)
-                Toast.makeText(act.applicationContext, "Grabación programada quitada", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(act.applicationContext, "Grabación programada quitada", Toast.LENGTH_SHORT).show()
                 showScheduled(act)
             }
             .setNegativeButton("Cancelar", null)
@@ -261,7 +261,7 @@ object Recordings {
                 RecSchedule.setRepeat(act.applicationContext, x.id, values[sel])
                 val msg = if (values[sel] == RecSchedule.REP_NONE) "Ya no se repite"
                     else "Se grabará " + RecSchedule.repeatLabel(values[sel])
-                Toast.makeText(act.applicationContext, msg, Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(act.applicationContext, msg, Toast.LENGTH_SHORT).show()
                 showScheduled(act)
             }
             .setNegativeButton("Cancelar") { _, _ -> showScheduled(act) }
@@ -297,7 +297,7 @@ object Recordings {
                         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         try { act.startActivity(if (which == 0) i else Intent.createChooser(i, "Compartir")) }
                         catch (e: Exception) {
-                            Toast.makeText(act, if (which != 0) "No se pudo compartir" else if (ext(r.name) == "ts") "No hay una app que abra .ts: conviértela a MP4" else "No hay una app que abra este audio", Toast.LENGTH_LONG).show()
+                            CastvToast.makeText(act, if (which != 0) "No se pudo compartir" else if (ext(r.name) == "ts") "No hay una app que abra .ts: conviértela a MP4" else "No hay una app que abra este audio", Toast.LENGTH_LONG).show()
                         }
                     }
                     1 -> RecConvert.show(act, r.uri, r.name)
@@ -331,8 +331,8 @@ object Recordings {
             .setView(box)
             .setPositiveButton("Cambiar") { _, _ ->
                 val nb = et.text.toString().replace(reserved, "_").trim().trimEnd('.', ' ').take(100).trim()
-                if (nb.isEmpty()) { Toast.makeText(act, "Escribe un nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                if (nb == oldBase) { Toast.makeText(act, "Es el mismo nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                if (nb.isEmpty()) { CastvToast.makeText(act, "Escribe un nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                if (nb == oldBase) { CastvToast.makeText(act, "Es el mismo nombre", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
                 val full = "$nb (grabación $st).$e"
                 thread {
                     val err: String? = try {
@@ -350,7 +350,7 @@ object Recordings {
                     }
                     act.runOnUiThread {
                         if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                        Toast.makeText(act, err ?: "Nombre cambiado", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(act, err ?: "Nombre cambiado", Toast.LENGTH_SHORT).show()
                         show(act)
                     }
                 }
@@ -378,7 +378,7 @@ object Recordings {
                     }
                     act.runOnUiThread {
                         if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                        Toast.makeText(act, err ?: "Grabación borrada", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(act, err ?: "Grabación borrada", Toast.LENGTH_SHORT).show()
                         show(act)
                     }
                 }

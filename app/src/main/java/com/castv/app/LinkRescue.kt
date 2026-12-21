@@ -68,7 +68,7 @@ object LinkRescue {
                         DebugLog.add("RESCATE: falló y la pantalla ya no está a la vista")
                     } else if (live) {
                         DebugLog.add("RESCATE: canal en vivo, no se puede convertir")
-                        Toast.makeText(act, "La TV no reproduce este canal en vivo y no se puede convertir", Toast.LENGTH_LONG).show()
+                        CastvToast.makeText(act, "La TV no reproduce este canal en vivo y no se puede convertir", Toast.LENGTH_LONG).show()
                     } else if (isMatroska(url)) offerRemux(act, url, title, phoneIp, mine, onSent)
                     else offerConvert(act, url, title, phoneIp, onSent)
                 }
@@ -177,7 +177,7 @@ object LinkRescue {
                         DebugLog.add("RESCATE: copia convertida " + if (ok) "enviada" else "rechazada")
                         act.runOnUiThread {
                             if (ok) onSent(copy)
-                            else Toast.makeText(act, "La TV tampoco aceptó la copia convertida", Toast.LENGTH_LONG).show()
+                            else CastvToast.makeText(act, "La TV tampoco aceptó la copia convertida", Toast.LENGTH_LONG).show()
                         }
                     }
                 }

@@ -264,7 +264,7 @@ object Colecciones {
     /** Las colecciones no están en modo invitado ni donde Perms las bloquea (el mismo id 68 de Más). */
     fun disponible(c: Context): Boolean = !Guest.isOn(c) && !Perms.blocks(c, 68)
 
-    private fun aviso(a: Context, msg: String) { Toast.makeText(a, msg, Toast.LENGTH_SHORT).show() }
+    private fun aviso(a: Context, msg: String) { CastvToast.makeText(a, msg, Toast.LENGTH_SHORT).show() }
 
     /** Diálogo «Añadir a colección» para un canal ('c'), un enlace ('l') o una foto ('f'): ✓ en las que ya lo tienen; tocar una con ✓ lo quita. */
     fun anadirDialog(a: Activity, tipo: Char, ref: String, titulo: String) {

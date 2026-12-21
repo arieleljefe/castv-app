@@ -57,7 +57,7 @@ object PegarEnlace {
             input.setText(c)
             input.setSelection(input.text.length)
         } else {
-            Toast.makeText(ctx, "No hay un enlace copiado. Copia uno que empiece con http:// o https://", Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(ctx, "No hay un enlace copiado. Copia uno que empiece con http:// o https://", Toast.LENGTH_SHORT).show()
         }
     }
 }

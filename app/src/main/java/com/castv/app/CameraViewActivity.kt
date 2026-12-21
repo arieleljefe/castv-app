@@ -155,8 +155,8 @@ class CameraViewActivity : CastvActivity() {
         styleBtn(foto)
         foto.setOnClickListener {
             val cv = cam ?: return@setOnClickListener
-            if (!conImagen) { android.widget.Toast.makeText(this, "Aún no hay imagen para guardar", android.widget.Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-            CamThumbs.photo(this, cv.name, video) { msg -> if (!isFinishing) android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() }
+            if (!conImagen) { CastvToast.makeText(this, "Aún no hay imagen para guardar", android.widget.Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+            CamThumbs.photo(this, cv.name, video) { msg -> if (!isFinishing) CastvToast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show() }
         }
         bottom.addView(foto, btnLp())
         val aTv = TextView(this)   // [CAMARAS-TV-1] ver esta cámara en la TV
@@ -172,7 +172,7 @@ class CameraViewActivity : CastvActivity() {
                 CamRelay.send(applicationContext, c) { msg ->
                     runOnUiThread {
                         etiquetaTv()
-                        android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                        CastvToast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -280,14 +280,14 @@ class CameraViewActivity : CastvActivity() {
         val c = cam ?: return
         if (ptzBuscando) return
         ptzBuscando = true
-        android.widget.Toast.makeText(this, "Buscando el control de movimiento…", android.widget.Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(this, "Buscando el control de movimiento…", android.widget.Toast.LENGTH_SHORT).show()
         Thread {
             val o = try { Onvif.connect(c) } catch (e: Throwable) { DebugLog.err("CAMARA PTZ", e); null }
             runOnUiThread {
                 ptzBuscando = false
                 if (isFinishing) return@runOnUiThread
                 if (o != null) { ptz = o; pad.visibility = View.VISIBLE }
-                else android.widget.Toast.makeText(this, "Esta cámara no se puede mover desde aquí. El motivo quedó en el registro (/log).", android.widget.Toast.LENGTH_LONG).show()
+                else CastvToast.makeText(this, "Esta cámara no se puede mover desde aquí. El motivo quedó en el registro (/log).", android.widget.Toast.LENGTH_LONG).show()
             }
         }.start()
     }

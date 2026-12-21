@@ -535,14 +535,14 @@ object Themes {
     fun addMy(a: Activity, t: MyTheme, onSaved: () -> Unit): Boolean {
         val l = myThemes(a)
         if (l.size >= 20 && l.none { it.name == t.name }) {
-            android.widget.Toast.makeText(a, "Máximo 20 temas propios: borra alguno primero", android.widget.Toast.LENGTH_LONG).show()
+            CastvToast.makeText(a, "Máximo 20 temas propios: borra alguno primero", android.widget.Toast.LENGTH_LONG).show()
             return false
         }
         l.removeAll { it.name == t.name }
         l.add(t)
         saveMyThemes(a, l)
         onSaved()
-        android.widget.Toast.makeText(a, "✓ Guardado: " + t.name, android.widget.Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(a, "✓ Guardado: " + t.name, android.widget.Toast.LENGTH_SHORT).show()
         return true
     }
 
@@ -593,7 +593,7 @@ object Themes {
                     w == 0 && i >= 0 -> {
                         l[i] = currentAsMy(a, p.name)
                         saveMyThemes(a, l); onSaved()
-                        android.widget.Toast.makeText(a, "✓ Actualizado: " + p.name, android.widget.Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(a, "✓ Actualizado: " + p.name, android.widget.Toast.LENGTH_SHORT).show()
                         reopen()
                     }
                     w == 1 && i >= 0 -> askName(a, "Nuevo nombre", p.name) { n ->
@@ -602,7 +602,7 @@ object Themes {
                         if (n.isEmpty() || j < 0) {
                             reopen()
                         } else if (n != p.name && cur.any { it.name == n }) {
-                            android.widget.Toast.makeText(a, "Ya hay un tema con ese nombre", android.widget.Toast.LENGTH_SHORT).show()
+                            CastvToast.makeText(a, "Ya hay un tema con ese nombre", android.widget.Toast.LENGTH_SHORT).show()
                             reopen()
                         } else {
                             val t = cur[j]
@@ -951,10 +951,10 @@ object Themes {
         favBtn.text = "★ Guardar este color en Mis colores"
         favBtn.setOnClickListener {
             if (addFavAccent(a, matchIdx)) {
-                Toast.makeText(a, "Guardado en Mis colores", Toast.LENGTH_SHORT).show()
+                CastvToast.makeText(a, "Guardado en Mis colores", Toast.LENGTH_SHORT).show()
                 dialog?.dismiss()
                 exactMode = allowExact; pickIndex(a, cur, onChosen)
-            } else Toast.makeText(a, "Ya está guardado o ya tienes 12", Toast.LENGTH_SHORT).show()
+            } else CastvToast.makeText(a, "Ya está guardado o ya tienes 12", Toast.LENGTH_SHORT).show()
         }
         root.addView(favBtn)
 
@@ -963,7 +963,7 @@ object Themes {
             fromImg.text = "Tomar el color de mi imagen de fondo"
             fromImg.setOnClickListener {
                 val d = AccentPalette.fromBackground(a)
-                if (d == null) Toast.makeText(a, "La imagen casi no tiene color", Toast.LENGTH_SHORT).show()
+                if (d == null) CastvToast.makeText(a, "La imagen casi no tiene color", Toast.LENGTH_SHORT).show()
                 else setFrom(d)
             }
             root.addView(fromImg)
@@ -982,7 +982,7 @@ object Themes {
                 d.setOnClickListener { finish(i) }
                 if (removable) d.setOnLongClickListener {   // [TEMAS-8g]
                     removeFavAccent(a, i)
-                    Toast.makeText(a, "Quitado de Mis colores", Toast.LENGTH_SHORT).show()
+                    CastvToast.makeText(a, "Quitado de Mis colores", Toast.LENGTH_SHORT).show()
                     reopen()
                     true
                 }
