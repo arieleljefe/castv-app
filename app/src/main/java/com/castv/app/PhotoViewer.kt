@@ -62,6 +62,7 @@ object PhotoViewer {
         val play = chip("▶")
         val tv = chip("📺")
         val col = chip("📚")   // [COLECCIONES-2]
+        val leer = chip("🔤")   // [OCR-43]
         val bar = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -71,6 +72,7 @@ object PhotoViewer {
             addView(counter, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(play)
             if (alColeccion != null) addView(col)   // [COLECCIONES-2]
+            addView(leer)
             addView(tv)
         }
         root.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
@@ -129,6 +131,7 @@ object PhotoViewer {
         close.setOnClickListener { dlg.cancel() }
         play.setOnClickListener { setSlide(!slide) }
         col.setOnClickListener { setSlide(false); alColeccion?.invoke(uris[index]) }   // [COLECCIONES-2] el diálogo se abre encima del visor
+        leer.setOnClickListener { setSlide(false); TextoFoto.leer(a, uris[index]) }   // [OCR-43]
         tv.setOnClickListener {
             val from = index
             dlg.dismiss()
@@ -143,7 +146,7 @@ object PhotoViewer {
     }
 
     /** Lee la foto con el tamaño justo (potencia de 2 sin pasarse de [maxDim]) y la gira según su EXIF. */
-    private fun decode(ctx: Context, u: Uri, maxDim: Int): Bitmap? {
+    internal fun decode(ctx: Context, u: Uri, maxDim: Int): Bitmap? {
         try {
             val cr = ctx.contentResolver
             val o = BitmapFactory.Options()
