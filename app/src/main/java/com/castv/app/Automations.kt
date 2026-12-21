@@ -42,6 +42,7 @@ object Automations {
     /** Devuelve la sección que hay que abrir ahora (o null). [ready] = la pantalla puede cambiar sin interrumpir. */
     @Synchronized
     fun onTv(c: Context, online: Boolean, ready: Boolean): String? {
+        if (ready) CasaReglas.pendiente?.let { CasaReglas.pendiente = null; return it }   // [CASA-1a]
         val now = System.currentTimeMillis()
         if (!online) {
             if (lostAt == 0L) lostAt = now
@@ -147,16 +148,17 @@ object Automations {
         return if (inside) p.getInt(K_NIGHT_DIM, 45).coerceIn(10, 80) else 0
     }
 
-    fun summary(c: Context): String = sectionText(c) + " · " + volumeText(c) + " · " + nightText(c)
+    fun summary(c: Context): String = sectionText(c) + " · " + volumeText(c) + " · " + nightText(c) + " · " + CasaReglas.texto(c)
 
     fun dialog(c: Context, onChange: () -> Unit) {
         HojaAlerta(c)
             .setTitle("Automatizaciones")
-            .setItems(arrayOf(sectionText(c), volumeText(c), nightText(c))) { _, i ->
+            .setItems(arrayOf(sectionText(c), volumeText(c), nightText(c), CasaReglas.texto(c))) { _, i ->
                 when (i) {
                     0 -> pickSection(c, onChange)
                     1 -> editVolume(c, onChange)
-                    else -> editNight(c, onChange)
+                    2 -> editNight(c, onChange)
+                    else -> CasaReglas.dialog(c, onChange)
                 }
             }
             .setNegativeButton("Cerrar", null)
