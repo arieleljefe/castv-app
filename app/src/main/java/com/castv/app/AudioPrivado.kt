@@ -100,12 +100,14 @@ internal object AudioPrivado {
             override fun onReceive(c: Context?, i: Intent?) { activo = false }
         }
         var registrado = false
+        var voces: List<android.media.audiofx.AudioEffect> = emptyList()   // [SALA-1]
         try {
             val p = MediaPlayer()
             mp = p
             p.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
             p.setDataSource(app, Uri.parse(item.uriString))
             p.prepare()
+            voces = AudioSala.voces(app, p.audioSessionId)
             app.registerReceiver(desconectado, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
             registrado = true
             volumen = TvController.getVolume()?.takeIf { it > 0 } ?: TvController.lastVol.takeIf { it > 0 }
@@ -135,6 +137,7 @@ internal object AudioPrivado {
             DebugLog.err("AUDIO-PRIVADO-1", e)
             aviso(a, "Este teléfono no pudo reproducir el sonido de ese video")
         } finally {
+            voces.forEach { it.release() }
             try { mp?.release() } catch (e: Exception) { DebugLog.err("AUDIO-PRIVADO-1 soltar", e) }
             if (registrado) app.unregisterReceiver(desconectado)
             if (mia == sesion) activo = false

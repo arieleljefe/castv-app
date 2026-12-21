@@ -139,6 +139,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private var gZapDir = 0   // [ZAP-3] gMode 5: 0 aún nada, +1 siguiente canal, -1 anterior
     private var mpRef: MediaPlayer? = null
     private var enhancer: LoudnessEnhancer? = null   // [VOL-1] volumen extra (más de 100 %)
+    private var voces: List<android.media.audiofx.AudioEffect> = emptyList()   // [SALA-1]
     private var abA = -1               // [AB-1] inicio de la repetición A-B (ms; -1 = sin marcar)
     private var abB = -1               // [AB-1] fin (ms; -1 = sin marcar)
     private var fastOn = false
@@ -382,6 +383,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             mpRef = mp   // [GESTO-2]
             items.getOrNull(index)?.let { if (it.id == 0L) Store.markChOk(it.uriString) }   // [FUENTES-1] el canal abrió bien
             applyBoost(mp)   // [VOL-1]
+            voces.forEach { it.release() }; voces = AudioSala.voces(this, mp.audioSessionId)   // [SALA-1]
             fastOn = false
             video.setVideoDims(mp.videoWidth, mp.videoHeight)   // [UI-2c]
             val st = pendingStart
@@ -2666,6 +2668,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         handler.removeCallbacks(hidePreview)
         handler.removeCallbacks(hideLockBtn)   // [UI-2a]
         try { enhancer?.release() } catch (e: Exception) { }   // [VOL-1]
+        voces.forEach { it.release() }; voces = emptyList()   // [SALA-1]
         enhancer = null
         if (::video.isInitialized) {
             try { video.stopPlayback() } catch (e: Exception) { }
