@@ -2466,7 +2466,11 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             r.addHeader("Connection", "close")
             return r
         }
-        val body: InputStream = if (hub != null && hub.canServe(start)) HubStream(hub, start, length)
+        // [PAUSA-VIVO-40b] la posición 0 de la TV pasa a ser el punto pedido del búfer
+        if (hub != null && start == 0L) hub.base = if (Retroceso.pendiente()) hub.atras(Retroceso.segundos) else 0L
+        val desde = start + (hub?.base ?: 0L)
+        Retroceso.sirviendoVivo()
+        val body: InputStream = if (hub != null && hub.canServe(desde)) HubStream(hub, desde, length)
             else { hub?.release(); NullTsStream(start, length) }
         DebugLog.add("  -> LIVE2 ${if (partial) "206" else "200"} bytes $start-$end " +
                 if (body is HubStream) "del buffer (${hub?.window()})" else "relleno de TS nulo (fuera del buffer)")
@@ -2496,7 +2500,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Error: ${e.message}")
         }
         if (hub == null) return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Canal no disponible")
-        val start = hub.liveStart(1_000_000L)
+        val start = if (Retroceso.pendiente()) hub.atras(Retroceso.segundos) else hub.liveStart(1_000_000L)
+        Retroceso.sirviendoVivo()   // [PAUSA-VIVO-40b]
         DebugLog.add("  -> LIVE3 flujo en vivo desde $start (buffer ${hub.window()})")
         val response = newChunkedResponse(Response.Status.OK, "video/mp2t", HubStream(hub, start, Long.MAX_VALUE / 4))
         addLiveHeaders(response)
@@ -2560,7 +2565,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         var h = hubs[token]
         // un pedido desde el principio, con el flujo viejo o ya reciclado: se empieza de nuevo (si no, la TV vería lo de hace rato)
-        if (h != null && start == 0L && (!h.hasFrom0() || now - h.lastUse > 10_000L)) {
+        if (h != null && start == 0L && !Retroceso.pendiente() && (!h.hasFrom0() || now - h.lastUse > 10_000L)) {
             DebugLog.add("  LIVE2 se reinicia el canal (el flujo anterior estaba viejo)")
             h.close()
             hubs.remove(token)
@@ -2644,6 +2649,15 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private fun idleTooLong(): Boolean = clients.get() == 0 && System.currentTimeMillis() - lastUse > ring.esperaMs
 
         val esperaMs get() = ring.esperaMs
+
+        @Volatile var base = 0L
+
+        /** [PAUSA-VIVO-40b] Posición de hace [seg] segundos, según el ritmo medio del canal. */
+        fun atras(seg: Int): Long {
+            lock.lock()
+            val porSegundo = try { head * 1000 / maxOf(1000L, System.currentTimeMillis() - born) } finally { lock.unlock() }
+            return liveStart(1_000_000L + porSegundo * seg)
+        }
 
         fun hasFrom0(): Boolean {
             lock.lock()

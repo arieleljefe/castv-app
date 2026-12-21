@@ -2603,6 +2603,15 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         for (j in LiveRecorder.active()) r.add(fila("Parar la grabación", j.name) { j.stopReq = true; toast("Parando y guardando…") })
         if (!LiveRecorder.full && LiveRecorder.active().none { it.url == c.url }) r.add(fila("Grabar este canal…") { recordDialog(c) })
         r.add(fila("Mis grabaciones…") { Recordings.show(this) })   // [REC-3]
+        // [PAUSA-VIVO-40b]
+        if (Retroceso.disponible()) r.add(fila("Retroceder el canal de la TV…") {
+            val saltos = listOf(30, 120, 300, 0)
+            val filas: List<CharSequence> = listOf("Hace 30 segundos", "Hace 2 minutos", "Hace 5 minutos", "Volver al directo")
+            Hojas.filas(this, "Ver en la TV", filas) {
+                toast("Reenviando a la TV…")
+                Retroceso.ver(saltos[it]) { runOnUiThread { toast("La TV no aceptó el envío") } }
+            }
+        })
         // [PAUSA-VIVO-40a]
         val etiqueta = { m: Int -> if (m == 0) "Corta" else "$m min" }
         r.add(fila("Pausa en vivo en la TV", etiqueta(Anillo.elegidos(this))) {
