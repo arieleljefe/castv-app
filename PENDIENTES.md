@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1302
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1303
+- **v1303 (21 dic):** 🧪 idea 31 completada (VOZ-MANOS-3; ⬜ detector local de palabra de bajo consumo y escucha fuera de la pantalla principal, por límite). 🧪 Idea 36 solo TV + teléfono; ⏸ parlantes Wi-Fi en pausa. ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 37.
 - **v1302 (21 dic):** 🧪 VOZ-MANOS-2 (completa la idea 31, que estaba incompleta) y CUARTOS-1 (idea 36). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 37 (separar voz y música).
 - **v1301 (21 dic):** 🧪 SALA-1 (idea 35). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 36 (audio en varios cuartos).
 - **v1300 (21 dic):** 🧪 SINCRONIA-MIC-1 (idea 34). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 35.
