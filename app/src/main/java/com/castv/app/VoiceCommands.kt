@@ -22,6 +22,7 @@ object VoiceCommands {
     private var act: MainActivity? = null
     private var unaVez = false
     private var armadoHasta = 0L
+    private var marca: android.widget.TextView? = null   // [VOZ-MANOS-2] indicador en pantalla
     private val otraVez = Runnable { oir() }
 
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences("castv", Context.MODE_PRIVATE)
@@ -55,6 +56,8 @@ object VoiceCommands {
         ui.removeCallbacks(otraVez)
         try { rec?.destroy() } catch (e: Exception) { }
         rec = null
+        (marca?.parent as? android.view.ViewGroup)?.removeView(marca)
+        marca = null
         act = null
         armadoHasta = 0L
     }
@@ -64,6 +67,10 @@ object VoiceCommands {
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(a)) { a.toast("Este teléfono no tiene reconocimiento de voz"); parar(); return }
             rec?.destroy()
+            rec = null
+            val pausa = if (unaVez) null else motivoPausa(a)
+            if (!unaVez) indicar(a, if (pausa == null) "🎤 Escuchando «${palabra(a)}»" else "🎤 En pausa: $pausa")
+            if (pausa != null) { ui.postDelayed(otraVez, 30_000L); return }
             val r = SpeechRecognizer.createSpeechRecognizer(a)
             rec = r
             r.setRecognitionListener(object : RecognitionListener {
@@ -111,7 +118,14 @@ object VoiceCommands {
     private fun ejecutar(a: MainActivity, o: String) {
         if (o.isEmpty() || Guest.isOn(a)) return
         val canal = Regex("^(?:pon|ponme|poner|abre) (?:el )?canal (.+?)(?: en la (?:tele|tv))?$").find(o)
+        val vol = VozReglas.volumen(o)
         when {
+            VozReglas.terminar(o) -> {
+                sp(a).edit().putBoolean("voz_libre", false).apply()
+                parar()
+                a.toast("Manos libres apagado")
+            }
+            vol != null -> volumen(a, vol)
             canal != null -> canal(a, canal.groupValues[1])
             o == "pausa" || o == "pausar" -> a.vozReproducir(false)
             o == "sigue" || o == "continua" || o == "reanudar" -> a.vozReproducir(true)
@@ -119,6 +133,60 @@ object VoiceCommands {
             o == "anterior" -> a.vozPaso(-1)
             o.startsWith("envia") && (o.contains("tele") || o.contains("tv")) -> a.vozEnviar()
             else -> SearchAll.show(a, o)
+        }
+    }
+
+    /** [VOZ-MANOS-2] Por qué no se escucha ahora, o null. */
+    private fun motivoPausa(a: MainActivity): String? {
+        if (BatteryGuard.apurado(a)) return "batería baja o teléfono caliente"
+        if (sp(a).getBoolean("voz_cargando", false)) {
+            val b = a.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            if ((b?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) == 0) return "sin cargador"
+        }
+        if (sp(a).getBoolean("voz_casa", false)) {
+            val casa = sp(a).getString("casa_red", "").orEmpty()
+            if (casa.isEmpty()) return "falta configurar «Llegar y salir de casa»"
+            if (CasaReglas.red(a) != casa) return "fuera de casa"
+        }
+        return null
+    }
+
+    private fun indicar(a: MainActivity, texto: String) {
+        val m = marca ?: android.widget.TextView(a).also { t ->
+            val d = a.resources.displayMetrics.density
+            t.setTextColor(android.graphics.Color.WHITE)
+            t.setBackgroundColor(0x99000000.toInt())
+            t.textSize = 12f
+            t.setPadding((10 * d).toInt(), (3 * d).toInt(), (10 * d).toInt(), (3 * d).toInt())
+            a.addContentView(t, android.widget.FrameLayout.LayoutParams(-2, -2,
+                android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (32 * d).toInt() })
+            marca = t
+        }
+        m.text = texto
+    }
+
+    /** [VOZ-MANOS-2] Volumen del teléfono o de la TV, según la salida elegida. */
+    private fun volumen(a: MainActivity, v: VozReglas.Volumen) {
+        if (a.outPhone) {
+            val am = a.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val musica = android.media.AudioManager.STREAM_MUSIC
+            val max = am.getStreamMaxVolume(musica)
+            val meta = v.fijo?.let { it * max / 100 } ?: (am.getStreamVolume(musica) + v.paso * 2)
+            am.setStreamVolume(musica, meta.coerceIn(0, max), android.media.AudioManager.FLAG_SHOW_UI)
+            return
+        }
+        thread {
+            val msg: String? = if (TvController.esRoku) {
+                val ip = TvController.tvIp
+                if (ip == null || v.fijo != null) "En Roku solo se puede subir o bajar"
+                else { repeat(3) { RokuEcp.tecla(ip, if (v.paso > 0) "VolumeUp" else "VolumeDown") }; null }
+            } else {
+                val actual = TvController.getVolume()?.takeIf { it > 0 } ?: TvController.lastVol.takeIf { it > 0 }
+                val meta = v.fijo ?: actual?.let { it + v.paso * 5 }
+                if (meta == null) "La TV no dice su volumen: di «volumen 20»"
+                else if (TvController.setVolume(meta.coerceIn(0, 100))) null else "La TV no cambió el volumen"
+            }
+            if (msg != null) a.runOnUiThread { a.toast(msg) }
         }
     }
 
@@ -156,17 +224,40 @@ object VoiceCommands {
     /** Activar o desactivar y cambiar la palabra. */
     fun panel(a: MainActivity, volver: (() -> Unit)?) {
         val campo = android.widget.EditText(a).apply { setSingleLine(true); setText(palabra(a)); hint = "Palabra de activación" }
+        val enCasa = android.widget.CheckBox(a).apply { text = "Solo en casa"; isChecked = sp(a).getBoolean("voz_casa", false) }
+        val cargando = android.widget.CheckBox(a).apply { text = "Solo cargando"; isChecked = sp(a).getBoolean("voz_cargando", false) }
+        val caja = android.widget.LinearLayout(a).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(campo); addView(enCasa); addView(cargando)
+        }
         fun guardar(on: Boolean) {
+            sp(a).edit().putBoolean("voz_casa", enCasa.isChecked).putBoolean("voz_cargando", cargando.isChecked).apply()
             sp(a).edit().putBoolean("voz_libre", on).putString("voz_palabra", campo.text.toString().trim()).apply()
             if (on && !permiso(a)) return
             iniciar(a)
             a.toast(titulo(a))
             volver?.invoke()
         }
-        HojaAlerta(a).setTitle("Voz manos libres").setView(campo)
+        HojaAlerta(a).setTitle("Voz manos libres").setView(caja)
             .setPositiveButton("Activar") { _, _ -> guardar(true) }
             .setNeutralButton("Desactivar") { _, _ -> guardar(false) }
             .setNegativeButton("Cancelar") { _, _ -> volver?.invoke() }
             .show()
     }
+}
+
+/** [VOZ-MANOS-2] Cuentas sin Android. El texto llega en minúsculas y sin acentos. */
+object VozReglas {
+    /** [fijo] de 0 a 100, o [paso] +1 / -1. */
+    class Volumen(val fijo: Int?, val paso: Int)
+
+    fun volumen(o: String): Volumen? {
+        if (o == "silencio" || o == "silenciar") return Volumen(0, 0)
+        Regex("^(?:pon )?(?:el )?volumen (?:a |en |al )?(\\d{1,3})$").find(o)?.let { return Volumen(it.groupValues[1].toInt().coerceAtMost(100), 0) }
+        if (Regex("^(sube|subir)( el)? volumen$|^mas volumen$").matches(o)) return Volumen(null, 1)
+        if (Regex("^(baja|bajar)( el)? volumen$|^menos volumen$").matches(o)) return Volumen(null, -1)
+        return null
+    }
+
+    fun terminar(o: String): Boolean = o == "terminar" || o == "termina" || o == "deja de escuchar"
 }

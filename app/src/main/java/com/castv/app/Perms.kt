@@ -17,7 +17,7 @@ object Perms {
         Group(3, "Equipos y panel de la casa", setOf(36, 37, 53, 59, 60, 61, 64, 65, 73, 74)),   // [PERMISOS-1b] 60 y 61 = compartir mando y biblioteca
         Group(4, "Podcasts, radio y paquete de viaje", setOf(43, 44, 45, 46, 62)),   // [PERMISOS-1b] 62 = Paquete de viaje
         Group(5, "Fotos", setOf(42, 47, 66)),
-        Group(6, "Enlaces, envíos, QR, mando de la TV y portapapeles", setOf(15, 49, 54, 58, 63, 69, 70, 76, 77, 78, 79, 80, 81, 82)),   // [PORTAPAPELES-1] 63 = Portapapeles de la casa   // [APPS-TV-1] 58 = Mando de la TV (apps y entradas)
+        Group(6, "Enlaces, envíos, QR, mando de la TV y portapapeles", setOf(15, 49, 54, 58, 63, 69, 70, 76, 77, 78, 79, 80, 81, 82, 83)),   // [PORTAPAPELES-1] 63 = Portapapeles de la casa   // [APPS-TV-1] 58 = Mando de la TV (apps y entradas)
         Group(7, "Ajustes, respaldo e incógnito", setOf(17, 18, 19))
     )
 

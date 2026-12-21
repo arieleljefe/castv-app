@@ -76,13 +76,13 @@ internal fun MainActivity.showMoreSheet() {
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
     // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71, 75, 76, 77, 78, 79, 80, 81, 82))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
+    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71, 75, 76, 77, 78, 79, 80, 81, 82, 83))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64, 73))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36, 74))
     groups.add("Privacidad" to listOf(19, 51, 72))
     groups.add("Reproducir" to listOf(25, 55, 62, 66))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
-    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 76, 77, 78, 79, 80).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67
+    if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 76, 77, 78, 79, 80, 83).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
     if (allItems.none { Store.resumeAt(it) >= 10 }) titles.remove(23)
     if (dupIds.isEmpty()) titles.remove(2)
@@ -167,6 +167,7 @@ internal fun MainActivity.showMoreSheet() {
         80 -> R.drawable.ic_mas_eq   // [CANCION-1]
         81 -> R.drawable.ic_mas_eq   // [AUDIO-PRIVADO-1]
         82 -> R.drawable.ic_mas_eq   // [SALA-1]
+        83 -> R.drawable.ic_mas_eq   // [CUARTOS-1]
         76 -> R.drawable.ic_mas_eq   // [LLAMADA-TV-1]
         70 -> R.drawable.ic_mas_eq   // [ANUNCIO-TV-1b]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]

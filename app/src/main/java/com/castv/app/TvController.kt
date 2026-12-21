@@ -712,8 +712,35 @@ $innerXml
         // [GRAFICAS-38b] «Envíos a la TV» de Tu resumen: se suma aquí, en el momento de enviar (todo envío pasa por esta función, R15).
         // No cuenta las pruebas de receta (Doctor de TV) ni las fotos (una presentación mandaría decenas); en incógnito Store no suma.
         if (ok && receta == null && !mime.startsWith("image/")) Store.countSend()
+        if (ok && isMusic) ultimaMusica = mediaUrl   // [CUARTOS-1]
         return ok
     }
+
+    /** [CUARTOS-1] Última música aceptada por la TV elegida: es lo que se copia a los parlantes. */
+    @Volatile var ultimaMusica: String? = null
+
+    /** [CUARTOS-1] Ruta de control de un equipo DLNA, o null si no reproduce por AVTransport. */
+    fun rutaDe(tv: Tv): String? {
+        val xml = try { fetchDescription("http://${tv.ip}:${tv.port}${tv.path}") } catch (e: Exception) { null } ?: return null
+        val m = Pattern.compile("<service>(?:(?!</service>).)*?AVTransport(?:(?!</service>).)*?<controlURL>\\s*([^<\\s]+)\\s*</controlURL>", Pattern.DOTALL).matcher(xml)
+        if (!m.find()) return null
+        var p = m.group(1) ?: return null
+        if (p.startsWith("http://")) p = "/" + p.substringAfter("://").substringAfter("/")
+        return if (p.startsWith("/")) p else "/$p"
+    }
+
+    /** [CUARTOS-1] Toca [url] en un parlante sin cambiar la TV elegida. */
+    fun parlanteTocar(tv: Tv, ruta: String, url: String): Boolean {
+        MediaServer.appContext()?.let { NetGuard.noteTv(it, tv.ip) }   // R15: antes de darle la dirección
+        val u = url.replace("&", "&amp;").replace("<", "&lt;")
+        return sendSoapA(tv.ip, tv.port, ruta, "SetAVTransportURI", "<InstanceID>0</InstanceID><CurrentURI>$u</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>") &&
+            sendSoapA(tv.ip, tv.port, ruta, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+    }
+
+    fun parlanteSaltar(tv: Tv, ruta: String, seg: Int): Boolean = sendSoapA(tv.ip, tv.port, ruta, "Seek",
+        "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>%d:%02d:%02d</Target>".format(seg / 3600, seg / 60 % 60, seg % 60))
+
+    fun parlanteParar(tv: Tv, ruta: String): Boolean = sendSoapA(tv.ip, tv.port, ruta, "Stop", "<InstanceID>0</InstanceID>")
 
     private fun enviarAlTv(mediaUrl: String, title: String, mime: String, isMusic: Boolean, receta: TvReceta.Receta?): Boolean {
         if (esRoku) return rokuEnviar(mediaUrl, title, mime, isMusic)   // [ROKU-34b]

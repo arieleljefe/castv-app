@@ -46,7 +46,7 @@ object CasaReglas {
 
     fun stop() { ui.removeCallbacks(tick) }
 
-    private fun red(c: Context): String {
+    internal fun red(c: Context): String {
         val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val n = cm.activeNetwork ?: return ""
         if (cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) return ""

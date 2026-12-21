@@ -39,6 +39,14 @@ object BatteryGuard {
         }
     }
 
+    /** [VOZ-MANOS-2] Poca batería sin cargar o teléfono caliente, esté o no activado el guardián. */
+    fun apurado(c: Context): Boolean {
+        val b = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+        val nivel = b.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) * 100 / b.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val cargando = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return (!cargando && nivel <= 20) || b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) >= 420
+    }
+
     fun isOn(ctx: Context): Boolean = ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getBoolean("guardian", false)
 
     fun start(ctx: Context) {

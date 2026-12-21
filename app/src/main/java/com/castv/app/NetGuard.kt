@@ -93,7 +93,7 @@ object NetGuard {
         }
     }
 
-    private fun noteTv(ctx: Context, ip: String?) {
+    fun noteTv(ctx: Context, ip: String?) {
         if (ip == null) return
         val c = clean(ip)
         if (c.isEmpty() || tvs.contains(c)) return

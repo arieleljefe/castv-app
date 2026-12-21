@@ -35,11 +35,11 @@ internal object AudioPrivado {
         private set
     @Volatile private var ajuste = 0
     @Volatile private var resincronizar = false
+    @Volatile private var clave = ""
 
     private fun aviso(a: MainActivity, m: String) = a.runOnUiThread { Toast.makeText(a.applicationContext, m, Toast.LENGTH_LONG).show() }
 
     private fun prefs(c: Context) = c.getSharedPreferences("castv", Context.MODE_PRIVATE)
-    private fun clave() = "audpriv_" + TvController.tvIp
 
     private fun hayAuriculares(c: Context): Boolean =
         (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
@@ -55,7 +55,7 @@ internal object AudioPrivado {
         }
         fun mover(d: Int) {
             ajuste = (ajuste + d).coerceIn(-AudioPrivadoReglas.MAX_MS, AudioPrivadoReglas.MAX_MS)
-            prefs(a).edit().putInt(clave(), ajuste).apply()
+            prefs(a).edit().putInt(clave, ajuste).apply()
             resincronizar = true
             Toast.makeText(a, "Ajuste: $ajuste ms", Toast.LENGTH_SHORT).show()
         }
@@ -67,15 +67,17 @@ internal object AudioPrivado {
             Hojas.Boton("Cerrar")))
     }
 
-    private fun empezar(a: MainActivity) {
+    /** [compartir] (CUARTOS-1): la música suena a la vez en la TV y en el altavoz Bluetooth; no se silencia la TV. */
+    fun empezar(a: MainActivity, compartir: Boolean = false) {
         val item = a.playingItem
         val ip = TvController.tvIp
-        if (item == null || item.isMusic || ip == null) { aviso(a, "Primero envía a la TV un video del teléfono"); return }
+        if (item == null || item.isMusic != compartir || ip == null) { aviso(a, "Primero envía a la TV " + (if (compartir) "música" else "un video") + " del teléfono"); return }
         if (!hayAuriculares(a)) { aviso(a, "Conecta los auriculares primero"); return }
-        ajuste = prefs(a).getInt(clave(), 0)
+        clave = (if (compartir) "altavoz_" else "audpriv_") + ip
+        ajuste = prefs(a).getInt(clave, 0)
         activo = true
         val mia = ++sesion
-        thread { seguir(a, item, ip, mia) }
+        thread { seguir(a, item, ip, mia, compartir) }
     }
 
     /** Segundo exacto de la TV: espera a que cambie. Null = no contesta o está en pausa. */
@@ -91,7 +93,7 @@ internal object AudioPrivado {
         return null
     }
 
-    private fun seguir(a: MainActivity, item: MediaItem, ip: String, mia: Int) {
+    private fun seguir(a: MainActivity, item: MediaItem, ip: String, mia: Int, compartir: Boolean) {
         val app = a.applicationContext
         var mp: MediaPlayer? = null
         var volumen: Int? = null
@@ -107,12 +109,14 @@ internal object AudioPrivado {
             p.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
             p.setDataSource(app, Uri.parse(item.uriString))
             p.prepare()
-            voces = AudioSala.voces(app, p.audioSessionId)
+            if (!compartir) voces = AudioSala.voces(app, p.audioSessionId)
             app.registerReceiver(desconectado, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
             registrado = true
-            volumen = TvController.getVolume()?.takeIf { it > 0 } ?: TvController.lastVol.takeIf { it > 0 }
-            silenciada = if (TvController.esRoku) TvController.setMute(true) else TvController.setVolume(0)
-            if (!silenciada) aviso(a, "No pude silenciar la TV: bájala con su mando")
+            if (!compartir) {
+                volumen = TvController.getVolume()?.takeIf { it > 0 } ?: TvController.lastVol.takeIf { it > 0 }
+                silenciada = if (TvController.esRoku) TvController.setMute(true) else TvController.setVolume(0)
+                if (!silenciada) aviso(a, "No pude silenciar la TV: bájala con su mando")
+            }
             var proxima = 0L
             var fallos = 0
             while (activo && mia == sesion && a.playingItem?.uriString == item.uriString && TvController.tvIp == ip) {
@@ -140,7 +144,9 @@ internal object AudioPrivado {
             voces.forEach { it.release() }
             try { mp?.release() } catch (e: Exception) { DebugLog.err("AUDIO-PRIVADO-1 soltar", e) }
             if (registrado) app.unregisterReceiver(desconectado)
+            val sigue = compartir && activo && mia == sesion && a.playingItem?.uriString != item.uriString && a.playingItem?.isMusic == true
             if (mia == sesion) activo = false
+            if (sigue) a.runOnUiThread { empezar(a, true) }   // pista siguiente
             if (silenciada && TvController.tvIp == ip) {
                 val ok = if (TvController.esRoku) TvController.setMute(false) else volumen?.let { TvController.setVolume(it) } == true
                 aviso(a, if (ok) "Audio privado terminado" else "Audio privado terminado: sube el volumen de la TV con su mando")
