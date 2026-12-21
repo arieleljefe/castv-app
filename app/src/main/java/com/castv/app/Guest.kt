@@ -23,7 +23,8 @@ object Guest {
         43, 44, 45, 46,          // podcasts y radio
         49,                      // últimos envíos a la TV
         53, 54,                  // panel de la casa y enviar archivos por QR
-        57                       // [CAMTEL-1] cámara del teléfono en la TV
+        57,                      // [CAMTEL-1] cámara del teléfono en la TV
+        72                       // [MAYORES-1] modo mayores
     )
 
     fun blocks(c: Context, id: Int): Boolean = id in HIDDEN && isOn(c)

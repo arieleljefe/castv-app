@@ -79,7 +79,7 @@ internal fun MainActivity.showMoreSheet() {
     groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36))
-    groups.add("Privacidad" to listOf(19, 51))
+    groups.add("Privacidad" to listOf(19, 51, 72))
     groups.add("Reproducir" to listOf(25, 55, 62, 66))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
     if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67

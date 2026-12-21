@@ -783,6 +783,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (Guest.isOn(this)) Store.incognito = true   // [INVITADO-17] por si el incógnito no sobrevivió al reinicio
         registerShortcuts()   // [ATAJOS-1]
         checkPermissionsAndStart()
+        if (Mayores.isOn(this)) window.decorView.post { if (!isFinishing && !isDestroyed) openMayores() }   // [MAYORES-1]
     }
 
     // ------------------------------------------- [ATAJOS-1] Atajos al mantener pulsado el icono
@@ -2419,6 +2420,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 69, 11, "Anuncio en la TV: Mensaje grande para toda la sala")   // [ANUNCIO-TV-1a]
         menu.add(0, 71, 11, "Juegos en la TV: Trivia o adivina la canción")   // [TRIVIA-1]
         menu.add(0, 70, 11, "Mensaje de voz a la TV: Grábalo y suena en la sala")   // [ANUNCIO-TV-1b]
+        menu.add(0, 72, 11, "Modo mayores: Cuatro botones enormes")   // [MAYORES-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2452,6 +2454,12 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val f: () -> Unit = { reopenMore() }
         return if (fromMore) f else null
     }
+
+    /** [MAYORES-1] Conecta los botones enormes con lo que ya existe. */
+    private fun openMayores() = showMayores(
+        canal = { url -> if (url.isEmpty()) runMenuAction(16) else radioPlay(url, "Mi canal") },
+        musica = { openCarMode() },
+        fotos = { runMenuAction(47) })
 
     // ------------------------------------------------- [COCHE-42] Modo coche
 
@@ -2552,6 +2560,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             55 -> openCarMode()   // [COCHE-42]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
+            72 -> setupMayores { openMayores() }   // [MAYORES-1]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
             68 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Colecciones.panel(this, moreBack())   // [COLECCIONES-1]
             71 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else Trivia.panel(this)   // [TRIVIA-1]
