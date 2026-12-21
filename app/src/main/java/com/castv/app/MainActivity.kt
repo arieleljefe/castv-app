@@ -4500,6 +4500,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val dur = if (rawDur > 0) rawDur else (playingItem?.durationSec ?: (if (linkOnTv) linkDurSec else 0))   // [PROG-1d]
             lastPos = pos
             lastDur = dur
+            // [SALTAR-39c]
+            SaltoTv.revisar(this, if (linkOnTv) null else playingItem, pos)?.let { s ->
+                if (TvController.seek(s.hasta / 1000)) toast(if (s.intro) "⏭ Intro saltada en la TV" else "⏭ Anuncio saltado en la TV")
+            }
             runOnUiThread {
                 if (!userSeeking && (playingItem != null || linkOnTv)) {   // [PROG-1] también con un enlace en el TV
                     if (dur > 0) {
