@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream
 /**
  * [TRIVIA-1] Trivia en la TV: la pregunta sale como imagen ([FotosTv.mandarJpeg]) y cada jugador responde desde su teléfono en
  * `/juego?c=<código>`. La ruta solo existe mientras hay partida. Nombres y puntos se quedan en memoria.
+ * [ADIVINA-1] «Adivina la canción»: la TV toca un MP3 del teléfono y las 4 opciones salen en los teléfonos.
  */
 object Trivia {
     private val BANCO = """
@@ -50,23 +51,48 @@ object Trivia {
     private var buena = 0
     private var primero = false
     private val jugadores = LinkedHashMap<String, Jugador>()
+    private class Cancion(val id: Long, val titulo: String)
+    private var canciones = listOf<Cancion>()   // [ADIVINA-1] vacía = trivia de preguntas
+    private var porSonar = listOf<Cancion>()
+    private var sonando = 0L
+    private val musical get() = canciones.isNotEmpty()
 
     @Synchronized private fun nueva() {
         codigo = (1000..9999).random().toString()
         fase = 0; num = 0; cola = BANCO.shuffled(); jugadores.clear()
+        porSonar = canciones.shuffled(); sonando = 0L
     }
 
     @Synchronized private fun siguiente() {
-        if (cola.isEmpty()) cola = BANCO.shuffled()
-        val q = cola.first(); cola = cola.drop(1)
-        opciones = q.drop(1).shuffled(); buena = opciones.indexOf(q[1])
-        pregunta = q[0]; fase = 1; num++; primero = false
+        if (musical) {
+            if (porSonar.isEmpty()) porSonar = canciones.shuffled()
+            val s = porSonar.first(); porSonar = porSonar.drop(1)
+            opciones = (canciones.filter { it.titulo != s.titulo }.shuffled().take(3).map { it.titulo } + s.titulo).shuffled()
+            buena = opciones.indexOf(s.titulo); sonando = s.id; pregunta = "¿Qué canción era?"
+        } else {
+            if (cola.isEmpty()) cola = BANCO.shuffled()
+            val q = cola.first(); cola = cola.drop(1)
+            opciones = q.drop(1).shuffled(); buena = opciones.indexOf(q[1]); pregunta = q[0]
+        }
+        fase = 1; num++; primero = false
         jugadores.values.forEach { it.voto = -1 }
     }
     private var pregunta = ""
 
     @Synchronized private fun revelar() { if (fase == 1) fase = 2 }
-    @Synchronized private fun fin() { codigo = ""; jugadores.clear() }
+    @Synchronized private fun fin() { codigo = ""; jugadores.clear(); sonando = 0L }
+
+    /** [ADIVINA-1] La canción que puede pedir la TV: solo la de la ronda en curso. [clave] = código de partida + número. */
+    @Synchronized fun cancion(clave: String): Long? =
+        if (codigo.isNotEmpty() && fase == 1 && sonando > 0L && clave == codigo + num) sonando else null
+
+    /** [ADIVINA-1] Bytes de la etiqueta ID3v2 del principio: se saltan para que la TV no muestre título ni carátula. */
+    internal fun saltoId3(h: ByteArray): Long {
+        if (h.size < 10 || h[0] != 'I'.code.toByte() || h[1] != 'D'.code.toByte() || h[2] != '3'.code.toByte()) return 0L
+        var n = 0L
+        for (i in 6..9) n = (n shl 7) or (h[i].toLong() and 0x7F)
+        return n + 10 + if (h[5].toInt() and 0x10 != 0) 10 else 0
+    }
 
     /** Respuesta del servidor: null = 404 (sin partida o código malo). */
     @Synchronized fun atender(uri: String, p: (String) -> String?): Pair<String, String>? {
@@ -89,6 +115,7 @@ object Trivia {
         val o = JSONObject().put("fase", fase).put("num", num).put("dentro", j != null)
             .put("votado", (j?.voto ?: -1) >= 0).put("puntos", if (fase == 1) -1 else j?.puntos ?: 0)
         if (fase == 2) o.put("acerto", j?.voto == buena)
+        if (fase == 1 && musical && j != null) o.put("op", org.json.JSONArray(opciones))
         return "application/json; charset=utf-8" to o.toString()
     }
 
@@ -102,7 +129,7 @@ var c=new URLSearchParams(location.search).get('c'),id=localStorage.getItem('tid
 localStorage.setItem('tid',id);
 function $(x){return document.getElementById(x)}
 function pide(r,x){fetch('/juego/'+r+'?c='+c+'&id='+id+(x||'')).then(function(a){if(!a.ok)throw 0;return a.json()}).then(pinta).catch(function(){$('m').textContent='Partida terminada o sin conexión'})}
-function pinta(s){q=s.num;$('e').hidden=s.dentro;var v=s.dentro&&s.fase==1&&!s.votado;$('o').hidden=!v;
+function pinta(s){q=s.num;[].forEach.call($('o').children,function(b,i){b.textContent='ABCD'[i]+(s.op?') '+s.op[i]:'')});$('e').hidden=s.dentro;var v=s.dentro&&s.fase==1&&!s.votado;$('o').hidden=!v;
 $('m').textContent=!s.dentro?'Escribe tu nombre':s.fase==0?'Ya estás dentro. Mira la TV':s.fase==1?(v?'Pregunta '+s.num:'Respuesta enviada'):(s.acerto?'¡Correcto! ':'No fue esa. ')+'Puntos: '+s.puntos}
 ['#c62828','#1565c0','#f9a825','#2e7d32'].forEach(function(k,i){var b=document.createElement('button');b.textContent='ABCD'[i];b.style.background=k;b.onclick=function(){pide('votar','&q='+q+'&v='+i)};$('o').appendChild(b)});
 $('o').hidden=true;$('ok').onclick=function(){pide('entrar','&n='+encodeURIComponent($('n').value))};
@@ -122,7 +149,7 @@ setInterval(function(){pide('estado')},1500);
         }
         texto("Entra en " + url, 40f, 30f)
         if (fase == 0) {
-            texto("🎲 Trivia CASTV", 130f, 300f)
+            texto(if (musical) "🎵 Adivina la canción" else "🎲 Trivia CASTV", 110f, 300f)
             texto("Conecta tu teléfono a esta Wi-Fi y abre la dirección de arriba", 56f, 560f)
         } else {
             texto(num.toString() + ". " + pregunta, 72f, 130f)
@@ -146,17 +173,56 @@ setInterval(function(){pide('estado')},1500);
         }.start()
     }
 
+    /** [ADIVINA-1] Manda la canción de la ronda. El título que ve la TV no dice cuál es. */
+    private fun sonar(act: MainActivity, ip: String) {
+        val u = "http://" + Uri.parse(TvSend.fotoUrl(ip, 0)).encodedAuthority + "/adivina/" + synchronized(this) { codigo + num } + ".mp3"
+        Thread {
+            val ok = try { TvController.setUriAndPlay(u, "¿Qué canción es?", "audio/mpeg", true) } catch (e: Exception) { DebugLog.err("ADIVINA", e); false }
+            if (!ok) act.runOnUiThread { act.toast("La TV no aceptó la canción") }
+        }.start()
+    }
+
     fun panel(act: MainActivity) {
+        val juegos = listOf("Trivia" to "Preguntas en la TV", "Adivina la canción" to "Con la música del teléfono")
+        Hojas.menu(act, "Juegos en la TV", juegos) { i ->
+            if (i == 0) { canciones = emptyList(); abrir(act) } else cargarCanciones(act)
+        }
+    }
+
+    private fun cargarCanciones(act: MainActivity) {
+        if (Party.isOn()) { act.toast("Apaga el modo fiesta para jugar a adivinar"); return }
+        act.toast("Buscando tus canciones…")
+        Thread {
+            val lista = try {
+                val ocultas = act.getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).getStringSet("hidden_folders", emptySet()) ?: emptySet()
+                MediaScanner.scanMusic(act.applicationContext)
+                    .filter { it.folder !in ocultas && it.durationSec >= 60 && MediaScanner.extFor(it.name, true) == "mp3" }
+                    .map { Store.applyTag(it) }
+                    .map { Cancion(it.id, (act.prettyTitle(it) + if (it.artist.isBlank() || it.artist == "<unknown>") "" else " · " + it.artist).take(60)) }
+                    .distinctBy { it.titulo.lowercase() }
+            } catch (e: Exception) { DebugLog.err("ADIVINA", e); emptyList<Cancion>() }
+            act.runOnUiThread {
+                if (act.isFinishing) return@runOnUiThread
+                if (lista.size < 4) act.toast("Hacen falta al menos 4 canciones MP3 de un minuto o más")
+                else { canciones = lista; abrir(act) }
+            }
+        }.start()
+    }
+
+    private fun abrir(act: MainActivity) {
         val tv = TvController.tvIp
         val ip = if (tv == null) null else CastvNet.localIpAddress(tv)
         if (ip == null) { act.toast("Elige una TV y conéctate a su misma Wi-Fi"); return }
         nueva()
         url = "http://" + Uri.parse(TvSend.fotoUrl(ip, 0)).encodedAuthority + "/juego?c=" + codigo
-        enviar(act)
-        Hojas.panel(act, "🎲 Trivia en la TV", "Los jugadores entran en:\n" + url, botones = listOf(
-            Hojas.Boton("Siguiente pregunta", cierra = false) { siguiente(); enviar(act) },
+        // [ADIVINA-1] si sonaba algo en la TV se suelta, para que al acabar la canción del juego no siga la cola
+        val habia = !act.outPhone || act.linkOnTv
+        if (habia) act.stopCurrentPlayback()
+        if (habia) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ enviar(act) }, 800) else enviar(act)
+        Hojas.panel(act, if (musical) "🎵 Adivina la canción" else "🎲 Trivia en la TV", "Los jugadores entran en:\n" + url, botones = listOf(
+            Hojas.Boton(if (musical) "Siguiente canción" else "Siguiente pregunta", cierra = false) { siguiente(); if (musical) sonar(act, ip) else enviar(act) },
             Hojas.Boton("Mostrar la respuesta", cierra = false) { revelar(); enviar(act) },
-            Hojas.Boton("Terminar el juego") { fin(); FotosTv.soltarJpeg() }
+            Hojas.Boton("Terminar el juego") { fin(); FotosTv.soltarJpeg(); if (musical) Thread { TvController.stop() }.start() }
         ), cancelable = false)
     }
 }

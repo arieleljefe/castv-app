@@ -388,6 +388,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val parts = session.uri.trim('/').split("/")
             // [TV-DIAG-1b] /diag/tono.wav: tono de prueba generado en el teléfono (para «Probar esta TV»)
             if (parts.size == 2 && parts[0] == "diag" && parts[1] == "tono.wav") return serveTono(session)
+            // [ADIVINA-1] /adivina/<clave>.mp3: la canción de la ronda, sin su etiqueta ID3
+            if (parts.size == 2 && parts[0] == "adivina") return serveAdivina(session, parts[1].substringBeforeLast('.'))
             // [ANUNCIO-TV-1b] /voz/<n>.wav: el mensaje de voz grabado en el teléfono (solo vale el último envío)
             if (parts.size == 2 && parts[0] == "voz") return serveVoz(session, parts[1].substringBeforeLast('.').toIntOrNull())
             // [Etapa 13-A.2] /relay/<base64 del enlace>.mp4
@@ -3225,10 +3227,23 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         return response
     }
 
-    private fun serveFile(session: IHTTPSession, uri: Uri, mime: String): Response {
+    /** [ADIVINA-1] Entrega la canción del juego saltando la etiqueta del principio. Ya pasó la puerta RED-1. */
+    private fun serveAdivina(session: IHTTPSession, clave: String): Response {
+        val id = Trivia.cancion(clave)
+            ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+        val uri = Uri.parse("content://media/external/audio/media/$id")
+        val cab = ByteArray(10)
+        try {
+            context.contentResolver.openInputStream(uri)?.use { java.io.DataInputStream(it).readFully(cab) }
+        } catch (e: java.io.IOException) { cab.fill(0) }
+        return serveFile(session, uri, "audio/mpeg", Trivia.saltoId3(cab))
+    }
+
+    private fun serveFile(session: IHTTPSession, uri: Uri, mime: String, salto: Long = 0L): Response {
         val pfd = context.contentResolver.openFileDescriptor(uri, "r")
             ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
-        val total = pfd.statSize
+        val desde = if (salto < pfd.statSize) salto else 0L   // [ADIVINA-1]
+        val total = pfd.statSize - desde
 
         // Range: bytes=start-end
         var start = 0L
@@ -3269,7 +3284,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             response.addHeader("Content-Length", length.toString())
         } else {
             val input = FileInputStream(pfd.fileDescriptor)
-            if (start > 0) input.channel.position(start)
+            if (desde + start > 0) input.channel.position(desde + start)
             response = newFixedLengthResponse(
                 if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK,
                 mime, BoundedStream(pfd, input, length), length)
