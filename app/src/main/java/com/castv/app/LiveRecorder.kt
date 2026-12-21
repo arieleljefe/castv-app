@@ -13,7 +13,7 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * [REC-1] Graba un canal en vivo a un archivo .ts en Descargas. Un solo trabajo a la vez. Baja el canal con su propio
+ * [REC-1] Graba un canal en vivo a un archivo .ts en Descargas. Hasta 3 a la vez, cada uno en su archivo. Baja el canal con su propio
  * flujo (MediaServer.recordLive), aparte del que va al TV. Avance y «Cancelar» (que aquí PARA y GUARDA lo grabado)
  * en la notificación de LinkJobNotifier. Se detiene solo al cumplirse el tiempo, al quedar poco espacio o si el canal
  * ya no se puede recuperar. No guarda ni anota el enlace (R9).
@@ -25,13 +25,36 @@ object LiveRecorder {
     /** Tope de «hasta que yo pare». */
     private const val MAX_MIN = 8 * 60
 
-    @Volatile var running = false
-        private set
-    @Volatile var name = ""
-        private set
-    @Volatile private var stopReq = false
-    @Volatile private var lowSpace = false
-    @Volatile private var lastSpaceCheck = 0L
+    /** [MULTIGRAB-38] Máximo de grabaciones simultáneas. */
+    private const val MAX_JOBS = 3
+
+    class Job(val name: String, val url: String) {
+        @Volatile var stopReq = false
+        @Volatile var lowSpace = false
+        @Volatile var lastSpaceCheck = 0L
+        @Volatile var mb = 0L
+    }
+
+    private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
+    val running get() = jobs.isNotEmpty()
+    val full get() = jobs.size >= MAX_JOBS
+    val name get() = jobs.joinToString(", ") { it.name }
+    fun active(): List<Job> = jobs.toList()
+
+    private fun end(job: Job) {
+        synchronized(jobs) {
+            jobs.remove(job)
+            if (jobs.isEmpty()) LinkJobNotifier.cancel = false
+        }
+    }
+
+    /** Un solo aviso para todas; «Cancelar» las para todas. */
+    private fun report(ctx: Context, clock: String, pct: Int) {
+        val one = jobs.size == 1
+        LinkJobNotifier.progress(ctx, if (one) "Grabando $name" else "Grabando ${jobs.size} canales",
+            (if (one) "$clock · ${jobs.firstOrNull()?.mb ?: 0} MB" else jobs.joinToString(" · ") { "${it.name}: ${it.mb} MB" }) +
+                " · «Cancelar» para parar y guardar", if (one) pct else -1)
+    }
 
     /** [RADIOGRAB-21] Enlaces que son de radio (se anotan junto a las programadas, fuera del respaldo). */
     private fun recPrefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("castv_recsched", Context.MODE_PRIVATE)
@@ -42,7 +65,7 @@ object LiveRecorder {
     }
 
     /** Pide parar y guardar lo grabado hasta ahora. */
-    fun stop() { stopReq = true }
+    fun stop() { jobs.forEach { it.stopReq = true } }
 
     private fun freeBytes(): Long = try {
         StatFs(Environment.getExternalStorageDirectory().path).availableBytes
@@ -51,7 +74,8 @@ object LiveRecorder {
     /** Empieza a grabar [url] durante [minutes] minutos (0 = hasta que se pare, máx. 8 h).
      *  Devuelve null si empezó, o el motivo por el que no. */
     fun start(context: Context, channelName: String, url: String, minutes: Int): String? {
-        if (running) return "Ya hay una grabación en curso ($name)"
+        if (full) return "Ya hay $MAX_JOBS grabaciones en curso ($name)"
+        if (jobs.any { it.url == url }) return "Ese canal ya se está grabando"
         val path = url.substringBefore('?').lowercase(Locale.ROOT)
         // [RADIOGRAB-21] una radio de flujo continuo se copia tal cual; una radio .m3u8 usa el camino de los canales
         val radio = isRadio(context, url) && !path.endsWith(".m3u8")
@@ -65,14 +89,15 @@ object LiveRecorder {
         val title = Mp3Converter.cleanTitle(channelName).let { if (it == "audio") "Canal" else it }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date())
         if (radio) {
-            begin(channelName)
-            recordRadio(ctx, channelName, "$title (grabación $stamp)", url, maxMs)
+            val job = begin(channelName, url) ?: return "No se pudo empezar otra grabación"
+            recordRadio(ctx, job, "$title (grabación $stamp)", url, maxMs)
             return null
         }
         val sink = try {
             Mp3Converter.openSink(ctx, "$title (grabación $stamp).ts", "video/mp2t")
         } catch (e: Exception) { return "No se pudo crear el archivo en Descargas" }
-        begin(channelName)
+        val job = begin(channelName, url)
+        if (job == null) { sink.abort(); return "No se pudo empezar otra grabación" }
         // misma calidad que los canales al TV (Ajustes › Emisión al TV › Calidad en TV)
         MediaServer.liveQuality = ctx.getSharedPreferences("castv", Context.MODE_PRIVATE).getInt("tv_quality", 0).let { if (it in 0..2) it else 0 }
         thread(name = "castv-rec") {
@@ -90,24 +115,24 @@ object LiveRecorder {
                 } catch (e: Exception) { DebugLog.add("REC: no se pudo pedir el bloqueo de CPU: ${e.message}") }
                 DebugLog.add("REC inicio: máx. $mins min")
                 reason = MediaServer.recordLive(url, sink.stream, maxMs, {
-                    if (stopReq || LinkJobNotifier.cancel) true
+                    if (job.stopReq || LinkJobNotifier.cancel) true
                     else {
                         val now = System.currentTimeMillis()
-                        if (now - lastSpaceCheck > 10_000L) {
-                            lastSpaceCheck = now
-                            if (freeBytes() < MIN_KEEP) lowSpace = true
+                        if (now - job.lastSpaceCheck > 10_000L) {
+                            job.lastSpaceCheck = now
+                            if (freeBytes() < MIN_KEEP) job.lowSpace = true
                         }
-                        lowSpace
+                        job.lowSpace
                     }
                 }, { b ->
                     total = b
                     val sec = (System.currentTimeMillis() - t0) / 1000
                     val clock = String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
                     val pct = if (minutes > 0) (sec * 100 / (mins * 60L)).toInt().coerceIn(0, 100) else -1
-                    LinkJobNotifier.progress(ctx, "Grabando $channelName",
-                        "$clock · ${b / 1048576} MB · «Cancelar» para parar y guardar", pct)
+                    job.mb = b / 1048576
+                    report(ctx, clock, pct)
                 })
-                if (reason.isEmpty() && lowSpace) reason = "Quedó poco espacio libre."
+                if (reason.isEmpty() && job.lowSpace) reason = "Quedó poco espacio libre."
             } catch (e: Exception) {
                 reason = "Error al grabar (${e.javaClass.simpleName})."
                 DebugLog.err("REC", e)
@@ -128,19 +153,16 @@ object LiveRecorder {
                 DebugLog.err("REC cierre", e)
                 LinkJobNotifier.clear(ctx)
             }
-            LinkJobNotifier.cancel = false
-            running = false
+            end(job)
         }
         return null
     }
 
-    private fun begin(channelName: String) {
-        running = true
-        name = channelName
-        stopReq = false
-        lowSpace = false
-        lastSpaceCheck = 0L
-        LinkJobNotifier.cancel = false
+    private fun begin(channelName: String, url: String): Job? = synchronized(jobs) {
+        if (full || jobs.any { it.url == url }) null else {
+            if (jobs.isEmpty()) LinkJobNotifier.cancel = false
+            Job(channelName, url).also { jobs.add(it) }
+        }
     }
 
     // ------------------------------------------------------------ [RADIOGRAB-21] radios de flujo continuo
@@ -171,7 +193,8 @@ object LiveRecorder {
         else -> null
     }
 
-    private fun recordRadio(ctx: Context, station: String, base: String, url: String, maxMs: Long) {
+    private fun recordRadio(ctx: Context, job: Job, base: String, url: String, maxMs: Long) {
+        val station = job.name
         thread(name = "castv-rec-radio") {
             var wl: PowerManager.WakeLock? = null
             try {
@@ -196,7 +219,7 @@ object LiveRecorder {
                 var fails = 0
                 var reason = ""
                 var lastShown = 0L
-                fun ended(): Boolean = stopReq || LinkJobNotifier.cancel || lowSpace || System.currentTimeMillis() - t0 >= maxMs
+                fun ended(): Boolean = job.stopReq || LinkJobNotifier.cancel || job.lowSpace || System.currentTimeMillis() - t0 >= maxMs
                 while (!ended() && reason.isEmpty()) {
                     var got = 0L
                     try {
@@ -214,12 +237,12 @@ object LiveRecorder {
                                     lastShown = now
                                     val sec = (now - t0) / 1000
                                     val clock = String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
-                                    LinkJobNotifier.progress(ctx, "Grabando $station",
-                                        "$clock · ${total / 1048576} MB · «Cancelar» para parar y guardar", -1)
+                                    job.mb = total / 1048576
+                                    report(ctx, clock, -1)
                                 }
-                                if (now - lastSpaceCheck > 10_000L) {
-                                    lastSpaceCheck = now
-                                    if (freeBytes() < MIN_KEEP) lowSpace = true
+                                if (now - job.lastSpaceCheck > 10_000L) {
+                                    job.lastSpaceCheck = now
+                                    if (freeBytes() < MIN_KEEP) job.lowSpace = true
                                 }
                             }
                         }
@@ -231,7 +254,7 @@ object LiveRecorder {
                     if (++fails > 6) reason = "La emisora dejó de responder."
                     else Thread.sleep(fails * 1000L)
                 }
-                if (lowSpace && reason.isEmpty()) reason = "Quedó poco espacio libre."
+                if (job.lowSpace && reason.isEmpty()) reason = "Quedó poco espacio libre."
                 if (total <= 0L) {
                     sink.abort()
                     LinkJobNotifier.done(ctx, "No se grabó nada", if (reason.isEmpty()) station else reason, null)
@@ -246,8 +269,7 @@ object LiveRecorder {
                 LinkJobNotifier.done(ctx, "No se grabó nada", "$station: no respondió", null)
             } finally {
                 try { wl?.release() } catch (e: Exception) { }
-                LinkJobNotifier.cancel = false
-                running = false
+                end(job)
             }
         }
     }

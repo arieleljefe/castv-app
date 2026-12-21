@@ -275,7 +275,7 @@ object Radio {
     }
 
     private fun recordNow(a: Activity, name: String, url: String, minutes: Int) {
-        if (LiveRecorder.running) { Podcasts.toast(a, "Ya hay una grabación en curso (${LiveRecorder.name})"); return }
+        if (LiveRecorder.full) { Podcasts.toast(a, "Ya hay 3 grabaciones en curso (${LiveRecorder.name})"); return }
         LiveRecorder.markRadio(a, url)
         val svc = android.content.Intent(a, RecService::class.java)
             .putExtra("url", url).putExtra("name", name).putExtra("min", minutes).putExtra("now", true)

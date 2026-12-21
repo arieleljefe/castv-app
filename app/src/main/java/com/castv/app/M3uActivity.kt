@@ -2600,8 +2600,8 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [REC-1] Entrada del menú de un canal: «Grabar este canal…», o «Parar la grabación» si ya hay una en curso. */
     private fun recRows(c: M3uChannel): List<Triple<String, String, () -> Unit>> {   // [INTERFAZ-2b] antes addRecItem (filas con icono)
         val r = ArrayList<Triple<String, String, () -> Unit>>()
-        if (LiveRecorder.running) r.add(fila("Parar la grabación", "${LiveRecorder.name}") { LiveRecorder.stop(); toast("Parando y guardando…") })
-        else r.add(fila("Grabar este canal…") { recordDialog(c) })
+        for (j in LiveRecorder.active()) r.add(fila("Parar la grabación", j.name) { j.stopReq = true; toast("Parando y guardando…") })
+        if (!LiveRecorder.full && LiveRecorder.active().none { it.url == c.url }) r.add(fila("Grabar este canal…") { recordDialog(c) })
         r.add(fila("Mis grabaciones…") { Recordings.show(this) })   // [REC-3]
         val nPend = RecSchedule.pending(this).size   // [REC-5]
         if (nPend > 0) r.add(fila("Grabaciones programadas", "$nPend") { Recordings.showScheduled(this) })

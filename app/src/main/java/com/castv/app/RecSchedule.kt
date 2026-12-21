@@ -302,13 +302,13 @@ class RecService : Service() {
         try { goForeground(name, if (intent?.getBooleanExtra("now", false) == true) "Grabando" else "Grabación programada") }   // [RADIOGRAB-21]
         catch (e: Exception) { DebugLog.err("REC-4 primer plano", e) }
         if (url == null) {
-            stopSelf()
+            if (!LiveRecorder.running) stopSelf()
             return START_NOT_STICKY
         }
         val err = LiveRecorder.start(applicationContext, name, url, mins)
         if (err != null) {
             LinkJobNotifier.done(applicationContext, "No se pudo grabar «$name»", err, null)
-            stopSelf()
+            if (!LiveRecorder.running) stopSelf()
             return START_NOT_STICKY
         }
         Thread {
