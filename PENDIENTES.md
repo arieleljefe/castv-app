@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1290
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1291
+- **v1291 (20 dic):** 🧪 USB-1 (idea 26). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 27 (cámara a la TV: revisar primero CAMTEL-1, R24).
 - **v1290 (20 dic):** 🧪 MANDO-BT-1 (idea 25). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 26 (pendrive y disco USB a la TV).
 - **v1289 (20 dic):** 🧪 NFC-1 (idea 24). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 25 (mando de juegos Bluetooth).
 - **v1288 (20 dic):** 🧪 MAYORES-1 (idea 23). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 24 (acciones por NFC).
