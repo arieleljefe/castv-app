@@ -1281,6 +1281,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (ch != null && Epg.nowNext(ch) != null) labels.add(CastvIcons.item(ic, R.drawable.ic_event, "Guía: ahora y lo que sigue"))
         val saltoIdx = if (editIdx >= 0) labels.size else -1   // [SALTAR-39a]
         if (saltoIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_build, "Saltar intro o anuncios…"))
+        val fichaIdx = if (editIdx >= 0) labels.size else -1   // [CINE-44a]
+        if (fichaIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_subs, "Ficha de cine y series…"))
         Hojas.filas(this, "", labels) { which ->   // [INTERFAZ-1i] hoja inferior
                 when (which) {
                     0 -> lock()
@@ -1288,7 +1290,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     2 -> showSleepMenu()
                     3 -> showToolsMenu()
                     4 -> showSubtitleMenu()
-                    else -> if (which == saltoIdx) saltoMenu() else if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
+                    else -> if (which == fichaIdx) CineFicha.abrir(this, items[index].name) else if (which == saltoIdx) saltoMenu() else if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
                 }
         }
         keepControls()
