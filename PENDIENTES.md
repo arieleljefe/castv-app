@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1301
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1302
+- **v1302 (21 dic):** 🧪 VOZ-MANOS-2 (completa la idea 31, que estaba incompleta) y CUARTOS-1 (idea 36). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 37 (separar voz y música).
 - **v1301 (21 dic):** 🧪 SALA-1 (idea 35). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 36 (audio en varios cuartos).
 - **v1300 (21 dic):** 🧪 SINCRONIA-MIC-1 (idea 34). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 35.
 - **v1299 (21 dic):** 🧪 AUDIO-PRIVADO-1 (idea 33). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 34 (sincronía con el micrófono).
@@ -592,7 +593,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 28. **Documentos y pizarra en la TV**: PDF o presentación página a página desde el teléfono, con puntero y dibujo encima en vivo.
 29. **Puntero aéreo y teclado remoto para la TV**: mover el teléfono como puntero en pantalla y escribir o dictar desde él para buscar en la TV y en el Navegador enviado. 🧪 **ENTREGADO (PUNTERO-1, v1293); ⛔ Navegador enviado: a la TV solo llega el video (v1294). Cerrada.**
 30. **Avisos del teléfono en la TV**: llamadas y notificaciones importantes como aviso discreto sobre lo que se ve, con opción de pausar al contestar.
-31. **Control por voz manos libres** con palabra de activación.
+31. 🧪 **COMPLETADA (VOZ-MANOS-1 v1297 + VOZ-MANOS-2 v1302: volumen, terminar, solo en casa/cargando, indicador, guardián de batería).** **Control por voz manos libres** con palabra de activación.
 
 #### Música y audio
 
@@ -600,7 +601,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 33. 🧪 **ENTREGADO (AUDIO-PRIVADO-1, v1299).** **Audio privado**: el video va a la TV y el sonido, sincronizado con retardo ajustable, suena en los auriculares del teléfono. Ver de noche sin molestar a nadie.
 34. 🧪 **ENTREGADO (SINCRONIA-MIC-1, v1300; con límites).** **Sincronía de labios automática con el micrófono**: pitido/flash de prueba, escuchar cuándo llega el sonido de la TV y ajustar solo el desfase por TV.
 35. 🧪 **ENTREGADO (SALA-1, v1301; con límites).** **Calibración de audio de la sala y realce de diálogos**: medir con el micrófono cómo suena la sala y ajustar el ecualizador solo; modo que sube las voces sin subir las explosiones.
-36. **Audio multi-room sincronizado**: misma música en la TV y altavoces Bluetooth/Wi-Fi de otros cuartos. Solo audio, no multi-TV.
+36. 🧪 **ENTREGADO (CUARTOS-1, v1302; con límites).** **Audio multi-room sincronizado**: misma música en la TV y altavoces Bluetooth/Wi-Fi de otros cuartos. Solo audio, no multi-TV.
 37. **Separar la voz de la música**: pista instrumental y voz por separado de cualquier canción, para karaoke o guardarlas.
 
 #### Canales y grabación
