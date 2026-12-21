@@ -1,1 +1,1 @@
-- **v1280 (20 dic):** 🧪 INTERFAZ-1n (resto de diálogos desde abajo). ✔ INTERFAZ-1f a 1m, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ Siguiente: los Toast; luego los 3 diálogos de Ajustes.
+- **v1281 (20 dic):** 🧪 INTERFAZ-1o (Toast al aviso propio; 3 diálogos de Ajustes). ✔ INTERFAZ-1f a 1n, INTERFAZ-4 y GRABAR-PC-1 siguen 🧪. ⬜ Siguiente: ronda de pruebas de la idea 1.
