@@ -2556,7 +2556,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         val iter = hubs.entries.iterator()
         while (iter.hasNext()) {
             val h = iter.next().value
-            if (h.closed || (h.clients.get() == 0 && now - h.lastUse > 180_000L)) { h.close(); iter.remove() }   // [PAUSA-LIVE-1] 3 min (antes 30 s)
+            if (h.closed || (h.clients.get() == 0 && now - h.lastUse > h.esperaMs)) { h.close(); iter.remove() }   // [PAUSA-LIVE-1] 3 min (antes 30 s)
         }
         var h = hubs[token]
         // un pedido desde el principio, con el flujo viejo o ya reciclado: se empieza de nuevo (si no, la TV vería lo de hace rato)
@@ -2574,6 +2574,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val ent = others.next()
                 if (ent.key != token && ent.value.clients.get() == 0) { ent.value.close(); others.remove() }
             }
+            Anillo.preparar(context)   // [PAUSA-VIVO-40a]
             val prof = TvProfile.current()   // [COMPAT-TV-1b] cada TV tiene su forma: la clásica (Hisense) queda igual
             DebugLog.add("  LIVE2 perfil de TV: ${prof.id} (${prof.reason})")
             h = if (prof.quickStart) {
@@ -2602,9 +2603,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         private val opener: () -> LiveHlsStream
     ) {
         @Volatile private var src: LiveHlsStream = first   // [RECUP-1] se cambia al reabrir el origen
-        private val cap = 16 * 1024 * 1024            // bytes que se conservan atrás
+        private val ring = Anillo.nuevo()            // [PAUSA-VIVO-40a] memoria o disco
+        private val cap = ring.cap                    // bytes que se conservan atrás
         private val look = 6L * 1024 * 1024           // cuánto se adelanta a lo ya entregado a la TV
-        private val ring = ByteArray(cap)
         private val lock = java.util.concurrent.locks.ReentrantLock()
         private val cond = lock.newCondition()
         private var head = 0L                         // bytes producidos hasta ahora
@@ -2640,7 +2641,9 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         @Volatile private var lastProduce = System.currentTimeMillis()
 
         // [PAUSA-LIVE-1] 3 min sin clientes (antes 30 s): con la TV en pausa el canal sigue abierto y al reanudar la TV encuentra su posición
-        private fun idleTooLong(): Boolean = clients.get() == 0 && System.currentTimeMillis() - lastUse > 180_000L
+        private fun idleTooLong(): Boolean = clients.get() == 0 && System.currentTimeMillis() - lastUse > ring.esperaMs
+
+        val esperaMs get() = ring.esperaMs
 
         fun hasFrom0(): Boolean {
             lock.lock()
@@ -2872,7 +2875,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                             while (o < n) {
                                 val p = (head % cap).toInt()
                                 val c = minOf(n - o, cap - p)
-                                System.arraycopy(tmp, o, ring, p, c)
+                                ring.put(p, tmp, o, c)
                                 head += c
                                 o += c
                             }
@@ -2913,7 +2916,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                         while (o < n) {
                             val p = ((pos + o) % cap).toInt()
                             val c = minOf(n - o, cap - p)
-                            System.arraycopy(ring, p, b, off + o, c)
+                            ring.get(p, b, off + o, c)
                             o += c
                         }
                         if (pos + n > served) {
@@ -2931,6 +2934,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
 
         fun close() {
+            ring.cerrar()   // [PAUSA-VIVO-40a]
             if (closed) return
             closed = true
             if (!recorded && gotData) {   // [APRENDE-27] cómo le fue a esta calidad en esta hora

@@ -2603,6 +2603,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         for (j in LiveRecorder.active()) r.add(fila("Parar la grabación", j.name) { j.stopReq = true; toast("Parando y guardando…") })
         if (!LiveRecorder.full && LiveRecorder.active().none { it.url == c.url }) r.add(fila("Grabar este canal…") { recordDialog(c) })
         r.add(fila("Mis grabaciones…") { Recordings.show(this) })   // [REC-3]
+        // [PAUSA-VIVO-40a]
+        val etiqueta = { m: Int -> if (m == 0) "Corta" else "$m min" }
+        r.add(fila("Pausa en vivo en la TV", etiqueta(Anillo.elegidos(this))) {
+            val filas: List<CharSequence> = Anillo.OPCIONES.map { if (it == 0) "Corta (como antes)" else "$it min · hasta ${it * 30} MB" }
+            Hojas.filas(this, "Cuánto guardar (al volver a enviar el canal)", filas) { Anillo.elegir(this, Anillo.OPCIONES[it]) }
+        })
         val nPend = RecSchedule.pending(this).size   // [REC-5]
         if (nPend > 0) r.add(fila("Grabaciones programadas", "$nPend") { Recordings.showScheduled(this) })
         if (alarmAllowed(c)) {   // [REC-4]
