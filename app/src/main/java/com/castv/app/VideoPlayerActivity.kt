@@ -1655,7 +1655,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     private fun saltoMenu() {
         val m = items.getOrNull(index) ?: return
         val pos = curPos()
-        val filas = mutableListOf<CharSequence>("Aquí empieza la intro", "Aquí empieza un anuncio", "Borrar marcas de este video y su serie")
+        val filas = mutableListOf<CharSequence>("Aquí empieza la intro", "Aquí empieza un anuncio", "Borrar marcas de este video y su serie", "Buscar la intro automáticamente")
         if (saltoInicio >= 0 && pos > saltoInicio + 2000) filas.add("Aquí termina (guardar)")
         Hojas.filas(this, "Saltar intro o anuncios", filas) { w ->
             when (w) {
@@ -1668,7 +1668,54 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     Saltos.borrar(this, m.uriString, m.name)
                     saltoLoad(m)
                 }
+                3 -> saltoBuscar(m)
                 else -> saltoGuardar(m, Salto(saltoInicio, pos, saltoEsIntro))
+            }
+        }
+    }
+
+    private var saltoBuscando = false
+
+    /** [SALTAR-39b] Compara los primeros 8 minutos con otro episodio de la lista y marca la intro en los dos. */
+    private fun saltoBuscar(m: MediaItem) {
+        if (saltoBuscando) return
+        val serie = Saltos.serie(m.name)
+        val otro = items.indices.filter { it != index && items[it].id != 0L && serie != null && Saltos.serie(items[it].name) == serie }
+            .minByOrNull { kotlin.math.abs(it - index) }?.let { items[it] }
+        if (otro == null) {
+            toast("Hace falta otro episodio en la lista, con el nombre parecido")
+            return
+        }
+        saltoBuscando = true
+        toast("Comparando con «${otro.name}»… puede tardar unos minutos")
+        val app = applicationContext
+        thread {
+            fun huella(v: MediaItem): IntArray {
+                val pcm = java.io.File(app.cacheDir, "saltar.pcm")
+                try {
+                    val res = AudioExtractor.extract(app, Uri.parse(v.uriString), pcm, { }, { false })
+                    if (!res.ok) throw java.io.IOException(res.message)
+                    val bytes = ByteArray(minOf(pcm.length(), 8L * 60 * 32000).toInt())
+                    java.io.DataInputStream(pcm.inputStream()).use { it.readFully(bytes) }
+                    val s = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                    return HuellaAudio.huella(FloatArray(s.limit()) { s.get(it) / 32768f })
+                } finally {
+                    pcm.delete()
+                }
+            }
+            val res = try { Result.success(HuellaAudio.comun(huella(m), huella(otro))) } catch (e: Throwable) { Result.failure(e) }
+            runOnUiThread {
+                saltoBuscando = false
+                val t = res.getOrNull()
+                if (t == null) {
+                    DebugLog.add("SALTAR: sin intro " + (res.exceptionOrNull()?.message ?: ""))
+                    toast(if (res.isFailure) "No se pudo leer el audio" else "No encontré una intro repetida")
+                } else {
+                    Saltos.anotar(app, m.uriString, m.name, Salto(t.desdeA, t.hastaA, true), false)
+                    Saltos.anotar(app, otro.uriString, otro.name, Salto(t.desdeB, t.hastaB, true), false)
+                    items.getOrNull(index)?.let { saltoLoad(it) }
+                    toast("Intro marcada: del segundo ${t.desdeA / 1000} al ${t.hastaA / 1000}")
+                }
             }
         }
     }
