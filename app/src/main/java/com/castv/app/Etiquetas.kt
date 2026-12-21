@@ -93,7 +93,7 @@ object Etiquetas {
         lista.sortBy { it.lowercase() }
         val checks = BooleanArray(lista.size) { lista[it].lowercase() in actuales }
         fun elegidas(): List<String> = lista.indices.filter { checks[it] }.map { lista[it] }
-        val b = androidx.appcompat.app.AlertDialog.Builder(a).setTitle("Etiquetas · " + titulo.take(30))
+        val b = HojaAlerta(a).setTitle("Etiquetas · " + titulo.take(30))
         if (lista.isEmpty()) b.setMessage("Aún no hay etiquetas. Toca «＋ Nueva» para crear la primera, por ejemplo: familia.")
         else b.setMultiChoiceItems(lista.toTypedArray(), checks) { _, i, on -> checks[i] = on }
         b.setPositiveButton("Guardar") { _, _ ->
@@ -120,7 +120,7 @@ object Etiquetas {
         val pad = (20 * a.resources.displayMetrics.density).toInt()
         caja.setPadding(pad, pad / 2, pad, 0)
         caja.addView(et)
-        androidx.appcompat.app.AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Nueva etiqueta")
             .setView(caja)
             .setPositiveButton("Crear") { _, _ ->

@@ -72,7 +72,7 @@ object VideoReverse {
         val msg = "Reproduce el tramo hacia atrás: " + CutAudio.fmt(span) +
             (if (tooLong) " (solo los primeros 10 s del tramo)" else "") +
             ". Sale sin sonido, a 10 cuadros por segundo, como «(al revés).mp4»; el original no se toca."
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Al revés")
             .setMessage(msg)
             .setPositiveButton("Hacer") { _, _ -> start(act, uri, name, m, from, span) }
@@ -149,7 +149,7 @@ object VideoReverse {
         val title = "⏪ Al revés"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle("Al revés")
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

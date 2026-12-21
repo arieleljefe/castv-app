@@ -101,7 +101,7 @@ object AnuncioVoz {
         box.addView(estado)
         box.addView(bRec)
         var pcmListo: ByteArray? = null
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("🎙 Mensaje de voz a la TV")
             .setView(box)
             .setPositiveButton("Mandar a la TV", null)

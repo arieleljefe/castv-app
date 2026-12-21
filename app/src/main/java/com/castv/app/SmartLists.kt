@@ -79,7 +79,7 @@ object SmartLists {
     fun show(a: Activity, actions: Actions, onBack: (() -> Unit)?) {
         val all = read(a)
         val labels = Array(all.size + 1) { if (it < all.size) "✨ " + all[it].name else "＋ Nueva lista inteligente…" }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Listas inteligentes")
             .setItems(labels) { _, i ->
                 if (i < all.size) open(a, actions, all[i], onBack)
@@ -92,7 +92,7 @@ object SmartLists {
 
     private fun edit(a: Activity, actions: Actions, old: Smart?, onBack: (() -> Unit)?) {
         val checked = BooleanArray(LABELS.size) { old != null && old.rules and (1 shl it) != 0 }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Canciones que cumplan…")
             .setMultiChoiceItems(LABELS, checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("Seguir") { _, _ ->
@@ -117,7 +117,7 @@ object SmartLists {
             setPadding(pad, pad / 2, pad, 0)
             addView(input)
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Nombre de la lista")
             .setView(box)
             .setPositiveButton("Guardar") { _, _ ->
@@ -156,7 +156,7 @@ object SmartLists {
         }
         labels.add("✏️ Cambiar reglas…"); run.add { edit(a, actions, s, onBack) }
         labels.add("🗑 Quitar lista"); run.add { confirmRemove(a, actions, s, onBack) }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(s.name + " (" + found.size + ")")
             .setItems(labels.toTypedArray()) { _, i -> run[i]() }
             .setOnCancelListener { show(a, actions, onBack) }
@@ -166,7 +166,7 @@ object SmartLists {
     /** Las primeras 200; tocar una empieza por ella. */
     private fun view(a: Activity, actions: Actions, s: Smart, found: List<MediaItem>, onBack: (() -> Unit)?) {
         val top = found.take(200)
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(s.name)
             .setItems(Array(top.size) { actions.title(top[it]) }) { _, i -> actions.play(found.drop(i)) }
             .setOnCancelListener { menu(a, actions, s, found, onBack) }
@@ -174,7 +174,7 @@ object SmartLists {
     }
 
     private fun confirmRemove(a: Activity, actions: Actions, s: Smart, onBack: (() -> Unit)?) {
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Quitar «${s.name}»")
             .setMessage("Se quita la lista. Las canciones no se borran.")
             .setPositiveButton("Quitar") { _, _ -> write(a, read(a).filter { it.name != s.name }); show(a, actions, onBack) }

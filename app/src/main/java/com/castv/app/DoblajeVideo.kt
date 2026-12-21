@@ -69,7 +69,7 @@ object DoblajeVideo {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("🗣 Guardar video doblado")
             .setMessage("Se genera la voz de ${frases.size} frases y se mezcla con el audio (el original baja mientras habla). " +
                 "Puede tardar varios minutos y gasta batería: conviene tener el cargador. Se guarda una copia en Descargas; el original no se toca.")
@@ -145,7 +145,7 @@ object DoblajeVideo {
         val title = "🗣 Video doblado"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

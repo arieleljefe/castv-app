@@ -62,7 +62,7 @@ object CutAudio {
     /** [TONO-1] Aviso al terminar un corte guardado como tono, notificación o alarma: Abrir / Compartir y dónde elegirlo. */
     private fun offerTone(act: Activity, dest: Int, savedAs: String, uri: Uri?) {
         if (act.isFinishing || act.isDestroyed) return
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
             .setTitle("✂️ Guardado en " + destLabels[dest])
             .setMessage(savedAs + "\n\n" + destHint(dest))
             .setNegativeButton("Cerrar", null)
@@ -443,7 +443,7 @@ object CutAudio {
         scroll.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf((0x26 shl 24) or veilRgb, (0x59 shl 24) or veilRgb))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle(if (video) "✂️ Cortar video → MP4" else "✂️ Cortar audio → MP3")
             .setView(scroll)
             .setPositiveButton("Cortar", null)
@@ -473,7 +473,7 @@ object CutAudio {
         val title = if (video) "✂️ Cortar video" else "✂️ Cortar audio"   // [CORTAR-1b]
         cancelFlag.set(false)
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

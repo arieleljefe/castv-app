@@ -160,14 +160,14 @@ object TvConvert {
         val guardar = CheckBox(act)
         guardar.text = "Guardar también la copia en Descargas"
         box.addView(guardar)
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle(if (burn != null) "Quemar subtítulos y enviar" else "Convertir y enviar")
             .setView(box)
             .setPositiveButton("Convertir") { _, _ ->
                 val p = opciones[(grupo.checkedRadioButtonId - 100).coerceIn(0, opciones.size - 1)].second
                 val hace = p.bytes * (if (guardar.isChecked) 2 else 1) + MARGEN_LIBRE
                 if (app.cacheDir.usableSpace < hace) {
-                    AlertDialog.Builder(act).setTitle("No hay espacio suficiente")
+                    HojaAlerta(act).setTitle("No hay espacio suficiente")
                         .setMessage("Hacen falta unos " + peso(hace) + " libres. Prueba 720p, sin guardar la copia, o libera espacio.")
                         .setPositiveButton("Entendido", null).show()
                 } else start(act, uri, name, p, guardar.isChecked, listo, false, burn)
@@ -185,7 +185,7 @@ object TvConvert {
         val title = if (soloContenedor) "📺 Preparando para la TV" else if (burn != null) "📺 Quemando subtítulos" else "📺 Convirtiendo para la TV"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

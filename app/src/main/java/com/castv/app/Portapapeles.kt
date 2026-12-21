@@ -277,7 +277,7 @@ internal fun MainActivity.mostrarPortapapeles(back: (() -> Unit)? = moreBack()) 
         etiquetas.add("🗑 Vaciar todo")
         acciones.add { Portapapeles.vaciar(this); toast("Portapapeles vaciado"); otraVez() }
     }
-    AlertDialog.Builder(this).setTitle("Portapapeles de la casa")
+    HojaAlerta(this).setTitle("Portapapeles de la casa")
         .setItems(etiquetas.toTypedArray<CharSequence>()) { _, i -> acciones[i]() }
         .setNegativeButton("Cerrar") { _, _ -> back?.invoke() }
         .setOnCancelListener { back?.invoke() }
@@ -291,7 +291,7 @@ private fun MainActivity.pedirTextoPortapapeles(volver: () -> Unit) {
         gravity = android.view.Gravity.TOP
     }
     val caja = android.widget.FrameLayout(this).apply { setPadding(48, 16, 48, 0); addView(input) }
-    AlertDialog.Builder(this).setTitle("Guardar en el portapapeles")
+    HojaAlerta(this).setTitle("Guardar en el portapapeles")
         .setView(caja)
         .setPositiveButton("Guardar") { _, _ -> toast(Portapapeles.guardar(this, input.text.toString()) ?: "Guardado (cifrado, 24 h)"); volver() }
         .setNegativeButton("Atrás") { _, _ -> volver() }
@@ -317,7 +317,7 @@ private fun MainActivity.accionesPortapapeles(it: Portapapeles.Item, volver: () 
     }
     et.add("🗑 Borrar")
     ac.add { Portapapeles.borrar(this, it.w); volver() }
-    AlertDialog.Builder(this).setTitle(resumen(texto))
+    HojaAlerta(this).setTitle(resumen(texto))
         .setItems(et.toTypedArray<CharSequence>()) { _, i -> ac[i]() }
         .setNegativeButton("Atrás") { _, _ -> volver() }
         .setOnCancelListener { volver() }

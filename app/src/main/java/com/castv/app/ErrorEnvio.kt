@@ -16,7 +16,7 @@ object ErrorEnvio {
         val consejo =
             if (tvContesta) "La TV contesta, pero no confirmó el archivo. Puede ser el formato o que tarde en responder."
             else "La TV no contesta. Revisa que esté encendida y en el mismo Wi-Fi que el teléfono."
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
             .setTitle("No pude confirmar el envío")
             .setMessage("$consejo\n\nSi ya se ve en la TV, toca Cerrar.")
             .setPositiveButton("Reintentar") { _, _ -> reintentar() }

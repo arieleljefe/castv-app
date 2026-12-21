@@ -150,7 +150,7 @@ object Automations {
     fun summary(c: Context): String = sectionText(c) + " · " + volumeText(c) + " · " + nightText(c)
 
     fun dialog(c: Context, onChange: () -> Unit) {
-        AlertDialog.Builder(c)
+        HojaAlerta(c)
             .setTitle("Automatizaciones")
             .setItems(arrayOf(sectionText(c), volumeText(c), nightText(c))) { _, i ->
                 when (i) {
@@ -171,7 +171,7 @@ object Automations {
         val start = if (from < 0) 22 * 60 else from
         val first = TimePickerDialog(c, { _, h, m ->
             val second = TimePickerDialog(c, { _, h2, m2 ->
-                AlertDialog.Builder(c)
+                HojaAlerta(c)
                     .setTitle("Cuánto atenuar")
                     .setItems(arrayOf<CharSequence>(*DIM_NAMES)) { _, i ->
                         p.edit().putInt(K_NIGHT_FROM, h * 60 + m).putInt(K_NIGHT_TO, h2 * 60 + m2).putInt(K_NIGHT_DIM, DIMS[i]).apply()
@@ -194,7 +194,7 @@ object Automations {
     private fun pickSection(c: Context, onChange: () -> Unit) {
         val keys = listOf("") + SECTIONS.map { it.first }
         val names = listOf("Apagada (quitar la regla)") + SECTIONS.map { "Abrir ${it.second}" }
-        AlertDialog.Builder(c)
+        HojaAlerta(c)
             .setTitle("Al conectar la TV")
             .setSingleChoiceItems(names.toTypedArray(), keys.indexOf(sp(c).getString(K_SECTION, "")).coerceAtLeast(0)) { d, i ->
                 sp(c).edit().putString(K_SECTION, keys[i]).apply()
@@ -217,7 +217,7 @@ object Automations {
     }
 
     private fun pickLevel(c: Context, at: Int, onChange: () -> Unit) {
-        AlertDialog.Builder(c)
+        HojaAlerta(c)
             .setTitle("A las ${hhmm(at)}, bajar el volumen a")
             .setItems(LEVELS.map { it.toString() }.toTypedArray()) { _, i ->
                 sp(c).edit().putInt(K_AT, at).putInt(K_TO, LEVELS[i]).remove(K_DAY).apply()

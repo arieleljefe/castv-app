@@ -133,7 +133,7 @@ object VideoMute {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("🔇 Quitar el audio")
             .setMessage("Se guarda una copia de este video sin sonido en Descargas. Sin recodificar: no pierde calidad y el original no se toca.")
             .setPositiveButton("Quitar audio") { _, _ -> start(act, uri, name) }
@@ -150,7 +150,7 @@ object VideoMute {
         val title = "🔇 Quitar el audio"
         cancelFlag.set(false)
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

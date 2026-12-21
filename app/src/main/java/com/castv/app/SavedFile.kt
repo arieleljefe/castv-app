@@ -49,7 +49,7 @@ object SavedFile {
             return
         }
         val mime = try { act.contentResolver.getType(uri) } catch (e: Exception) { null } ?: "*/*"
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("$icon Guardado en Descargas")
             .setMessage(name)
             .setPositiveButton("Abrir") { _, _ ->

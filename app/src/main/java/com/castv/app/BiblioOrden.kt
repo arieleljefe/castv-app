@@ -17,7 +17,7 @@ import org.json.JSONObject
 private class Sug(val item: MediaItem, val t: String, val a: String, val b: String, val cover: MediaItem?)
 
 internal fun MainActivity.showBiblioOrden() {
-    AlertDialog.Builder(this).setTitle("Ordenar biblioteca")
+    HojaAlerta(this).setTitle("Ordenar biblioteca")
         .setItems(arrayOf("🎵 Completar datos de música", "📷 Agrupar fotos en eventos", "↩ Deshacer lo último de música")) { _, i ->
             when (i) {
                 0 -> biblioMusica()
@@ -82,7 +82,7 @@ private fun MainActivity.revisar(sugs: List<Sug>, total: Int) {
         "${s.item.name}\n→ $d"
     }.toTypedArray()
     val titulo = if (total > sugs.size) "Primeras ${sugs.size} de $total" else "Revisa (${sugs.size})"
-    AlertDialog.Builder(this).setTitle(titulo)
+    HojaAlerta(this).setTitle(titulo)
         .setMultiChoiceItems(filas, marcas) { _, i, v -> marcas[i] = v }
         .setNegativeButton("Cancelar", null)
         .setPositiveButton("Aplicar") { _, _ -> aplicar(sugs.filterIndexed { i, _ -> marcas[i] }) }
@@ -191,11 +191,11 @@ private fun MainActivity.listarEventos(uris: List<Uri>, fechas: List<Long>, grup
         val nombre = claves[i]?.let { sp.getString(it, null) }
         (if (nombre == null) cuando else "$nombre · $cuando") + " (${g.size})"
     }.toTypedArray()
-    AlertDialog.Builder(this).setTitle("${grupos.size} eventos")
+    HojaAlerta(this).setTitle("${grupos.size} eventos")
         .setItems(filas) { _, i ->
             val clave = claves[i]
             val ops = if (clave == null) arrayOf("📺 Ver en la TV") else arrayOf("📺 Ver en la TV", "✏️ Nombrar evento")
-            AlertDialog.Builder(this).setTitle(filas[i]).setItems(ops) { _, op ->
+            HojaAlerta(this).setTitle(filas[i]).setItems(ops) { _, op ->
                 if (op == 0) FotosTv.start(this, grupos[i].map { uris[it] })
                 else if (clave != null) Hojas.input(this, "Nombre del evento", "Cumpleaños, viaje…", "Guardar") { txt ->
                     val n = txt.trim().take(60)

@@ -45,7 +45,7 @@ object LibraryRepair {
         val list = all.filter { it.options.isNotEmpty() }
         val rest = all.size - list.size
         if (list.isEmpty()) {
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Reparar biblioteca")
                 .setMessage(if (all.isEmpty()) "Todo lo guardado tiene su archivo."
                     else "Hay $rest con datos guardados sin archivo y sin ninguno de la misma duración que ofrecer. No se borra nada.")
@@ -54,7 +54,7 @@ object LibraryRepair {
             return
         }
         val labels = list.map { it.name + "  (" + time(it.sec) + ")" }.toTypedArray()
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle(if (rest == 0) "Sin archivo: ${list.size}" else "Sin archivo: ${list.size} (+$rest sin sugerencia)")
             .setItems(labels) { _, i -> choose(act, list[i], toast) }
             .setNegativeButton("Cerrar", null)
@@ -64,7 +64,7 @@ object LibraryRepair {
     private fun choose(act: Activity, o: Orphan, toast: (String) -> Unit) {
         var sel = -1
         val labels = o.options.map { it.name + "\n" + it.folder }.toTypedArray()
-        val d = AlertDialog.Builder(act)
+        val d = HojaAlerta(act)
             .setTitle("¿Cuál es «" + o.name + "»?")
             .setSingleChoiceItems(labels, -1) { dlg, i ->
                 sel = i

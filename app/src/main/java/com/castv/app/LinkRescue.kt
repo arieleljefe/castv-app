@@ -128,7 +128,7 @@ object LinkRescue {
                     offerConvert(act, url, title, phoneIp, onSent)
                     return@runOnUiThread
                 }
-                AlertDialog.Builder(act)
+                HojaAlerta(act)
                     .setTitle("La TV no puede con este video")
                     .setMessage("Dentro trae H.264: CASTV puede pasarlo a MP4 sin recodificar la imagen. " +
                         "Es más rápido, pero descarga el video entero.")
@@ -164,7 +164,7 @@ object LinkRescue {
             "tarda varios minutos, gasta batería y descarga el video entero."
         if (!charging && level <= 20) msg += "\n\n⚠️ Queda $level % de batería: conecta el cargador."
         if (hot) msg += "\n\n⚠️ El teléfono está caliente: conviene dejarlo enfriar."
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("La TV no puede con este video")
             .setMessage(msg)
             .setPositiveButton("Convertir…") { _, _ ->

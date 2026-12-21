@@ -164,7 +164,7 @@ data class VideoExtras(
             labelled(act, "Cuándo se ve", sWhen, box)
             val sc = android.widget.ScrollView(act)
             sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val b = AlertDialog.Builder(act)
+            val b = HojaAlerta(act)
                 .setTitle("Texto sobre el video")
                 .setView(sc)
                 .setPositiveButton("Poner") { _, _ ->
@@ -204,7 +204,7 @@ data class VideoExtras(
             labelled(act, "Cuándo se ve", sWhen, box)
             val sc = android.widget.ScrollView(act)
             sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val b = AlertDialog.Builder(act)
+            val b = HojaAlerta(act)
                 .setTitle(if (cur == null) "Texto nuevo" else "Editar texto")
                 .setView(sc)
                 .setPositiveButton("Poner") { _, _ ->
@@ -278,7 +278,7 @@ data class VideoExtras(
             rebuild()
             val sc = android.widget.ScrollView(act)
             sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Textos sobre el video")
                 .setView(sc)
                 .setPositiveButton("Listo") { _, _ -> done(cur.withTexts(work)) }
@@ -363,7 +363,7 @@ data class VideoExtras(
             labelled(act, "Transparencia", sAlpha, box)
             val sc = android.widget.ScrollView(act)
             sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val b = AlertDialog.Builder(act)
+            val b = HojaAlerta(act)
                 .setTitle("Logo o marca de agua")
                 .setView(sc)
                 .setPositiveButton("Poner") { _, _ ->
@@ -400,7 +400,7 @@ data class VideoExtras(
             val sOut = spinner(act, FADE, cur.fadeOut.coerceIn(0, 3))
             labelled(act, "Al empezar (de negro y sin sonido a normal)", sIn, box)
             labelled(act, "Al terminar (a negro y sin sonido)", sOut, box)
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Fundidos")
                 .setView(box)
                 .setPositiveButton("Listo") { _, _ ->
@@ -580,7 +580,7 @@ data class VideoExtras(
                 .apply { topMargin = (10 * dp).toInt() })
             val sc = android.widget.ScrollView(act)
             sc.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val b = AlertDialog.Builder(act)
+            val b = HojaAlerta(act)
                 .setTitle("Música y sonido")
                 .setView(sc)
                 .setPositiveButton("Listo") { _, _ ->
@@ -641,7 +641,7 @@ data class VideoExtras(
             slider("Brillo", cur.bright)
             slider("Contraste", cur.contrast)
             slider("Saturación", cur.sat)
-            val b = AlertDialog.Builder(act)
+            val b = HojaAlerta(act)
                 .setTitle("Color")
                 .setView(box)
                 .setPositiveButton("Listo") { _, _ ->

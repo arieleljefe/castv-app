@@ -995,7 +995,7 @@ object ImageEdit {
 
         fun close() {
             if (!changed()) { dlg.dismiss(); return }
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("¿Descartar los cambios?")
                 .setPositiveButton("Descartar") { _, _ -> dlg.dismiss() }
                 .setNegativeButton("Seguir editando", null)
@@ -1735,7 +1735,7 @@ object ImageEdit {
             addView(save)
         }
         save.setOnClickListener {
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Guardar como")
                 .setItems(arrayOf<CharSequence>("JPG (pesa menos)", "PNG (sin pérdida)")) { _, which ->
                     write(act, first, st.copy(), which == 1, name) { ok -> if (ok) dlg.dismiss() }

@@ -217,7 +217,7 @@ object VideoJoinRe {
         val title = "🔗 Unir"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

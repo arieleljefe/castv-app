@@ -201,7 +201,7 @@ internal fun MainActivity.showWorkshop() {
 internal fun MainActivity.workImagesPick() {
     val list = workImages
     if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
-    val builder = AlertDialog.Builder(this)   // [PULIDO-TALLER-3] filas con miniatura y nombre corto
+    val builder = HojaAlerta(this)   // [PULIDO-TALLER-3] filas con miniatura y nombre corto
     val ctx = builder.context
     val dens = resources.displayMetrics.density
     val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
@@ -289,7 +289,7 @@ internal fun MainActivity.workImgShortName(im: Workshop.ImageDoc): String {
 }
 
 internal fun MainActivity.workImageMenu(im: Workshop.ImageDoc) {
-    val bldIm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6]
+    val bldIm = HojaAlerta(this)   // [PULIDO-TALLER-6]
     val icIm = bldIm.context
     bldIm
         .setTitle(workImgShortName(im))   // [PULIDO-TALLER-3]
@@ -320,7 +320,7 @@ internal fun MainActivity.workImageRename(im: Workshop.ImageDoc) {
     if (Build.VERSION.SDK_INT < 29) { toast("Cambiar el nombre necesita Android 10 o más"); return }
     val ext = im.name.substringAfterLast('.', "")
     val oldBase = im.name.substringBeforeLast(" (editado)", im.name.substringBeforeLast('.'))
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val side = (20 * resources.displayMetrics.density).toInt()
     val et = EditText(ctx).apply {
@@ -376,7 +376,7 @@ internal fun MainActivity.workImageRename(im: Workshop.ImageDoc) {
 
 /** [TALLER-IMG-3] Borra una imagen editada, con confirmación. Es definitivo (no va a la papelera). Solo archivos que creó CASTV. */
 internal fun MainActivity.workImageDelete(im: Workshop.ImageDoc) {
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle("Borrar imagen")   // [PULIDO-TALLER-6]
         .setMessage("«" + im.name + "» se borra del teléfono para siempre. La imagen original no se toca.")
         .setPositiveButton("Borrar") { _, _ ->
@@ -406,7 +406,7 @@ internal fun MainActivity.workImagesShareMany() {
     if (list.isEmpty()) { toast("Aún no hay imágenes editadas"); return }
     val names = Array<CharSequence>(list.size) { i -> workImgShortName(list[i]) }   // [PULIDO-TALLER-3]
     val on = BooleanArray(list.size)
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle("Compartir imágenes")   // [PULIDO-TALLER-6]
         .setMultiChoiceItems(names, on) { _, i, checked -> on[i] = checked }
         .setPositiveButton("Compartir") { _, _ ->
@@ -504,7 +504,7 @@ internal fun MainActivity.workCleanPick() {
     val old = workOld().sortedBy { workMs(it.newest) }   // lo más antiguo primero
     if (old.isEmpty()) { toast("No hay proyectos de más de 30 días"); return }
     val chosen = LinkedHashSet<String>()
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val side = (16 * resources.displayMetrics.density).toInt()
     val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }

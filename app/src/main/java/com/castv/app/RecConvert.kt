@@ -77,7 +77,7 @@ object RecConvert {
         val del = CheckBox(act)
         del.text = "Borrar la grabación (.ts) al terminar"
         box.addView(del, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dens).toInt() })
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Convertir a MP4")
             .setView(box)
             .setPositiveButton("Convertir") { _, _ -> start(act, uri, name, del.isChecked) }
@@ -152,7 +152,7 @@ object RecConvert {
         val title = "🔄 Convertir a MP4"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

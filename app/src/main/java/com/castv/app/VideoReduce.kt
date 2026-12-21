@@ -190,7 +190,7 @@ object VideoReduce {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("📉 Reducir peso")
             .setView(scroll)
             .setPositiveButton("Reducir", null)
@@ -274,7 +274,7 @@ object VideoReduce {
         val title = "📉 Reducir peso"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

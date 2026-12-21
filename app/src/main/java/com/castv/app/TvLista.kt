@@ -502,7 +502,7 @@ object TvLista {
             }
             else -> "CASTV todavía no tiene un camino de envío para este equipo."
         }
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
             .setTitle(tv.name)
             .setMessage(msg + "\n\nPuedes mantenerla pulsada y usar «Probar esta TV» para ver qué responde.")
             .setPositiveButton("Entendido", null)
@@ -529,7 +529,7 @@ object TvLista {
             val texto = try { informe(act, tv) } catch (e: Exception) { "No se pudo completar la prueba: " + e.javaClass.simpleName }
             act.runOnUiThread {
                 if (act.isFinishing || act.isDestroyed) return@runOnUiThread
-                AlertDialog.Builder(act)
+                HojaAlerta(act)
                     .setTitle("Prueba: " + tv.name)
                     .setMessage(texto)
                     .setPositiveButton("Copiar") { _, _ ->

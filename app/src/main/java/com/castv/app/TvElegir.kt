@@ -152,7 +152,7 @@ object TvElegir {
         val caja = FrameLayout(act)
         caja.setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
         caja.addView(campo)
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Otra TV con navegador")
             .setMessage("Escribe la IP de la TV (la ves en los ajustes de red de la TV). Debe estar en el mismo Wi-Fi que el teléfono. Después se abre el reproductor web con un QR.")
             .setView(caja)
@@ -172,7 +172,7 @@ object TvElegir {
     }
 
     private fun abrir(act: Activity, filas: MutableList<Fila>, ultima: String?, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit, titulo: String = "¿A qué TV?") {
-        val builder = AlertDialog.Builder(act)
+        val builder = HojaAlerta(act)
         val ad = object : BaseAdapter() {
             override fun getCount(): Int = filas.size + 1   // [TV-UNIVERSAL-4b] la última fila agrega una TV con navegador
             override fun getItem(position: Int): Any = if (position < filas.size) filas[position] else "agregar"
@@ -196,7 +196,7 @@ object TvElegir {
                 val opciones = mutableListOf("Probar esta TV", "Olvidar esta TV")   // [ENCENDER-TV-1] el menú se arma por texto, no por posición
                 if (TvLista.via(act, tv).let { it == TvLista.Via.LG || it == TvLista.Via.SAMSUNG || it == TvLista.Via.WEB }) opciones.add("Abrir el reproductor web (QR)")   // [TV-UNIVERSAL-4]
                 opciones.add("Encender al enviar…")
-                AlertDialog.Builder(act)   // [TV-UNIVERSAL-1] mantener pulsada: probar u olvidar
+                HojaAlerta(act)   // [TV-UNIVERSAL-1] mantener pulsada: probar u olvidar
                     .setTitle(DevUi.nombre(tv.name, tv.ip))
                     .setItems(opciones.toTypedArray()) { _, w ->
                         when (opciones[w]) {
@@ -248,7 +248,7 @@ object TvElegir {
 
     private fun buscar(act: Activity, alVolver: (() -> Unit)?, traspaso: TvTraspaso.Plan?, alElegir: () -> Unit) {
         var cancelado = false
-        val espera = AlertDialog.Builder(act)
+        val espera = HojaAlerta(act)
             .setTitle("🔎 Buscando TVs…")
             .setMessage("Unos segundos. Las TVs deben estar encendidas y en el mismo Wi-Fi.")
             .setNegativeButton("Cancelar") { _, _ -> cancelado = true; alVolver?.invoke() }
@@ -282,7 +282,7 @@ object TvElegir {
         val que = if (traspaso != null && actual != null && actual != tv.ip) traspaso.que() else null
         if (traspaso != null && que != null) {
             val dondeEsta = DevUi.nombre(TvController.tvName, actual ?: "")
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Pasar a " + DevUi.nombre(tv.name, tv.ip))
                 .setMessage("«" + que.titulo + "» está en " + dondeEsta + ". ¿Pasarlo aquí desde el mismo punto?" +
                     (if (que.envivo) "\n\nEs un canal en vivo: sigue en vivo, no tiene punto." else ""))

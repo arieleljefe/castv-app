@@ -203,7 +203,7 @@ object WebPlayer {
                             "Si la TV pide pulsar OK para empezar, púlsalo."
                     t.setTextIsSelectable(true)
                     box.addView(t)
-                    val ad = AlertDialog.Builder(act).setTitle("Reproductor web de la TV").setView(box)
+                    val ad = HojaAlerta(act).setTitle("Reproductor web de la TV").setView(box)
                     if (alListo == null) ad.setPositiveButton("Cerrar", null)
                     else ad.setPositiveButton("Listo, enviar") { _, _ -> alListo() }.setNegativeButton("Cancelar", null)   // [TV-UNIVERSAL-4b] viene de «Otra TV con navegador»
                     ad.show()

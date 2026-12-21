@@ -220,7 +220,7 @@ object AudioConvert {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle(CastvIcons.item(act, R.drawable.ic_tl_convert, "Convertir"))   // [PULIDO-TALLER-4]
             .setView(scroll)
             .setPositiveButton("Convertir", null)
@@ -254,7 +254,7 @@ object AudioConvert {
         cancelFlag = false
         LinkJobNotifier.cancel = false
         val n = items.size
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(TITLE)
             .setMessage("Preparando… 1 de $n")
             .setCancelable(false)
@@ -373,7 +373,7 @@ object AudioConvert {
             (if (q.failN > 0) " (" + q.failN + " no se pudieron convertir)" else "")
         if (popup) {
             if (q.dlg == null) LinkJobNotifier.clear(app)
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("🔄 Conversión terminada")
                 .setMessage(text)
                 .setPositiveButton("Listo", null)

@@ -128,7 +128,7 @@ object Anuncio {
         box.addView(bColor)
         box.addView(bDur)
         box.addView(bVoz)
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("📢 Anuncio en la TV")
             .setView(box)
             .setPositiveButton("Mostrar en la TV", null)

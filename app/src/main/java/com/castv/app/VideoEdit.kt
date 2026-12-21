@@ -588,7 +588,7 @@ object VideoEdit {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Editar video")
             .setView(if (portrait) LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
@@ -781,7 +781,7 @@ object VideoEdit {
         box.addView(bLb, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
         box.addView(bBar, LinearLayout.LayoutParams(match, wrap))
         paint()
-        val dlgB = AlertDialog.Builder(act)
+        val dlgB = HojaAlerta(act)
             .setTitle("Quitar un tramo")
             .setView(box)
             .setPositiveButton("Quitar", null)
@@ -807,7 +807,7 @@ object VideoEdit {
         val labels = ArrayList<String>()
         labels.add("Devolver todos al video")
         for (c in cuts) labels.add("Devolver " + fmt(c.first) + " a " + fmt(c.second) + " (" + fmt(c.second - c.first) + ")")
-        val d = AlertDialog.Builder(act)
+        val d = HojaAlerta(act)
             .setTitle("Tramos quitados")
             .setItems(labels.toTypedArray()) { _, which ->
                 if (which == 0) onDone(emptyList())
@@ -924,7 +924,7 @@ object VideoEdit {
         }
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Recortar el encuadre")
             .setView(scroll)
             .setPositiveButton("Aplicar", null)
@@ -1005,7 +1005,7 @@ object VideoEdit {
         val title = "🎬 Editar video"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle("Editar video")
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

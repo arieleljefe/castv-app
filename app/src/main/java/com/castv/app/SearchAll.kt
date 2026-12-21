@@ -1,6 +1,6 @@
 package com.castv.app
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.content.Context
 import android.os.Handler
 import android.content.Intent
@@ -212,7 +212,7 @@ object SearchAll {
 
         fun linkMenu(url: String, name: String) {
             val labels = arrayOf<CharSequence>("Al TV", "En el teléfono")
-            AlertDialog.Builder(a).setTitle(name).setItems(labels) { _, w ->
+            HojaAlerta(a).setTitle(name).setItems(labels) { _, w ->
                 dlg?.dismiss()
                 if (w == 0) a.searchLinkToTv(url, name) else a.searchLinkToPhone(url, name)
             }.setNegativeButton("Cancelar", null).show()
@@ -228,7 +228,7 @@ object SearchAll {
                 labels.add("Reproducir a continuación"); acts.add { a.searchQueueAdd(item, true) }
                 labels.add("Añadir a la cola"); acts.add { a.searchQueueAdd(item, false) }
             }
-            AlertDialog.Builder(a).setTitle(a.prettyTitle(item))
+            HojaAlerta(a).setTitle(a.prettyTitle(item))
                 .setItems(labels.toTypedArray()) { _, w -> acts.getOrNull(w)?.invoke() }
                 .setNegativeButton("Cancelar", null).show()
         }
@@ -340,7 +340,7 @@ object SearchAll {
         input.setText(initial)
         input.setSelection(input.text.length)
 
-        val dialog = AlertDialog.Builder(a)
+        val dialog = HojaAlerta(a)
             .setView(root)
             .setNegativeButton("Cerrar", null)
             .create()

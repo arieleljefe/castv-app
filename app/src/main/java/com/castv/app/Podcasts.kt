@@ -386,7 +386,7 @@ object Podcasts {
                     sheet.dismiss(); openFeed(a, s.url, play)
                 }
                 row.setOnLongClickListener {
-                    AlertDialog.Builder(a)
+                    HojaAlerta(a)
                         .setTitle("Dejar de seguir")
                         .setMessage("«${s.title}»")
                         .setPositiveButton("Dejar de seguir") { _, _ -> PodStore.remove(a, s.url); sheet.dismiss(); show(a, false, onBack, play0) }   // [MAS-VOLVER-2]
@@ -440,7 +440,7 @@ object Podcasts {
             setPadding(pad, pad / 2, pad, 0)
             addView(input)
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Buscar podcasts")
             .setView(box)
             .setPositiveButton("Buscar") { _, _ -> showFound(a, input.text.toString().trim(), play) }
@@ -506,7 +506,7 @@ object Podcasts {
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         val box = PegarEnlace.caja(a, input)   // [AVISOS-21] antes el portapapeles se leía solo y Android avisaba sin explicación
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Añadir podcast")
             .setView(box)
             .setPositiveButton("Abrir") { _, _ -> openFeed(a, input.text.toString().trim(), play) }

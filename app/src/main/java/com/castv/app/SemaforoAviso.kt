@@ -61,7 +61,7 @@ internal object SemaforoAviso {
      *  teléfono) añade «Convertir y enviar»; como un diálogo admite tres botones, «no avisar» pasa a ser una casilla. */
     fun mostrar(act: Activity, a: Semaforo.Aviso, convertir: (() -> Unit)? = null, enviar: () -> Unit) {
         fun callar() = prefs(act).edit().putBoolean("${TvController.tvIp}|${a.clave}", true).apply()
-        val d = AlertDialog.Builder(act)
+        val d = HojaAlerta(act)
             .setTitle("🟡 Puede que tu TV no lo reproduzca")
             .setMessage(a.texto)
             .setNegativeButton("Cancelar", null)

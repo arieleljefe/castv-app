@@ -103,7 +103,7 @@ object FotosTv {
 
     private fun showPanel(act: androidx.appcompat.app.AppCompatActivity) {
         try { dialog?.dismiss() } catch (e: Exception) { }
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Fotos a la TV")
             .setMessage(label())
             .setCancelable(false)

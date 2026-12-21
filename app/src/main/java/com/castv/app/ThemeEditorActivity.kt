@@ -203,7 +203,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (!dirty()) { finish(); return }
-                AlertDialog.Builder(this@ThemeEditorActivity)
+                HojaAlerta(this@ThemeEditorActivity)
                     .setTitle("Cambios sin aplicar")
                     .setItems(arrayOf("Aplicar y salir", "Salir sin aplicar", "Seguir editando")) { _, w ->
                         when (w) {
@@ -568,7 +568,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         }
         val sv = ScrollView(this)
         sv.addView(root)
-        dlg = AlertDialog.Builder(this)
+        dlg = HojaAlerta(this)
             .setTitle("Mis fondos")
             .setView(sv)
             .setPositiveButton("Otra imagen…") { _, _ -> pickImg.launch(arrayOf("image/*")) }
@@ -615,7 +615,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     }
 
     private fun myMenu(t: Themes.MyTheme) {
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle(t.name)
             .setItems(arrayOf("Compartir (código)", "Compartir completo (archivo)", "Renombrar", "Borrar", "Cancelar")) { _, w ->   // [TEMAS-PAQUETE-1]
                 when (w) {
@@ -639,7 +639,7 @@ class ThemeEditorActivity : AppCompatActivity() {
                         if (origin == t.name) origin = n
                         render()
                     }
-                    3 -> AlertDialog.Builder(this)
+                    3 -> HojaAlerta(this)
                         .setTitle("¿Borrar «" + t.name + "»?")
                         .setPositiveButton("Borrar") { _, _ ->
                             val cur = Themes.myThemes(this)
@@ -659,7 +659,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     private fun dimMenu() {
         val vals = intArrayOf(30, 50, 70)
         val names = arrayOf("Poco · 30 %", "Medio · 50 %", "Mucho · 70 %")
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Oscurecer el fondo ilustrado")
             .setSingleChoiceItems(names, vals.indexOf(BgImage.dim(this))) { d, which ->
                 BgImage.setDim(this, vals[which])
@@ -683,7 +683,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         val box = LinearLayout(this)
         box.setPadding(dp(24), dp(8), dp(24), 0)
         box.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val dlg = AlertDialog.Builder(this)
+        val dlg = HojaAlerta(this)
             .setTitle("Importar tema")
             .setView(box)
             .setNeutralButton("Pegar", null)   // [TEMA-IMPORTAR-2] se engancha abajo para que no cierre el diálogo
@@ -716,7 +716,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     /** [TEMAS-PAQUETE-1] Compartir un tema como archivo; si el tema no usa un arte ilustrado y hay una imagen de fondo propia, se ofrece llevarla dentro. */
     private fun compartirPaquete(t: Themes.MyTheme) {
         if (t.art != 0 || !BgImage.hasFile(this)) { enviarPaquete(t, false); return }
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Compartir «" + t.name + "»")
             .setMessage("¿Incluyo tu imagen de fondo actual? Quien importe el archivo podrá añadirla a sus fondos.")
             .setPositiveButton("Con la imagen") { _, _ -> enviarPaquete(t, true) }
@@ -771,7 +771,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         }
         val img = res.imagen
         if (img == null) { terminarImport(res, false); return }
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("«" + t.name + "» trae una imagen de fondo")
             .setMessage("Se añade a Mis fondos y se usa con este tema. Tu imagen de fondo actual no se borra: queda en Mis fondos si ya la tenías allí.")
             .setPositiveButton("Añadirla y usarla") { _, _ -> terminarImport(res, true) }
@@ -813,7 +813,7 @@ class ThemeEditorActivity : AppCompatActivity() {
     }
 
     private fun blurMenu() {   // [TEMAS-8b]
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Desenfoque de la imagen")
             .setSingleChoiceItems(BgImage.blurNames, BgImage.blur(this)) { d, which ->
                 BgImage.setBlur(this, which)
@@ -937,7 +937,7 @@ class ThemeEditorActivity : AppCompatActivity() {
         holder.setPadding(dp(16), dp(16), dp(16), dp(8))
         val big = miniPhone(mode, accent, bg, shape, font, draftArt(), src == 8, wDp)
         holder.addView(big, FrameLayout.LayoutParams(dp(wDp), dp(hDp), Gravity.CENTER_HORIZONTAL))
-        val dlg = AlertDialog.Builder(this).setView(holder).setPositiveButton("Cerrar", null).create()
+        val dlg = HojaAlerta(this).setView(holder).setPositiveButton("Cerrar", null).create()
         holder.setOnClickListener { dlg.dismiss() }
         big.setOnClickListener { dlg.dismiss() }
         dlg.show()

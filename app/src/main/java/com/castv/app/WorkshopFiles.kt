@@ -62,7 +62,7 @@ import kotlin.concurrent.thread
 /** [UNIR-VER-1] Ver u oír un archivo sin salir de la lista de Unir (reproductor propio; se detiene al cerrar). */
 internal fun MainActivity.workPreview(item: MediaItem) {
     if (localActive) pauseAll()   // solo lo que suena en el teléfono; el TV no se toca
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     val match = android.widget.LinearLayout.LayoutParams.MATCH_PARENT
@@ -131,7 +131,7 @@ internal fun MainActivity.workPreview(item: MediaItem) {
 internal fun MainActivity.workReuse(p: Workshop.Project) {
     val item = p.parts[0]
     val tools = if (item.isMusic) intArrayOf(1, 7) else intArrayOf(1, 2, 4, 5, 6, 8, 9, 12)   // [VED-1] [VID-2] [VID-8]
-    val bldRu = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
+    val bldRu = HojaAlerta(this)   // [PULIDO-TALLER-7]
     val icRu = bldRu.context
     bldRu
         .setTitle(p.base)
@@ -165,7 +165,7 @@ internal fun MainActivity.workSharePick() {
     val all = workSorted()
     if (all.isEmpty()) { toast("Aún no hay proyectos"); return }
     val chosen = LinkedHashSet<String>()
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val side = (16 * resources.displayMetrics.density).toInt()
     val summary = TextView(ctx).apply { text = "Nada marcado"; textSize = Tipo.SECUNDARIO }
@@ -256,7 +256,7 @@ internal fun MainActivity.workRename(p: Workshop.Project) {
     val oldBase = if (kind == "r") first.name.substringBeforeLast('.') else p.base
     if (p.parts.any { workNewName(kind, oldBase, it, "x") == null }) { toast("No se puede cambiar el nombre de este proyecto"); return }
     val sample = workNewName(kind, oldBase, first, "") ?: ""
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val side = (20 * resources.displayMetrics.density).toInt()
     val et = EditText(ctx).apply {

@@ -559,7 +559,7 @@ object Themes {
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
             addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(title)
             .setView(box)
             .setPositiveButton("Guardar") { _, _ -> onOk(et.text.toString().trim()) }
@@ -570,7 +570,7 @@ object Themes {
     /** Mantener pulsado en la galería: copia de un tema de fábrica, o editar uno propio. */
     private fun editMenu(a: Activity, p: Pack, onSaved: () -> Unit, reopen: () -> Unit) {
         if (p.kind == 0) {
-            AlertDialog.Builder(a)
+            HojaAlerta(a)
                 .setTitle(p.name)
                 .setItems(arrayOf("Guardar una copia en Mis temas", "Cancelar")) { _, w ->
                     if (w == 0) {
@@ -584,7 +584,7 @@ object Themes {
                 .show()
             return
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(p.name)
             .setItems(arrayOf("Actualizar con lo de ahora", "Renombrar", "Borrar", "Cancelar")) { _, w ->
                 val l = myThemes(a)
@@ -610,7 +610,7 @@ object Themes {
                             saveMyThemes(a, cur); onSaved(); reopen()
                         }
                     }
-                    w == 2 && i >= 0 -> AlertDialog.Builder(a)
+                    w == 2 && i >= 0 -> HojaAlerta(a)
                         .setTitle("¿Borrar «" + p.name + "»?")
                         .setPositiveButton("Borrar") { _, _ ->
                             val cur = myThemes(a)
@@ -690,7 +690,7 @@ object Themes {
             }
         }
         val reopen = { pickPack(a, onSaved, onPicked) }
-        val dlg = AlertDialog.Builder(a)
+        val dlg = HojaAlerta(a)
             .setTitle("Tema")
             .setAdapter(adapter) { d, which ->
                 val p = rows[which]
@@ -741,7 +741,7 @@ object Themes {
                 return tv
             }
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Fondo")
             .setAdapter(adapter) { d, which ->
                 a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt("bgstyle", which).apply()
@@ -752,7 +752,7 @@ object Themes {
     }
 
     private fun pickList(a: Activity, title: String, items: Array<String>, cur: Int, key: String, onPicked: () -> Unit) {
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(title)
             .setSingleChoiceItems(items, cur) { d, which ->
                 a.getSharedPreferences("castv", Context.MODE_PRIVATE).edit().putInt(key, which).apply()
@@ -1004,7 +1004,7 @@ object Themes {
 
         val sv = ScrollView(a)
         sv.addView(root)
-        dialog = AlertDialog.Builder(a)
+        dialog = HojaAlerta(a)
             .setTitle("Color de acento")
             .setView(sv)
             .setNegativeButton("Cancelar", null)

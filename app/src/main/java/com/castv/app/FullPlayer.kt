@@ -458,7 +458,7 @@ internal fun MainActivity.showFullPlayer() {
     }
 
     fun askLrc() {
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Letra de la canción")
             .setMessage("Elige el archivo .lrc (letra con tiempos) de esta canción. CASTV guarda una copia y la muestra aquí, siguiendo la música.")
             .setPositiveButton("Elegir archivo…") { _, _ -> pickLrc() }
@@ -477,7 +477,7 @@ internal fun MainActivity.showFullPlayer() {
         val opts = ArrayList<String>()
         opts.add("Elegir otro archivo .lrc…")
         if (Lrc.hasSaved(this, item)) opts.add("Quitar la letra guardada")
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Letra")
             .setItems(opts.toTypedArray()) { _, which ->
                 if (which == 0) pickLrc()
@@ -523,7 +523,7 @@ internal fun MainActivity.showFullPlayer() {
         singBtn.text = "🎤 Cantar"
         if (!showScore || isFinishing) return
         val r = s.result()
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle(if (r == null) "Sin nota" else "Tu nota: ${r.score} / 100")
             .setMessage(if (r == null) "Hay que cantar al menos 3 líneas para puntuar."
                 else "Entraste a tiempo en ${r.sung} de ${r.total} líneas.\nLa nota mide cuándo cantas y lo estable del tono, no la melodía.")
@@ -553,7 +553,7 @@ internal fun MainActivity.showFullPlayer() {
                 t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
         }
         if (phones) beginSing()
-        else AlertDialog.Builder(this)
+        else HojaAlerta(this)
             .setTitle("Ponte audífonos")
             .setMessage("Sin audífonos el micrófono oye la canción y la nota no sirve.")
             .setPositiveButton("Cantar igual") { _, _ -> beginSing() }

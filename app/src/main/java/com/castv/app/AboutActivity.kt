@@ -256,7 +256,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     private fun showLibs() {
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Librerías")
             .setMessage(
                 "AndroidX Core KTX · Apache-2.0\n" +
@@ -273,7 +273,7 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showSocials() {
         val items = arrayOf("Facebook", "Instagram", "TikTok", "WhatsApp: +1 (809) 448-0441")
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Creado por Ariel De Jesus Bueno")
             .setItems(items) { _, which ->
                 when (which) {

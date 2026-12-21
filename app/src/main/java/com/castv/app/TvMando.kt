@@ -50,7 +50,7 @@ private fun MainActivity.elegirRoku(rokus: Map<String, String>) {
         abrirMandoRoku(lista[0].key, lista[0].value)
         return
     }
-    AlertDialog.Builder(this).setTitle("Mando de la TV")
+    HojaAlerta(this).setTitle("Mando de la TV")
         .setItems(lista.map { it.value }.toTypedArray()) { _, i -> abrirMandoRoku(lista[i].key, lista[i].value) }
         .show()
 }

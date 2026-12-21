@@ -105,7 +105,7 @@ object LocalNotices {
     fun dialog(c: Context, onChange: () -> Unit) {
         val keys = arrayOf(K_TV, K_BACKUP, K_NEW)
         val checked = BooleanArray(keys.size) { sp(c).getBoolean(keys[it], false) }
-        AlertDialog.Builder(c)
+        HojaAlerta(c)
             .setTitle("Avisos locales")
             .setMultiChoiceItems(arrayOf("La TV volvió a la red", "Respaldo automático hecho", "Equipo nuevo en la red (al barrer o con el vigilante)"), checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("Guardar") { _, _ ->

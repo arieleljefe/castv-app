@@ -61,7 +61,7 @@ import kotlin.concurrent.thread
 
 /** «＋ Nuevo proyecto»: elegir la herramienta. */
 internal fun MainActivity.workNew() {   // [TALLER-MENU-2] tarjetas en 2 columnas por apartado · [UI-TALLER-1] apartados parejos y buscador
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     var dlg: AlertDialog? = null
     class Card(val icon: Int, val label: String, val hint: String, val act: () -> Unit)
@@ -227,7 +227,7 @@ internal fun MainActivity.workPicked(item: MediaItem) {
                 CutAudio.pauseHook = { pauseAll() }
                 CutAudio.show(this, uri, item.name, durMs, false, pos)
             } else {
-                val bldCt = AlertDialog.Builder(this)   // [PULIDO-TALLER-7]
+                val bldCt = HojaAlerta(this)   // [PULIDO-TALLER-7]
                 val icCt = bldCt.context
                 bldCt
                     .setTitle("Cortar")
@@ -262,7 +262,7 @@ internal fun MainActivity.workPicked(item: MediaItem) {
 internal fun MainActivity.workProjectMenu(key: String) {
     val p = workProjects.firstOrNull { it.key == key } ?: return
     val many = p.parts.size > 1
-    val bldPm = AlertDialog.Builder(this)   // [PULIDO-TALLER-6] iconos vectoriales en vez de emojis
+    val bldPm = HojaAlerta(this)   // [PULIDO-TALLER-6] iconos vectoriales en vez de emojis
     val icPm = bldPm.context
     bldPm
         .setTitle(p.base)
@@ -310,7 +310,7 @@ internal fun MainActivity.workJoinPick() {
     var shown: List<MediaItem> = recent
     // [BUSCA-UNIR-1] textos de búsqueda de toda la biblioteca (se preparan al escribir por 1.ª vez)
     val keys by lazy { all.map { norm(prettyTitle(it) + " " + it.name) } }
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val search = EditText(ctx).apply {
         hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
@@ -466,7 +466,7 @@ internal fun MainActivity.workConvertPick() {
     val chosen = ArrayList<MediaItem>()
     var shown: List<MediaItem> = recent
     val keys by lazy { all.map { norm(prettyTitle(it) + " " + it.name) } }
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     val search = EditText(ctx).apply {
         hint = "🔎 Buscar · mantén para ver"   // [PULIDO-PRO-1b] más corto: no se corta
@@ -538,7 +538,7 @@ internal fun MainActivity.workConvertPick() {
 
 /** [UNIR-ORDEN-1] Revisar y cambiar el orden con ↑ ↓ antes de unir. Cambia directamente la lista `order`. */
 internal fun MainActivity.workJoinOrder(order: ArrayList<MediaItem>, onClose: () -> Unit, onJoin: () -> Unit) {
-    val builder = AlertDialog.Builder(this)
+    val builder = HojaAlerta(this)
     val ctx = builder.context
     fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     val wrap = android.widget.LinearLayout.LayoutParams.WRAP_CONTENT

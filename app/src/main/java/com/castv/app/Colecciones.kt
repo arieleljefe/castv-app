@@ -273,7 +273,7 @@ object Colecciones {
         for (n in ns) labels.add((if (contiene(a, n, tipo, ref)) "✓ " else "") + n)
         labels.add("＋ Nueva colección…")
         labels.add("🏷 Etiquetas…" + Etiquetas.de(a, tipo, ref).let { if (it.isEmpty()) "" else "  (" + it.joinToString(", ").take(40) + ")" })   // [ETIQ-SUELTAS-1]
-        androidx.appcompat.app.AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Colecciones y etiquetas")
             .setItems(labels.toTypedArray()) { _, i ->
                 if (i == ns.size) nuevaGeneral(a) { n -> alternarGeneral(a, n, tipo, ref, titulo) }
@@ -313,7 +313,7 @@ object Colecciones {
         val pad = (20 * a.resources.displayMetrics.density).toInt()
         caja.setPadding(pad, pad / 2, pad, 0)
         caja.addView(et)
-        androidx.appcompat.app.AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Nueva colección")
             .setView(caja)
             .setPositiveButton("Crear") { _, _ ->

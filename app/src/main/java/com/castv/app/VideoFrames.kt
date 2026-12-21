@@ -60,7 +60,7 @@ object VideoFrames {
             return
         }
         val items = Array(STEPS.size) { i -> val c = count(from, to, STEPS[i]); LABELS[i] + " · " + c + (if (c == 1) " foto" else " fotos") }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Video a fotos")
             .setItems(items) { _, which ->
                 val c = count(from, to, STEPS[which])
@@ -87,7 +87,7 @@ object VideoFrames {
         val title = Mp3Converter.cleanTitle(name).let { if (it == "audio") "Video" else it }
         val folder = "$title (fotos)"
         cancelFlag = false
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Video a fotos")
             .setMessage("Preparando…")
             .setCancelable(false)

@@ -9,7 +9,7 @@ object PortDialog {
     fun showIfBusy(activity: Activity) {
         val err = ServerState.error ?: return
         if (activity.isFinishing) return
-        AlertDialog.Builder(activity)
+        HojaAlerta(activity)
             .setTitle("⚠️ Sin puerto libre (8000-8010)")
             .setMessage(
                 "Otro programa está usando todos los puertos del 8000 al 8010, así que el TV no podrá leer tus archivos.\n\n" +

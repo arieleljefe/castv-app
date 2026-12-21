@@ -24,14 +24,14 @@ object TvCompartir {
             return
         }
         if (!NetGuard.hasTvs(act)) {
-            AlertDialog.Builder(act)
+            HojaAlerta(act)
                 .setTitle("Primero elige tu TV")
                 .setMessage("La biblioteca solo se muestra a la TV que ya elegiste en CASTV. Envía algo a tu TV una vez y vuelve a probar.")
                 .setPositiveButton("Entendido") { _, _ -> done() }
                 .show()
             return
         }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Mostrar mi biblioteca en la TV")
             .setMessage("La TV que elegiste verá «CASTV» en su menú «Compartir contenido» (o «Medios») y podrá reproducir los videos de este teléfono con su control remoto. No se muestran las carpetas ocultas. Las demás TV y equipos de la red no la ven. Se apaga sola a las 4 horas.")
             .setPositiveButton("Encender") { _, _ ->
@@ -51,7 +51,7 @@ object TvCompartir {
 
     fun mando(act: MainActivity, done: () -> Unit) {
         if (MandoWeb.isOn()) { showMando(act, done); return }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(act, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
             .setMessage("Abre una página en tu Wi-Fi para mandar órdenes a la TV (pausa, volumen, ±10 s, siguiente, reenviar y pegar un enlace) " +
                 "desde otro celular o la PC.\n\n" +
@@ -109,7 +109,7 @@ object TvCompartir {
         t.setPadding(0, dp(12), 0, 0)
         t.setTextIsSelectable(true)
         box.addView(t)
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle(CastvIcons.item(android.view.ContextThemeWrapper(act, R.style.ThemeOverlay_Castv_Dialog), R.drawable.ic_vp_tv, "Mando web"))   // [ICONOS-13]
             .setView(box)
             .setPositiveButton("Clave nueva") { _, _ -> again = true; MandoWeb.newCode(); showMando(act, done) }

@@ -175,7 +175,7 @@ object VideoClips {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Video a GIF")
             .setView(scroll)
             .setPositiveButton("Crear GIF", null)
@@ -207,7 +207,7 @@ object VideoClips {
         val frames = maxOf(2, (spanMs * fps / 1000L).toInt())
         val delay = Math.round(100f / fps.toFloat())
         cancelFlag = false
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Video a GIF")
             .setMessage("Preparando… 1 de $frames")
             .setCancelable(false)

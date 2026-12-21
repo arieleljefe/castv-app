@@ -239,7 +239,7 @@ object Radio {
             val t = try { RadioApi.nowPlaying(url) } catch (e: Exception) { DebugLog.err("RADIO suena", e); null }
             a.runOnUiThread {
                 if (a.isFinishing) return@runOnUiThread
-                AlertDialog.Builder(a)
+                HojaAlerta(a)
                     .setTitle(name)
                     .setMessage(if (t != null) "🎵 $t" else "Esta emisora no informa qué canción suena (o no respondió).")
                     .setPositiveButton("Cerrar", null)
@@ -256,7 +256,7 @@ object Radio {
 
     /** [RADIOGRAB-21] Grabar una emisora ahora o a una hora (mismo servicio que las grabaciones de canales). */
     private fun recordMenu(a: Activity, name: String, url: String) {
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Grabar $name")
             .setItems(arrayOf("Grabar ahora", "Grabar a una hora…")) { _, i -> pickMinutes(a, name, url, later = i == 1) }
             .setNegativeButton("Cancelar", null)
@@ -267,7 +267,7 @@ object Radio {
         val labels = if (later) arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas")
             else arrayOf("15 minutos", "30 minutos", "1 hora", "2 horas", "Hasta que yo pare")
         val mins = intArrayOf(15, 30, 60, 120, 0)
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("¿Cuánto tiempo?")
             .setItems(labels) { _, i -> if (later) pickTime(a, name, url, mins[i]) else recordNow(a, name, url, mins[i]) }
             .setNegativeButton("Cancelar", null)
@@ -305,7 +305,7 @@ object Radio {
     }
 
     private fun pickList(a: Activity, title: String, items: Array<Pair<String, String>>, onPick: (Pair<String, String>) -> Unit) {
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle(title)
             .setItems(Array(items.size) { items[it].first }) { _, i -> onPick(items[i]) }
             .setNegativeButton("Cancelar", null)
@@ -399,7 +399,7 @@ object Radio {
             setPadding(pad, pad / 2, pad, 0)
             addView(input)
         }
-        AlertDialog.Builder(a)
+        HojaAlerta(a)
             .setTitle("Buscar una radio")
             .setView(box)
             .setPositiveButton("Buscar") { _, _ -> showResults(a, input.text.toString().trim(), play) }

@@ -297,7 +297,7 @@ internal fun MainActivity.showTvDialog(tvs: List<TvController.Tv>, back: (() -> 
         (if (t.ip == TvController.tvIp) "✓ " else "") + t.name + "  (" + t.ip + ")"
     }
     setStatus("Elige el TV donde quieres reproducir")
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle(CastvIcons.emoji(this@showTvDialog, "📺 TVs en tu Wi-Fi"))
         .setItems(labels.toTypedArray()) { _, which -> connectTv(tvs[which]) }
         .setNeutralButton("Reintentar") { _, _ -> offerTvPicker(back) }
@@ -308,7 +308,7 @@ internal fun MainActivity.showTvDialog(tvs: List<TvController.Tv>, back: (() -> 
 
 internal fun MainActivity.showNoTvDialog(back: (() -> Unit)? = null) {
     setStatus("⚠️ No se encontró ningún TV en esta red")
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle("No encontré TVs")
         .setMessage("Revisa que el TV esté encendido y en el mismo Wi-Fi que el teléfono.")
         .setPositiveButton("Reintentar") { _, _ -> offerTvPicker(back) }

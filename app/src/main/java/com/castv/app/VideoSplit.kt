@@ -535,7 +535,7 @@ object VideoSplit {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("✂️ Dividir el video")
             .setView(scroll)
             .setPositiveButton("Dividir", null)
@@ -639,7 +639,7 @@ object VideoSplit {
     /** Resultado: Compartir todas las partes (o solo el aviso si Android no dio los archivos). */
     private fun offer(act: Activity, r: SplitResult) {
         if (act.isFinishing || act.isDestroyed) return
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
             .setTitle("✂️ " + r.names.size + " partes en Descargas")
             .setView(resultView(act, r))   // [TALLER-PARTES-1] lista compacta
             .setNegativeButton("Cerrar", null)
@@ -672,7 +672,7 @@ object VideoSplit {
         val title = "✂️ Dividir el video"
         cancelFlag.set(false)
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle(title)
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

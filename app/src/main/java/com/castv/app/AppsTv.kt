@@ -26,7 +26,7 @@ internal fun MainActivity.mostrarAppsTv(
             if (lista.isEmpty()) { toast(aviso ?: "La TV no dio ninguna app ni entrada"); return@runOnUiThread }
             if (aviso != null) toast(aviso)
             val etiquetas = Array<CharSequence>(lista.size) { (if (lista[it].entrada) "🔌 " else "📱 ") + lista[it].nombre }
-            AlertDialog.Builder(this).setTitle("Apps y entradas · $nombre")
+            HojaAlerta(this).setTitle("Apps y entradas · $nombre")
                 .setItems(etiquetas) { _, i ->
                     val a = lista[i]
                     ejecutar {

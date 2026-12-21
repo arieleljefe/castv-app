@@ -54,7 +54,7 @@ object AudioSilence {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Quitar silencios")
             .setItems(LABELS) { _, which -> start(act, uri, name, which) }
             .setNegativeButton("Cancelar", null)
@@ -134,7 +134,7 @@ object AudioSilence {
         val title = "🔇 Quitar silencios"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle("Quitar silencios")
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

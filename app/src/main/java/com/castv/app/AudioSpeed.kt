@@ -47,7 +47,7 @@ object AudioSpeed {
             Toast.makeText(act.applicationContext, "Ya hay una conversión o descarga en curso", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Velocidad del audio (el tono se conserva)")
             .setItems(Array(SPEEDS.size) { label(SPEEDS[it]) }) { _, which -> start(act, uri, name, SPEEDS[which]) }
             .setNegativeButton("Cancelar", null)
@@ -119,7 +119,7 @@ object AudioSpeed {
         val title = "🎚 Velocidad del audio"
         cancelFlag = false
         LinkJobNotifier.cancel = false
-        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else AlertDialog.Builder(act)
+        val dlg: AlertDialog? = if (LinkJobNotifier.enabled(app)) null else HojaAlerta(act)
             .setTitle("Velocidad del audio")
             .setMessage("Preparando… No cierres esta pantalla.")
             .setCancelable(false)

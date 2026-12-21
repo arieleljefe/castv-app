@@ -331,7 +331,7 @@ object TvEncender {
             et.setText(macs(act, tv.ip).joinToString(", "))
             col.addView(et)
         }
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
             .setTitle("Encender al enviar: " + DevUi.nombre(tv.name, tv.ip))
             .setView(col)
         if (!puede) {

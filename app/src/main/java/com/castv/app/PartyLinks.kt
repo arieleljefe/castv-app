@@ -86,7 +86,7 @@ internal fun MainActivity.handleShareIn(i: Intent?) {
         opts.add("🎵 A MP3"); acts.add { runLinkJob(url, true) }
         opts.add("⬇ Descargar"); acts.add { runLinkJob(url, false) }
     }
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle("Enlace de $host")
         .setItems(CastvIcons.emojis(this@handleShareIn, opts)) { _, which -> if (which in acts.indices) acts[which]() }   // [ICONOS-11]
         .setNegativeButton("Cancelar", null)
@@ -94,7 +94,7 @@ internal fun MainActivity.handleShareIn(i: Intent?) {
 }
 
 internal fun MainActivity.partyEntryMenu(e: Party.Entry) {
-    AlertDialog.Builder(this)
+    HojaAlerta(this)
         .setTitle(e.song.title)
         .setItems(arrayOf("Sonar ahora", "Subir", "Bajar", "Quitar")) { _, i ->
             when (i) {
@@ -119,7 +119,7 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
     val title = titleOverride?.takeIf { it.isNotBlank() } ?: linkTitle(url)
     // [RED-1] enlace en el móvil con datos móviles: se pregunta antes de gastar datos (Ajustes › Red)
     if (!toTv && !skipCheck && getSharedPreferences("castv", android.content.Context.MODE_PRIVATE).getBoolean("warn_mobile", true) && onMobileData()) {
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("📶 Estás usando datos móviles")
             .setMessage("Reproducir \"$title\" en el teléfono gastará datos de tu plan. ¿Seguir?")
             .setPositiveButton("Reproducir") { _, _ -> playLink(url, false, titleOverride, true) }
@@ -141,7 +141,7 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
             meteredOkUrl = url
             playLink(url, true, titleOverride, false)
         }
-        val b = AlertDialog.Builder(this)
+        val b = HojaAlerta(this)
             .setTitle("📶 Wi-Fi de uso medido")
             .setMessage("Esta Wi-Fi está marcada como de uso medido (por ejemplo, la zona Wi-Fi de otro teléfono). \"$title\" se baja de internet por tu teléfono y pasa al TV: gastará datos de esa red." +
                 (if (hls) "" else "\n\nUn enlace mp4 no se puede mandar en menor calidad sin recodificarlo.") +

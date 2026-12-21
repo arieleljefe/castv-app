@@ -35,7 +35,7 @@ object ParentalPin {
         et.filters = arrayOf(InputFilter.LengthFilter(6))
         et.hint = "PIN"
         et.setSingleLine(true)
-        val d = AlertDialog.Builder(activity)
+        val d = HojaAlerta(activity)
             .setTitle(title)
             .setMessage("Escribe tu PIN")
             .setView(et)

@@ -42,6 +42,10 @@
     </style>
     <style name="ThemeOverlay.Castv.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <!-- [INTERFAZ-1n] a todo el ancho y entra desde abajo -->
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Design.BottomSheetDialog</item>
         <item name="android:colorBackgroundFloating">?attr/castvSurface</item>
         <item name="colorSurface">?attr/castvSurface</item>
         <item name="colorOnSurface">@color/vlc_text</item>

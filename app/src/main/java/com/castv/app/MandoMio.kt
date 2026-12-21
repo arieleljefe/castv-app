@@ -99,10 +99,10 @@ internal object MandoMio {
         if (mio.isEmpty()) mio.addAll(todos)
         fun ver() {
             val filas = mio + todos.filter { it !in mio }.map { "＋ $it" }
-            AlertDialog.Builder(a).setTitle("Toca un botón")
+            HojaAlerta(a).setTitle("Toca un botón")
                 .setItems(filas.toTypedArray()) { _, i ->
                     if (i >= mio.size) { mio.add(todos.filter { it !in mio }[i - mio.size]); ver() }
-                    else AlertDialog.Builder(a).setTitle(mio[i])
+                    else HojaAlerta(a).setTitle(mio[i])
                         .setItems(arrayOf("Subir", "Bajar", "Poner primero", "Quitar")) { _, op ->
                             val b = mio.removeAt(i)
                             when (op) {
@@ -123,7 +123,7 @@ internal object MandoMio {
     private fun elegirMacro(a: MainActivity, todos: List<String>, listo: () -> Unit) {
         val ms = lista(a, "macros")
         val nombres = (0 until ms.length()).map { ms.getJSONObject(it).optString("n") } + "＋ Nueva macro"
-        AlertDialog.Builder(a).setTitle("Editar macro")
+        HojaAlerta(a).setTitle("Editar macro")
             .setItems(nombres.toTypedArray()) { _, i -> editarMacro(a, i, todos, listo) }.show()
     }
 
@@ -148,7 +148,7 @@ internal object MandoMio {
             for (n in 0 until pasos.length()) {
                 val p = pasos.getJSONObject(n)
                 linea("${n + 1}. ${p.optString("b")} · espera ${p.optInt("s", 2)} s") {
-                    AlertDialog.Builder(a).setTitle(p.optString("b"))
+                    HojaAlerta(a).setTitle(p.optString("b"))
                         .setItems(arrayOf("Cambiar espera", "Quitar paso")) { _, op ->
                             if (op == 0) p.put("s", ESPERAS[(ESPERAS.indexOf(p.optInt("s", 2)) + 1) % ESPERAS.size])
                             else pasos.remove(n)
@@ -157,11 +157,11 @@ internal object MandoMio {
                 }
             }
             linea("＋ Añadir paso") {
-                AlertDialog.Builder(a).setTitle("Botón de esta TV")
+                HojaAlerta(a).setTitle("Botón de esta TV")
                     .setItems(todos.toTypedArray()) { _, k -> pasos.put(JSONObject().put("b", todos[k]).put("s", 2)); ver() }
                     .setOnCancelListener { ver() }.show()
             }
-            d = AlertDialog.Builder(a).setTitle("Macro").setView(ScrollView(a).apply { addView(caja) })
+            d = HojaAlerta(a).setTitle("Macro").setView(ScrollView(a).apply { addView(caja) })
                 .setPositiveButton("Guardar") { _, _ ->
                     anotar()
                     if (i < ms.length()) ms.put(i, m) else ms.put(m)
@@ -181,7 +181,7 @@ internal object MandoMio {
         fun correr() {
             cortar()
             val hecho = StringBuilder()
-            val d = AlertDialog.Builder(a).setTitle(m.optString("n")).setMessage("Empezando…")
+            val d = HojaAlerta(a).setTitle(m.optString("n")).setMessage("Empezando…")
                 .setNegativeButton("Cancelar", null).setCancelable(false).create()
             d.setOnDismissListener { cortar() }
             d.show()
@@ -209,7 +209,7 @@ internal object MandoMio {
         when {
             pasos.isEmpty() -> a.toast("Esta macro no tiene pasos")
             faltan.isEmpty() -> correr()
-            else -> AlertDialog.Builder(a).setTitle("Esta TV no tiene: " + faltan.joinToString())
+            else -> HojaAlerta(a).setTitle("Esta TV no tiene: " + faltan.joinToString())
                 .setMessage(if (sirven.isEmpty()) "Ningún paso se puede hacer aquí." else "Esos pasos no se harán.")
                 .apply { if (sirven.isNotEmpty()) setPositiveButton("Hacer el resto") { _, _ -> correr() } }
                 .setNegativeButton("Cancelar", null).show()

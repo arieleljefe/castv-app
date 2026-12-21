@@ -102,7 +102,7 @@ object Recordings {
 
     private fun build(act: Activity, recs: List<Rec>) {
         val app = act.applicationContext
-        val builder = AlertDialog.Builder(act)
+        val builder = HojaAlerta(act)
         val ctx = builder.context
         val ta = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary, android.R.attr.textColorSecondary))
         val primary = ta.getColor(0, android.graphics.Color.WHITE)
@@ -204,7 +204,7 @@ object Recordings {
             Toast.makeText(act.applicationContext, "No hay grabaciones programadas", Toast.LENGTH_SHORT).show()
             return
         }
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
         val ic = b.context
         val labels = Array<CharSequence>(l.size) { i ->
             val x = l[i]
@@ -225,7 +225,7 @@ object Recordings {
 
     /** [REC-REPETIR-1] Qué hacer con una grabación programada: repetirla o quitarla. */
     private fun scheduledActions(act: Activity, x: RecSchedule.Item) {
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle(x.name)
             .setItems(arrayOf<CharSequence>("🔁 Repetir…", "🗑 Quitar")) { _, which ->
                 if (which == 0) chooseRepeat(act, x) else confirmRemove(act, x)
@@ -236,7 +236,7 @@ object Recordings {
 
     private fun confirmRemove(act: Activity, x: RecSchedule.Item) {
         val again = if (x.repeat != RecSchedule.REP_NONE) " (y sus repeticiones)" else ""
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Quitar esta grabación")
             .setMessage("«" + x.name + "» ya no se grabará " + whenLabel(x.at) + again + ".")
             .setPositiveButton("Quitar") { _, _ ->
@@ -254,7 +254,7 @@ object Recordings {
         val names = arrayOf<CharSequence>("No repetir", "Todos los días", "De lunes a viernes", "Cada semana ($day)")
         val values = intArrayOf(RecSchedule.REP_NONE, RecSchedule.REP_DAILY, RecSchedule.REP_WEEKDAYS, RecSchedule.REP_WEEKLY)
         var sel = values.indexOf(x.repeat).coerceAtLeast(0)
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Repetir «" + x.name + "»")
             .setSingleChoiceItems(names, sel) { _, w -> sel = w }
             .setPositiveButton("Guardar") { _, _ ->
@@ -277,7 +277,7 @@ object Recordings {
     }
 
     private fun actions(act: Activity, r: Rec) {
-        val b = AlertDialog.Builder(act)
+        val b = HojaAlerta(act)
         val ic = b.context
         val items = arrayListOf<CharSequence>(
             CastvIcons.item(ic, R.drawable.ic_tl_video, if (ext(r.name) == "ts") "Ver" else "Escuchar"),
@@ -314,7 +314,7 @@ object Recordings {
         val oldBase = m.groupValues[1]
         val st = m.groupValues[2]
         val e = m.groupValues[3]
-        val builder = AlertDialog.Builder(act)
+        val builder = HojaAlerta(act)
         val ctx = builder.context
         val side = (20 * act.resources.displayMetrics.density).toInt()
         val et = EditText(ctx)
@@ -364,7 +364,7 @@ object Recordings {
     }
 
     private fun delete(act: Activity, r: Rec) {
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("Borrar grabación")
             .setMessage("«" + title(r.name) + "» (" + size(r.bytes) + ") se borra del teléfono para siempre.")
             .setPositiveButton("Borrar") { _, _ ->

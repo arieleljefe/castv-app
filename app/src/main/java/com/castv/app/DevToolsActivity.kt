@@ -230,7 +230,7 @@ class DevToolsActivity : CastvActivity() {
                 if (errs.isEmpty()) toast("No hay errores en el registro") else copy(errs.joinToString("\n"))
             }
             button(R.drawable.ic_dev_clear, "Limpiar registro\nEmpezar de cero antes de una prueba") {
-                AlertDialog.Builder(this)
+                HojaAlerta(this)
                     .setTitle("Limpiar registro")
                     .setMessage("Se borrará el registro actual.")
                     .setPositiveButton("Limpiar") { _, _ -> DebugLog.clear(); toast("🧹 Registro limpio") }
@@ -500,7 +500,7 @@ class DevToolsActivity : CastvActivity() {
         tv.setPadding(dp(16), dp(8), dp(16), dp(8))
         val sv = ScrollView(this)
         sv.addView(tv)
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("Cierres inesperados")
             .setView(sv)
             .setPositiveButton("Copiar") { _, _ -> copy(txt) }

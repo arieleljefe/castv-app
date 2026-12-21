@@ -50,7 +50,7 @@ object TvDoctor {
         val scroll = ScrollView(act)
         scroll.addView(box)
         var cerrado = false
-        val dialog = AlertDialog.Builder(act)
+        val dialog = HojaAlerta(act)
             .setTitle("Doctor de TV")
             .setView(scroll)
             .setNegativeButton("Cerrar") { _, _ -> alVolver?.invoke() }
@@ -182,7 +182,7 @@ object TvDoctor {
         val campo = EditText(act)
         campo.hint = "192.168.1.50"
         campo.inputType = InputType.TYPE_CLASS_PHONE
-        AlertDialog.Builder(act)
+        HojaAlerta(act)
             .setTitle("IP de la TV")
             .setMessage("Se ve en los ajustes de red de la TV.")
             .setView(campo)
@@ -199,7 +199,7 @@ object TvDoctor {
                         act.runOnUiThread {
                             if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                             if (tv != null) usar(act, tv, alElegir)
-                            else AlertDialog.Builder(act)
+                            else HojaAlerta(act)
                                 .setTitle("Esa IP no contesta como TV")
                                 .setMessage("Comprueba que la TV esté encendida, con DLNA activado y que la IP sea la suya.")
                                 .setPositiveButton("Otra IP") { _, _ -> pedirIp(act, alVolver, alElegir) }

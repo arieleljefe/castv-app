@@ -141,7 +141,7 @@ object ImageTools {
 
     private fun progressDialog(act: Activity, title: String, text: String): AlertDialog {
         cancelFlag = false
-        val d = AlertDialog.Builder(act)
+        val d = HojaAlerta(act)
             .setTitle(title)
             .setMessage(text)
             .setCancelable(false)
@@ -210,7 +210,7 @@ object ImageTools {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Reducir fotos")
             .setView(scroll)
             .setPositiveButton("Reducir", null)
@@ -285,7 +285,7 @@ object ImageTools {
                     val text = ok.toString() + " de " + total + " fotos reducidas y guardadas en Descargas" +
                         (if (inBytes > 0L) "\n" + mb(inBytes) + " → " + mb(outBytes) else "") +
                         (if (fail > 0) "\n" + fail + " no se pudieron reducir" else "")
-                    AlertDialog.Builder(act)
+                    HojaAlerta(act)
                         .setTitle("Fotos reducidas")
                         .setMessage(text)
                         .setPositiveButton("Listo", null)
@@ -367,7 +367,7 @@ object ImageTools {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Fotos a PDF")
             .setView(scroll)
             .setPositiveButton("Crear PDF", null)
@@ -510,7 +510,7 @@ object ImageTools {
         box.addView(bgRow.first, LinearLayout.LayoutParams(match, wrap))
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Collage de fotos")
             .setView(scroll)
             .setPositiveButton("Crear", null)
@@ -675,7 +675,7 @@ object ImageTools {
                 } else {
                     val text = ok.toString() + " de " + total + " fotos con $doneText, guardadas en Descargas" +
                         (if (fail > 0) "\n" + fail + " no se pudieron hacer" else "")
-                    AlertDialog.Builder(act)
+                    HojaAlerta(act)
                         .setTitle(title)
                         .setMessage(text)
                         .setPositiveButton("Listo", null)
@@ -768,7 +768,7 @@ object ImageTools {
 
         val scroll = ScrollView(act)
         scroll.addView(box, ViewGroup.LayoutParams(match, wrap))
-        val dlg = AlertDialog.Builder(act)
+        val dlg = HojaAlerta(act)
             .setTitle("Marca de agua")
             .setView(scroll)
             .setPositiveButton("Poner marca", null)
