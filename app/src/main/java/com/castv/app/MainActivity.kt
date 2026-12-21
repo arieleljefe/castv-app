@@ -2437,6 +2437,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         menu.add(0, 72, 11, "Modo mayores: Cuatro botones enormes")   // [MAYORES-1]
         menu.add(0, 73, 11, "Etiquetas NFC: Acerca el teléfono y listo")   // [NFC-1]
         menu.add(0, 74, 11, "Memoria USB: Ver en la TV o copiar")   // [USB-1]
+        menu.add(0, 75, 11, "Pizarra y PDF en la TV: Páginas, dibujo y puntero")   // [PIZARRA-1]
         menu.add(0, 11, 12, "Mis redes y contacto")
     }
 
@@ -2633,6 +2634,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             52 -> showJuntos()   // [JUNTOS-25]
             51 -> toggleGuest()   // [INVITADO-17]
             73 -> grabarNfc()   // [NFC-1]
+            75 -> Pizarra.abrir(this)   // [PIZARRA-1]
             74 -> usbAbrir(::usbSalidaTv)   // [USB-1]
             72 -> setupMayores { openMayores() }   // [MAYORES-1]
             67 -> if (Guest.isOn(this)) toast("No disponible en modo invitado") else SeccionesOrden.panel(this, moreBack()) { aplicarOrdenBarra() }   // [SECCIONES-ORDEN-1]
@@ -6530,6 +6532,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 val tree = data?.data
                 if (resultCode == RESULT_OK && tree != null) usbElegido(tree, ::usbSalidaTv)
             }
+            REQ_PDF -> { val u = data?.data; if (resultCode == RESULT_OK && u != null) Pizarra.abrirPdf(this, u) }   // [PIZARRA-1]
             reqFotosTv -> {   // [FOTOS-TV-1a]
                 if (resultCode != RESULT_OK) moreReturn = true   // [MAS-VOLVER-3] cancelar el selector vuelve a Más
                 if (resultCode == RESULT_OK && data != null) {
