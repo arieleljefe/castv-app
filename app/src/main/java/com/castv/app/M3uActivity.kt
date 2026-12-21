@@ -1956,6 +1956,18 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     // ------------------------------------------------------------ [ESTILO-2] Continuar y Favoritos
 
+    /** [MANDO-BT-1] Mando de juegos. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        Mando.key(event, null, null, ::mandoVolume) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        Mando.motion(ev, ::mandoVolume) || super.dispatchGenericMotionEvent(ev)
+
+    private fun mandoVolume(dir: Int) {
+        val k = if (dir > 0) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!onKeyDown(k, KeyEvent(KeyEvent.ACTION_DOWN, k))) Mando.phoneVolume(this, dir)
+    }
+
     /** [VOLUMEN-TV-1] Con un canal en el TV, los botones de volumen del teléfono suben/bajan el volumen del TV (de 5 en 5). */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&

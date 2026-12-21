@@ -1027,6 +1027,15 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // Teclas multimedia (audífonos, teclado): el VideoView solo las atendía con MediaController
+    /** [MANDO-BT-1] Mando de juegos. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        Mando.key(event, { if (!locked) togglePlay() }, { d: Int -> if (!locked) stepOrZap(d) }, ::mandoVolume) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        Mando.motion(ev, ::mandoVolume) || super.dispatchGenericMotionEvent(ev)
+
+    private fun mandoVolume(dir: Int) { if (!locked) Mando.phoneVolume(this, dir) }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_SPACE -> {

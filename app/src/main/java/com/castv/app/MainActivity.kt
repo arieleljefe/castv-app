@@ -966,6 +966,18 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    /** [MANDO-BT-1] Mando de juegos. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        Mando.key(event, { findViewById<View>(R.id.btnPlay).performClick(); Unit }, { d: Int -> if (playingItem != null || linkOnTv) step(d) }, ::mandoVolume) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        Mando.motion(ev, ::mandoVolume) || super.dispatchGenericMotionEvent(ev)
+
+    private fun mandoVolume(dir: Int) {
+        val k = if (dir > 0) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!onKeyDown(k, KeyEvent(KeyEvent.ACTION_DOWN, k))) Mando.phoneVolume(this, dir)
+    }
+
     /** Con algo sonando en el TV (música o video del teléfono, o un canal o enlace), los botones de volumen del teléfono suben/bajan el volumen del TV. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
