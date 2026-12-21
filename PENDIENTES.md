@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1287
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 20 dic 2026 · v1288
+- **v1288 (20 dic):** 🧪 MAYORES-1 (idea 23). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 24 (acciones por NFC).
 - **v1287 (20 dic):** 🧪 LIMITE-1 (idea 22). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 23 (modo mayores).
 - **v1286 (20 dic):** 🧪 PRIMERO-1 (idea 21 entregada entera). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 22 (límite de tiempo por perfil de niño).
 - **v1285 (20 dic):** 🧪 ADIVINA-1 (idea 21, parte b: adivina la canción). ⏸ Idea 19 en pausa. ⬜ Siguiente: quién responde primero.

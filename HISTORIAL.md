@@ -1,4 +1,4 @@
-# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1284
+# CASTV: HISTORIAL (solo lo ✅ confirmado por Ariel) · una línea por ítem · v1288
 - **v1287 (20 dic):** sin puntos nuevos en ✅. LIMITE-1 🧪 entregado (idea 22).
 - **v1286 (20 dic):** sin puntos nuevos en ✅. PRIMERO-1 🧪 entregado (idea 21, parte c).
 - **v1285 (20 dic):** sin puntos nuevos en ✅. ADIVINA-1 🧪 entregado (idea 21, parte b).
