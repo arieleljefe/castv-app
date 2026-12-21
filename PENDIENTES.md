@@ -1,4 +1,5 @@
-# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1298
+# CASTV: PENDIENTES (puntos a cambiar en la app) · 21 dic 2026 · v1299
+- **v1299 (21 dic):** 🧪 AUDIO-PRIVADO-1 (idea 33). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 34 (sincronía con el micrófono).
 - **v1298 (21 dic):** 🧪 CANCION-1 (idea 32). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 33.
 - **v1297 (21 dic):** 🧪 VOZ-MANOS-1 (idea 31, incluye las órdenes de la idea 18 de voz, VOZ-18, que no estaban en el repo). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 32 (identificar la canción).
 - **v1296 (21 dic):** 🧪 AVISOS-TV-1 (idea 30 entregada entera: 30a y 30b). ⏸ Idea 19 en pausa. ⬜ Siguiente: idea 31 (voz manos libres).
@@ -594,7 +595,7 @@ Criterio de Ariel (15 dic): CASTV es para televisores, otro teléfono y computad
 #### Música y audio
 
 32. 🧪 **ENTREGADO (CANCION-1, v1298).** **Identificar la canción que suena** y buscarla en la biblioteca o guardarla en una lista.
-33. **Audio privado**: el video va a la TV y el sonido, sincronizado con retardo ajustable, suena en los auriculares del teléfono. Ver de noche sin molestar a nadie.
+33. 🧪 **ENTREGADO (AUDIO-PRIVADO-1, v1299).** **Audio privado**: el video va a la TV y el sonido, sincronizado con retardo ajustable, suena en los auriculares del teléfono. Ver de noche sin molestar a nadie.
 34. **Sincronía de labios automática con el micrófono**: pitido/flash de prueba, escuchar cuándo llega el sonido de la TV y ajustar solo el desfase por TV.
 35. **Calibración de audio de la sala y realce de diálogos**: medir con el micrófono cómo suena la sala y ajustar el ecualizador solo; modo que sube las voces sin subir las explosiones.
 36. **Audio multi-room sincronizado**: misma música en la TV y altavoces Bluetooth/Wi-Fi de otros cuartos. Solo audio, no multi-TV.
