@@ -1933,7 +1933,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Traducir subtítulos…"),   // [SUBS-TRADUCIR-1] al final: no mueve las posiciones de arriba
             CastvIcons.item(ic, R.drawable.ic_vp_ai, if (doblaje != null) "Doblaje con voz: quitar" else "Doblaje con voz…"),   // [DOBLAJE-1b]
             CastvIcons.item(ic, R.drawable.ic_vp_ai, "Guardar video doblado…"),   // [DOBLAJE-1c]
-            CastvIcons.item(ic, R.drawable.ic_vp_folder, "Guardar subtítulos (.srt)…"))   // [SUBS-GUARDAR-1]
+            CastvIcons.item(ic, R.drawable.ic_vp_folder, "Guardar subtítulos (.srt)…"),   // [SUBS-GUARDAR-1]
+            CastvIcons.item(ic, R.drawable.ic_vp_subs, "Buscar en internet…"))   // [CINE-44b]
         Hojas.filas(this, "Subtítulos", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> {
@@ -1961,7 +1962,22 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     7 -> doblajeMenu()   // [DOBLAJE-1b]
                     8 -> doblajeGuardar()   // [DOBLAJE-1c]
                     9 -> guardarSubs()   // [SUBS-GUARDAR-1]
+                    10 -> buscarSubs()   // [CINE-44b]
                 }
+        }
+    }
+
+    /** [CINE-44b] Baja un subtítulo de internet y lo deja elegido para este video. */
+    private fun buscarSubs() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        SubsInternet.abrir(this, Uri.parse(cur.uriString), cur.name) { f ->
+            if (items.getOrNull(index)?.id != cur.id) return@abrir
+            subOffset = 0
+            saveOffset()
+            subsIdioma = null
+            doblajeApagar()
+            loadSub(Uri.fromFile(f), true)
         }
     }
 
