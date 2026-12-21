@@ -489,5 +489,10 @@
                 android:resource="@xml/grab_paths" />
         </provider>
 
+        <!-- [CASA-1b] revisión de «llegar y salir de casa» con la app cerrada -->
+        <service
+            android:name=".CasaJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

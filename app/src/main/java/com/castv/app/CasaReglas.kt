@@ -9,7 +9,8 @@ import android.widget.Toast
 
 /**
  * [CASA-1a] Reglas al llegar y al salir de casa. «Casa» es la puerta de enlace de la Wi-Fi guardada (sin permiso de ubicación).
- * Se revisa mientras hay una pantalla de CASTV a la vista; con la app cerrada todavía no.
+ * Se revisa cada 30 s con CASTV a la vista y,
+ * [CASA-1b] con la app cerrada, cada 15 min o más ([CasaJob]).
  */
 object CasaReglas {
     private val KEYS = arrayOf("", "video", "music", "channels", "radio", "podcasts", "cameras", "sync")
@@ -23,10 +24,9 @@ object CasaReglas {
 
     private val ui = Handler(Looper.getMainLooper())
     private var app: Context? = null
-    private var fuera = 0
     private val tick = object : Runnable {
         override fun run() {
-            try { revisar() } catch (e: Exception) { DebugLog.err("CASA", e) }
+            try { app?.let { revisar(it, false) } } catch (e: Exception) { DebugLog.err("CASA", e) }
             ui.postDelayed(this, 30_000L)
         }
     }
@@ -35,6 +35,13 @@ object CasaReglas {
         app = c.applicationContext
         ui.removeCallbacks(tick)
         ui.postDelayed(tick, 2_000L)
+        val p = sp(c)   // [CASA-1b] lo que quedó por abrir con la app cerrada (vale 30 min)
+        val k = p.getString("casa_pendiente", "") ?: ""
+        if (k.isNotEmpty()) {
+            if (System.currentTimeMillis() - p.getLong("casa_cuando", 0L) < 1_800_000L) pendiente = k
+            p.edit().remove("casa_pendiente").apply()
+        }
+        programar(c)
     }
 
     fun stop() { ui.removeCallbacks(tick) }
@@ -48,15 +55,43 @@ object CasaReglas {
             .filter { it != "::" && it != "0.0.0.0" }.sorted().joinToString("|")
     }
 
-    private fun revisar() {
-        val c = app ?: return
+    private const val JOB = 720020
+
+    /** [CASA-1b] Programa la revisión en segundo plano, o la quita si la regla está apagada. */
+    fun programar(c: Context) {
+        val js = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler
+        if (sp(c).getString("casa_red", "").isNullOrEmpty()) { js.cancel(JOB); return }
+        if (js.allPendingJobs.any { it.id == JOB }) return
+        js.schedule(android.app.job.JobInfo.Builder(JOB, android.content.ComponentName(c, CasaJob::class.java))
+            .setPeriodic(900_000L).setPersisted(true).build())
+    }
+
+    private fun avisar(c: Context, texto: String, k: String) {
+        if (CastvToast.pantalla?.get() != null) { CastvToast.makeText(c, texto, Toast.LENGTH_SHORT).show(); return }
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            nm.createNotificationChannel(android.app.NotificationChannel("castv_casa", "Llegar y salir de casa", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val abrir = android.app.PendingIntent.getActivity(c, JOB,
+            android.content.Intent(c, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val n = androidx.core.app.NotificationCompat.Builder(c, "castv_casa")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(texto)
+            .setContentText(if (k == "sync") "Poniéndose al día" else "Toca para " + NAMES[KEYS.indexOf(k).coerceAtLeast(0)].replaceFirstChar { it.lowercase() })
+            .setContentIntent(abrir).setAutoCancel(true).build()
+        try { nm.notify(JOB, n) } catch (e: SecurityException) { DebugLog.err("CASA aviso", e) }
+    }
+
+    /** [fondo] = revisión de [CasaJob]: con una basta, porque la siguiente tarda 15 min. */
+    fun revisar(c: Context, fondo: Boolean) {
         val p = sp(c)
         val casa = p.getString("casa_red", "") ?: ""
         if (casa.isEmpty()) return
         val ahora = red(c) == casa
         val antes = p.getBoolean("casa_dentro", ahora)
-        if (ahora) fuera = 0
-        else if (antes && ++fuera < 2) return   // dos revisiones seguidas: un corte corto no es salir
+        val fuera = if (ahora) 0 else p.getInt("casa_fuera", 0) + 1
+        p.edit().putInt("casa_fuera", fuera).apply()
+        if (!ahora && antes && !fondo && fuera < 2) return   // con la app a la vista: un corte corto no es salir
         p.edit().putBoolean("casa_dentro", ahora).apply()
         if (ahora != antes) ejecutar(c, ahora)
     }
@@ -65,12 +100,13 @@ object CasaReglas {
         val k = sp(c).getString(if (llego) "casa_llegar" else "casa_salir", "") ?: ""
         if (k.isEmpty()) return
         DebugLog.add("AUTOMAT: " + (if (llego) "llegada a casa" else "salida de casa") + "; regla «$k»")
-        CastvToast.makeText(c, if (llego) "🏠 Llegaste a casa" else "🚶 Saliste de casa", Toast.LENGTH_SHORT).show()
+        avisar(c, if (llego) "🏠 Llegaste a casa" else "🚶 Saliste de casa", k)
         if (k == "sync") {
             RecUpload.reintentar(c)
             FolderSync.pares(c).filter { it.activo }.forEach { FolderSync.ahora(c, it.id) }
             Thread { try { RespaldoPc.correr(c, false) } catch (e: Exception) { DebugLog.err("CASA respaldo", e) } }.start()
-        } else pendiente = k
+        } else if (CastvToast.pantalla?.get() != null) pendiente = k
+        else sp(c).edit().putString("casa_pendiente", k).putLong("casa_cuando", System.currentTimeMillis()).apply()
     }
 
     private fun nombre(c: Context, key: String) = NAMES[KEYS.indexOf(sp(c).getString(key, "")).coerceAtLeast(0)]
@@ -88,10 +124,12 @@ object CasaReglas {
                 val r = red(c)
                 if (r.isNotEmpty()) sp(c).edit().putString("casa_red", r).putBoolean("casa_dentro", true).apply()
                 CastvToast.makeText(c, if (r.isEmpty()) "Conéctate primero a la Wi-Fi de tu casa" else "Guardada como tu casa", Toast.LENGTH_LONG).show()
+                programar(c)
                 onChange()
             } else if (i == 3) {
                 sp(c).edit().remove("casa_red").remove("casa_dentro").apply()
                 pendiente = null
+                programar(c)
                 onChange()
             } else elegir(c, if (i == 1) "casa_llegar" else "casa_salir", onChange)
         }
