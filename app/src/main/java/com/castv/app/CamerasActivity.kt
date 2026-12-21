@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -326,21 +325,18 @@ class CamerasActivity : CastvActivity() {
         if (CamThumbs.has(this, c.id)) base.add("Borrar miniatura")
         base.add("Quitar")
         val items = base.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(c.name)
-            .setItems(items) { _, i ->
-                when (items[i]) {
-                    "Vigilar movimiento" -> pedirVigilar(c)
-                    "Dejar de vigilar" -> CamAlertaService.stop(this)
-                    "Grabar en el teléfono" -> pedirGrabar(c)
-                    "Dejar de grabar" -> { GrabacionService.stopCam(this, c.id); toast("Dejó de grabar") }
-                    "Ver grabaciones" -> lineaDeTiempo(c, null)   // [GRABAR-LINEA-1]
-                    "Editar" -> editDialog(c, "", "")
-                    "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
-                    else -> askRemove(c)
-                }
+        Hojas.lista(this, c.name, items) { i ->   // [INTERFAZ-1l]
+            when (items[i]) {
+                "Vigilar movimiento" -> pedirVigilar(c)
+                "Dejar de vigilar" -> CamAlertaService.stop(this)
+                "Grabar en el teléfono" -> pedirGrabar(c)
+                "Dejar de grabar" -> { GrabacionService.stopCam(this, c.id); toast("Dejó de grabar") }
+                "Ver grabaciones" -> lineaDeTiempo(c, null)   // [GRABAR-LINEA-1]
+                "Editar" -> editDialog(c, "", "")
+                "Borrar miniatura" -> { CamThumbs.remove(this, c.id); render() }
+                else -> askRemove(c)
             }
-            .show()
+        }
     }
 
     /** [CAMARAS-ALERTA-1a] Pide la sensibilidad (y el permiso de avisos) y arranca la vigilancia de una cámara. */
@@ -354,23 +350,17 @@ class CamerasActivity : CastvActivity() {
         // [VIGILAR-RECORDAR-1] si esta cámara ya se vigiló, se ofrece repetir la misma elección
         val previa = AlertaReglas.decodificar(vigPrefs().getString("vig_" + c.id, null))
         if (previa != null) {
-            AlertDialog.Builder(this)
-                .setTitle("Vigilar " + c.name)
-                .setMessage("La última vez:\n" + AlertaReglas.resumen(previa))
-                .setPositiveButton("Usar esto") { _, _ -> vigilar(c, previa[0], previa[1], previa[2], previa[3], previa[4]) }
-                .setNegativeButton("Elegir de nuevo") { _, _ -> pedirSensibilidad(c) }
-                .setNeutralButton("Cancelar", null)
-                .show()
+            Hojas.panel(this, "Vigilar " + c.name, "La última vez:\n" + AlertaReglas.resumen(previa), botones = listOf(   // [INTERFAZ-1l]
+                Hojas.Boton("Usar esto") { vigilar(c, previa[0], previa[1], previa[2], previa[3], previa[4]) },
+                Hojas.Boton("Elegir de nuevo") { pedirSensibilidad(c) },
+                Hojas.Boton("Cancelar")))
             return
         }
         pedirSensibilidad(c)
     }
 
     private fun pedirSensibilidad(c: Cameras.Cam) {
-        AlertDialog.Builder(this)
-            .setTitle("Vigilar " + c.name)
-            .setItems(AlertaReglas.sensibilidades) { _, i -> pedirModo(c, i) }
-            .show()
+        Hojas.lista(this, "Vigilar " + c.name, AlertaReglas.sensibilidades) { i -> pedirModo(c, i) }   // [INTERFAZ-1l]
     }
 
     /** [VIGILAR-RECORDAR-1] Lo último elegido para vigilar, por cámara; solo números, nada se manda a la red. */
@@ -378,34 +368,25 @@ class CamerasActivity : CastvActivity() {
 
     /** [CAMARAS-ALERTA-2b] Avisar con cualquier movimiento o solo si es persona o vehículo. */
     private fun pedirModo(c: Cameras.Cam, sens: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Avisar con")
-            .setItems(AlertaReglas.modos) { _, m -> pedirZona(c, sens, m) }
-            .show()
+        Hojas.lista(this, "Avisar con", AlertaReglas.modos) { m -> pedirZona(c, sens, m) }   // [INTERFAZ-1l]
     }
 
     /** [CAMARAS-ALERTA-2a] Qué parte de la imagen cuenta. */
     private fun pedirZona(c: Cameras.Cam, sens: Int, modo: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Zona")
-            .setItems(AlertaReglas.zonas) { _, z -> pedirHorario(c, sens, modo, z) }
-            .show()
+        Hojas.lista(this, "Zona", AlertaReglas.zonas) { z -> pedirHorario(c, sens, modo, z) }   // [INTERFAZ-1l]
     }
 
     /** [CAMARAS-ALERTA-2a] Cuándo avisa. */
     private fun pedirHorario(c: Cameras.Cam, sens: Int, modo: Int, zona: Int) {
         val opciones = arrayOf("Siempre", "De noche (19:00 a 06:00)", "De día (06:00 a 19:00)", "Elegir horas…")
-        AlertDialog.Builder(this)
-            .setTitle("Horario")
-            .setItems(opciones) { _, i ->
-                when (i) {
-                    1 -> vigilar(c, sens, modo, zona, 19 * 60, 6 * 60)
-                    2 -> vigilar(c, sens, modo, zona, 6 * 60, 19 * 60)
-                    3 -> pedirHora("Avisar desde", 19) { d -> pedirHora("Avisar hasta", 6) { h -> vigilar(c, sens, modo, zona, d, h) } }
-                    else -> vigilar(c, sens, modo, zona, 0, 0)
-                }
+        Hojas.lista(this, "Horario", opciones) { i ->   // [INTERFAZ-1l]
+            when (i) {
+                1 -> vigilar(c, sens, modo, zona, 19 * 60, 6 * 60)
+                2 -> vigilar(c, sens, modo, zona, 6 * 60, 19 * 60)
+                3 -> pedirHora("Avisar desde", 19) { d -> pedirHora("Avisar hasta", 6) { h -> vigilar(c, sens, modo, zona, d, h) } }
+                else -> vigilar(c, sens, modo, zona, 0, 0)
             }
-            .show()
+        }
     }
 
     private fun pedirHora(titulo: String, inicial: Int, listo: (Int) -> Unit) {
@@ -435,34 +416,25 @@ class CamerasActivity : CastvActivity() {
         }
         if (GrabacionService.cuenta() >= GrabacionService.MAX) { toast("Ya hay " + GrabacionService.MAX + " cámaras grabando"); return }
         if (!Cameras.hasSub(c)) { pedirEspacio(c, true); return }
-        AlertDialog.Builder(this)
-            .setTitle("Grabar " + c.name)
-            .setItems(arrayOf("Subflujo (recomendada, ocupa poco)", "Principal (ocupa mucho espacio)")) { _, q -> pedirEspacio(c, q == 0) }
-            .show()
+        Hojas.lista(this, "Grabar " + c.name, arrayOf("Subflujo (recomendada, ocupa poco)", "Principal (ocupa mucho espacio)")) { q -> pedirEspacio(c, q == 0) }   // [INTERFAZ-1l]
     }
 
     private fun pedirEspacio(c: Cameras.Cam, ligera: Boolean) {
         val gb = intArrayOf(5, 10, 20, 50)
-        AlertDialog.Builder(this)
-            .setTitle("Espacio máximo (borra lo más viejo)")
-            .setItems(arrayOf("Hasta 5 GB", "Hasta 10 GB", "Hasta 20 GB", "Hasta 50 GB")) { _, i -> pedirHorarioGrabar(c, ligera, gb[i]) }
-            .show()
+        Hojas.lista(this, "Espacio máximo (borra lo más viejo)", arrayOf("Hasta 5 GB", "Hasta 10 GB", "Hasta 20 GB", "Hasta 50 GB")) { i -> pedirHorarioGrabar(c, ligera, gb[i]) }   // [INTERFAZ-1l]
     }
 
     /** [GRABAR-HORARIO-1] Cuándo graba: siempre o solo en una franja del día (la misma lista que «Vigilar movimiento»). */
     private fun pedirHorarioGrabar(c: Cameras.Cam, ligera: Boolean, gb: Int) {
         val opciones = arrayOf("Siempre (sin parar)", "De noche (19:00 a 06:00)", "De día (06:00 a 19:00)", "Elegir horas…")
-        AlertDialog.Builder(this)
-            .setTitle("Cuándo grabar")
-            .setItems(opciones) { _, i ->
-                when (i) {
-                    1 -> grabar(c, ligera, gb, 19 * 60, 6 * 60)
-                    2 -> grabar(c, ligera, gb, 6 * 60, 19 * 60)
-                    3 -> pedirHora("Grabar desde", 19) { d -> pedirHora("Grabar hasta", 6) { h -> grabar(c, ligera, gb, d, h) } }
-                    else -> grabar(c, ligera, gb, 0, 0)
-                }
+        Hojas.lista(this, "Cuándo grabar", opciones) { i ->   // [INTERFAZ-1l]
+            when (i) {
+                1 -> grabar(c, ligera, gb, 19 * 60, 6 * 60)
+                2 -> grabar(c, ligera, gb, 6 * 60, 19 * 60)
+                3 -> pedirHora("Grabar desde", 19) { d -> pedirHora("Grabar hasta", 6) { h -> grabar(c, ligera, gb, d, h) } }
+                else -> grabar(c, ligera, gb, 0, 0)
             }
-            .show()
+        }
     }
 
     private fun grabar(c: Cameras.Cam, ligera: Boolean, gb: Int, desde: Int, hasta: Int) {
@@ -576,32 +548,23 @@ class CamerasActivity : CastvActivity() {
         if (lista.isEmpty()) { toast("Esta cámara no tiene grabaciones"); return }
         val vistas = lista.take(100)
         val nombres = vistas.map { it.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':') + " · " + GrabReglas.tamano(it.length()) }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(c.name + " · " + lista.size + " trozos · " + GrabReglas.tamano(lista.sumOf { it.length() }))
-            .setItems(nombres) { _, i -> accionesGrabacion(c, vistas[i]) }
-            .setNeutralButton("Borrar todas") { _, _ ->
-                AlertDialog.Builder(this)
-                    .setTitle("¿Borrar todas las grabaciones de " + c.name + "?")
-                    .setPositiveButton("Borrar") { _, _ -> toast("Borradas " + Grabaciones.borrarCamara(this, c.id)) }
-                    .setNegativeButton("Cancelar", null)
-                    .show()
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        Hojas.filas(this, c.name + " · " + lista.size + " trozos · " + GrabReglas.tamano(lista.sumOf { it.length() }), nombres.toList(),   // [INTERFAZ-1l]
+            extra = listOf(
+                Hojas.Boton("Borrar todas") {
+                    Hojas.confirm(this, "¿Borrar todas las grabaciones de " + c.name + "?", "", "Borrar") { toast("Borradas " + Grabaciones.borrarCamara(this, c.id)) }
+                },
+                Hojas.Boton("Cerrar"))) { i -> accionesGrabacion(c, vistas[i]) }
     }
 
     private fun accionesGrabacion(c: Cameras.Cam, f: java.io.File, volver: () -> Unit = { verGrabaciones(c) }) {   // [GRABAR-LINEA-1] volver: qué pantalla se reabre tras borrar
-        AlertDialog.Builder(this)
-            .setTitle(f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':'))
-            .setItems(arrayOf("Ver", "Compartir", "Mandar a la TV", "Borrar")) { _, i ->
-                when (i) {
-                    0 -> abrirGrabacion(f, false)
-                    1 -> abrirGrabacion(f, true)
-                    2 -> mandarGrabacionTv(f)   // [PUENTE-1b]
-                    else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); volver() }
-                }
+        Hojas.lista(this, f.name.removeSuffix(".ts").replace('_', ' ').replace('.', ':'), arrayOf("Ver", "Compartir", "Mandar a la TV", "Borrar")) { i ->   // [INTERFAZ-1l]
+            when (i) {
+                0 -> abrirGrabacion(f, false)
+                1 -> abrirGrabacion(f, true)
+                2 -> mandarGrabacionTv(f)   // [PUENTE-1b]
+                else -> { toast(if (f.delete()) "Borrada" else "No se pudo borrar"); volver() }
             }
-            .show()
+        }
     }
 
     /** [PUENTE-1b] Manda un trozo a la TV elegida; el envío corre en un hilo y el resultado se dice en un aviso. */
@@ -657,39 +620,22 @@ class CamerasActivity : CastvActivity() {
             "Con la VPN activa, CASTV prueba la IP de casa con más paciencia y abre en calidad ligera para gastar menos datos. Si una cámara no llega, te dice por qué.\n\n" +
             "Límites: CASTV no crea el túnel. Android solo deja una VPN activa a la vez (otra VPN apagaría esta). Las cámaras Yoosee que van solo por su nube no se ven desde aquí. " +
             "El video de las cámaras (RTSP) no va cifrado, por eso se va por el túnel y no abriendo puertos. La «Dirección externa» de Editar exige abrir un puerto en el router: CASTV no lo hace ni lo recomienda."
-        val d = AlertDialog.Builder(this)
-            .setTitle("Ver mis cámaras desde fuera")
-            .setMessage(texto)
-            .setPositiveButton("¿Llego a mis cámaras?", null)
-            .setNeutralButton("Abrir app de VPN", null)
-            .setNegativeButton("Cerrar", null)
-            .create()
-        d.setOnShowListener {
-            tint(d)
-            try { d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent) } catch (e: Exception) { DebugLog.err("CAMARAS botones", e) }
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { d.dismiss(); probarDesdeAqui() }
-            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        Hojas.panel(this, "Ver mis cámaras desde fuera", texto, botones = listOf(   // [INTERFAZ-1l] «Abrir app de VPN» no cierra la hoja
+            Hojas.Boton("¿Llego a mis cámaras?") { probarDesdeAqui() },
+            Hojas.Boton("Abrir app de VPN", false) {
                 if (!CamRemoto.abrirAppVpn(this)) {
                     toast("No encontré Tailscale ni WireGuard. Abro los ajustes de VPN de Android.")
                     CamRemoto.abrirAjustesVpn(this)
                 }
-            }
-        }
-        d.show()
+            },
+            Hojas.Boton("Cerrar")))
     }
 
     /** [CAMARAS-REMOTO-1] «¿Llego a mis cámaras desde aquí?»: prueba cada cámara y deja un informe copiable (sin IPs ni claves). */
     private fun probarDesdeAqui() {
         val cams = Cameras.all(this)
         val cancelado = BooleanArray(1)
-        val prog = AlertDialog.Builder(this)
-            .setTitle("Comprobando…")
-            .setMessage("Probando cada cámara desde donde estás. Con la VPN puede tardar unos segundos.")
-            .setCancelable(false)
-            .setNegativeButton("Cancelar") { _, _ -> cancelado[0] = true }
-            .create()
-        prog.setOnShowListener { tint(prog) }
-        prog.show()
+        val prog = Hojas.progreso(this, "Comprobando…", "Probando cada cámara desde donde estás. Con la VPN puede tardar unos segundos.", "Cancelar", cierra = true) { cancelado[0] = true }   // [INTERFAZ-1l]
         val app = applicationContext
         Thread {
             val d = try { CamRemoto.diagnosticar(app, cams) } catch (e: Throwable) { DebugLog.err("CAM-REMOTO probar", e); null }
@@ -698,20 +644,15 @@ class CamerasActivity : CastvActivity() {
                 if (cancelado[0] || isFinishing) return@runOnUiThread
                 if (d == null) { toast("No se pudo hacer la prueba"); return@runOnUiThread }
                 val txt = CamRemoto.informe(d)
-                val res = AlertDialog.Builder(this)
-                    .setTitle("¿Llego a mis cámaras?")
-                    .setMessage(txt)
-                    .setPositiveButton("Copiar informe") { _, _ ->
+                Hojas.panel(this, "¿Llego a mis cámaras?", txt, botones = listOf(   // [INTERFAZ-1l]
+                    Hojas.Boton("Copiar informe") {
                         try {
                             val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("Cámaras desde fuera", txt))
                             toast("📋 Copiado")
                         } catch (e: Exception) { toast("No se pudo copiar") }
-                    }
-                    .setNegativeButton("Cerrar", null)
-                    .create()
-                res.setOnShowListener { tint(res) }
-                res.show()
+                    },
+                    Hojas.Boton("Cerrar")))
             }
         }.start()
     }
@@ -720,28 +661,14 @@ class CamerasActivity : CastvActivity() {
         startActivity(Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id))
     }
 
-    private fun tint(d: AlertDialog) {
-        try {
-            d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
-            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
-        } catch (e: Exception) { DebugLog.err("CAMARAS botones", e) }
-    }
-
     private fun askRemove(c: Cameras.Cam) {
-        val d = AlertDialog.Builder(this)
-            .setTitle("¿Quitar «" + c.name + "»?")
-            .setMessage("Se borra también su contraseña guardada.")
-            .setPositiveButton("Quitar") { _, _ ->
-                val all = Cameras.all(this)
-                all.removeAll { it.id == c.id }
-                Cameras.save(this, all)
-                CamThumbs.remove(this, c.id)   // [CAMARAS-MINI-1]
-                render()
-            }
-            .setNegativeButton("Cancelar", null)
-            .create()
-        d.setOnShowListener { tint(d) }
-        d.show()
+        Hojas.confirm(this, "¿Quitar «" + c.name + "»?", "Se borra también su contraseña guardada.", "Quitar") {   // [INTERFAZ-1l]
+            val all = Cameras.all(this)
+            all.removeAll { it.id == c.id }
+            Cameras.save(this, all)
+            CamThumbs.remove(this, c.id)   // [CAMARAS-MINI-1]
+            render()
+        }
     }
 
     /** Añadir (old = null) o editar una cámara. Con contraseña vacía al editar se conserva la anterior. */
@@ -813,32 +740,21 @@ class CamerasActivity : CastvActivity() {
         refresh()
         brandBtn.setOnClickListener {
             val names = Cameras.presets.map { it.name }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("Marca de la cámara")
-                .setItems(names) { _, i -> brand = names[i]; refresh() }
-                .show()
+            Hojas.lista(this, "Marca de la cámara", names) { i -> brand = names[i]; refresh() }   // [INTERFAZ-1l]
         }
 
-        val sv = ScrollView(this)
-        sv.addView(form)
-        val d = AlertDialog.Builder(this)
-            .setTitle(if (old == null) "Añadir cámara" else "Editar cámara")
-            .setView(sv)
-            .setPositiveButton("Guardar", null)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        d.setOnShowListener {
-            tint(d)
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        lateinit var hoja: com.google.android.material.bottomsheet.BottomSheetDialog   // [INTERFAZ-1l] Guardar no cierra si algo no vale
+        hoja = Hojas.panel(this, if (old == null) "Añadir cámara" else "Editar cámara", view = form, foco = etName, botones = listOf(
+            Hojas.Boton("Guardar", false) {
                 val ip = etIp.text.toString().trim()
                 if (!Regex("[A-Za-z0-9._-]+").matches(ip)) {
                     toast("Escribe la IP de la cámara (por ejemplo 192.168.1.20)")
-                    return@setOnClickListener
+                    return@Boton
                 }
                 val port = etPort.text.toString().trim().toIntOrNull() ?: 554
                 if (port < 1 || port > 65535) {
                     toast("El puerto debe estar entre 1 y 65535")
-                    return@setOnClickListener
+                    return@Boton
                 }
                 // [CAMARAS-REMOTO-1] dirección externa: vacía = sin ruta externa
                 val extHost = etExt.text.toString().trim()
@@ -846,12 +762,12 @@ class CamerasActivity : CastvActivity() {
                 if (extHost.isNotEmpty()) {
                     if (!Regex("[A-Za-z0-9._-]+").matches(extHost)) {
                         toast("La dirección externa solo puede llevar letras, números, punto y guion")
-                        return@setOnClickListener
+                        return@Boton
                     }
                     extPort = etExtPort.text.toString().trim().toIntOrNull() ?: 0
                     if (extPort < 1 || extPort > 65535) {
                         toast("Escribe el puerto externo (entre 1 y 65535)")
-                        return@setOnClickListener
+                        return@Boton
                     }
                 }
                 val all = Cameras.all(this)
@@ -863,7 +779,7 @@ class CamerasActivity : CastvActivity() {
                     val s = CamVault.seal(pwTxt)
                     if (s == null) {
                         toast("Este teléfono no pudo guardar la contraseña de forma segura")
-                        return@setOnClickListener
+                        return@Boton
                     }
                     sealed = s
                 }
@@ -878,10 +794,9 @@ class CamerasActivity : CastvActivity() {
                 Cameras.save(this, all)
                 DebugLog.add("CAMARA: guardada " + Cameras.safeUrl(cam))
                 render()
-                d.dismiss()
-            }
-        }
-        d.show()
+                hoja.dismiss()
+            },
+            Hojas.Boton("Cancelar")))
     }
 
     private fun pill(text: String, on: Boolean, onClick: () -> Unit): TextView {
