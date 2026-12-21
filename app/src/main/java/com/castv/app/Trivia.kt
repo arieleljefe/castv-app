@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream
 /**
  * [TRIVIA-1] Trivia en la TV: la pregunta sale como imagen ([FotosTv.mandarJpeg]) y cada jugador responde desde su teléfono en
  * `/juego?c=<código>`. La ruta solo existe mientras hay partida. Nombres y puntos se quedan en memoria.
+ * [PRIMERO-1] «Quién responde primero»: el primero que pulsa contesta en voz alta y el anfitrión decide.
  * [ADIVINA-1] «Adivina la canción»: la TV toca un MP3 del teléfono y las 4 opciones salen en los teléfonos.
  */
 object Trivia {
@@ -56,6 +57,10 @@ object Trivia {
     private var porSonar = listOf<Cancion>()
     private var sonando = 0L
     private val musical get() = canciones.isNotEmpty()
+    private var timbre = false   // [PRIMERO-1]
+    private var turno: String? = null
+    private val fallaron = HashSet<String>()
+    private var alPulsar: ((String) -> Unit)? = null
 
     @Synchronized private fun nueva() {
         codigo = (1000..9999).random().toString()
@@ -75,12 +80,25 @@ object Trivia {
             opciones = q.drop(1).shuffled(); buena = opciones.indexOf(q[1]); pregunta = q[0]
         }
         fase = 1; num++; primero = false
+        turno = null; fallaron.clear()
         jugadores.values.forEach { it.voto = -1 }
     }
     private var pregunta = ""
 
     @Synchronized private fun revelar() { if (fase == 1) fase = 2 }
-    @Synchronized private fun fin() { codigo = ""; jugadores.clear(); sonando = 0L }
+    @Synchronized private fun fin() { codigo = ""; jugadores.clear(); sonando = 0L; alPulsar = null }
+
+    /** [PRIMERO-1] El anfitrión decide sobre quien pulsó. Si falla, pueden pulsar los demás. false = nadie ha pulsado. */
+    @Synchronized private fun juzgar(acerto: Boolean): Boolean {
+        val id = turno ?: return false
+        if (fase != 1) return false
+        if (acerto) { jugadores[id]?.let { it.puntos += 100 }; fase = 2 }
+        else {
+            fallaron.add(id); turno = null
+            if (jugadores.keys.all { it in fallaron }) fase = 2
+        }
+        return true
+    }
 
     /** [ADIVINA-1] La canción que puede pedir la TV: solo la de la ronda en curso. [clave] = código de partida + número. */
     @Synchronized fun cancion(clave: String): Long? =
@@ -106,7 +124,12 @@ object Trivia {
             val j = jugadores[id]
             val v = p("v")?.toIntOrNull() ?: -1
             // [primero] el primer acierto de cada pregunta suma 50 más
-            if (j != null && fase == 1 && p("q") == num.toString() && j.voto < 0 && v in 0..3) {
+            if (timbre) {   // [PRIMERO-1] solo cuenta el primero en llegar
+                if (j != null && fase == 1 && p("q") == num.toString() && turno == null && id !in fallaron) {
+                    turno = id
+                    alPulsar?.invoke(j.nombre)
+                }
+            } else if (j != null && fase == 1 && p("q") == num.toString() && j.voto < 0 && v in 0..3) {
                 j.voto = v
                 if (v == buena) { j.puntos += if (primero) 100 else 150; primero = true }
             }
@@ -114,7 +137,9 @@ object Trivia {
         val j = jugadores[id]
         val o = JSONObject().put("fase", fase).put("num", num).put("dentro", j != null)
             .put("votado", (j?.voto ?: -1) >= 0).put("puntos", if (fase == 1) -1 else j?.puntos ?: 0)
-        if (fase == 2) o.put("acerto", j?.voto == buena)
+        if (timbre) o.put("timbre", true).put("turno", turno?.let { jugadores[it]?.nombre } ?: "")
+            .put("mio", turno == id).put("fallo", id in fallaron).put("puntos", j?.puntos ?: 0)
+        if (fase == 2) o.put("acerto", if (timbre) turno == id else j?.voto == buena)
         if (fase == 1 && musical && j != null) o.put("op", org.json.JSONArray(opciones))
         return "application/json; charset=utf-8" to o.toString()
     }
@@ -129,11 +154,14 @@ var c=new URLSearchParams(location.search).get('c'),id=localStorage.getItem('tid
 localStorage.setItem('tid',id);
 function $(x){return document.getElementById(x)}
 function pide(r,x){fetch('/juego/'+r+'?c='+c+'&id='+id+(x||'')).then(function(a){if(!a.ok)throw 0;return a.json()}).then(pinta).catch(function(){$('m').textContent='Partida terminada o sin conexión'})}
-function pinta(s){q=s.num;[].forEach.call($('o').children,function(b,i){b.textContent='ABCD'[i]+(s.op?') '+s.op[i]:'')});$('e').hidden=s.dentro;var v=s.dentro&&s.fase==1&&!s.votado;$('o').hidden=!v;
-$('m').textContent=!s.dentro?'Escribe tu nombre':s.fase==0?'Ya estás dentro. Mira la TV':s.fase==1?(v?'Pregunta '+s.num:'Respuesta enviada'):(s.acerto?'¡Correcto! ':'No fue esa. ')+'Puntos: '+s.puntos}
+function pinta(s){q=s.num;rapido=!!s.timbre;[].forEach.call($('o').children,function(b,i){b.textContent='ABCD'[i]+(s.op?') '+s.op[i]:'')});$('e').hidden=s.dentro;var v=s.dentro&&s.fase==1&&(s.timbre?!s.turno&&!s.fallo:!s.votado);$('o').hidden=!v;
+[].forEach.call($('o').children,function(b,i){b.hidden=!!s.timbre&&i>0;if(s.timbre&&!i){b.textContent='¡YO!';b.style.padding='60px'}});
+$('m').textContent=!s.dentro?'Escribe tu nombre':s.fase==0?'Ya estás dentro. Mira la TV':s.fase==1?(v?'Pregunta '+s.num:'Respuesta enviada'):(s.acerto?'¡Correcto! ':'No fue esa. ')+'Puntos: '+s.puntos;
+if(s.timbre&&s.dentro&&s.fase==1)$('m').textContent=s.mio?'¡Fuiste el primero! Di la respuesta':s.turno?'Contesta '+s.turno:s.fallo?'Fallaste esta. Espera':'Pregunta '+s.num;
+else if(s.timbre&&s.dentro&&s.fase==2)$('m').textContent=(s.acerto?'¡Correcto! ':'')+'Puntos: '+s.puntos}
 ['#c62828','#1565c0','#f9a825','#2e7d32'].forEach(function(k,i){var b=document.createElement('button');b.textContent='ABCD'[i];b.style.background=k;b.onclick=function(){pide('votar','&q='+q+'&v='+i)};$('o').appendChild(b)});
 $('o').hidden=true;$('ok').onclick=function(){pide('entrar','&n='+encodeURIComponent($('n').value))};
-setInterval(function(){pide('estado')},1500);
+var n=0,rapido=false;setInterval(function(){if(rapido||++n%3==0)pide('estado')},500);
 </script>"""
 
     @Synchronized private fun dibujar(): ByteArray {
@@ -149,11 +177,15 @@ setInterval(function(){pide('estado')},1500);
         }
         texto("Entra en " + url, 40f, 30f)
         if (fase == 0) {
-            texto(if (musical) "🎵 Adivina la canción" else "🎲 Trivia CASTV", 110f, 300f)
+            texto(if (musical) "🎵 Adivina la canción" else if (timbre) "🔔 Quién responde primero" else "🎲 Trivia CASTV", 100f, 300f)
             texto("Conecta tu teléfono a esta Wi-Fi y abre la dirección de arriba", 56f, 560f)
         } else {
             texto(num.toString() + ". " + pregunta, 72f, 130f)
-            opciones.forEachIndexed { i, o ->
+            if (timbre) {   // [PRIMERO-1] sin opciones hasta saber quién contesta
+                val quien = turno?.let { jugadores[it]?.nombre }
+                tp.color = 0xFFFBC02D.toInt()
+                texto(if (fase == 2) "Respuesta: " + opciones[buena] else if (quien != null) "🔔 " + quien else "¡Pulsa en tu teléfono!", 90f, 500f)
+            } else opciones.forEachIndexed { i, o ->
                 tp.color = if (fase == 2 && i != buena) 0xFF606870.toInt() else intArrayOf(0xFFEF5350.toInt(), 0xFF42A5F5.toInt(), 0xFFFBC02D.toInt(), 0xFF66BB6A.toInt())[i]
                 texto("ABCD"[i] + ")  " + o, 62f, 380f + i * 105f)
             }
@@ -183,9 +215,11 @@ setInterval(function(){pide('estado')},1500);
     }
 
     fun panel(act: MainActivity) {
-        val juegos = listOf("Trivia" to "Preguntas en la TV", "Adivina la canción" to "Con la música del teléfono")
+        val juegos = listOf("Trivia" to "Preguntas en la TV", "Adivina la canción" to "Con la música del teléfono",
+            "Quién responde primero" to "El primero que pulsa contesta en voz alta")
         Hojas.menu(act, "Juegos en la TV", juegos) { i ->
-            if (i == 0) { canciones = emptyList(); abrir(act) } else cargarCanciones(act)
+            timbre = i == 2
+            if (i == 1) cargarCanciones(act) else { canciones = emptyList(); abrir(act) }
         }
     }
 
@@ -214,13 +248,21 @@ setInterval(function(){pide('estado')},1500);
         val ip = if (tv == null) null else CastvNet.localIpAddress(tv)
         if (ip == null) { act.toast("Elige una TV y conéctate a su misma Wi-Fi"); return }
         nueva()
+        alPulsar = null
+        if (timbre) alPulsar = { nombre ->
+            val buenaTxt = opciones[buena]
+            act.runOnUiThread { act.toast("Contesta " + nombre + " · respuesta: " + buenaTxt) }
+            enviar(act)
+        }
         url = "http://" + Uri.parse(TvSend.fotoUrl(ip, 0)).encodedAuthority + "/juego?c=" + codigo
         // [ADIVINA-1] si sonaba algo en la TV se suelta, para que al acabar la canción del juego no siga la cola
         val habia = !act.outPhone || act.linkOnTv
         if (habia) act.stopCurrentPlayback()
         if (habia) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ enviar(act) }, 800) else enviar(act)
-        Hojas.panel(act, if (musical) "🎵 Adivina la canción" else "🎲 Trivia en la TV", "Los jugadores entran en:\n" + url, botones = listOf(
+        Hojas.panel(act, if (musical) "🎵 Adivina la canción" else if (timbre) "🔔 Quién responde primero" else "🎲 Trivia en la TV", "Los jugadores entran en:\n" + url, botones = listOfNotNull(
             Hojas.Boton(if (musical) "Siguiente canción" else "Siguiente pregunta", cierra = false) { siguiente(); if (musical) sonar(act, ip) else enviar(act) },
+            if (timbre) Hojas.Boton("✅ Acertó", cierra = false) { if (juzgar(true)) enviar(act) else act.toast("Nadie ha pulsado aún") } else null,
+            if (timbre) Hojas.Boton("❌ Falló", cierra = false) { if (juzgar(false)) enviar(act) else act.toast("Nadie ha pulsado aún") } else null,
             Hojas.Boton("Mostrar la respuesta", cierra = false) { revelar(); enviar(act) },
             Hojas.Boton("Terminar el juego") { fin(); FotosTv.soltarJpeg(); if (musical) Thread { TvController.stop() }.start() }
         ), cancelable = false)
