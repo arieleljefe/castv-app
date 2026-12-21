@@ -793,6 +793,13 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    /** [LIMITE-1] Pausa sin alternar: la llama el límite de tiempo. */
+    internal fun pausaPorLimite() {
+        if (!::video.isInitialized) return
+        resumeOnReturn = false
+        try { if (video.isPlaying) { video.pause(); focusAbandon(); updatePlayIcon() } } catch (e: Exception) { DebugLog.err("LIMITE", e) }
+    }
+
     private fun togglePlay() {
         cancelSleepFade()   // [FUNDIDO-1]
         pausedByFocus = false   // [FOCO-1] si pausa o reanuda a mano, el foco ya no decide

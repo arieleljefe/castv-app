@@ -1332,7 +1332,33 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para cambiar permisos") { editPerms(p) } else editPerms(p)
             }
         }
+        for (p in all) if (p.id != 0) {   // [LIMITE-1]
+            labels.add("⏰ Tiempo de «${p.name}»…  (" + Limite.resumen(this, p.id) + ")")
+            acts.add {
+                if (ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para cambiar el tiempo") { editLimite(p) }
+                else toast("Primero crea un PIN en Ajustes › Control parental")
+            }
+        }
         Hojas.lista(this, "Perfiles", labels.toTypedArray()) { w -> acts.getOrNull(w)?.invoke() }
+    }
+
+    /** [LIMITE-1] Minutos al día y hora de dormir de un perfil. */
+    private fun editLimite(p: Profile) {
+        val min = Limite.minutos(this, p.id)
+        val bed = Limite.corte(this, p.id)
+        Hojas.lista(this, "Tiempo de «${p.name}»", arrayOf("Minutos al día", "Hora de dormir")) { i ->
+            if (i == 0) {
+                val v = intArrayOf(0, 30, 60, 90, 120, 180)
+                Hojas.lista(this, "Minutos al día", Array(v.size) { if (v[it] == 0) "Sin límite" else "${v[it]} minutos" }) { j ->
+                    Limite.poner(this, p.id, v[j], bed); toast(Limite.resumen(this, p.id))
+                }
+            } else {
+                val v = intArrayOf(-1, 19 * 60, 20 * 60, 21 * 60, 22 * 60, 23 * 60)
+                Hojas.lista(this, "Hora de dormir (hasta las 06:00)", Array(v.size) { if (v[it] < 0) "Sin hora" else "${v[it] / 60}:00" }) { j ->
+                    Limite.poner(this, p.id, min, v[j]); toast(Limite.resumen(this, p.id))
+                }
+            }
+        }
     }
 
     /** [PERMISOS-1] Casillas por grupo: lo marcado se ve; lo desmarcado se esconde en ese perfil. */
@@ -6795,6 +6821,10 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     }
 
     // ------------------------------------------- Temporizador de apagado
+
+    /** [LIMITE-1] ¿Suena algo puesto por esta pantalla, en el teléfono o en la TV? */
+    internal fun sonandoAlgo(): Boolean =
+        if (localActive) localIsPlaying() else tvPlaying && (playingItem != null || linkOnTv)
 
     internal fun pauseAll() {
         if (localActive) {

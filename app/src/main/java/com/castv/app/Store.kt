@@ -42,6 +42,7 @@ object Store {
         if (::prefs.isInitialized) return
         val app = ctx.applicationContext
         appCtx = app
+        Limite.instalar(app)   // [LIMITE-1]
         prefs = app.getSharedPreferences("castv_lib", Context.MODE_PRIVATE)
         profPrefs = app.getSharedPreferences("castv_profiles", Context.MODE_PRIVATE)
         badPrefs = app.getSharedPreferences("castv_bad", Context.MODE_PRIVATE)
@@ -115,7 +116,7 @@ object Store {
     private fun wipeProfile(id: Int) {
         if (id == 0) return
         for (n in arrayOf(userFile(id), "castv_resume" + sfx(id), "castv_stats" + sfx(id), "castv_top" + sfx(id))) open(n).edit().clear().apply()
-        profPrefs.edit().remove("perm_$id").apply()   // [PERMISOS-1]
+        profPrefs.edit().remove("perm_$id").remove("lim_$id").remove("bed_$id").remove("use_$id").remove("ext_$id").apply()   // [PERMISOS-1] [LIMITE-1]
         prefs.edit().remove("dplay" + sfx(id)).remove("dsend" + sfx(id)).apply()   // [GRAFICAS-38] (por si quedó algo sin pasar a castv_daily)
         try {   // [GRAFICAS-38b]
             val ed = dailyPrefs.edit()
