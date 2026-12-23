@@ -1308,7 +1308,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"),
             CastvIcons.item(ic, R.drawable.ic_tl_image, "Foto de este momento"),   // [VID-1]
             CastvIcons.item(ic, R.drawable.ic_tl_gif, "Video a GIF…"),   // [VID-2]
-            CastvIcons.item(ic, R.drawable.ic_tl_cut, "Clips destacados…"))   // [CLIPS-47a]
+            CastvIcons.item(ic, R.drawable.ic_tl_cut, "Clips destacados…"),   // [CLIPS-47a]
+            CastvIcons.item(ic, R.drawable.ic_tl_cut, "Recortar a vertical…"))   // [CLIPS-47b]
         Hojas.filas(this, "Editar este video", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> startMp3()
@@ -1319,10 +1320,20 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     5 -> startMute()
                     6 -> startPhoto()   // [VID-1]
                     7 -> startGif()   // [VID-2]
-                    else -> startClips()   // [CLIPS-47a]
+                    8 -> startClips()   // [CLIPS-47a]
+                    else -> startVertical()   // [CLIPS-47b]
                 }
         }
         keepControls()
+    }
+
+    /** [CLIPS-47b] Copia 9:16 del video actual. Se pausa para dejar libres los decodificadores. */
+    private fun startVertical() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        try { if (video.isPlaying) video.pause() } catch (e: Exception) { }
+        updatePlayIcon()
+        RecorteVertical.abrir(this, Uri.parse(cur.uriString), cur.name)
     }
 
     /** [CLIPS-47a] Momentos fuertes del video actual, para verlos y guardarlos. */
