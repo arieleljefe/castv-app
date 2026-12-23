@@ -1283,6 +1283,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         if (saltoIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_build, "Saltar intro o anuncios…"))
         val fichaIdx = if (editIdx >= 0) labels.size else -1   // [CINE-44a]
         if (fichaIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_subs, "Ficha de cine y series…"))
+        val buscaIdx = if (editIdx >= 0) labels.size else -1   // [BUSCA-45]
+        if (buscaIdx >= 0) labels.add(CastvIcons.item(ic, R.drawable.ic_vp_subs, "Buscar en lo que se dice…"))
         Hojas.filas(this, "", labels) { which ->   // [INTERFAZ-1i] hoja inferior
                 when (which) {
                     0 -> lock()
@@ -1290,7 +1292,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     2 -> showSleepMenu()
                     3 -> showToolsMenu()
                     4 -> showSubtitleMenu()
-                    else -> if (which == fichaIdx) CineFicha.abrir(this, items[index].name) else if (which == saltoIdx) saltoMenu() else if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
+                    else -> if (which == buscaIdx) buscarDicho() else if (which == fichaIdx) CineFicha.abrir(this, items[index].name) else if (which == saltoIdx) saltoMenu() else if (which == editIdx) showEditMenu() else showGuideNow()   // [MENUS-2] / [EPG-1]
                 }
         }
         keepControls()
@@ -1809,6 +1811,49 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
+    // ------------------------------------------------------------ [BUSCA-45] Buscar en lo que se dice
+
+    private var buscarPendiente = ""   // video que espera sus subtítulos para abrir la búsqueda
+    private var ultimaBusqueda = ""
+
+    /** Busca una frase en los subtítulos cargados y salta a ese momento. Sin subtítulos, ofrece generarlos con IA. */
+    private fun buscarDicho() {
+        val cur = items.getOrNull(index) ?: return
+        if (subs.isEmpty()) {
+            Hojas.confirm(this, "Buscar en lo que se dice", "Se busca en los subtítulos y este video no tiene ninguno cargado. ¿Generarlos con IA? Tarda un rato y se hace en el teléfono.", "Generar") {
+                    if (SubtitleGen.running) { toast("Ya hay una generación en curso"); return@confirm }
+                    buscarPendiente = cur.uriString
+                    startAiSubs()
+                }
+            return
+        }
+        val campo = Hojas.campo(this, "Palabra o frase", ultimaBusqueda)
+        Hojas.panel(this, "Buscar en lo que se dice", view = Hojas.caja(this, campo), foco = campo, botones = listOf(
+            Hojas.Boton("Buscar") { mostrarDicho(campo.text.toString()) },
+            Hojas.Boton("Cancelar")))
+    }
+
+    private fun mostrarDicho(consulta: String) {
+        ultimaBusqueda = consulta.trim()
+        val frases = subs
+        val hallados = BuscaDicho.buscar(frases.map { it.text }, ultimaBusqueda)
+        val otra = listOf(Hojas.Boton("Buscar otra cosa") { buscarDicho() })
+        if (hallados.isEmpty()) {
+            Hojas.panel(this, "Sin resultados", "No aparece «$ultimaBusqueda» en los subtítulos.", botones = otra)
+            return
+        }
+        val tiempos = hallados.map { maxOf(frases[it.desde].start + subOffset, 0) }
+        val labels = hallados.mapIndexed { i, h ->
+            fmt(tiempos[i]) + " · " + (h.desde..h.hasta).joinToString(" ") { frases[it].text.replace('\n', ' ') }
+        }
+        val gen = index
+        Hojas.filas(this, "«$ultimaBusqueda» (${hallados.size})", labels, extra = otra) { which ->
+            if (gen != index) return@filas
+            video.seekTo(tiempos[which])
+            showHud("⏩ " + fmt(tiempos[which]))
+        }
+    }
+
     private fun saveProgress() {
         val cur = items.getOrNull(index) ?: return
         if (cur.id == 0L) { savePodProgress(); return }   // [Etapa 13-A] los enlaces no guardan punto de reanudación [PODCASTS-1d] salvo los episodios de Podcasts
@@ -2205,6 +2250,7 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     try { srt.delete() } catch (e: Exception) { }
                     return@runOnUiThread
                 }
+                if (out.cancelled || !out.ok || idx != index) buscarPendiente = ""   // [BUSCA-45]
                 if (out.cancelled) {
                     toast("Generación cancelada")
                 } else if (!out.ok) {
@@ -2330,6 +2376,9 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     toast("💬 Subtítulos cargados (${cues.size} líneas)")
                     if (remember) subPrefs().edit().putString(subKey(items[idx]), uri.toString()).apply()
                     if (quiereTemas) openTemas()   // [TEMAS-1]
+                    val quiereBuscar = buscarPendiente == items[idx].uriString   // [BUSCA-45]
+                    buscarPendiente = ""
+                    if (quiereBuscar) buscarDicho()
                 }
             }
         }
