@@ -1307,7 +1307,8 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
             CastvIcons.item(ic, R.drawable.ic_tl_split, "Dividir por tamaño…"), CastvIcons.item(ic, R.drawable.ic_tl_reduce, "Reducir peso…"),
             CastvIcons.item(ic, R.drawable.ic_vol_off, "Quitar audio…"),
             CastvIcons.item(ic, R.drawable.ic_tl_image, "Foto de este momento"),   // [VID-1]
-            CastvIcons.item(ic, R.drawable.ic_tl_gif, "Video a GIF…"))   // [VID-2]
+            CastvIcons.item(ic, R.drawable.ic_tl_gif, "Video a GIF…"),   // [VID-2]
+            CastvIcons.item(ic, R.drawable.ic_tl_cut, "Clips destacados…"))   // [CLIPS-47a]
         Hojas.filas(this, "Editar este video", labels.toList()) { which ->   // [INTERFAZ-1i]
                 when (which) {
                     0 -> startMp3()
@@ -1317,10 +1318,21 @@ class VideoPlayerActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     4 -> startReduce()
                     5 -> startMute()
                     6 -> startPhoto()   // [VID-1]
-                    else -> startGif()   // [VID-2]
+                    7 -> startGif()   // [VID-2]
+                    else -> startClips()   // [CLIPS-47a]
                 }
         }
         keepControls()
+    }
+
+    /** [CLIPS-47a] Momentos fuertes del video actual, para verlos y guardarlos. */
+    private fun startClips() {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == 0L) { toast("Solo videos del teléfono"); return }
+        ClipsDestacados.abrir(this, Uri.parse(cur.uriString), cur.name, { items.getOrNull(index)?.id == cur.id }) { ms ->
+            video.seekTo(ms)
+            showHud("⏩ " + fmt(ms))
+        }
     }
 
     // ------------------------------------------------------------ [CORTAR-1a] Cortar audio
