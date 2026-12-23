@@ -460,6 +460,10 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (pinFlag("pin_delete", true)) "Sí" else "No", { togglePinFlag("pin_delete", true) }))
             l.add(Entry("Control parental", "Pedir PIN para abrir Canales",
                 if (pinFlag("pin_channels", false)) "Sí" else "No", { togglePinFlag("pin_channels", false) }))
+            if (Huella.disponible(this)) {   // [HUELLA-48]
+                l.add(Entry("Control parental", "Huella para salir de invitado o de perfil",
+                    if (Huella.activada(this)) "Sí" else "No", { onHuellaRow() }))
+            }
         }
 
         // [AJUSTES-2b] Emisión al TV (solo informativo)
@@ -2184,11 +2188,31 @@ class SettingsActivity : CastvActivity() {   // [TEXTO-TAM-1]
                         createPin()
                     } else {
                         prefs().edit().remove("pin_hash").apply()
+                        Huella.guardar(this, false)   // [HUELLA-48]
                         toast("🔓 PIN quitado")
                         render()
                     }
                 }
             }
+    }
+
+    /** [HUELLA-48] Activar pide el PIN y probar la huella una vez; apagar no pide nada. */
+    private fun onHuellaRow() {
+        if (Huella.activada(this)) {
+            Huella.guardar(this, false)
+            toast("La huella ya no se usa")
+            render()
+            return
+        }
+        Hojas.confirm(this, "Usar la huella", "Valdrá cualquier huella registrada en este teléfono, también las de otras personas. El PIN sigue sirviendo.", "Activar") {
+            askPin("Usar la huella") {
+                Huella.pedir(this, "Prueba tu huella", { toast("No se activó: no se pudo comprobar la huella") }) {
+                    Huella.guardar(this, true)
+                    toast("Huella activada")
+                    render()
+                }
+            }
+        }
     }
 
     private fun createPin() {

@@ -28,8 +28,12 @@ object ParentalPin {
     }
 
     /** Pide el PIN y, si es correcto, ejecuta onOk. Cancelar no hace nada. */
-    fun ask(activity: Activity, title: String, onOk: () -> Unit) {
+    fun ask(activity: Activity, title: String, huella: Boolean = false, onOk: () -> Unit) {
         if (activity.isFinishing) return
+        if (huella && isSet(activity) && Huella.activada(activity)) {   // [HUELLA-48] «Usar PIN» abre el recuadro de siempre
+            Huella.pedir(activity, title, { ask(activity, title, false, onOk) }, onOk)
+            return
+        }
         val et = EditText(activity)
         et.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         et.filters = arrayOf(InputFilter.LengthFilter(6))

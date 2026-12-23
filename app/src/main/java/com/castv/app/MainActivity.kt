@@ -1208,7 +1208,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
     /** [INVITADO-17] Activa o desactiva el modo invitado. Activar pide tener PIN; salir lo pide siempre. */
     private fun toggleGuest() {
         if (Guest.isOn(this)) {
-            ParentalPin.ask(this, "Salir del modo invitado") {
+            ParentalPin.ask(this, "Salir del modo invitado", huella = true) {
                 Guest.leave(this)
                 toast("🔓 Modo invitado: desactivado")
                 applyGuestChange()
@@ -1325,7 +1325,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         val acts = ArrayList<() -> Unit>()
         // [PERMISOS-1] salir de un perfil con permisos recortados pide el PIN (si hay)
         val exitGuard: (() -> Unit) -> Unit = { go ->
-            if (cur != 0 && Perms.restricted(this, cur) && ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para salir de este perfil") { go() } else go()
+            if (cur != 0 && Perms.restricted(this, cur) && ParentalPin.isSet(this)) ParentalPin.ask(this, "PIN para salir de este perfil", huella = true) { go() } else go()
         }
         for (p in all) {
             labels.add(tinted("● " + p.name + (if (p.id == cur) "  ✓" else "") + (if (Perms.restricted(this, p.id)) "  🔒" else ""), p.color))
