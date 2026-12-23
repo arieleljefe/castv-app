@@ -2637,6 +2637,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             }
             42 -> pickFotosTv()   // [FOTOS-TV-1a]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
+            88 -> BuscaFotos.abrir(this)   // [BUSCA-46]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
             50 -> showParty()   // [FIESTA-27a]
             55 -> openCarMode()   // [COCHE-42]
@@ -5394,7 +5395,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
 
     private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 54 to "Enviar archivos por QR", 64 to "Escenas"))
 
-    internal fun showFotosMenu() = pickActions("Fotos", listOf(47 to "Ver en el teléfono", 42 to "Pasar a la TV"))
+    internal fun showFotosMenu() = pickActions("Fotos", listOf(47 to "Ver en el teléfono", 42 to "Pasar a la TV", 88 to "Buscar por lo que se ve…"))
 
     private fun showLibraryMenu() = pickActions("Mi biblioteca", listOf(
         22 to "Favoritos", 23 to "Continuar", 32 to "Recién añadidas", 33 to "Nunca reproducidas",

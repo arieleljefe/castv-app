@@ -128,6 +128,8 @@ dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.14.0'   // [CAMARAS-ALERTA-2b] detector de personas y vehículos en el teléfono (sin nube); el modelo va en assets/deteccion
     implementation 'com.google.mlkit:translate:17.0.2'   // [SUBS-TRADUCIR-1] traducir subtítulos en el teléfono (el modelo de cada idioma se baja una vez)
     implementation 'com.google.mlkit:text-recognition:16.0.1'   // [OCR-43] leer el texto de una foto en el teléfono
+    implementation 'com.google.mlkit:image-labeling:17.0.9'   // [BUSCA-46] qué se ve en una foto
+    implementation 'com.google.mlkit:face-detection:16.1.7'   // [BUSCA-46] si hay caras
     testImplementation 'junit:junit:4.13.2'   // [TESTS-1]
     testImplementation 'org.json:json:20231013'   // [TESTS-2] JSON real en las pruebas (el de Android viene vacío)
 }
