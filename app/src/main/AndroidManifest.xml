@@ -353,6 +353,11 @@
 
         <!-- [PANEL-CASA-31] Más › Panel de la casa: TV, cámaras y equipos con 🟢/🔴 -->
         <activity
+            android:name=".VncActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <activity
             android:name=".PanelCasaActivity"
             android:exported="false" />
 

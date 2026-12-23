@@ -19,7 +19,7 @@ object Guest {
         15, 18, 19, 17,          // reproducir enlace (historial), carpetas, incógnito, respaldo
         21, 22, 23, 26, 32, 33,  // lo más visto, favoritos, continuar, resumen, recién añadidas y nunca reproducidas
         34, 35, 36, 37,          // cámaras, añadir cámara, compartir con PC, mis equipos
-        42, 47, 88,              // fotos a la TV, ver fotos y buscar en ellas
+        42, 47, 88, 89,              // fotos a la TV, ver fotos y buscar en ellas
         43, 44, 45, 46,          // podcasts y radio
         49,                      // últimos envíos a la TV
         53, 54,                  // panel de la casa y enviar archivos por QR
