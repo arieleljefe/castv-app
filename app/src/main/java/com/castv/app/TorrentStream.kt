@@ -1,6 +1,9 @@
 package com.castv.app
 
 import android.content.Context
+import org.libtorrent4j.AlertListener
+import org.libtorrent4j.alerts.AddTorrentAlert
+import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.TorrentHandle
@@ -10,6 +13,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** [MAGNET-53] Un torrent a la vez: se baja el video elegido y el servidor lo entrega mientras llega. */
 object TorrentStream {
@@ -64,14 +69,25 @@ object TorrentStream {
         val destino = File(carpeta(c), "datos").apply { mkdirs() }
         if (destino.usableSpace < v.bytes + 300L * 1024 * 1024) throw IOException("No hay espacio libre suficiente en el teléfono")
         val prioridades = Array(ti.numFiles()) { if (it == v.indice) Priority.DEFAULT else Priority.IGNORE }
-        s.download(ti, destino, null, prioridades, null, org.libtorrent4j.swig.torrent_flags_t())
+        // El mango llega en el aviso «torrent añadido»: así no hay que buscarlo por su huella
+        val llegada = CountDownLatch(1)
         var mango: TorrentHandle? = null
-        var intentos = 0
-        while (mango == null && intentos++ < 50) {
-            mango = s.find(ti.infoHashV1())
-            if (mango == null) Thread.sleep(100)
+        val oyente = object : AlertListener {
+            override fun types(): IntArray? = null
+            override fun alert(alert: Alert<*>) {
+                if (alert is AddTorrentAlert) {
+                    mango = alert.handle()
+                    llegada.countDown()
+                }
+            }
         }
+        s.addListener(oyente)
+        try {
+            s.download(ti, destino, null, prioridades, null, org.libtorrent4j.swig.torrent_flags_t())
+            llegada.await(10, TimeUnit.SECONDS)
+        } finally { s.removeListener(oyente) }
         val m = mango ?: throw IOException("No se pudo empezar la descarga")
+        m.resume()
         val archivos = ti.files()
         val a = Archivo(UUID.randomUUID().toString().replace("-", ""), v.nombre, TorrentLogica.mime(v.nombre)!!, v.bytes,
             archivos.fileOffset(v.indice), ti.pieceLength(), File(archivos.filePath(v.indice, destino.absolutePath)), m)
