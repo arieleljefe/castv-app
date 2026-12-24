@@ -352,6 +352,19 @@
             android:exported="false" />
 
         <!-- [PANEL-CASA-31] Más › Panel de la casa: TV, cámaras y equipos con 🟢/🔴 -->
+        <!-- [MAGNET-53] Casa › Magnet a la TV; también abre enlaces magnet -->
+        <activity
+            android:name=".TorrentActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:launchMode="singleTop"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ReceptorActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

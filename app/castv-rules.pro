@@ -21,3 +21,6 @@
 -dontwarn org.tensorflow.lite.**
 # [SEPARA-1b] ONNX Runtime llama a sus clases desde código nativo.
 -keep class ai.onnxruntime.** { *; }
+# [MAGNET-53] libtorrent4j llama a sus clases desde código nativo.
+-keep class org.libtorrent4j.** { *; }
+-dontwarn org.libtorrent4j.**

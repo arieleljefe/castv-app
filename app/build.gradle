@@ -130,6 +130,8 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.1'   // [OCR-43] leer el texto de una foto en el teléfono
     implementation 'com.google.mlkit:image-labeling:17.0.9'   // [BUSCA-46] qué se ve en una foto
     implementation 'com.google.mlkit:face-detection:16.1.7'   // [BUSCA-46] si hay caras
+    implementation 'org.libtorrent4j:libtorrent4j:2.1.0-39'   // [MAGNET-53] torrents (MIT)
+    implementation 'org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39'   // [MAGNET-53] su parte nativa
     testImplementation 'junit:junit:4.13.2'   // [TESTS-1]
     testImplementation 'org.json:json:20231013'   // [TESTS-2] JSON real en las pruebas (el de Android viene vacío)
 }

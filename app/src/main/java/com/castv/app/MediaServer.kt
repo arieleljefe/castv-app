@@ -374,6 +374,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         // [FTP-6] /equipo/<clave>.<ext>: archivo de «Mis equipos» leído al vuelo; va antes del registro para que la clave no quede en el /log
         if (session.uri.startsWith("/equipo/")) return serveEquipo(session)
+        // [MAGNET-53] /torrent/<clave>.<ext>: el video que se está bajando. Antes del registro: la clave no queda en el /log
+        if (session.uri.startsWith("/torrent/")) return serveTorrent(session)
         // [PUENTE-1b] /grab/<clave>.ts: un trozo de grabación de cámara para la TV. Antes del registro: la clave no queda en el /log (R9)
         if (session.uri.startsWith("/grab/")) return serveGrab(session)
         // [TV-UNIVERSAL-4] /tv y /tv/api/state: el reproductor web de la TV. Ya pasó la puerta RED-1 (solo la TV elegida); va antes del registro para no llenar el /log con una línea por segundo
@@ -430,6 +432,34 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         }
         DebugLog.add("404 ${session.uri}")
         return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "No encontrado")
+    }
+
+    /** [MAGNET-53] Con Range; cada lectura espera a que llegue su pieza. */
+    private fun serveTorrent(session: IHTTPSession): Response {
+        val a = TorrentStream.actual
+        if (a == null || session.uri.removePrefix("/torrent/").substringBeforeLast('.') != a.clave)
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        val cabecera = session.headers["range"]
+        val rango = TorrentLogica.rango(cabecera, a.total)
+        if (rango == null) {
+            val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+            r.addHeader("Content-Range", "bytes */${a.total}")
+            return r
+        }
+        val (desde, hasta) = rango
+        val largo = hasta - desde + 1
+        val estado = if (cabecera != null) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        DebugLog.add("MAGNET-53: la TV pide ${session.method} range=${cabecera ?: "-"}")
+        val r = if (session.method == Method.HEAD) {
+            newFixedLengthResponse(estado, a.mime, "").also { it.addHeader("Content-Length", largo.toString()) }
+        } else {
+            newFixedLengthResponse(estado, a.mime, TorrentStream.flujo(a, desde, hasta), largo)
+        }
+        r.addHeader("Accept-Ranges", "bytes")
+        if (cabecera != null) r.addHeader("Content-Range", "bytes $desde-$hasta/${a.total}")
+        r.addHeader("transferMode.dlna.org", "Streaming")
+        r.addHeader("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+        return r
     }
 
     /** [PUENTE-1b] Entrega un trozo de grabación (video/mp2t, con Range) por su clave al azar. Ya pasó la puerta RED-1. Sin claves ni nombres en el /log (R9). */
