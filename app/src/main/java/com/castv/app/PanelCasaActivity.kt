@@ -61,6 +61,7 @@ class PanelCasaActivity : CastvActivity() {
     private var enTv = false   // [PANEL-TV-1] el panel se está mostrando en la TV
     @Volatile private var mandando = false
     private var btnTv: Button? = null
+    private val tardanza = ConcurrentHashMap<String, Long>()   // [PANEL-TV-3] ms de las filas de Red
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_LONG).show()
@@ -153,6 +154,10 @@ class PanelCasaActivity : CastvActivity() {
 
     private fun filas(): List<Fila> {
         val out = ArrayList<Fila>()
+        // [PANEL-TV-3] Red, vista desde el teléfono. El puerto solo sirve para preguntar; la dirección no se muestra.
+        val medidor = { startActivity(Intent(this, NetScanActivity::class.java)); Unit }
+        NetMeter.gateway(this, null)?.let { out.add(Fila("red:router", "📶", "Router", "Router de casa", it, 80, "", 0, "", medidor)) }
+        out.add(Fila("red:internet", "🌐", "Internet", "Salida a internet", "1.1.1.1", 443, "", 0, "", medidor))
         // TV elegida
         val ip = TvController.tvIp
         val tvPuerto = TvController.tvPort.toString().toIntOrNull() ?: 0
@@ -215,7 +220,7 @@ class PanelCasaActivity : CastvActivity() {
             if (grupo != tipoPrevio && grupo != "tvm") {
                 tipoPrevio = grupo
                 val t = TextView(this)
-                t.text = when (grupo) { "tv" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" }
+                t.text = when (grupo) { "red" -> "Red"; "tv" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" }
                 t.textSize = 14f
                 t.setTypeface(null, android.graphics.Typeface.BOLD)
                 t.setTextColor(ContextCompat.getColor(this, R.color.vlc_muted))
@@ -224,7 +229,7 @@ class PanelCasaActivity : CastvActivity() {
             }
             list.addView(fila(f))
         }
-        if (fs.size == 1 && fs[0].port == 0) {
+        if (fs.none { it.clave.startsWith("cam:") || it.clave.startsWith("eq:") || (it.clave.startsWith("tv") && it.port > 0) }) {
             val t = TextView(this)
             t.text = "Aún no hay cámaras ni equipos guardados. Añádelos desde Más › Cámaras y Más › Mis equipos."
             t.textSize = 13f
@@ -280,7 +285,8 @@ class PanelCasaActivity : CastvActivity() {
 
     private fun marcar(f: Fila, ok: Boolean) {
         val t = puntos[f.clave] ?: return
-        t.text = f.detalle + (if (ok) " · 🟢 contesta" else " · 🔴 no contesta")
+        val ms = if (ok) tardanza[f.clave]?.let { " en $it ms" } ?: "" else ""
+        t.text = f.detalle + (if (ok) " · 🟢 contesta$ms" else " · 🔴 no contesta")
         val on = puntosBox[f.clave]?.tag as? View
         on?.visibility = if (!ok && f.mac.isNotEmpty()) View.VISIBLE else View.GONE
     }
@@ -302,7 +308,13 @@ class PanelCasaActivity : CastvActivity() {
             val hilos = ArrayList<Thread>()
             for (f in fs) {
                 val th = Thread {
-                    var ok = abre(f.host, f.port, 1500)
+                    var ok = if (f.clave.startsWith("red:")) {
+                        // Un rechazo también es respuesta; si el router calla en el 80 se prueba el 53.
+                        var ms = NetMeter.ping(f.host, f.port, 1500)
+                        if (ms < 0 && f.clave == "red:router") ms = NetMeter.ping(f.host, 53, 1500)
+                        if (ms >= 0) tardanza[f.clave] = ms
+                        ms >= 0
+                    } else abre(f.host, f.port, 1500)
                     if (!ok && f.extHost.isNotEmpty()) ok = abre(f.extHost, f.extPort, 2500)   // cámara fuera de casa
                     res[f.clave] = ok
                 }
@@ -363,8 +375,8 @@ class PanelCasaActivity : CastvActivity() {
     private fun mandarATv() {
         if (mandando) return
         val lineas = actuales.map { f ->
-            PanelTv.Linea(when (f.clave.substringBefore(':')) { "tv", "tvm" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" },
-                f.icono, f.nombre, if (f.port > 0) antes[f.clave] else null)
+            PanelTv.Linea(when (f.clave.substringBefore(':')) { "red" -> "Red"; "tv", "tvm" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" },
+                f.icono, f.nombre + (if (antes[f.clave] == true) tardanza[f.clave]?.let { " · $it ms" } ?: "" else ""), if (f.port > 0) antes[f.clave] else null)
         }
         mandando = true
         Thread {

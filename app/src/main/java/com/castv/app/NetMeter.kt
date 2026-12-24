@@ -159,7 +159,7 @@ object NetMeter {
     }
 
     /** Una conexión TCP corta. Devuelve los ms si el equipo contestó (conectó o rechazó la conexión, que también es una respuesta) o -1. */
-    private fun ping(ip: String, port: Int, timeoutMs: Int): Long {
+    internal fun ping(ip: String, port: Int, timeoutMs: Int): Long {
         val t0 = System.nanoTime()
         val s = Socket()
         var answered = false
