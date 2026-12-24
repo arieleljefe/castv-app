@@ -1281,6 +1281,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         @Volatile var qUsed = -1          // [APRENDE-27] calidad (0 a 2) con que se eligió la variante
         private var curBw = 0L            // [LIVE-VELOCIDAD-1] BANDWIDTH declarado de la variante elegida (0 = no se sabe)
         private var segBytes = 0L         // [LIVE-VELOCIDAD-1] bytes bajados del fragmento actual
+        private val lentitud = CanalLento()   // [CANAL-LENTO-1]
         private var segReadNs = 0L        // [LIVE-VELOCIDAD-1] tiempo dentro de la lectura de red (sin esperar al TV)
         // [LIVE-1d] cifrado AES-128: por fragmento -> (URL de la clave, IV en hexadecimal o null, número de secuencia)
         private val segKey = HashMap<String, Triple<String, String?, Long>>()
@@ -1964,6 +1965,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             val kbs = segBytes * 1_000_000_000L / segReadNs / 1024L
             val needKbs = if (curBw > 0L) curBw / 8L / 1024L else 0L
             val slow = needKbs > 0L && kbs * 100L < needKbs * 70L
+            if (needKbs > 0L) lentitud.medir(slow)?.let { Store.recordSlow(startUrl, it) }   // [CANAL-LENTO-1]
             if (count <= 5 || count % 10 == 0 || slow) {
                 DebugLog.add("  LIVE velocidad fragmento $count: ${segBytes / 1024} KB a $kbs KB/s" +
                     (if (needKbs > 0L) " (la variante declara ~$needKbs KB/s)" else "") +

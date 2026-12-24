@@ -1545,10 +1545,45 @@ object Store {
         return out
     }
 
+    // [CANAL-LENTO-1] Clave "chslow" (JSON {enlace: ms de la última medición lenta}). La marca vence a los 7 días.
+    private const val LENTO_VENCE_MS = 7L * 24 * 60 * 60 * 1000
+
+    private fun readSlow(): MutableMap<String, Long> {
+        val out = LinkedHashMap<String, Long>()
+        val raw = prefs.getString("chslow", null) ?: return out
+        try {
+            val o = JSONObject(raw)
+            val ks = o.keys()
+            val now = System.currentTimeMillis()
+            while (ks.hasNext()) {
+                val k = ks.next()
+                val t = o.getLong(k)
+                if (now - t < LENTO_VENCE_MS) out[k] = t
+            }
+        } catch (e: Exception) { rescue("chslow", raw, e) }
+        return out
+    }
+
+    @Synchronized
+    fun recordSlow(url: String, slow: Boolean) {
+        if (!::prefs.isInitialized || incognito) return
+        val m = readSlow()
+        if (slow) m[url] = System.currentTimeMillis() else if (m.remove(url) == null) return
+        try {
+            val src = if (m.size > 600) m.entries.sortedByDescending { it.value }.take(600).associate { it.key to it.value } else m
+            val o = JSONObject()
+            for ((k, v) in src) o.put(k, v)
+            prefs.edit().putString("chslow", o.toString()).apply()
+        } catch (e: Exception) { DebugLog.err("STORE canales-lentos", e) }
+    }
+
+    @Synchronized
+    fun slowChannels(): Set<String> = readSlow().keys.toSet()
+
     /** Borra todos los avisos ⚠ (los canales no se tocan). */
     @Synchronized
     fun clearHealth() {
-        prefs.edit().remove("chhealth").apply()
+        prefs.edit().remove("chhealth").remove("chslow").apply()
     }
 
     private fun loadLists() {

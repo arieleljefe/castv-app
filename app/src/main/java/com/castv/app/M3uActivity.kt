@@ -107,6 +107,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
     @Volatile private var hidden: Set<String> = emptySet()   // [OCULTAR-1] enlaces de los canales ocultos
     private lateinit var guideBtn: TextView   // [EPG-1] "📅": guía de programación (solo se ve con la guía activada en Ajustes)
     private lateinit var failBtn: TextView   // [FUENTES-1] "⚠ N": canales que fallan seguido (solo se ve si hay alguno)
+    @Volatile private var slow: Set<String> = emptySet()   // [CANAL-LENTO-1]
     @Volatile private var failed: Map<String, Int> = emptyMap()   // [FUENTES-1] enlace → fallos seguidos (2 o más)
     private val reqPlayer = 4715
     private val reqVoice = 4717   // [VOZ-1] dictado para el buscador de canales
@@ -267,6 +268,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         favs = Store.chFavs()
         notes = Store.chNotes()   // [NOTA-CANAL-1]
         hidden = Store.hiddenUrls()   // [OCULTAR-1]
+        slow = Store.slowChannels()
         failed = Store.failedChannels()   // [FUENTES-1]
         txtColor = ContextCompat.getColor(this, R.color.vlc_text)
         mutedColor = ContextCompat.getColor(this, R.color.vlc_muted)
@@ -2014,6 +2016,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         sectionBar?.let { SectionBar.refresh(this, it) }
         favs = Store.chFavs()   // [FAV-REPRO-1] la ★ pudo cambiar en el reproductor
         notes = Store.chNotes()   // [NOTA-CANAL-1]
+        slow = Store.slowChannels()
         failed = Store.failedChannels()   // [FUENTES-1] el reproductor pudo anotar fallos o aciertos
         if (::chAdapter.isInitialized) { if (favOnly) { reloadFavChannels(); applyFilter() } else { chAdapter.notifyDataSetChanged(); updateFailBtn() } }
         refreshSections()   // al volver del reproductor, "Continuar" ya trae el canal visto
@@ -2149,7 +2152,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         styleLogo(logo, c.logo)
         box.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
         val name = TextView(this)
-        name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (newUrls.contains(c.url)) "🆕 " else "") + splitName(c.name).first
+        name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (slow.contains(c.url)) "🐢 " else "") + (if (newUrls.contains(c.url)) "🆕 " else "") + splitName(c.name).first
         name.setTextColor(txtColor)
         name.textSize = Tipo.SECUNDARIO
         name.setTypeface(null, android.graphics.Typeface.BOLD)
@@ -2189,7 +2192,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         styleLogo(logo, c.logo)   // [VISTA-1] [VISTA-5]
         box.addView(logo, LinearLayout.LayoutParams(dp(64), dp(36)))   // [VISTA-2]
         val name = TextView(this)
-        name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + splitName(c.name).first   // [FUENTES-1]
+        name.text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (slow.contains(c.url)) "🐢 " else "") + splitName(c.name).first   // [FUENTES-1]
         name.setTextColor(txtColor)
         name.textSize = Tipo.METADATO   // [VISTA-2] tarjeta más ancha y letra algo menor: caben más nombres completos
         name.gravity = Gravity.CENTER_HORIZONTAL
@@ -2788,6 +2791,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             },
                 Hojas.Boton("Olvidar avisos") {
                 Store.clearHealth()
+                slow = emptySet()
                 failed = emptyMap()
                 chAdapter.notifyDataSetChanged()
                 refreshSections()
@@ -2872,6 +2876,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
         checking = false
         iconLabel(checkBtn, R.drawable.ic_search, "Revisar")
         DebugLog.add("CHECK-1: $listName: $total revisados, ${fails.size} sin respuesta")
+        slow = Store.slowChannels()
         failed = Store.failedChannels()   // [FUENTES-1]
         applyFilter()
         if (fails.isEmpty()) {
@@ -3651,7 +3656,7 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             // [PULIDO-3b/3c] nombre limpio; categorías en español y etiquetas en la línea gris
             val (shownName, badges) = splitName(c.name)
             val cats = if (c.group.isBlank()) "" else groupKeys(c).joinToString(" · ") { groupLabel(it) }
-            (box.getChildAt(0) as TextView).text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (favOnly && !favNew && newUrls.contains(c.url)) "🆕 " else "") + shownName   // [FUENTES-1] [NUEVOS-DIAS-1]
+            (box.getChildAt(0) as TextView).text = (if (failed.containsKey(c.url)) "⚠ " else "") + (if (slow.contains(c.url)) "🐢 " else "") + (if (favOnly && !favNew && newUrls.contains(c.url)) "🆕 " else "") + shownName   // [FUENTES-1] [NUEVOS-DIAS-1]
             val line2 = Epg.nowLine(c)   // [EPG-1] con guía: «▶ programa · hasta HH:MM»; si no, categorías y etiquetas
                 ?: listOf(cats, badges).filter { it.isNotEmpty() }.joinToString(" · ")
             val note = notes[c.url]   // [NOTA-CANAL-1] la nota va primero en la línea gris
