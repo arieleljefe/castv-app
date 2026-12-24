@@ -364,6 +364,8 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
             return newFixedLengthResponse(Response.Status.OK, r.first, r.second).also { it.addHeader("Cache-Control", "no-store") }
         }
+        // [REMOTO-54] /casa: videos y canales de este equipo para el dueño, por la VPN. Con su propio código; antes del registro (R9)
+        if (session.uri == "/casa" || session.uri.startsWith("/casa/")) return serveCasa(session)
         // [RED-1] solo este telefono y la TV elegida pueden pedir videos, canales y el /log. Se apaga en Ajustes > Emision al TV
         if (!NetGuard.allow(context, session.headers["remote-addr"] ?: "", session.uri)) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
@@ -460,6 +462,38 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         r.addHeader("transferMode.dlna.org", "Streaming")
         r.addHeader("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
         return r
+    }
+
+    /** [REMOTO-54] /casa?c=código → lista; /casa/<clave>/v/<id>.mp4 y /casa/<clave>/canales.m3u. */
+    private fun serveCasa(session: IHTTPSession): Response {
+        val nada = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
+        if (!CasaRemota.encendida() || Guest.isOn(context) || !CasaRemota.permitida(session.headers["remote-addr"] ?: "")) return nada
+        fun html(s: String) = newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", s)
+            .also { it.addHeader("Cache-Control", "no-store") }
+        return try {
+            val partes = session.uri.trim('/').split("/")
+            if (partes.size == 1) {
+                val intento = session.parameters["c"]?.firstOrNull() ?: return html(CasaRemota.formulario())
+                val k = CasaRemota.entrar(intento) ?: return html(CasaRemota.formulario())
+                val filas = CasaRemota.videos(context).joinToString("") {
+                    "<a href=\"/casa/$k/v/${it.id}.${it.name.substringAfterLast('.', "mp4")}\">${CasaRemota.escapar(it.name)}</a>"
+                }
+                html(CasaRemota.pagina("<h3>Canales</h3><a href=\"/casa/$k/canales.m3u\">Bajar mis canales favoritos (.m3u)</a><h3>Videos</h3>" +
+                    filas.ifEmpty { "No hay videos o falta el permiso en el equipo de casa" }))
+            } else if (!CasaRemota.vale(partes[1])) {
+                nada
+            } else if (partes.size == 3 && partes[2] == "canales.m3u") {
+                newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl; charset=utf-8", CasaRemota.m3u(Store.chFavChannels()))
+                    .also { it.addHeader("Content-Disposition", "attachment; filename=\"canales-casa.m3u\"") }
+            } else if (partes.size == 4 && partes[2] == "v") {
+                val id = partes[3].substringBeforeLast('.').toLongOrNull()
+                val v = CasaRemota.videos(context).firstOrNull { it.id == id } ?: return nada
+                serveFile(session, Uri.parse(v.uriString), MediaScanner.mimeFor(v.name, false))
+            } else nada
+        } catch (e: Exception) {
+            DebugLog.err("REMOTO-54", e)
+            nada
+        }
     }
 
     /** [PUENTE-1b] Entrega un trozo de grabación (video/mp2t, con Range) por su clave al azar. Ya pasó la puerta RED-1. Sin claves ni nombres en el /log (R9). */

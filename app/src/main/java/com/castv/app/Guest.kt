@@ -28,7 +28,8 @@ object Guest {
         73,                      // [NFC-1] etiquetas NFC
         74,                      // [USB-1] memoria USB
         75,                      // [PIZARRA-1] pizarra y PDF en la TV
-        91                       // [MAGNET-53] magnet a la TV
+        91,                      // [MAGNET-53] magnet a la TV
+        92                       // [REMOTO-54] mi casa desde fuera
     )
 
     fun blocks(c: Context, id: Int): Boolean = id in HIDDEN && isOn(c)

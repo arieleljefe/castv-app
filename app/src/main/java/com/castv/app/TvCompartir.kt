@@ -43,6 +43,26 @@ object TvCompartir {
             .show()
     }
 
+    // ------------------------------------------------- [REMOTO-54] Mi casa desde fuera
+
+    fun casa(act: MainActivity, done: () -> Unit) {
+        val on = CasaRemota.encendida()
+        val texto = if (on) "Encendido. Código: ${CasaRemota.codigoActual()}\n\n" +
+            CasaRemota.direcciones(MediaServer.port()).joinToString("\n") +
+            "\n\nDeja este equipo en casa, enchufado y con la VPN activa. Se apaga solo en 72 h o si Android cierra la app."
+        else "Para un equipo que se queda en casa: desde fuera, con la misma VPN (Tailscale o WireGuard), abres en el navegador sus videos y bajas sus canales favoritos. Pide un código. No abre puertos en el router."
+        HojaAlerta(act)
+            .setTitle("Mi casa desde fuera")
+            .setMessage(texto)
+            .setPositiveButton(if (on) "Apagar" else "Encender") { _, _ ->
+                if (on) { CasaRemota.apagar(); done() }
+                else if (ServerState.error != null) { act.toast("El servidor no está en marcha"); done() }
+                else { CasaRemota.encender(); casa(act, done) }
+            }
+            .setNegativeButton("Cerrar") { _, _ -> done() }
+            .show()
+    }
+
     // ------------------------------------------------- [MANDO-WEB-1] Mando web
 
     fun estadoMando(): String =

@@ -2639,6 +2639,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             47 -> pickFotosVer()   // [FOTOS-APP-1]
             90 -> { stopCurrentPlayback(); startActivity(Intent(this, ReceptorActivity::class.java)) }   // [RECEPTOR-52]
             89 -> startActivity(Intent(this, VncActivity::class.java))   // [VNC-50]
+            92 -> withSettingsPin { done -> TvCompartir.casa(this, done) }   // [REMOTO-54]
             91 -> { stopCurrentPlayback(); startActivity(Intent(this, TorrentActivity::class.java)) }   // [MAGNET-53]
             88 -> BuscaFotos.abrir(this)   // [BUSCA-46]
             49 -> showSendHistory()   // [ENVIOS-TV-1]
@@ -5396,7 +5397,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         Hojas.lista(this, title, list.map { it.second }.toTypedArray()) { i -> runMenuAction(list[i].first) }
     }
 
-    private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 89 to "Controlar la PC", 90 to "Recibir en este teléfono", 91 to "Magnet a la TV", 54 to "Enviar archivos por QR", 64 to "Escenas"))
+    private fun showCasa() = pickActions("Casa", listOf(53 to "Panel de la casa", 34 to "Cámaras", 59 to "Mi red", 89 to "Controlar la PC", 90 to "Recibir en este teléfono", 91 to "Magnet a la TV", 92 to "Mi casa desde fuera", 54 to "Enviar archivos por QR", 64 to "Escenas"))
 
     internal fun showFotosMenu() = pickActions("Fotos", listOf(47 to "Ver en el teléfono", 42 to "Pasar a la TV", 88 to "Buscar por lo que se ve…"))
 

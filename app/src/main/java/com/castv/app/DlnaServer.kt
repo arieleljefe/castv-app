@@ -629,7 +629,7 @@ object DlnaServer {
 
     private fun normFolder(s: String): String = s.trim().trim('/').lowercase()
 
-    private fun hiddenSet(ctx: Context): Set<String> {
+    internal fun hiddenSet(ctx: Context): Set<String> {
         val raw = prefs(ctx).getStringSet("hidden_folders", emptySet()) ?: emptySet()
         val out = HashSet<String>()
         for (r in raw) { val n = normFolder(r); if (n.isNotEmpty()) out.add(n) }
@@ -637,7 +637,7 @@ object DlnaServer {
     }
 
     /** Una carpeta cuenta como oculta si coincide por nombre o por ruta (entera, final o inicio). Ante la duda se esconde. */
-    private fun isHidden(hidden: Set<String>, bucket: String, rel: String): Boolean {
+    internal fun isHidden(hidden: Set<String>, bucket: String, rel: String): Boolean {
         if (hidden.isEmpty()) return false
         val b = normFolder(bucket)
         val r = normFolder(rel)
