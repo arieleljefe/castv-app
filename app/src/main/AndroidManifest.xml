@@ -374,6 +374,12 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
             android:exported="false" />
+        <!-- [WEBCAM-49a] Casa › Teléfono como webcam -->
+        <activity
+            android:name=".WebcamActivity"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
         <activity
             android:name=".PanelCasaActivity"
             android:exported="false" />

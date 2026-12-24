@@ -13,7 +13,7 @@ object Perms {
 
     val GROUPS: List<Group> = listOf(
         Group(1, "Listas, favoritos y «Continuar»", setOf(4, 21, 22, 23, 26, 32, 33, 68)),   // [COLECCIONES-1] 68 = Colecciones
-        Group(2, "Cámaras", setOf(34, 35, 57)),
+        Group(2, "Cámaras", setOf(34, 35, 57, 93)),
         Group(3, "Equipos y panel de la casa", setOf(36, 37, 53, 59, 60, 61, 64, 65, 73, 74, 89, 90)),   // [PERMISOS-1b] 60 y 61 = compartir mando y biblioteca
         Group(4, "Podcasts, radio y paquete de viaje", setOf(43, 44, 45, 46, 62)),   // [PERMISOS-1b] 62 = Paquete de viaje
         Group(5, "Fotos", setOf(42, 47, 66, 88)),

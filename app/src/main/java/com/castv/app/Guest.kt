@@ -29,7 +29,8 @@ object Guest {
         74,                      // [USB-1] memoria USB
         75,                      // [PIZARRA-1] pizarra y PDF en la TV
         91,                      // [MAGNET-53] magnet a la TV
-        92                       // [REMOTO-54] mi casa desde fuera
+        92,                      // [REMOTO-54] mi casa desde fuera
+        93                       // [WEBCAM-49a] teléfono como webcam
     )
 
     fun blocks(c: Context, id: Int): Boolean = id in HIDDEN && isOn(c)
