@@ -48,7 +48,7 @@ object TravelPack {
         d.show()
     }
 
-    private class Item(val url: String, val file: String, val label: String)
+    private class Item(val url: String, val file: String, val label: String, val image: String)
 
     /** Los [perShow] más nuevos de cada podcast, sin los oídos ni los bajados. Devuelve también cuántos no respondieron. */
     private fun pending(a: Activity, perShow: Int): Pair<List<Item>, Int> {
@@ -64,7 +64,7 @@ object TravelPack {
                         .let { if (it.length in 2..4 && it.all { c -> c.isLetterOrDigit() }) it else "mp3" }
                     // mismo nombre que usa Podcasts al bajar, para no repetir
                     val base = NavDownloads.limpiarNombre(f.title + " - " + e.title).take(110).trim()
-                    if (base !in have) wanted.add(Item(e.url, "$base.$ext", f.title + " · " + e.title))
+                    if (base !in have) wanted.add(Item(e.url, "$base.$ext", f.title + " · " + e.title, f.image))
                 }
             } catch (e: Exception) { failedFeeds++ }
         }
@@ -118,7 +118,7 @@ object TravelPack {
         var why = ""
         for (item in wanted) {
             val err = NavDownloads.encolar(a, item.url, "", "", item.file, "", -1L)
-            if (err == null) started++ else why = err
+            if (err == null) { started++; PodArt.save(a, item.file, item.image) } else why = err
         }
         val left = wanted.size - started
         Podcasts.toast(a, when {

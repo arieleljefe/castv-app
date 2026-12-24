@@ -73,7 +73,7 @@ object Thumbs {
     fun customFile(ctx: Context, item: MediaItem): File? {
         if (!item.isMusic) return null
         val f = File(File(ctx.applicationContext.filesDir, "covers"), coverName(item))
-        return if (f.isFile) f else null
+        return if (f.isFile) f else PodArt.file(ctx, item.name)   // [VIAJE-2c] la elegida a mano manda
     }
 
     fun hasCustom(ctx: Context, item: MediaItem): Boolean = customFile(ctx, item) != null

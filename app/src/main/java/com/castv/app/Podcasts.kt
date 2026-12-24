@@ -23,7 +23,7 @@ import kotlin.concurrent.thread
  */
 object PodcastRss {
     class Episode(val title: String, val url: String, val date: Long, val durSec: Int)
-    class Feed(val url: String, val title: String, val episodes: List<Episode>)
+    class Feed(val url: String, val title: String, val episodes: List<Episode>, val image: String = "")   // [VIAJE-2c] image
 
     private const val MAX_BYTES = 6 * 1024 * 1024   // un RSS enorme no debe llenar la memoria
     private const val MAX_EPISODES = 300
@@ -101,6 +101,8 @@ object PodcastRss {
         val p = android.util.Xml.newPullParser()
         p.setInput(java.io.StringReader(xml))
         var channelTitle = ""
+        var image = ""
+        var inImage = false
         var inItem = false
         var iTitle = ""; var iUrl = ""; var iType = ""; var iDate = 0L; var iDur = 0
         val eps = ArrayList<Episode>()
@@ -113,6 +115,9 @@ object PodcastRss {
                         val t = safeText(p)
                         if (inItem) iTitle = t else if (channelTitle.isEmpty()) channelTitle = t
                     }
+                    "itunes:image" -> if (!inItem) p.getAttributeValue(null, "href")?.let { image = it.trim() }
+                    "image" -> if (!inItem) inImage = true
+                    "url" -> if (inImage && image.isEmpty()) image = safeText(p)
                     "enclosure" -> if (inItem) {
                         iUrl = p.getAttributeValue(null, "url") ?: ""
                         iType = p.getAttributeValue(null, "type") ?: ""
@@ -127,11 +132,12 @@ object PodcastRss {
                     (tl.startsWith("audio") || tl.startsWith("video") || tl.isEmpty() || tl.contains("mpeg") || tl.contains("mp4"))
                 if (ok) eps.add(Episode(iTitle.ifBlank { "Episodio" }, iUrl.trim(), iDate, iDur))
             }
+            if (ev == org.xmlpull.v1.XmlPullParser.END_TAG && p.name.lowercase() == "image") inImage = false
             ev = try { p.next() } catch (e: Exception) { if (eps.isEmpty()) throw Exception("El RSS está dañado") else org.xmlpull.v1.XmlPullParser.END_DOCUMENT }
         }
         if (eps.isEmpty()) throw Exception("No encontré episodios con audio en ese RSS")
         eps.sortByDescending { it.date }   // el más nuevo primero (los que no traen fecha quedan al final)
-        return Feed(feedUrl, channelTitle.ifBlank { "Podcast" }, eps)
+        return Feed(feedUrl, channelTitle.ifBlank { "Podcast" }, eps, image)
     }
 
     private fun safeText(p: org.xmlpull.v1.XmlPullParser): String =
@@ -593,6 +599,7 @@ object Podcasts {
             .let { if (it.length in 2..4 && it.all { ch -> ch.isLetterOrDigit() }) it else "mp3" }
         val name = NavDownloads.limpiarNombre(f.title + " - " + e.title).take(110).trim() + "." + ext
         val why = NavDownloads.encolar(a, e.url, "", "", name, "", -1L)
+        if (why == null) PodArt.save(a, name, f.image)   // [VIAJE-2c]
         toast(a, if (why == null) "⬇ Bajando el episodio: el avance sale en el aviso y queda en Descargas/CASTV" else "⚠️ $why")
     }
 
