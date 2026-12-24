@@ -13,6 +13,14 @@ class WebcamLogicaTest {
         assertEquals(WebcamLogica.Ruta.OTRA, WebcamLogica.ruta("POST /123456 HTTP/1.1", "123456"))
     }
 
+    @Test fun audioYCabecera() {
+        assertEquals(WebcamLogica.Ruta.AUDIO, WebcamLogica.ruta("GET /123456/audio HTTP/1.1", "123456"))
+        val c = WebcamLogica.cabeceraWav(44100)
+        assertEquals(44, c.size)
+        assertEquals("RIFF", String(c, 0, 4))
+        assertEquals("data", String(c, 36, 4))
+    }
+
     @Test fun tamanoCercano() {
         val t = listOf(320 to 240, 1280 to 720, 4000 to 3000)
         assertEquals(1, WebcamLogica.tamano(t, 1920, 1080))

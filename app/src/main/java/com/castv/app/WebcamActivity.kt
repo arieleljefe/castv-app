@@ -9,6 +9,10 @@ import android.graphics.Color
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import kotlin.concurrent.thread
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
@@ -31,6 +35,10 @@ class WebcamActivity : Activity() {
     private val calidades = listOf("480p" to (640 to 480), "720p" to (1280 to 720), "1080p" to (1920 to 1080))
     private var calidad = 1
     private var frontal = false
+    private var conMicro = false
+    @Volatile private var grabando = false
+    private var hiloMicro: Thread? = null
+    private lateinit var micro: Button
 
     private lateinit var texto: TextView
     private lateinit var vista: ImageView
@@ -54,6 +62,13 @@ class WebcamActivity : Activity() {
         cal.setOnClickListener { calidad = (calidad + 1) % calidades.size; cal.text = calidades[calidad].first; reabrir() }
         botones.addView(cambiar)
         botones.addView(cal)
+        micro = Button(this).apply { text = "Micrófono: apagado" }
+        micro.setOnClickListener {
+            if (conMicro) apagarMicro()
+            else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) encenderMicro()
+            else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        }
+        botones.addView(micro)
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -73,6 +88,10 @@ class WebcamActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == 2) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) encenderMicro()
+            return
+        }
         if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) texto.text = "Sin permiso de cámara no se puede usar."
         // Si se concedió, onStart o esta llamada arrancan una sola vez.
         else if (web == null) arrancar()
@@ -91,7 +110,7 @@ class WebcamActivity : Activity() {
         val w = Webcam(codigo) { runOnUiThread { parar(); texto.text = "Apagada: demasiados códigos incorrectos." } }
         val puerto = try { w.iniciar() } catch (e: Exception) { texto.text = "No se pudo abrir el puerto."; return }
         web = w
-        texto.text = "En la PC (misma red) abre:\nhttp://$ip:$puerto/$codigo\nPara OBS (Fuente multimedia o Navegador): http://$ip:$puerto/$codigo/video\nSin cifrado: úsala solo en tu red."
+        texto.text = "En la PC (misma red) abre:\nhttp://$ip:$puerto/$codigo\nPara OBS (Fuente multimedia o Navegador): http://$ip:$puerto/$codigo/video\nSonido: http://$ip:$puerto/$codigo/audio\nSin cifrado: úsala solo en tu red."
         abrirCamara()
     }
 
@@ -184,7 +203,47 @@ class WebcamActivity : Activity() {
         lector = null
     }
 
+    @SuppressLint("MissingPermission")
+    private fun encenderMicro() {
+        val servidor = web ?: return
+        if (conMicro) return
+        val minimo = AudioRecord.getMinBufferSize(Webcam.HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val r = try {
+            AudioRecord(MediaRecorder.AudioSource.CAMCORDER, Webcam.HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimo, 8192))
+        } catch (e: Exception) { DebugLog.err("WEBCAM micro", e); null }
+        if (r == null || r.state != AudioRecord.STATE_INITIALIZED || runCatching { r.startRecording() }.isFailure) {
+            r?.release()
+            micro.text = "Micrófono: no disponible"
+            return
+        }
+        conMicro = true
+        grabando = true
+        micro.text = "Micrófono: encendido"
+        hiloMicro = thread(name = "webcam-micro") {
+            val trozo = ByteArray(4096)
+            try {
+                while (grabando) {
+                    val n = r.read(trozo, 0, trozo.size)
+                    if (n <= 0) break
+                    servidor.publicarSonido(trozo.copyOf(n))
+                }
+            } finally {
+                runCatching { r.stop() }
+                r.release()
+            }
+        }
+    }
+
+    private fun apagarMicro() {
+        grabando = false
+        runCatching { hiloMicro?.join(500) }
+        hiloMicro = null
+        conMicro = false
+        micro.text = "Micrófono: apagado"
+    }
+
     private fun parar() {
+        apagarMicro()
         cerrarCamara()
         web?.parar()
         web = null

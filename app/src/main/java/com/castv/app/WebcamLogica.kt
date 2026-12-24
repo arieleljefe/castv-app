@@ -4,7 +4,7 @@ package com.castv.app
 object WebcamLogica {
     const val MAX_FALLOS = 10
 
-    enum class Ruta { PAGINA, VIDEO, MALA, OTRA }
+    enum class Ruta { PAGINA, VIDEO, AUDIO, MALA, OTRA }
 
     /** [linea] es la primera línea HTTP, p. ej. «GET /123456/video HTTP/1.1». */
     fun ruta(linea: String, codigo: String): Ruta {
@@ -16,8 +16,18 @@ object WebcamLogica {
         return when {
             partes.size == 1 -> Ruta.PAGINA
             partes.size == 2 && partes[1] == "video" -> Ruta.VIDEO
+            partes.size == 2 && partes[1] == "audio" -> Ruta.AUDIO
             else -> Ruta.OTRA
         }
+    }
+
+    /** [WEBCAM-49b] Cabecera WAV (PCM de 16 bits, un canal) para un flujo sin final conocido. */
+    fun cabeceraWav(hz: Int): ByteArray {
+        val b = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()).putInt(Int.MAX_VALUE).put("WAVEfmt ".toByteArray())
+        b.putInt(16).putShort(1).putShort(1).putInt(hz).putInt(hz * 2).putShort(2).putShort(16)
+        b.put("data".toByteArray()).putInt(Int.MAX_VALUE - 36)
+        return b.array()
     }
 
     /** Índice del tamaño más cercano en píxeles al pedido; -1 si no hay ninguno. */

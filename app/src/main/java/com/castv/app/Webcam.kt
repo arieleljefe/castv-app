@@ -12,6 +12,7 @@ import kotlin.concurrent.thread
 class Webcam(private val codigo: String, private val alBloquear: () -> Unit) {
     private val candado = Object()
     private var cuadro: ByteArray? = null
+    private val oyentes = java.util.concurrent.CopyOnWriteArrayList<java.util.concurrent.ArrayBlockingQueue<ByteArray>>()
     private var numero = 0L
     @Volatile private var vivo = true
     @Volatile private var fallos = 0
@@ -46,6 +47,11 @@ class Webcam(private val codigo: String, private val alBloquear: () -> Unit) {
         }
     }
 
+    /** [WEBCAM-49b] Reparte un trozo de sonido; si un oyente va lento se descarta lo más viejo. */
+    fun publicarSonido(pcm: ByteArray) {
+        for (cola in oyentes) if (!cola.offer(pcm)) { cola.poll(); cola.offer(pcm) }
+    }
+
     fun parar() {
         vivo = false
         runCatching { server?.close() }
@@ -61,6 +67,7 @@ class Webcam(private val codigo: String, private val alBloquear: () -> Unit) {
             when (WebcamLogica.ruta(linea, codigo)) {
                 WebcamLogica.Ruta.PAGINA -> pagina(out)
                 WebcamLogica.Ruta.VIDEO -> video(out)
+                WebcamLogica.Ruta.AUDIO -> audio(out)
                 WebcamLogica.Ruta.MALA -> {
                     responder(out, "403 Forbidden", "Código incorrecto")
                     if (++fallos >= WebcamLogica.MAX_FALLOS) { parar(); alBloquear() }
@@ -85,9 +92,28 @@ class Webcam(private val codigo: String, private val alBloquear: () -> Unit) {
     private fun pagina(out: OutputStream) = responder(
         out, "200 OK",
         "<!doctype html><meta name=viewport content='width=device-width'><body style='margin:0;background:#000'>" +
-            "<img src='/$codigo/video' style='width:100vw;height:100vh;object-fit:contain'>",
+            "<img src='/$codigo/video' style='width:100vw;height:90vh;object-fit:contain'>" +
+            "<audio src='/$codigo/audio' controls preload=none style='width:100%;height:10vh'></audio>",
         "text/html"
     )
+
+    private fun audio(out: OutputStream) {
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
+        out.write(WebcamLogica.cabeceraWav(HZ))
+        out.flush()
+        val cola = java.util.concurrent.ArrayBlockingQueue<ByteArray>(20)
+        oyentes.add(cola)
+        // Con el micrófono apagado se manda silencio para que el programa de la PC no corte la conexión.
+        val silencio = ByteArray(HZ / 5)
+        try {
+            while (vivo) {
+                out.write(cola.poll(100, java.util.concurrent.TimeUnit.MILLISECONDS) ?: silencio)
+                out.flush()
+            }
+        } finally {
+            oyentes.remove(cola)
+        }
+    }
 
     private fun video(out: OutputStream) {
         out.write("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=castv\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
@@ -108,6 +134,7 @@ class Webcam(private val codigo: String, private val alBloquear: () -> Unit) {
 
     companion object {
         const val PUERTO = 8593
+        const val HZ = 44100
 
         fun ipLocal(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
