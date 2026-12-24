@@ -34,6 +34,7 @@ object TravelPack {
         root.addView(Podcasts.note(a, "Ya en el teléfono, sin internet: ${n(videos)} videos y ${n(music)} audios. Las fotos también."))
         root.addView(Podcasts.note(a, if (WhisperModel.isReady(a)) "✅ Voz IA lista: puedes crear subtítulos sin internet."
             else "⚠️ Falta el modelo de voz IA: bájalo antes de salir (Ajustes) si vas a crear subtítulos."))
+        root.addView(Podcasts.action(a, "💬 Subtítulos para varios videos…", "Con IA, en el teléfono", extraText = "›") { d.dismiss(); SubsLote.show(a) })
         val subs = PodStore.subs(a)
         if (subs.isEmpty()) root.addView(Podcasts.note(a, "No sigues ningún podcast: no hay nada que bajar."))
         else {
@@ -43,7 +44,7 @@ object TravelPack {
             root.addView(Podcasts.action(a, "☑ Elegir episodios…",
                 if (metered) "⚠️ Estás con datos móviles" else "Los 5 más nuevos de cada podcast") { d.dismiss(); choose(a) })
         }
-        d.setContentView(root)
+        d.setContentView(ScrollView(a).apply { addView(root) })
         d.show()
     }
 
