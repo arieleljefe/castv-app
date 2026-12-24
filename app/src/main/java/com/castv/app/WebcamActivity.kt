@@ -105,12 +105,14 @@ class WebcamActivity : Activity() {
     private fun arrancar() {
         if (web != null) return
         val ip = Webcam.ipLocal()
-        if (ip == null) { texto.text = "Conecta el teléfono al Wi-Fi y vuelve a abrir."; return }
         val codigo = (100000 + SecureRandom().nextInt(900000)).toString()
         val w = Webcam(codigo) { runOnUiThread { parar(); texto.text = "Apagada: demasiados códigos incorrectos." } }
         val puerto = try { w.iniciar() } catch (e: Exception) { texto.text = "No se pudo abrir el puerto."; return }
         web = w
-        texto.text = "En la PC (misma red) abre:\nhttp://$ip:$puerto/$codigo\nPara OBS (Fuente multimedia o Navegador): http://$ip:$puerto/$codigo/video\nSonido: http://$ip:$puerto/$codigo/audio\nSin cifrado: úsala solo en tu red."
+        // [WEBCAM-49c] Por USB, «adb forward» llega desde el propio teléfono (127.0.0.1): funciona también sin Wi-Fi.
+        val wifi = if (ip == null) "Sin Wi-Fi: solo por USB."
+            else "Por Wi-Fi (misma red) abre:\nhttp://$ip:$puerto/$codigo\nOBS: la misma dirección con /video o /audio al final. Sin cifrado: úsala solo en tu red."
+        texto.text = "$wifi\nPor USB (depuración USB y adb en la PC):\nadb forward tcp:$puerto tcp:$puerto\nhttp://localhost:$puerto/$codigo"
         abrirCamara()
     }
 
