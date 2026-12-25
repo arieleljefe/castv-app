@@ -36,6 +36,8 @@ class PanelCasaActivity : CastvActivity() {
         private const val CADA_MS = 15_000L
         private const val TV_CADA_MS = 30_000L   // [PANEL-TV-1]
         private const val TOPE_TVS = 6
+        private const val GUIA_CADA_MS = 10 * 60_000L   // [PANEL-TV-2] releer las copias de la guía
+        private const val TOPE_GUIA = 4
     }
 
     private class Fila(
@@ -63,6 +65,12 @@ class PanelCasaActivity : CastvActivity() {
     private var btnTv: Button? = null
     private val tardanza = ConcurrentHashMap<String, Long>()   // [PANEL-TV-3] ms de las filas de Red
 
+    // [PANEL-TV-2] favoritos con guía (nombre y programas)
+    private var favGuia: List<Pair<String, List<Epg.Prog>>> = emptyList()
+    private var guiaLeida = 0L
+    private var leyendoGuia = false
+    private var boxGuia: LinearLayout? = null
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun aviso(m: String) = CastvToast.makeText(this, m, Toast.LENGTH_LONG).show()
 
@@ -70,6 +78,8 @@ class PanelCasaActivity : CastvActivity() {
         override fun run() {
             if (!vivo || isFinishing || isDestroyed) return
             revisar()
+            leerGuia()
+            pintarGuia()   // «ahora» y «sigue» avanzan solos
             ui.postDelayed(this, CADA_MS)
         }
     }
@@ -138,6 +148,7 @@ class PanelCasaActivity : CastvActivity() {
         if (Guest.isOn(this) || Perms.blocks(this, 53)) return
         vivo = true
         ui.removeCallbacks(repetir)
+        guiaLeida = 0L   // pudo cambiar en Canales
         pintar()
         ui.post(repetir)   // revisa ya y luego cada 15 s
     }
@@ -238,7 +249,77 @@ class PanelCasaActivity : CastvActivity() {
             list.addView(t)
         }
         for (f in fs) antes[f.clave]?.let { marcar(f, it) }   // conserva el último estado mientras llega el nuevo
+        val g = LinearLayout(this)   // [PANEL-TV-2] siempre al final
+        g.orientation = LinearLayout.VERTICAL
+        boxGuia = g
+        list.addView(g)
+        pintarGuia()
         estado.text = "Se actualiza solo cada 15 s mientras esta pantalla está abierta."
+    }
+
+    // ------------------------------------------------------------------ [PANEL-TV-2] próximo programa
+
+    private fun leerGuia() {
+        if (leyendoGuia || System.currentTimeMillis() - guiaLeida < GUIA_CADA_MS) return
+        leyendoGuia = true
+        Thread {
+            val res = try {
+                val ocultos = Store.hiddenUrls()
+                val favs = Store.chFavChannels().filter { !ocultos.contains(it.url) }
+                val guia = Epg.fromCaches(applicationContext, favs)
+                favs.mapNotNull { c -> guia[c.url]?.let { c.name to it } }
+            } catch (e: Exception) { DebugLog.err("PANEL-TV guia", e); emptyList() }
+            runOnUiThread {
+                leyendoGuia = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                guiaLeida = System.currentTimeMillis()
+                favGuia = res
+                pintarGuia()
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun proximos(): List<PanelTv.Prox> {
+        val now = System.currentTimeMillis()
+        return favGuia.mapNotNull { (nombre, progs) ->
+            val ahora = progs.firstOrNull { it.start <= now && it.stop > now }
+            val sigue = progs.firstOrNull { it.start > now }
+            if (ahora == null && sigue == null) null else PanelTv.Prox(nombre,
+                ahora?.let { "Ahora: ${it.title} (hasta ${Epg.hhmm(it.stop)})" } ?: "",
+                sigue?.let { "${Epg.hhmm(it.start)} ${it.title}" } ?: "")
+        }.take(TOPE_GUIA)
+    }
+
+    private fun pintarGuia() {
+        val box = boxGuia ?: return
+        box.removeAllViews()
+        val ps = proximos()
+        if (ps.isEmpty()) return
+        val t = TextView(this)
+        t.text = "Próximo programa"
+        t.textSize = 14f
+        t.setTypeface(null, android.graphics.Typeface.BOLD)
+        t.setTextColor(ContextCompat.getColor(this, R.color.vlc_muted))
+        t.setPadding(dp(4), dp(10), dp(4), dp(4))
+        box.addView(t)
+        for (p in ps) {
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.background = DevUi.card(this)
+            col.setPadding(dp(14), dp(10), dp(14), dp(10))
+            val t1 = TextView(this)
+            t1.text = p.canal
+            t1.textSize = 16f
+            t1.setTextColor(ContextCompat.getColor(this, R.color.vlc_text))
+            col.addView(t1)
+            val t2 = TextView(this)
+            t2.text = listOf(p.ahora, p.sigue).filter { it.isNotEmpty() }.joinToString("\n")
+            t2.textSize = 12f
+            t2.setTextColor(ContextCompat.getColor(this, R.color.vlc_muted))
+            col.addView(t2)
+            col.setOnClickListener { startActivity(Intent(this, M3uActivity::class.java)) }
+            box.addView(col)
+        }
     }
 
     private fun fila(f: Fila): View {
@@ -378,11 +459,12 @@ class PanelCasaActivity : CastvActivity() {
             PanelTv.Linea(when (f.clave.substringBefore(':')) { "red" -> "Red"; "tv", "tvm" -> "TV"; "cam" -> "Cámaras"; else -> "Equipos" },
                 f.icono, f.nombre + (if (antes[f.clave] == true) tardanza[f.clave]?.let { " · $it ms" } ?: "" else ""), if (f.port > 0) antes[f.clave] else null)
         }
+        val prox = proximos()
         mandando = true
         Thread {
             var motivo: String? = null
             try {
-                motivo = FotosTv.mandarJpeg(PanelTv.dibujar(lineas, System.currentTimeMillis()), "Panel de la casa")
+                motivo = FotosTv.mandarJpeg(PanelTv.dibujar(lineas, System.currentTimeMillis(), prox), "Panel de la casa")
             } catch (e: Exception) {
                 DebugLog.err("PANEL-TV", e)
                 motivo = "No se pudo dibujar el panel"

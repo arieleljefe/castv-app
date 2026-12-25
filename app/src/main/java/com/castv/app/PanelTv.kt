@@ -19,11 +19,16 @@ import java.util.Locale
 object PanelTv {
     class Linea(val grupo: String, val icono: String, val nombre: String, val ok: Boolean?)
 
+    /** [PANEL-TV-2] Lo que dan en un canal favorito; [ahora] o [sigue] pueden venir vacíos. */
+    class Prox(val canal: String, val ahora: String, val sigue: String)
+
     private const val W = 1920
     private const val H = 1080
     private const val ARRIBA = 250
     private const val FILA = 68
     private const val POR_COLUMNA = 11
+    private const val POR_COLUMNA_CON_GUIA = 7   // [PANEL-TV-2] deja sitio abajo para la programación
+    private const val GUIA_Y = 770
     private const val COL_W = 840
     private const val X1 = 80
     private const val X2 = 1000
@@ -38,7 +43,8 @@ object PanelTv {
 
     private fun mayuscula(s: String) = if (s.isEmpty()) s else s.substring(0, 1).uppercase() + s.substring(1)
 
-    fun dibujar(lineas: List<Linea>, ahora: Long): ByteArray {
+    fun dibujar(lineas: List<Linea>, ahora: Long, proximos: List<Prox> = emptyList()): ByteArray {
+        val porColumna = if (proximos.isEmpty()) POR_COLUMNA else POR_COLUMNA_CON_GUIA
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(0xFF101418.toInt())
@@ -72,21 +78,21 @@ object PanelTv {
             if (l.grupo != grupo) { grupo = l.grupo; celdas.add(Celda(grupo, null)) }
             celdas.add(Celda(null, l))
         }
-        val cupo = POR_COLUMNA * 2
+        val cupo = porColumna * 2
         var slot = 0
         var pintadas = 0
         for (i in celdas.indices) {
             val ce = celdas[i]
-            if (ce.cabecera != null && slot % POR_COLUMNA == POR_COLUMNA - 1) slot++   // una cabecera no se queda sola al pie de la columna
+            if (ce.cabecera != null && slot % porColumna == porColumna - 1) slot++   // una cabecera no se queda sola al pie de la columna
             val ultima = i == celdas.size - 1
             if (slot >= cupo || (slot == cupo - 1 && !ultima)) {   // no cabe todo: aviso en la última casilla
                 val s = minOf(slot, cupo - 1)
                 tp.color = TENUE; tp.typeface = Typeface.DEFAULT; tp.textSize = 36f; tp.textAlign = Paint.Align.LEFT
-                c.drawText("+ " + (lineas.size - pintadas) + " más en el teléfono", (if (s >= POR_COLUMNA) X2 else X1).toFloat(), (ARRIBA + (s % POR_COLUMNA) * FILA + 44).toFloat(), tp)
+                c.drawText("+ " + (lineas.size - pintadas) + " más en el teléfono", (if (s >= porColumna) X2 else X1).toFloat(), (ARRIBA + (s % porColumna) * FILA + 44).toFloat(), tp)
                 break
             }
-            val x = if (slot >= POR_COLUMNA) X2 else X1
-            val y = ARRIBA + (slot % POR_COLUMNA) * FILA + 44
+            val x = if (slot >= porColumna) X2 else X1
+            val y = ARRIBA + (slot % porColumna) * FILA + 44
             if (ce.cabecera != null) {
                 tp.color = TENUE; tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 32f; tp.textAlign = Paint.Align.LEFT
                 c.drawText(ce.cabecera.uppercase(), x.toFloat(), y.toFloat(), tp)
@@ -109,6 +115,23 @@ object PanelTv {
                 pintadas++
             }
             slot++
+        }
+
+        // [PANEL-TV-2] próximo programa, a todo el ancho
+        if (proximos.isNotEmpty()) {
+            tp.color = TENUE; tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 32f; tp.textAlign = Paint.Align.LEFT
+            c.drawText("PRÓXIMO PROGRAMA", X1.toFloat(), GUIA_Y.toFloat(), tp)
+            fun corto(t: String, ancho: Float) = TextUtils.ellipsize(t, tp, ancho, TextUtils.TruncateAt.END).toString()
+            tp.textSize = 36f
+            for ((i, p2) in proximos.take(4).withIndex()) {
+                val y = (GUIA_Y + 58 + i * 54).toFloat()
+                tp.typeface = Typeface.DEFAULT_BOLD; tp.color = BLANCO
+                c.drawText(corto(p2.canal, 400f), X1.toFloat(), y, tp)
+                tp.typeface = Typeface.DEFAULT
+                c.drawText(corto(p2.ahora, 700f), (X1 + 430).toFloat(), y, tp)
+                tp.color = TENUE
+                c.drawText(corto(p2.sigue, 590f), (X1 + 1170).toFloat(), y, tp)
+            }
         }
 
         // pie

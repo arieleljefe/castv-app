@@ -159,7 +159,14 @@ object Epg {
         for ((k, v) in progs) sorted[k] = v.sortedBy { it.start }
         val g = Guide(sorted, names, System.currentTimeMillis())
         if (stillCurrent()) guide = g
-        writeCache(cache, g)
+        // [PANEL-TV-2] los favoritos no guardan tvg-id: se anota qué id le toca a cada nombre (solo lo lee el panel)
+        val propios = HashMap<String, String>()
+        for (c in channels) {
+            val k = key(c.name)
+            val t = c.tvgId.lowercase()
+            if (k.isNotEmpty() && sorted.containsKey(t)) propios[k] = t
+        }
+        writeCache(cache, g, propios)
         return "guía descargada: ${sorted.size} canales con programación"
     }
 
@@ -308,11 +315,12 @@ object Epg {
 
     // ------------------------------------------------------------ Copia guardada
 
-    private fun writeCache(f: File, g: Guide) {
+    private fun writeCache(f: File, g: Guide, propios: Map<String, String>) {
         try {
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.bufferedWriter(Charsets.UTF_8).use { w ->
                 for ((k, id) in g.names) w.write("N\t$k\t$id\n")
+                for ((k, id) in propios) w.write("C\t$k\t$id\n")
                 for ((id, l) in g.progs) for (p in l) w.write("P\t$id\t${p.start}\t${p.stop}\t${p.title}\n")
             }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
@@ -342,6 +350,50 @@ object Epg {
             for ((k, v) in progs) sorted[k] = v.sortedBy { it.start }
             Guide(sorted, names, f.lastModified())
         } catch (e: Exception) { null }
+    }
+
+    /**
+     * [PANEL-TV-2] Programación de [channels] sacada de las copias guardadas de todas las listas, la más reciente primero.
+     * No usa la red ni toca la guía cargada. La clave del resultado es el enlace del canal. Llamar desde un hilo aparte.
+     */
+    fun fromCaches(ctx: Context, channels: List<M3uChannel>): Map<String, List<Prog>> {
+        val out = HashMap<String, List<Prog>>()
+        if (!enabled(ctx) || channels.isEmpty()) return out
+        val files = ctx.cacheDir.listFiles()?.filter { it.name.startsWith("epg_") && it.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() } ?: return out
+        val now = System.currentTimeMillis()
+        for (f in files) {
+            val pend = channels.filter { !out.containsKey(it.url) }
+            if (pend.isEmpty()) break
+            try {
+                val keys = pend.map { key(it.name) }.filter { it.isNotEmpty() }.toSet()
+                val wanted = pend.map { it.tvgId.lowercase() }.filter { it.isNotEmpty() }.toHashSet()
+                val byName = HashMap<String, String>()
+                val own = HashMap<String, String>()
+                val progs = HashMap<String, ArrayList<Prog>>()
+                f.bufferedReader(Charsets.UTF_8).useLines { seq ->
+                    for (line in seq) {
+                        val a = line.split('\t')
+                        if (a.size >= 3 && (a[0] == "N" || a[0] == "C")) {   // van antes que los programas
+                            if (a[1] in keys) {
+                                if (a[0] == "C") own[a[1]] = a[2] else byName[a[1]] = a[2]
+                                wanted.add(a[2])
+                            }
+                        } else if (a.size >= 5 && a[0] == "P" && a[1] in wanted) {
+                            val st = a[2].toLongOrNull() ?: continue
+                            val sp = a[3].toLongOrNull() ?: continue
+                            if (sp > now) progs.getOrPut(a[1]) { ArrayList() }.add(Prog(st, sp, a[4]))
+                        }
+                    }
+                }
+                for (c in pend) {
+                    val k = key(c.name)
+                    val id = listOfNotNull(c.tvgId.lowercase(), own[k], byName[k]).firstOrNull { progs.containsKey(it) } ?: continue
+                    out[c.url] = progs.getValue(id).sortedBy { it.start }
+                }
+            } catch (e: Exception) { DebugLog.err("PANEL-TV guia", e) }
+        }
+        return out
     }
 
     // ------------------------------------------------------------ Consultar
