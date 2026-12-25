@@ -373,7 +373,11 @@ class CamerasActivity : CastvActivity() {
 
     /** [CAMARAS-ALERTA-2a] Qué parte de la imagen cuenta. */
     private fun pedirZona(c: Cameras.Cam, sens: Int, modo: Int) {
-        Hojas.lista(this, "Zona", AlertaReglas.zonas) { z -> pedirHorario(c, sens, modo, z) }   // [INTERFAZ-1l]
+        val opciones = arrayOf(*AlertaReglas.zonas, "Dibujar con el dedo…")
+        Hojas.lista(this, "Zona", opciones) { z ->   // [INTERFAZ-1l]
+            if (z < AlertaReglas.zonas.size) pedirHorario(c, sens, modo, z)
+            else ZonaDibujo.pedir(this, c) { dibujada -> pedirHorario(c, sens, modo, dibujada) }   // [ZONA-DIBUJO-1]
+        }
     }
 
     /** [CAMARAS-ALERTA-2a] Cuándo avisa. */

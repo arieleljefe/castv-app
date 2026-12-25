@@ -20,6 +20,23 @@ class AlertaReglasTest {
         assertTrue(AlertaReglas.enZona(5, 32, 18, 64, 36))
     }
 
+    @Test fun zonaDibujadaIdaYVuelta() {
+        val z = AlertaReglas.zonaDibujada(80, 90, 20, 30)
+        assertEquals(listOf(20, 30, 80, 90), AlertaReglas.rectangulo(z)!!.toList())
+        assertTrue(AlertaReglas.enZona(z, 32, 18, 64, 36))
+        assertFalse(AlertaReglas.enZona(z, 0, 0, 64, 36))
+        assertFalse(AlertaReglas.enZona(z, 63, 35, 64, 36))
+        assertEquals(z, AlertaReglas.decodificar(AlertaReglas.codificar(1, 0, z, 0, 0))!![2])
+        assertEquals("Zona dibujada", AlertaReglas.nombreZona(z))
+    }
+
+    @Test fun zonaDibujadaMinimaYNoValida() {
+        assertEquals(listOf(90, 0, 100, 10), AlertaReglas.rectangulo(AlertaReglas.zonaDibujada(100, 0, 100, 0))!!.toList())
+        assertEquals(null, AlertaReglas.rectangulo(5))
+        assertEquals(null, AlertaReglas.rectangulo(1000))
+        assertEquals(null, AlertaReglas.decodificar("1|0|9|0|0"))
+    }
+
     private fun caja(ymin: Float, xmin: Float, ymax: Float, xmax: Float) = floatArrayOf(ymin, xmin, ymax, xmax)
 
     @Test fun blancosSonPersonaYVehiculos() {

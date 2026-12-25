@@ -20,6 +20,9 @@ class DetectorObjetos(ctx: Context) {
     private val puntos = Array(1) { FloatArray(MAX) }
     private val cuenta = FloatArray(1)
     private var cerrado = false
+    /** [ZONA-DIBUJO-1] Cajas [ymin, xmin, ymax, xmax] de lo que contó en la última búsqueda. */
+    @Volatile var ultimasCajas: List<FloatArray> = emptyList()
+        private set
 
     init {
         val bytes = ctx.assets.open(MODELO).use { it.readBytes() }
@@ -41,6 +44,7 @@ class DetectorObjetos(ctx: Context) {
      */
     @Synchronized
     fun buscar(buf: ByteBuffer, rowStride: Int, pixelStride: Int, ancho: Int, alto: Int, zona: Int, cols: Int, filas: Int): Int {
+        ultimasCajas = emptyList()
         if (cerrado) return -1
         var k = 0
         for (y in 0 until LADO) {
@@ -60,7 +64,9 @@ class DetectorObjetos(ctx: Context) {
         salidas[2] = puntos
         salidas[3] = cuenta
         interprete.runForMultipleInputsOutputs(arrayOf<Any>(entrada), salidas)
-        return AlertaReglas.mejorBlanco(clases[0], puntos[0], cajas[0], cuenta[0].toInt().coerceIn(0, MAX), MINIMO, zona, cols, filas)
+        val n = cuenta[0].toInt().coerceIn(0, MAX)
+        ultimasCajas = AlertaReglas.blancos(clases[0], puntos[0], cajas[0], n, MINIMO, zona, cols, filas).map { cajas[0][it].copyOf() }
+        return AlertaReglas.mejorBlanco(clases[0], puntos[0], cajas[0], n, MINIMO, zona, cols, filas)
     }
 
     @Synchronized

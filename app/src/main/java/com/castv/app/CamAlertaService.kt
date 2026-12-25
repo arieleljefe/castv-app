@@ -9,6 +9,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.media.Image
 import android.media.ImageReader
@@ -74,6 +78,7 @@ class CamAlertaService : Service() {
     private var descartes = 0
     private var falloDetector = false
     @Volatile private var ultimoQue: String? = null
+    @Volatile private var fotoAviso: Bitmap? = null   // [ZONA-DIBUJO-1] cuadro del último aviso, con sus cajas
     private val vigilando: String get() = if (solo && detector == null) "Vigilando (avisa todo movimiento)" else "Vigilando"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -214,6 +219,7 @@ class CamAlertaService : Service() {
             }
             if (cambiados > total * umbral && (ultimoAviso == 0L || ahora - ultimoAviso > 60_000L)) {
                 var que: String? = null
+                var foto: Bitmap? = null
                 if (solo) {
                     // [CAMARAS-ALERTA-2b] mira el cuadro como mucho cada 2 s y solo avisa si ve persona o vehículo
                     if (ahora - ultimaBusqueda < 2_000L) return
@@ -233,11 +239,15 @@ class CamAlertaService : Service() {
                             if (descartes == 1 || descartes % 50 == 0) DebugLog.add("CAMARA-ALERTA: movimiento sin persona ni vehículo (" + descartes + ")")
                             return
                         }
-                        if (clase >= 0) que = AlertaReglas.etiqueta(clase)
+                        if (clase >= 0) {
+                            que = AlertaReglas.etiqueta(clase)
+                            foto = fotoConCajas(buf, plano.rowStride, plano.pixelStride, det.ultimasCajas)
+                        }
                     }
                 }
                 val queFinal = que
                 ultimoQue = queFinal
+                fotoAviso = foto
                 ultimoAviso = ahora
                 DebugLog.add("CAMARA-ALERTA: movimiento (" + (cambiados * 100 / total) + " %)" + (if (queFinal != null) " · " + queFinal.lowercase() else ""))
                 ui.post { avisar("Toca para ver la cámara", queFinal); grabarClip() }
@@ -248,6 +258,21 @@ class CamAlertaService : Service() {
                 DebugLog.add("CAMARA-ALERTA imagen: " + e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
         } finally { img?.close() }
+    }
+
+    /** [ZONA-DIBUJO-1] Copia del cuadro con un recuadro en cada persona o vehículo; null si no se puede. */
+    private fun fotoConCajas(buf: java.nio.ByteBuffer, rowStride: Int, pixelStride: Int, cajas: List<FloatArray>): Bitmap? = try {
+        val foto = ZonaDibujo.aBitmap(buf, rowStride, pixelStride, ancho, alto)
+        val lienzo = Canvas(foto)
+        val trazo = Paint(Paint.ANTI_ALIAS_FLAG)
+        trazo.style = Paint.Style.STROKE
+        trazo.strokeWidth = 5f
+        trazo.color = Color.YELLOW
+        for (b in cajas) lienzo.drawRect(b[1] * ancho, b[0] * alto, b[3] * ancho, b[2] * alto, trazo)
+        foto
+    } catch (e: Throwable) {
+        DebugLog.add("CAMARA-ALERTA foto: " + e.javaClass.simpleName)
+        null
     }
 
     private fun crearCanales() {
@@ -286,7 +311,7 @@ class CamAlertaService : Service() {
                 Intent(this, CameraViewActivity::class.java).putExtra("cam_id", c.id).putExtra("a_tv", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val n = NotificationCompat.Builder(this, CANAL_AVISO)
+            val b = NotificationCompat.Builder(this, CANAL_AVISO)
                 .setContentTitle((que ?: "Movimiento") + " en " + c.name)
                 .setContentText(texto)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
@@ -295,7 +320,8 @@ class CamAlertaService : Service() {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(ver)
                 .addAction(android.R.drawable.ic_media_play, "Ver en la TV", tele)
-                .build()
+            fotoAviso?.let { b.setLargeIcon(it).setStyle(NotificationCompat.BigPictureStyle().bigPicture(it).setSummaryText(texto)) }
+            val n = b.build()
             getSystemService(NotificationManager::class.java).notify(ID_AVISO, n)
         } catch (e: Exception) { DebugLog.err("CAMARA-ALERTA aviso", e) }
     }
@@ -399,6 +425,7 @@ class CamAlertaService : Service() {
         descartes = 0
         falloDetector = false
         ultimoQue = null
+        fotoAviso = null
     }
 
     override fun onDestroy() {
