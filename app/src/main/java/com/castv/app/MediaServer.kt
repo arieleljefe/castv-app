@@ -464,7 +464,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
         return r
     }
 
-    /** [REMOTO-54] /casa?c=código → lista; /casa/<clave>/v/<id>.mp4 y /casa/<clave>/canales.m3u. */
+    /** [REMOTO-54] /casa?c=código → lista; /casa/<clave>/v/<id>.mp4, /casa/<clave>/m/<id>.mp3 y /casa/<clave>/canales.m3u. */
     private fun serveCasa(session: IHTTPSession): Response {
         val nada = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "No encontrado")
         if (!CasaRemota.encendida() || Guest.isOn(context) || !CasaRemota.permitida(session.headers["remote-addr"] ?: "")) return nada
@@ -475,11 +475,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (partes.size == 1) {
                 val intento = session.parameters["c"]?.firstOrNull() ?: return html(CasaRemota.formulario())
                 val k = CasaRemota.entrar(intento) ?: return html(CasaRemota.formulario())
-                val filas = CasaRemota.videos(context).joinToString("") {
-                    "<a href=\"/casa/$k/v/${it.id}.${it.name.substringAfterLast('.', "mp4")}\">${CasaRemota.escapar(it.name)}</a>"
-                }
-                html(CasaRemota.pagina("<h3>Canales</h3><a href=\"/casa/$k/canales.m3u\">Bajar mis canales favoritos (.m3u)</a><h3>Videos</h3>" +
-                    filas.ifEmpty { "No hay videos o falta el permiso en el equipo de casa" }))
+                html(CasaRemota.indice(k, CasaRemota.videos(context), CasaRemota.musica(context)))
             } else if (!CasaRemota.vale(partes[1])) {
                 nada
             } else if (partes.size == 3 && partes[2] == "canales.m3u") {
@@ -489,6 +485,10 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val id = partes[3].substringBeforeLast('.').toLongOrNull()
                 val v = CasaRemota.videos(context).firstOrNull { it.id == id } ?: return nada
                 serveFile(session, Uri.parse(v.uriString), MediaScanner.mimeFor(v.name, false))
+            } else if (partes.size == 4 && partes[2] == "m") {   // [CASA-MUSICA-1]
+                val id = partes[3].substringBeforeLast('.').toLongOrNull()
+                val m = CasaRemota.musica(context).firstOrNull { it.id == id } ?: return nada
+                serveFile(session, Uri.parse(m.uriString), MediaScanner.mimeFor(m.name, true))
             } else nada
         } catch (e: Exception) {
             DebugLog.err("REMOTO-54", e)

@@ -50,7 +50,7 @@ object TvCompartir {
         val texto = if (on) "Encendido. Código: ${CasaRemota.codigoActual()}\n\n" +
             CasaRemota.direcciones(MediaServer.port()).joinToString("\n") +
             "\n\nDeja este equipo en casa, enchufado y con la VPN activa. Se apaga solo en 72 h o si Android cierra la app."
-        else "Para un equipo que se queda en casa: desde fuera, con la misma VPN (Tailscale o WireGuard), abres en el navegador sus videos y bajas sus canales favoritos. Pide un código. No abre puertos en el router."
+        else "Para un equipo que se queda en casa: desde fuera, con la misma VPN (Tailscale o WireGuard), abres en el navegador sus videos y su música, y bajas sus canales favoritos. Pide un código. No abre puertos en el router."
         HojaAlerta(act)
             .setTitle("Mi casa desde fuera")
             .setMessage(texto)
