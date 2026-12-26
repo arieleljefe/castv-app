@@ -75,12 +75,14 @@ internal fun MainActivity.showMoreSheet() {
     // [ORG-1] Más = lo que haces ahora (acciones y vistas); lo que se configura una vez vive en Ajustes.
     // [UI-MAS-1] Primero lo más nuevo (Internet y equipos), «Biblioteca» partida en «Ver» y «Organizar»;
     // cada grupo se pliega tocando su título y la hoja tiene buscador. Ninguna opción está en dos grupos (R16).
-    // [REORDENAR-CASA-1a] grupos por lugar; número par por grupo (R16)
-    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 50, 52, 60, 61, 65, 69, 70, 71, 75, 76, 77, 78, 79, 80, 81, 82, 83))   // [ANUNCIO-TV-1a] 69   // [ANUNCIO-TV-1b] 70, su pareja: el grupo queda en 12   // [INTERFAZ-2a] 40, 41 y 48 van dentro de «Duplicar pantalla»
+    // [MAS-ORDEN-1] Lo de escuchar va arriba y «TV» se reparte en tres grupos cortos. Ninguna opción está en dos grupos (R16).
+    groups.add("Reproducir" to listOf(43, 1002, 25, 55, 62, 66))
+    groups.add("TV" to listOf(10, 58, 3, 1003, 57, 60, 61, 65))
+    groups.add("En la sala" to listOf(50, 52, 69, 70, 71, 75))
+    groups.add("Sonido y voz" to listOf(76, 77, 78, 79, 80, 81, 82, 83))
     groups.add("Casa" to listOf(53, 34, 59, 54, 63, 64, 73))   // [PORTAPAPELES-1]
     groups.add("Equipos" to listOf(37, 36, 74))
     groups.add("Privacidad" to listOf(19, 51, 72))
-    groups.add("Reproducir" to listOf(25, 55, 62, 66))
     titles.remove(49)   // [REORDENAR-CASA-1a] «Últimos envíos» ya está en Inicio
     if (Guest.isOn(this)) listOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 76, 77, 78, 79, 80, 83).forEach { titles.remove(it) }   // [SECCIONES-ORDEN-1] 67
     if (allItems.none { Store.isFav(it) }) titles.remove(22)
@@ -96,7 +98,7 @@ internal fun MainActivity.showMoreSheet() {
         1003 to (if (ScreenMirror.active && ScreenMirror.camera == null) "Activada" else "Apagada") + " · calidad " + ScreenMirror.qualityLabel(this) + " · llenar " + ScreenMirror.fillLabel(this))   // [INTERFAZ-2a]
     for ((vid, mem) in subMenus) if (mem.any { titles.containsKey(it) }) titles[vid] = subNames[vid] + ": " + subStates[vid]
     // [REORDENAR-CASA-1b] ahora viven en Video/Audio e Inicio; se quitan de Más para no repetirlos
-    listOf(1001, 1002, 22, 23, 32, 33, 21, 26, 45, 46, 43, 4, 18, 20, 29, 2, 31, 15, 42, 47).forEach { titles.remove(it) }
+    listOf(1001, 22, 23, 32, 33, 21, 26, 4, 18, 20, 29, 2, 31, 15, 42, 47).forEach { titles.remove(it) }
     val known = groups.flatMap { it.second }.toSet() + subMenus.values.flatten()
     val inSettings = setOf(11, 12, 13, 14, 16, 17, 1, 5, 6, 7, 8, 9, 28, 35, 44)   // [UI-1b] viven en Ajustes · [MAS-AUDIO-1] 1, 5, 6, 7, 8, 9 y 28 viven en el ⋮
     val extra = titles.keys.filter { it !in known && it !in inSettings }.sorted()
@@ -108,7 +110,8 @@ internal fun MainActivity.showMoreSheet() {
         orientation = android.widget.LinearLayout.VERTICAL
         setPadding(0, dp(12), 0, dp(20))
         background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Themes.color(this@showMoreSheet, R.attr.castvSheetBg))   // [TEMAS-2] [FONDO-PANEL-1]
+            // [MAS-VIDRIO-1] el color del tema al 80 %, con o sin imagen de fondo: se ve lo de atrás
+            setColor((Themes.color(this@showMoreSheet, R.attr.castvSheetBg) and 0x00FFFFFF) or (0xCC shl 24))
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
     }
@@ -255,7 +258,7 @@ internal fun MainActivity.showMoreSheet() {
             val shown = expanded.filter { titles.containsKey(it) && (!filtering || norm(titles[it] ?: "").contains(q)) }
             if (shown.isEmpty()) continue
             any = true
-            val isOpen = sp.getBoolean("open_" + name, name != "Organizar")
+            val isOpen = sp.getBoolean("open2_" + name, name == "Reproducir" || name == "TV")
             val head = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
@@ -263,7 +266,7 @@ internal fun MainActivity.showMoreSheet() {
                 if (!filtering) {
                     setBackgroundResource(sel.resourceId)
                     setOnClickListener {
-                        sp.edit().putBoolean("open_" + name, !isOpen).apply()
+                        sp.edit().putBoolean("open2_" + name, !isOpen).apply()
                         render(query)
                     }
                 }
@@ -483,7 +486,13 @@ internal fun MainActivity.showMoreSheet() {
         android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     // [SECCIONES-5] mientras la hoja sube, un velo más oscuro tapa los textos de detrás; al llegar, vuelve al de siempre
-    val dim = sheet.window?.attributes?.dimAmount ?: 0.6f
+    val dim = 0.35f   // [MAS-VIDRIO-1] velo suave para que la transparencia se note
+    sheet.window?.setDimAmount(dim)
+    // [MAS-VIDRIO-1] desde Android 12, lo de atrás se ve desenfocado (si el teléfono lo permite) y el texto se lee mejor
+    if (Build.VERSION.SDK_INT >= 31) sheet.window?.let { w ->
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        w.attributes = w.attributes.apply { blurBehindRadius = dp(24) }
+    }
     val animScale = CastvMotion.scale(this)
     if (animScale > 0f) sheet.window?.setDimAmount(0.9f)
     sheet.setOnShowListener {
