@@ -27,6 +27,16 @@ class CasaRemotaTest {
         assertFalse(CasaRemota.indice("abc", listOf(v), emptyList()).contains("<audio"))
     }
 
+    @Test fun paginasDeFotos() {
+        val claves = (1..61).map { "f$it" }
+        val uno = CasaRemota.paginaFotos("abc", claves, 0)
+        assertTrue(uno.contains("/casa/abc/t/f60.jpg"))
+        assertFalse(uno.contains("f61.jpg"))
+        assertTrue(uno.contains("fotos?p=1"))
+        assertTrue(CasaRemota.paginaFotos("abc", claves, 99).contains("/casa/abc/f/f61.jpg"))
+        assertTrue(CasaRemota.paginaFotos("abc", emptyList(), 0).contains("página 1 de 1"))
+    }
+
     @Test fun direcciones() {
         assertTrue(CasaRemota.permitida("100.101.1.2"))
         assertTrue(CasaRemota.permitida("192.168.1.9"))

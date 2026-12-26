@@ -87,7 +87,7 @@ object CasaRemota {
             "l.forEach(function(x,n){x.onclick=function(e){e.preventDefault();p(n)}});a.onended=function(){p(i+1)}</script>"
 
     /** [CASA-MUSICA-1] La lista tras entrar: canales, videos y música. [k] es la clave de la sesión. */
-    fun indice(k: String, videos: List<MediaItem>, musica: List<MediaItem>): String {
+    fun indice(k: String, videos: List<MediaItem>, musica: List<MediaItem>, hayFotos: Boolean = false): String {
         val v = videos.joinToString("") {
             "<a href=\"/casa/$k/v/${it.id}.${MediaScanner.extFor(it.name, false)}\">${escapar(it.name)}</a>"
         }
@@ -95,11 +95,29 @@ object CasaRemota {
             val quien = if (it.artist.isEmpty()) "" else " · " + it.artist
             "<a class=m href=\"/casa/$k/m/${it.id}.${MediaScanner.extFor(it.name, true)}\">${escapar(titulo(it) + quien)}</a>"
         }
-        return pagina("<a href=\"#videos\">Ir a Videos (${videos.size})</a><a href=\"#musica\">Ir a Música (${musica.size})</a>" +
+        val fotos = if (hayFotos) "<a href=\"/casa/$k/fotos\">Ver mis fotos</a>"
+            else "<p>Fotos: elige la carpeta en el equipo de casa, en «Buscar por lo que se ve».</p>"
+        return pagina(fotos + "<a href=\"#videos\">Ir a Videos (${videos.size})</a><a href=\"#musica\">Ir a Música (${musica.size})</a>" +
             "<h3>Canales</h3><a href=\"/casa/$k/canales.m3u\">Bajar mis canales favoritos (.m3u)</a>" +
             "<h3 id=videos>Videos</h3>" + v.ifEmpty { "No hay videos o falta el permiso en el equipo de casa" } +
             "<h3 id=musica>Música</h3>" + m.ifEmpty { "No hay música o falta el permiso en el equipo de casa" } +
             "<div style=\"height:120px\"></div>" + if (musica.isEmpty()) "" else REPRODUCTOR)
+    }
+
+    const val FOTOS_POR_PAGINA = 60
+
+    /** [CASA-FOTOS-1] Una página de miniaturas; tocar una abre la foto. [n] empieza en 0 y se ajusta a las que hay. */
+    fun paginaFotos(k: String, claves: List<String>, n: Int): String {
+        val ultima = maxOf(0, (claves.size - 1) / FOTOS_POR_PAGINA)
+        val p = n.coerceIn(0, ultima)
+        val miniaturas = claves.drop(p * FOTOS_POR_PAGINA).take(FOTOS_POR_PAGINA).joinToString("") {
+            "<a style=\"display:inline-block;padding:2px\" href=\"/casa/$k/f/$it.jpg\">" +
+                "<img loading=lazy width=110 height=110 style=\"object-fit:cover\" src=\"/casa/$k/t/$it.jpg\"></a>"
+        }
+        val antes = if (p > 0) "<a href=\"/casa/$k/fotos?p=${p - 1}\">Más nuevas</a>" else ""
+        val despues = if (p < ultima) "<a href=\"/casa/$k/fotos?p=${p + 1}\">Más antiguas</a>" else ""
+        return pagina("<h3>Fotos (${claves.size}) · página ${p + 1} de ${ultima + 1}</h3>" +
+            miniaturas.ifEmpty { "No hay fotos en la carpeta elegida o ya no hay permiso" } + antes + despues)
     }
 
     /** Videos del teléfono de casa, sin las carpetas ocultas. */

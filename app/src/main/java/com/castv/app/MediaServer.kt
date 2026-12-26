@@ -475,7 +475,7 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             if (partes.size == 1) {
                 val intento = session.parameters["c"]?.firstOrNull() ?: return html(CasaRemota.formulario())
                 val k = CasaRemota.entrar(intento) ?: return html(CasaRemota.formulario())
-                html(CasaRemota.indice(k, CasaRemota.videos(context), CasaRemota.musica(context)))
+                html(CasaRemota.indice(k, CasaRemota.videos(context), CasaRemota.musica(context), CasaFotos.hayCarpeta(context)))
             } else if (!CasaRemota.vale(partes[1])) {
                 nada
             } else if (partes.size == 3 && partes[2] == "canales.m3u") {
@@ -485,6 +485,14 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val id = partes[3].substringBeforeLast('.').toLongOrNull()
                 val v = CasaRemota.videos(context).firstOrNull { it.id == id } ?: return nada
                 serveFile(session, Uri.parse(v.uriString), MediaScanner.mimeFor(v.name, false))
+            } else if (partes.size == 3 && partes[2] == "fotos") {   // [CASA-FOTOS-1]
+                val n = session.parameters["p"]?.firstOrNull()?.toIntOrNull() ?: 0
+                html(CasaRemota.paginaFotos(partes[1], CasaFotos.listar(context).map { it.clave }, n))
+            } else if (partes.size == 4 && (partes[2] == "t" || partes[2] == "f")) {
+                val lado = if (partes[2] == "t") 240 else 2048
+                val b = CasaFotos.jpeg(context, partes[3].substringBeforeLast('.'), lado) ?: return nada
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", java.io.ByteArrayInputStream(b), b.size.toLong())
+                    .also { it.addHeader("Cache-Control", "private, max-age=3600") }
             } else if (partes.size == 4 && partes[2] == "m") {   // [CASA-MUSICA-1]
                 val id = partes[3].substringBeforeLast('.').toLongOrNull()
                 val m = CasaRemota.musica(context).firstOrNull { it.id == id } ?: return nada
