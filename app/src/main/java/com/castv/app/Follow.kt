@@ -42,6 +42,7 @@ object Follow {
     fun setEnabled(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_ON, on).apply()
         if (!on) clearAuto(ctx)
+        GuiaWorker.ajustar(ctx)   // [GRABA-FONDO-1]
     }
 
     /** [GRABA-PALABRAS-1] «Grabar solos» los programas que coinciden. Apagado de fábrica. */
@@ -51,6 +52,7 @@ object Follow {
     fun setRecording(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean(K_REC, on).apply()
         if (!on) clearRecs(ctx)
+        GuiaWorker.ajustar(ctx)   // [GRABA-FONDO-1]
     }
 
     private fun clearRecs(ctx: Context, word: String? = null) {
@@ -133,12 +135,13 @@ object Follow {
 
     /**
      * Revisa [favs] contra la guía cargada y deja los avisos al día. Llamar desde un hilo aparte (lee la guía y
-     * programa alarmas). Devuelve una frase corta para avisar a Ariel (también va al `/log`, sin enlaces ni títulos, R9).
+     * programa alarmas). Con [guia] (enlace del canal → programas) se usa esa en lugar de la cargada [GRABA-FONDO-1]. Devuelve una frase corta para avisar a Ariel (también va al `/log`, sin enlaces ni títulos, R9).
      */
     @Synchronized
-    fun sync(ctx: Context, favs: List<M3uChannel>): String {
+    fun sync(ctx: Context, favs: List<M3uChannel>, guia: Map<String, List<Epg.Prog>>? = null): String {
         val app = ctx.applicationContext
         if (!enabled(app)) return "Seguir programas está apagado"
+        GuiaWorker.ajustar(app)   // quien ya lo tenía encendido queda programado al cargar la guía
         val ws = words(app)
         // una palabra quitada (por otra vía) ya no sostiene sus avisos
         for (o in Reminders.autos(app)) {
@@ -157,9 +160,9 @@ object Follow {
         val wanted = LinkedHashMap<String, Want>()
         for (c in favs) {
             if (Xtream.isXtream(c.url)) continue                 // R9: enlace con usuario y clave
-            if (!Epg.covers(c)) continue
+            if (if (guia != null) !guia.containsKey(c.url) else !Epg.covers(c)) continue
             checked.add(c.url)
-            for (p in Epg.upcoming(c, 400)) {
+            for (p in if (guia != null) guia[c.url].orEmpty() else Epg.upcoming(c, 400)) {
                 if (p.start <= now || p.start > now + HORIZON_MS) continue
                 val t = Epg.fold(p.title)
                 val i = folded.indexOfFirst { it.isNotEmpty() && t.contains(it) }
