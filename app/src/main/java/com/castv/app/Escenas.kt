@@ -10,7 +10,7 @@ import kotlin.concurrent.thread
  */
 private val NOMBRES = arrayOf("🎬 Cine", "🎵 Música", "🌙 Dormir", "🚪 Salir")
 private val VOLUMENES = intArrayOf(-1, 0, 5, 10, 15, 20, 25, 30, 40, 50)
-private val ACCIONES = arrayOf("No tocar", "Detener lo que suena", "Detener y apagar la TV (solo Roku)")
+private val ACCIONES = arrayOf("No tocar", "Detener lo que suena", "Detener y apagar la TV (Roku, LG y Samsung)")
 private val SECCIONES = arrayOf("" to "Ninguna", "video" to "Videos", "music" to "Música", "channels" to "Canales", "radio" to "Radio")
 private val CAMARA = arrayOf("No tocar", "Empezar a vigilar", "Dejar de vigilar")
 
@@ -120,16 +120,25 @@ private fun MainActivity.correrEscena(n: Int) {
     fun avisar() = toast(NOMBRES[n] + (if (notas.isEmpty()) ": hecho" else ": " + notas.joinToString("; ")))
     if (!tocaTv || ip == null) { avisar(); return }
     val roku = TvController.esRoku
+    // [ESCENA-APAGAR-1] LG y Samsung se apagan por su propio canal de control, no por el puerto de video
+    val web = TvController.esWeb
+    val tv = TvController.Tv(TvController.tvName, ip, TvController.tvPort, TvController.controlPath)
     thread {
         try {
-            if (!TvController.isReachable()) notas.add("la TV no contesta")
+            val marca = if (!web) null else TvLista.via(applicationContext, tv)
+                .takeIf { it == TvLista.Via.LG || it == TvLista.Via.SAMSUNG }
+            if (marca == null && !TvController.isReachable()) notas.add("la TV no contesta")
             else {
                 if (e.vol >= 0) {
                     runOnUiThread { if (!isFinishing) mandoVolumen(e.vol) }
                     Thread.sleep(1500)   // que el volumen llegue antes de apagar
                 }
                 if (e.tv == 2) {
-                    if (!roku) notas.add("esta TV no se apaga desde CASTV")
+                    if (marca != null) {
+                        val r = TvMarcas.apagar(applicationContext, marca, ip)
+                        if (!r.ok) notas.add("no se apagó: " + r.texto)
+                    }
+                    else if (!roku) notas.add("esta TV no se apaga desde CASTV")
                     else {
                         val r = RokuEcp.tecla(ip, "PowerOff")
                         if (r.code !in 200..299) notas.add("no se apagó: " + RokuEcp.motivo(r))

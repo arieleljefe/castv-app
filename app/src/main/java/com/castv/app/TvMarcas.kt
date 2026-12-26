@@ -92,6 +92,107 @@ object TvMarcas {
             .put("data", JSONObject().put("appId", "org.tizen.browser").put("action_type", "NATIVE_LAUNCH").put("metaTag", url)))
         .toString()
 
+    // ------------------------------------------------------------------ [ESCENA-APAGAR-1] apagar desde una escena
+
+    private const val APAGAR_ESPERA_MS = 6000L
+
+    /** Apaga una LG o Samsung ya emparejada. No espera a que alguien acepte avisos en la TV. Llamar desde un hilo aparte. */
+    fun apagar(ctx: Context, via: TvLista.Via, ip: String): Resultado {
+        if (!TvWebSocket.esLan(ip)) return Resultado(false, "la TV no está en la red local")
+        return try {
+            when (via) {
+                TvLista.Via.LG -> apagarLg(ctx, ip)
+                TvLista.Via.SAMSUNG -> apagarSamsung(ctx, ip)
+                else -> Resultado(false, "esta TV no se apaga desde CASTV")
+            }
+        } catch (e: Exception) {
+            DebugLog.err("TV MARCAS apagar", e)
+            Resultado(false, "no se pudo apagar")
+        }
+    }
+
+    private fun apagarLg(ctx: Context, ip: String): Resultado {
+        val clave = token(ctx, ip) ?: return Resultado(false, "empareja la TV primero en «Mando de la TV»")
+        for ((puerto, seguro) in listOf(3000 to false, 3001 to true)) {
+            val ws = TvWebSocket.abrir(ip, puerto, seguro, "/", 3000) ?: continue
+            try {
+                ws.enviar(registroLg(clave))
+                var pedido = false
+                val fin = System.currentTimeMillis() + APAGAR_ESPERA_MS
+                while (System.currentTimeMillis() < fin) {
+                    val m = ws.recibir(1000)
+                    if (m == null) {
+                        if (!ws.abierto) break
+                        continue
+                    }
+                    val o = try { JSONObject(m) } catch (e: Exception) { continue }
+                    val tipo = o.optString("type", "")
+                    if (tipo == "registered" && !pedido) {
+                        pedido = ws.enviar(JSONObject().put("type", "request").put("id", "apagar_1")
+                            .put("uri", "ssap://system/turnOff").toString())
+                    } else if (tipo == "error") {
+                        return Resultado(false, "la LG no permitió apagar; vuelve a emparejarla en «Mando de la TV»")
+                    } else if (tipo == "response" && o.optString("id", "") == "apagar_1") {
+                        return if (o.optJSONObject("payload")?.optBoolean("returnValue", true) != false) Resultado(true, "apagada")
+                            else Resultado(false, "la LG no se apagó")
+                    }
+                }
+                // al apagarse puede cortar antes de contestar
+                return if (pedido) Resultado(true, "apagado pedido")
+                    else Resultado(false, "la LG no aceptó la clave; vuelve a emparejarla en «Mando de la TV»")
+            } finally {
+                ws.cerrar()
+            }
+        }
+        return Resultado(false, "la LG no contesta")
+    }
+
+    /** KEY_POWER alterna: si la TV dice estar en reposo no se manda, para no encenderla. */
+    private fun samsungEnReposo(ip: String): Boolean = try {
+        val c = java.net.URL("http://$ip:8001/api/v2/").openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 2000
+        c.readTimeout = 2000
+        try {
+            val texto = c.inputStream.bufferedReader().use { it.readText() }
+            JSONObject(texto).optJSONObject("device")?.optString("PowerState", "") == "standby"
+        } finally { c.disconnect() }
+    } catch (e: Exception) { false }
+
+    private fun apagarSamsung(ctx: Context, ip: String): Resultado {
+        if (samsungEnReposo(ip)) return Resultado(true, "ya estaba apagada")
+        val nombre = URLEncoder.encode(android.util.Base64.encodeToString("CASTV".toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP), "UTF-8")
+        val previa = token(ctx, ip)
+        for ((puerto, seguro) in listOf(8002 to true, 8001 to false)) {
+            val ruta = "/api/v2/channels/samsung.remote.control?name=$nombre" +
+                (if (seguro && previa != null) "&token=" + URLEncoder.encode(previa, "UTF-8") else "")
+            val ws = TvWebSocket.abrir(ip, puerto, seguro, ruta, 3000) ?: continue
+            try {
+                val fin = System.currentTimeMillis() + APAGAR_ESPERA_MS
+                while (System.currentTimeMillis() < fin) {
+                    val m = ws.recibir(1000)
+                    if (m == null) {
+                        if (!ws.abierto) break
+                        continue
+                    }
+                    val o = try { JSONObject(m) } catch (e: Exception) { continue }
+                    val evento = o.optString("event", "")
+                    if (evento == "ms.channel.unauthorized") break
+                    if (evento == "ms.channel.connect") {
+                        val tecla = JSONObject().put("method", "ms.remote.control").put("params",
+                            JSONObject().put("Cmd", "Click").put("DataOfCmd", "KEY_POWER").put("Option", "false")
+                                .put("TypeOfRemote", "SendRemoteKey"))
+                        if (!ws.enviar(tecla.toString())) break
+                        try { Thread.sleep(500) } catch (e: InterruptedException) { }
+                        return Resultado(true, "apagado pedido")
+                    }
+                }
+            } finally {
+                ws.cerrar()
+            }
+        }
+        return Resultado(false, "la Samsung no contesta o falta permitir CASTV («Mando de la TV»)")
+    }
+
     // ------------------------------------------------------------------ LG webOS
 
     internal fun registroLg(clave: String?): String {
