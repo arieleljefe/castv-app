@@ -297,7 +297,8 @@ internal fun MainActivity.showMoreSheet() {
                 // [MAS-ESTILO-1] cada título va en su panel translúcido: se lee sobre la imagen y se ve que se toca
                 setPadding(dp(16), dp(8), dp(16), dp(8))
                 minimumHeight = dp(44)
-                background = Tarjeta.cabecera(this@showMoreSheet)   // [MAS-TITULOS-1]
+                // [MAS-TITULOS-2] la sección abierta va más fuerte y con borde de 2 dp que las plegadas
+                background = if (isOpen && !filtering) Tarjeta.activa(this@showMoreSheet, 0x66) else Tarjeta.cabecera(this@showMoreSheet)
                 if (!filtering) {
                     foreground = ContextCompat.getDrawable(this@showMoreSheet, sel.resourceId)
                     setOnClickListener {
