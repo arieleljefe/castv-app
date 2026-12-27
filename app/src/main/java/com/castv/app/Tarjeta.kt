@@ -50,6 +50,17 @@ object Tarjeta {
         }
     }
 
+    /** [MAS-TITULOS-1] Título de sección de «Más»: tinte de acento translúcido, para que no tenga el tono de sus opciones (R14). */
+    fun cabecera(ctx: Context): GradientDrawable {
+        val d = ctx.resources.displayMetrics.density
+        val acc = Themes.accentNow(ctx) and 0x00FFFFFF
+        return GradientDrawable().apply {
+            cornerRadius = RADIO_DP * d
+            setColor(acc or 0x38000000)
+            setStroke(d.toInt().coerceAtLeast(1), acc or 0x73000000)
+        }
+    }
+
     /** [TARJETA-3c] Tarjeta de una fila o cuadrícula: normal o marcada ([marcada]), con la ondulación de acento. */
     fun fila(ctx: Context, marcada: Boolean): RippleDrawable {
         val acc = Themes.accentNow(ctx)

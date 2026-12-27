@@ -297,7 +297,7 @@ internal fun MainActivity.showMoreSheet() {
                 // [MAS-ESTILO-1] cada título va en su panel translúcido: se lee sobre la imagen y se ve que se toca
                 setPadding(dp(16), dp(8), dp(16), dp(8))
                 minimumHeight = dp(44)
-                background = Tarjeta.fondo(this@showMoreSheet)
+                background = Tarjeta.cabecera(this@showMoreSheet)   // [MAS-TITULOS-1]
                 if (!filtering) {
                     foreground = ContextCompat.getDrawable(this@showMoreSheet, sel.resourceId)
                     setOnClickListener {
@@ -310,6 +310,7 @@ internal fun MainActivity.showMoreSheet() {
             head.addView(TextView(this).apply {
                 text = if (!filtering && !isOpen) name + " · " + shown.size else name
                 textSize = Tipo.FILA
+                setTypeface(null, android.graphics.Typeface.BOLD)   // [MAS-TITULOS-1]
                 setTextColor(col(R.color.vlc_text))
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
             })
@@ -317,7 +318,7 @@ internal fun MainActivity.showMoreSheet() {
                 head.addView(TextView(this).apply {
                     text = if (isOpen) "▾" else "▸"
                     textSize = 22f
-                    setTextColor(gris)
+                    setTextColor(accentColor())   // [MAS-TITULOS-1]
                 })
             }
             content.addView(head, android.widget.LinearLayout.LayoutParams(
