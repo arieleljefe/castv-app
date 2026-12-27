@@ -135,6 +135,21 @@ internal fun MainActivity.showMoreSheet() {
         java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
     fun iconFor(id: Int): Int = when (id) {
+        52 -> R.drawable.ic_menu_personas   // [MAS-ESTILO-1]
+        53 -> R.drawable.ic_menu_casa   // [MAS-ESTILO-1]
+        60 -> R.drawable.ic_menu_mundo   // [MAS-ESTILO-1]
+        64 -> R.drawable.ic_menu_escena   // [MAS-ESTILO-1]
+        69 -> R.drawable.ic_menu_megafono   // [MAS-ESTILO-1]
+        70 -> R.drawable.ic_menu_mic   // [MAS-ESTILO-1]
+        71 -> R.drawable.ic_menu_juego   // [MAS-ESTILO-1]
+        76 -> R.drawable.ic_menu_llamada   // [MAS-ESTILO-1]
+        77 -> R.drawable.ic_menu_campana   // [MAS-ESTILO-1]
+        78 -> R.drawable.ic_menu_mic   // [MAS-ESTILO-1]
+        79 -> R.drawable.ic_menu_hablar   // [MAS-ESTILO-1]
+        80 -> R.drawable.ic_menu_lupa   // [MAS-ESTILO-1]
+        81 -> R.drawable.ic_menu_auriculares   // [MAS-ESTILO-1]
+        83 -> R.drawable.ic_menu_parlante   // [MAS-ESTILO-1]
+        75 -> R.drawable.ic_menu_lapiz
         1001 -> R.drawable.ic_mas_list   // [SECCIONES-8]
         1002 -> R.drawable.ic_mas_eq   // [SECCIONES-8]
         1003 -> R.drawable.ic_mas_mirror   // [INTERFAZ-2a]
@@ -157,27 +172,14 @@ internal fun MainActivity.showMoreSheet() {
         49 -> R.drawable.ic_mas_refresh   // [ENVIOS-TV-1]
         50 -> R.drawable.ic_nav_audio   // [FIESTA-27a]
         55 -> R.drawable.ic_vp_play   // [COCHE-42]
-        52 -> R.drawable.ic_phone   // [JUNTOS-25]
-        53 -> R.drawable.ic_tv   // [PANEL-CASA-31]
-        60 -> R.drawable.ic_phone   // [REORDENAR-CASA-1c]
         61 -> R.drawable.ic_tv
         62 -> R.drawable.ic_mas_list   // [VIAJE-1]
         63 -> R.drawable.ic_mas_link   // [PORTAPAPELES-1]
-        64 -> R.drawable.ic_mas_timer   // [ESCENAS-1]
         65 -> R.drawable.ic_mas_timer   // [AUTOPRUEBA-1]
         66 -> R.drawable.ic_mas_album   // [BIBLIO-ORDEN]
         67 -> R.drawable.ic_mas_sort   // [SECCIONES-ORDEN-1]
         68 -> R.drawable.ic_mas_list   // [COLECCIONES-1]
-        71 -> R.drawable.ic_tv   // [TRIVIA-1]
-        69 -> R.drawable.ic_tv   // [ANUNCIO-TV-1a]
-        78, 79 -> R.drawable.ic_mas_eq   // [VOZ-MANOS-1]
-        77 -> R.drawable.ic_mas_eq   // [AVISOS-TV-1]
-        80 -> R.drawable.ic_mas_eq   // [CANCION-1]
-        81 -> R.drawable.ic_mas_eq   // [AUDIO-PRIVADO-1]
         82 -> R.drawable.ic_mas_eq   // [SALA-1]
-        83 -> R.drawable.ic_mas_eq   // [CUARTOS-1]
-        76 -> R.drawable.ic_mas_eq   // [LLAMADA-TV-1]
-        70 -> R.drawable.ic_mas_eq   // [ANUNCIO-TV-1b]
         59 -> R.drawable.ic_dev_net   // [REORDENAR-CASA-1a]
         54 -> R.drawable.ic_phone   // [ENVIAR-QR-32]
         15 -> R.drawable.ic_mas_link
@@ -267,9 +269,12 @@ internal fun MainActivity.showMoreSheet() {
             val head = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(28), dp(16), dp(24), dp(6))   // [MAS-CLAUDE-1]
+                // [MAS-ESTILO-1] cada título va en su panel translúcido: se lee sobre la imagen y se ve que se toca
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                minimumHeight = dp(44)
+                background = Tarjeta.fondo(this@showMoreSheet)
                 if (!filtering) {
-                    setBackgroundResource(sel.resourceId)
+                    foreground = ContextCompat.getDrawable(this@showMoreSheet, sel.resourceId)
                     setOnClickListener {
                         sp.edit().putBoolean("open2_" + name, !isOpen).apply()
                         render(query)
@@ -278,18 +283,19 @@ internal fun MainActivity.showMoreSheet() {
             }
             head.addView(TextView(this).apply {
                 text = if (!filtering && !isOpen) name + " · " + shown.size else name
-                textSize = Tipo.SECUNDARIO
-                setTextColor(gris)   // [MAS-CLAUDE-1] título gris, como en Claude
+                textSize = Tipo.FILA
+                setTextColor(col(R.color.vlc_text))
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             if (!filtering) {
                 head.addView(TextView(this).apply {
                     text = if (isOpen) "▾" else "▸"
-                    textSize = Tipo.SECUNDARIO
+                    textSize = 22f
                     setTextColor(gris)
                 })
             }
-            content.addView(head)
+            content.addView(head, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(8), dp(16), dp(4)) })
             if (!filtering && !isOpen) continue
             // [MAS-CLAUDE-1] Una tarjeta redondeada por grupo, una opción por fila y línea fina entre filas.
             // El relleno sigue siendo translúcido (R14): mismo tono que el buscador.
@@ -314,8 +320,8 @@ internal fun MainActivity.showMoreSheet() {
                     val row = android.widget.LinearLayout(this).apply {
                         orientation = android.widget.LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
-                        minimumHeight = dp(58)
-                        setPadding(dp(16), dp(8), dp(14), dp(8))   // [MENUS-2] [MAS-CLAUDE-1]
+                        minimumHeight = dp(50)   // [MAS-ESTILO-1] filas más bajas
+                        setPadding(dp(16), dp(5), dp(14), dp(5))
                         setBackgroundResource(sel.resourceId)
                         setOnClickListener {
                             if (id in subMenus) { sheet.dismiss(); showSub(id); return@setOnClickListener }   // [SECCIONES-8]
