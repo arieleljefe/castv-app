@@ -47,6 +47,23 @@ object Hojas {
         if (onCancel != null) sheet.setOnCancelListener { onCancel() }   // [INTERFAZ-1c] Atrás o tocar fuera
     }
 
+    /** [MAS-ICONOS-2] Como [menu], con la vista que dé [icono] delante de cada fila. */
+    fun menuIconos(a: Activity, title: String, items: List<Pair<String, String>>, icono: (Int) -> android.view.View,
+                   onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
+        val root = Podcasts.sheetRoot(a)
+        root.addView(Podcasts.title(a, title))
+        lateinit var sheet: BottomSheetDialog
+        items.forEachIndexed { i, (label, detail) ->
+            val row = Podcasts.action(a, label, detail) { sheet.dismiss(); onPick(i) }
+            hide(row, detail)
+            (row.getChildAt(0).layoutParams as LinearLayout.LayoutParams).marginStart = Podcasts.dp(a, 14)
+            row.addView(icono(i), 0)
+            root.addView(row)
+        }
+        sheet = mostrar(a, root)
+        if (onCancel != null) sheet.setOnCancelListener { onCancel() }
+    }
+
     /** Elección única: marca con ✓ la actual y cierra al elegir. */
     fun choice(a: Activity, title: String, names: Array<String>, current: Int, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
         menu(a, title, names.mapIndexed { i, n -> (if (i == current) "✓ $n" else n) to "" }, onCancel, onPick)

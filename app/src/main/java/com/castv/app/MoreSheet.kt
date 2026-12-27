@@ -257,7 +257,7 @@ internal fun MainActivity.showMoreSheet() {
             val cut = full.indexOf(": ")
             (if (cut > 0) full.substring(0, cut) else full) to (if (cut > 0) full.substring(cut + 2) else "")
         }
-        Hojas.menu(this, subNames[vid] ?: "", items, { showMoreSheet() }) { i ->
+        Hojas.menuIconos(this, subNames[vid] ?: "", items, { circleIcon(iconFor(ids[it])) }, { showMoreSheet() }) { i ->   // [MAS-ICONOS-2]
             val sid = ids[i]
             if (sid == 41) {
                 Hojas.choice(this@showMoreSheet, "Calidad al duplicar", ScreenMirror.qualityNames(), ScreenMirror.quality(this@showMoreSheet), { showSub(vid) }) { q ->
