@@ -19,6 +19,8 @@ import java.io.ByteArrayOutputStream
  * Cada foto se reduce (lado largo máx. 1920), se gira según EXIF y se pasa a JPEG en memoria; MediaServer la sirve en
  * /foto/<n>.jpg (ver `serveFoto`) y `TvController.setUriAndPlay` la manda como imagen. El número <n> cambia con cada foto
  * para que la TV no reutilice la anterior. La TV elegida ya está en NetGuard (R15): `TvController.tvIp` se anota solo.
+ * [AMBIENTE-2] El modo ambiente sigue con el teléfono bloqueado: la CPU y la Wi-Fi ya las sujeta [CastvService]. Deja un aviso
+ * con «Apagar» y se apaga solo con poca batería sin cargar.
  * Una sola foto en memoria a la vez. Solo hay una lista activa; elegir otra reemplaza la anterior.
  * [MEJORA-FOTO-1] El botón «✨ Mejorar foto» del panel (No, Suave, Media) pasa cada foto por [ImagenMejora] antes de recodificarla.
  * [AMBIENTE-1] El botón «🕰 Modo ambiente» cambia de foto cada minuto (justo al cambiar el minuto) y le pone la hora, la fecha y lo próximo de tus favoritos ([Ambiente]).
@@ -40,6 +42,11 @@ object FotosTv {
     private var autoBtn: android.widget.Button? = null
     @Volatile private var ambiente = false   // [AMBIENTE-1] solo vale con el panel abierto; Terminar o elegir otras fotos lo apaga
     private var ambBtn: android.widget.Button? = null
+    private const val CANAL = "castv_ambiente"
+    private const val ID_AVISO = 7140
+    private const val APAGAR = "com.castv.app.AMBIENTE_APAGAR"
+    private const val BATERIA_MINIMA = 15
+    private var receptor: android.content.BroadcastReceiver? = null
     private val tick = Runnable { autoTick() }
     private val lock = Any()
     private var nextIdx = -1                 // [FOTOS-TV-1c] foto ya preparada de antemano (la siguiente)
@@ -83,6 +90,7 @@ object FotosTv {
         index = 0
         autoIdx = 0
         ambiente = false   // [AMBIENTE-1]
+        quitarAviso(act.applicationContext)   // [AMBIENTE-2]
         synchronized(lock) { nextIdx = -1; nextBytes = null }
         appCtx = act.applicationContext
         DebugLog.add("FOTOS-TV: cada foto se recodifica a JPEG nuevo, sin ubicación ni metadatos")   // [PRIVACIDAD-FOTOS-1]
@@ -173,20 +181,71 @@ object FotosTv {
         b.text = if (n == 0) "✨ Mejorar foto: No" else "✨ Mejorar foto: " + ImagenMejora.NOMBRES[n] + " (tocar para cambiar)"
     }
 
-    /** [AMBIENTE-1] Enciende o apaga el modo ambiente: foto cada minuto con reloj, y el teléfono no apaga la pantalla mientras dura. */
+    /** [AMBIENTE-1] Enciende o apaga el modo ambiente: foto cada minuto con reloj. [AMBIENTE-2] La pantalla puede apagarse. */
     private fun alternarAmbiente(b: android.widget.Button) {
         ambiente = !ambiente
-        try {
-            val w = dialog?.window
-            if (ambiente) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            else w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } catch (e: Exception) { }
+        appCtx?.let { if (ambiente) ponerAviso(it) else quitarAviso(it) }   // [AMBIENTE-2]
         DebugLog.add("AMBIENTE-1: " + if (ambiente) "encendido" else "apagado")
         refreshAmbiente()
         refreshAuto()
         schedule()
         appCtx?.let { sendCurrent(it) }   // se ve el efecto en la TV de una vez
     }
+
+    /** [AMBIENTE-2] Aviso fijo mientras dura, con «Apagar»: sirve con el teléfono bloqueado o si el panel ya no está a la vista. */
+    private fun ponerAviso(app: Context) {
+        try {
+            if (receptor == null) {
+                val r = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: Context?, i: android.content.Intent?) { apagarAmbiente(null) }
+                }
+                androidx.core.content.ContextCompat.registerReceiver(app, r, android.content.IntentFilter(APAGAR),
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+                receptor = r
+            }
+            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(android.app.NotificationChannel(CANAL, "Modo ambiente", android.app.NotificationManager.IMPORTANCE_LOW))
+            }
+            val apagar = android.app.PendingIntent.getBroadcast(app, 0, android.content.Intent(APAGAR).setPackage(app.packageName),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(ID_AVISO, androidx.core.app.NotificationCompat.Builder(app, CANAL)
+                .setSmallIcon(android.R.drawable.ic_menu_gallery)
+                .setContentTitle("CASTV · Modo ambiente")
+                .setContentText("Una foto por minuto en la TV. Gasta batería y Wi-Fi.")
+                .setOngoing(true)
+                .addAction(0, "Apagar", apagar)
+                .build())
+        } catch (e: Exception) { DebugLog.err("AMBIENTE-2 aviso", e) }
+    }
+
+    private fun quitarAviso(app: Context) {
+        try { (app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(ID_AVISO) } catch (e: Exception) { }
+        try { receptor?.let { app.unregisterReceiver(it) } } catch (e: Exception) { }
+        receptor = null
+    }
+
+    /** [AMBIENTE-2] Apaga solo el modo ambiente (la foto queda en la TV, sin reloj). [motivo] se muestra si no lo pidió Ariel. */
+    private fun apagarAmbiente(motivo: String?) {
+        if (!ambiente) return
+        ambiente = false
+        DebugLog.add("AMBIENTE-2: apagado" + (if (motivo != null) " ($motivo)" else " desde el aviso"))
+        refreshAmbiente()
+        refreshAuto()
+        schedule()
+        appCtx?.let {
+            quitarAviso(it)
+            if (motivo != null) say(it, "Modo ambiente apagado: $motivo")
+            sendCurrent(it)
+        }
+    }
+
+    private fun pocaBateria(app: Context): Boolean = try {
+        val bm = app.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val i = app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val enchufado = (i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        !enchufado && bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) in 1..BATERIA_MINIMA
+    } catch (e: Exception) { false }
 
     private fun refreshAmbiente() {
         ambBtn?.text = if (ambiente) "🕰 Modo ambiente: Sí (tocar para apagar)" else "🕰 Modo ambiente: No"
@@ -210,6 +269,7 @@ object FotosTv {
         val app = appCtx
         if (app == null || dialog == null || (intervals[autoIdx] == 0 && !ambiente) || uris.isEmpty()) return
         if (busy) { ui.postDelayed(tick, 500L); return }   // la TV aún está cargando la foto: se espera, no se acumulan envíos
+        if (ambiente && pocaBateria(app)) { apagarAmbiente("poca batería"); return }   // [AMBIENTE-2]
         go(app, 1)
     }
 
@@ -229,6 +289,7 @@ object FotosTv {
         ui.removeCallbacks(tick)
         autoIdx = 0
         ambiente = false   // [AMBIENTE-1]
+        appCtx?.let { quitarAviso(it) }   // [AMBIENTE-2]
         synchronized(lock) { nextIdx = -1; nextBytes = null }
         uris.clear()
         names.clear()
