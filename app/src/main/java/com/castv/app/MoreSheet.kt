@@ -106,10 +106,15 @@ internal fun MainActivity.showMoreSheet() {
 
     val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
     val r = dp(20).toFloat()
+    // [MAS-FONDO-1] el mismo fondo que Ajustes (imagen o arte con su capa que oscurece); null = sin fondo elegido
+    val fondoImg = BgImage.windowDrawable(this)
+    // como en Ajustes [INTERFAZ-d2]: sobre la imagen, el gris se acerca al color del texto para que se lea
+    val gris = if (fondoImg == null) col(R.color.vlc_muted)
+        else androidx.core.graphics.ColorUtils.blendARGB(col(R.color.vlc_muted), col(R.color.vlc_text), 0.4f)
     val root = android.widget.LinearLayout(this).apply {
         orientation = android.widget.LinearLayout.VERTICAL
         setPadding(0, dp(12), 0, dp(20))
-        background = android.graphics.drawable.GradientDrawable().apply {
+        if (fondoImg == null) background = android.graphics.drawable.GradientDrawable().apply {
             // [MAS-VIDRIO-1] el color del tema al 80 %, con o sin imagen de fondo: se ve lo de atrás
             setColor((Themes.color(this@showMoreSheet, R.attr.castvSheetBg) and 0x00FFFFFF) or (0xCC shl 24))
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
@@ -274,14 +279,14 @@ internal fun MainActivity.showMoreSheet() {
             head.addView(TextView(this).apply {
                 text = if (!filtering && !isOpen) name + " · " + shown.size else name
                 textSize = Tipo.SECUNDARIO
-                setTextColor(col(R.color.vlc_muted))   // [MAS-CLAUDE-1] título gris, como en Claude
+                setTextColor(gris)   // [MAS-CLAUDE-1] título gris, como en Claude
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             if (!filtering) {
                 head.addView(TextView(this).apply {
                     text = if (isOpen) "▾" else "▸"
                     textSize = Tipo.SECUNDARIO
-                    setTextColor(col(R.color.vlc_muted))
+                    setTextColor(gris)
                 })
             }
             content.addView(head)
@@ -364,7 +369,7 @@ internal fun MainActivity.showMoreSheet() {
                             textSize = Tipo.METADATO   // [MENUS-2][MAS-12SP]
                             maxLines = 1
                             ellipsize = android.text.TextUtils.TruncateAt.END
-                            setTextColor(col(R.color.vlc_muted))
+                            setTextColor(gris)
                         })
                     }
                     row.addView(texts)
@@ -428,7 +433,7 @@ internal fun MainActivity.showMoreSheet() {
                 textSize = Tipo.METADATO
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(col(R.color.vlc_muted))
+                setTextColor(gris)
             })
             setRow.addView(setTexts)
             setCard.addView(setRow, android.widget.LinearLayout.LayoutParams(
@@ -440,7 +445,7 @@ internal fun MainActivity.showMoreSheet() {
             content.addView(TextView(this).apply {
                 text = "No hay opciones con «" + query.trim() + "»"
                 textSize = Tipo.SECUNDARIO
-                setTextColor(col(R.color.vlc_muted))
+                setTextColor(gris)
                 setPadding(dp(20), dp(16), dp(20), dp(8))
             })
         }
@@ -460,7 +465,8 @@ internal fun MainActivity.showMoreSheet() {
         setPadding(dp(14), dp(10), dp(14), dp(10))
         background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = dp(14).toFloat()
-            setColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x26000000)
+            setColor(if (fondoImg == null) (col(R.color.vlc_muted) and 0x00FFFFFF) or 0x26000000
+                else Themes.color(this@showMoreSheet, R.attr.castvChipBg))   // [MAS-FONDO-1] como el buscador de Ajustes
         }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -480,7 +486,23 @@ internal fun MainActivity.showMoreSheet() {
 
     val scroll = androidx.core.widget.NestedScrollView(this)
     scroll.addView(root)
+    if (fondoImg != null) {   // [MAS-FONDO-1] el fondo va en el marco que no se desplaza: la imagen queda quieta
+        scroll.background = fondoImg
+        scroll.isFillViewport = true
+        scroll.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height + r.toInt(), r)   // solo se redondea arriba
+            }
+        }
+        scroll.clipToOutline = true
+    }
     sheet.setContentView(scroll)
+    if (fondoImg != null) {   // a toda la altura, para que la transparencia sea igual en todo el menú
+        for (v in listOfNotNull(scroll, scroll.parent as? View)) {
+            v.layoutParams = v.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
+        }
+        sheet.behavior.skipCollapsed = true
+    }
     (scroll.parent as? View)?.setBackgroundColor(0)   // deja ver las esquinas redondeadas
     sheet.window?.setSoftInputMode(
         android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
@@ -489,7 +511,7 @@ internal fun MainActivity.showMoreSheet() {
     val dim = 0.35f   // [MAS-VIDRIO-1] velo suave para que la transparencia se note
     sheet.window?.setDimAmount(dim)
     // [MAS-VIDRIO-1] desde Android 12, lo de atrás se ve desenfocado (si el teléfono lo permite) y el texto se lee mejor
-    if (Build.VERSION.SDK_INT >= 31) sheet.window?.let { w ->
+    if (fondoImg == null && Build.VERSION.SDK_INT >= 31) sheet.window?.let { w ->
         w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         w.attributes = w.attributes.apply { blurBehindRadius = dp(24) }
     }
