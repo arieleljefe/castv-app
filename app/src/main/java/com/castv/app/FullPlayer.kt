@@ -529,7 +529,7 @@ internal fun MainActivity.showFullPlayer() {
         haptic(it)
         val item = playingItem
         if (item == null || !item.isMusic || !localActive) {
-            android.widget.Toast.makeText(this, "Solo con música en el teléfono", android.widget.Toast.LENGTH_SHORT).show()
+            CastvToast.makeText(this, "Solo con música en el teléfono", android.widget.Toast.LENGTH_SHORT).show()
         } else SeparaWorker.pedir(this, item.uriString, item.name)
     }
     root.addView(sepBtn, android.widget.LinearLayout.LayoutParams(wrap, dp(44)).apply {

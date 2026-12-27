@@ -9,9 +9,11 @@ import java.security.MessageDigest
 
 /** Modelo UVR MDX-Net 9482 (saca la voz). Se baja una vez y se comprueba su suma. */
 object SeparaModelo {
-    private const val DIRECCION =
-        "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR_MDXNET_9482.onnx"
-    private const val SUMA = "f4f365207c56deb115bceedff3ad8fe98a751c745f9e370cecec6226b8b47184"
+    // [CREDITO-UVR-1] primero la fuente oficial de UVR; la copia de Hugging Face queda de reserva. La suma manda en las dos.
+    private val DIRECCIONES = listOf(
+        "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_9482.onnx",
+        "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR_MDXNET_9482.onnx")
+    const val SUMA = "f4f365207c56deb115bceedff3ad8fe98a751c745f9e370cecec6226b8b47184"
     const val BYTES = 29_704_436L
 
     fun archivo(c: Context) = File(c.filesDir, "separa/UVR_MDXNET_9482.onnx")
@@ -20,11 +22,22 @@ object SeparaModelo {
 
     /** Llamar fuera del hilo principal. */
     fun bajar(c: Context, avance: (Int) -> Unit) {
+        for ((i, direccion) in DIRECCIONES.withIndex()) {
+            try {
+                bajarDe(c, direccion, avance)
+                return
+            } catch (e: IOException) {
+                if (i == DIRECCIONES.lastIndex) throw e
+            }
+        }
+    }
+
+    private fun bajarDe(c: Context, direccion: String, avance: (Int) -> Unit) {
         val fin = archivo(c)
         if (listo(c)) return
         fin.parentFile?.mkdirs()
         val temp = File(fin.path + ".part")
-        val con = URL(DIRECCION).openConnection() as HttpURLConnection
+        val con = URL(direccion).openConnection() as HttpURLConnection
         con.connectTimeout = 20_000
         con.readTimeout = 30_000
         try {

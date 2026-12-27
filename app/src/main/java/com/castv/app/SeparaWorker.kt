@@ -25,7 +25,7 @@ class SeparaWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
             val datos = Data.Builder().putString("uri", uri).putString("nombre", nombre).build()
             val w = OneTimeWorkRequest.Builder(SeparaWorker::class.java).setInputData(datos).build()
             WorkManager.getInstance(c).enqueueUniqueWork("separa", ExistingWorkPolicy.KEEP, w)
-            Toast.makeText(c, "Separando: mira el aviso. Si ya había una en marcha, espera a que acabe.", Toast.LENGTH_LONG).show()
+            CastvToast.makeText(c, "Separando: mira el aviso. Si ya había una en marcha, espera a que acabe.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -83,7 +83,7 @@ class SeparaWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     }
 
     private fun decir(m: String) {
-        Handler(Looper.getMainLooper()).post { Toast.makeText(applicationContext, m, Toast.LENGTH_LONG).show() }
+        Handler(Looper.getMainLooper()).post { CastvToast.makeText(applicationContext, m, Toast.LENGTH_LONG).show() }
     }
 
     private fun corto(x: Float) = (x * 32767f).coerceIn(-32768f, 32767f).toInt().toShort()

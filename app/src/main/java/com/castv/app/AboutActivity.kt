@@ -266,7 +266,12 @@ class AboutActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 "Material Components for Android · Apache-2.0\n" +
                 "NanoHTTPD 2.3.1 · BSD de 3 cláusulas\n" +
                 "libVLC 3.6.0 (VideoLAN), en Cámaras · LGPL 2.1\n" +
-                "code.videolan.org/videolan/libvlcjni")
+                "code.videolan.org/videolan/libvlcjni\n\n" +
+                // [CREDITO-UVR-1]
+                "Separar voz: modelo UVR_MDXNET_9482 de Ultimate Vocal Remover (Anjok07 y aufr33) · MIT\n" +
+                "github.com/Anjok07/ultimatevocalremovergui\n" +
+                "Fuente del modelo: github.com/TRvlvr/model_repo (all_public_uvr_models)\n" +
+                "SHA-256: " + SeparaModelo.SUMA)
             .setPositiveButton("Cerrar", null)
             .show()
     }

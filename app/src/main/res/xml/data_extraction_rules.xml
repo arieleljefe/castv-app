@@ -4,9 +4,13 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="castv_xt.xml" />
         <exclude domain="sharedpref" path="castv_tvtoken.xml" />
+        <exclude domain="sharedpref" path="castv_cine.xml" />
+        <exclude domain="sharedpref" path="castv_prog.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="castv_xt.xml" />
         <exclude domain="sharedpref" path="castv_tvtoken.xml" />
+        <exclude domain="sharedpref" path="castv_cine.xml" />
+        <exclude domain="sharedpref" path="castv_prog.xml" />
     </device-transfer>
 </data-extraction-rules>

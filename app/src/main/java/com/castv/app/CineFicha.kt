@@ -82,7 +82,7 @@ internal object CineFicha {
 
     private fun buscar(a: Activity, archivo: String, n: CineLogica.Nombre) {
         if (n.titulo.isEmpty()) { otroTitulo(a, archivo); return }
-        Toast.makeText(a, "Buscando «${n.titulo}»…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(a, "Buscando «${n.titulo}»…", Toast.LENGTH_SHORT).show()
         val serie = n.episodio != null
         enFondo(a, archivo, {
             CineLogica.hallados(api(a, if (serie) "search/tv" else "search/multi", "query" to n.titulo), serie, n.anio)

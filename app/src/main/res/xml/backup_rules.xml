@@ -3,4 +3,6 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="castv_xt.xml" />
     <exclude domain="sharedpref" path="castv_tvtoken.xml" />
+    <exclude domain="sharedpref" path="castv_cine.xml" />
+    <exclude domain="sharedpref" path="castv_prog.xml" />
 </full-backup-content>

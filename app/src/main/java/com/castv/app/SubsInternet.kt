@@ -55,7 +55,7 @@ internal object SubsInternet {
                 Hojas.Boton("Guardar") {
                     val sellada = CamVault.seal(campo.text.toString())
                     if (u.isBlank() || sellada.isNullOrEmpty()) {
-                        Toast.makeText(a, "No se guardó la cuenta", Toast.LENGTH_SHORT).show()
+                        CastvToast.makeText(a, "No se guardó la cuenta", Toast.LENGTH_SHORT).show()
                     } else {
                         prefs(a).edit().putString("os_usuario", u.trim()).putString("os_pass", sellada).apply()
                         token = null
@@ -145,7 +145,7 @@ internal object SubsInternet {
 
     private fun buscar(a: Activity, video: Uri, nombre: String, idioma: String, listo: (File) -> Unit) {
         val n = CineLogica.leer(nombre)
-        Toast.makeText(a, "Buscando subtítulos…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(a, "Buscando subtítulos…", Toast.LENGTH_SHORT).show()
         enFondo(a, {
             val q = mutableMapOf("languages" to idioma)
             if (n.titulo.isNotEmpty()) q["query"] = n.titulo.lowercase()
@@ -166,7 +166,7 @@ internal object SubsInternet {
     }
 
     private fun bajar(a: Activity, video: Uri, sub: OsLogica.Sub, listo: (File) -> Unit) {
-        Toast.makeText(a, "Bajando…", Toast.LENGTH_SHORT).show()
+        CastvToast.makeText(a, "Bajando…", Toast.LENGTH_SHORT).show()
         enFondo(a, {
             entrar(a)
             val o = JSONObject(pedir(a, hostSesion, "download", cuerpo = JSONObject().put("file_id", sub.archivo).put("sub_format", "srt")))
@@ -179,7 +179,7 @@ internal object SubsInternet {
             f.writeBytes(bytes)
             f to o.optInt("remaining", -1)
         }) { (f, quedan) ->
-            if (quedan >= 0) Toast.makeText(a, "Descargas que quedan hoy: $quedan", Toast.LENGTH_LONG).show()
+            if (quedan >= 0) CastvToast.makeText(a, "Descargas que quedan hoy: $quedan", Toast.LENGTH_LONG).show()
             listo(f)
         }
     }

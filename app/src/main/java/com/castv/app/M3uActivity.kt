@@ -318,10 +318,12 @@ class M3uActivity : CastvActivity() {   // [TEXTO-TAM-1]
             val pm = android.widget.PopupMenu(this, v)
             pm.menu.add(0, 1, 0, "＋ Lista M3U")
             pm.menu.add(0, 2, 1, "🗑 Quitar lista")
+            pm.menu.add(0, 3, 2, "▦ Mosaico de canales")   // [MOSAICO-41]
             pm.setOnMenuItemClickListener { mi ->
                 when (mi.itemId) {
                     1 -> addListDialog()
                     2 -> removeCurrent()
+                    3 -> startActivity(Intent(this, MosaicoActivity::class.java))
                 }
                 true
             }

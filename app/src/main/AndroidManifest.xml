@@ -342,6 +342,12 @@
         <activity
             android:name=".MapaCamarasActivity"
             android:exported="false" />
+        <!-- [MOSAICO-41] 2 a 4 canales a la vez -->
+        <activity
+            android:name=".MosaicoActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
         <!-- [CAMARAS-GRID-1] todas las cámaras juntas -->
         <activity
             android:name=".CameraGridActivity"
