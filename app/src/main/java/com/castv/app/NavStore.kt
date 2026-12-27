@@ -72,6 +72,28 @@ object NavStore {
         if (k.isNotEmpty() && favs(ctx).none { iconKey(it.url) == k }) iconFile(ctx, k).delete()   // [WEB-ANCLAS-3]
     }
 
+    /** [DESHACER-3] Quita un favorito y devuelve cómo ponerlo otra vez en su lugar, con su logo. */
+    fun removeFavConVuelta(ctx: Context, url: String): () -> Unit {
+        val antes = favs(ctx)
+        val donde = antes.indexOfFirst { it.url == url }
+        if (donde < 0) return {}
+        val e = antes[donde]
+        val k = iconKey(url)
+        val logo = if (k.isEmpty()) null else iconFile(ctx, k).takeIf { it.exists() }?.let { f -> try { f.readBytes() } catch (ex: Exception) { null } }
+        removeFav(ctx, url)
+        return {
+            val cur = favs(ctx)
+            if (cur.none { it.url == url } && cur.size < MAX_FAVS) {
+                write(ctx, "favs", cur.toMutableList().apply { add(donde.coerceAtMost(size), e) })
+                if (logo != null) try {
+                    val f = iconFile(ctx, k)
+                    f.parentFile?.mkdirs()
+                    f.writeBytes(logo)
+                } catch (ex: Exception) { DebugLog.err("NAV devolver-logo", ex) }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ [WEB-ANCLAS-3] Logos de «Mis sitios»
 
     /** Dominio sin «www.» ni «m.»; vacío si no es una dirección web. */
@@ -156,6 +178,20 @@ object NavStore {
 
     fun removeHistory(ctx: Context, url: String, time: Long) {
         write(ctx, "hist", history(ctx).filter { !(it.url == url && it.time == time) })
+    }
+
+    /** [DESHACER-3] Quita una visita y devuelve cómo ponerla otra vez en su lugar. */
+    fun removeHistoryConVuelta(ctx: Context, url: String, time: Long): () -> Unit {
+        val antes = history(ctx)
+        val donde = antes.indexOfFirst { it.url == url && it.time == time }
+        if (donde < 0) return {}
+        val e = antes[donde]
+        removeHistory(ctx, url, time)
+        return {
+            val cur = history(ctx)
+            if (cur.none { it.url == url && it.time == time })
+                write(ctx, "hist", cur.toMutableList().apply { add(donde.coerceAtMost(size), e) }.take(MAX_HIST))
+        }
     }
 
     fun clearHistory(ctx: Context) {

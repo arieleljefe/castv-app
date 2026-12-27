@@ -874,7 +874,7 @@ class BrowserActivity : CastvActivity() {
                 8 -> salir()
                 9 -> showFavs()
                 10 -> if (!web) toast("Abre una página para guardarla")
-                    else if (NavStore.isFav(this, link)) { NavStore.removeFav(this, link); toast("Quitado de favoritos") }
+                    else if (NavStore.isFav(this, link)) { val volver = NavStore.removeFavConVuelta(this, link); castvAvisoDeshacer("Quitado de favoritos") { volver() } }
                     else if (NavStore.addFav(this, nameOf(t), link)) toast("Agregado a favoritos")
                     else toast("No se pudo agregar (máximo " + NavStore.MAX_FAVS + ")")
                 11 -> showHistory()
@@ -939,7 +939,7 @@ class BrowserActivity : CastvActivity() {
     // ------------------------------------------------------------------ [NAV-2] Favoritos e historial
 
     private fun showFavs() = showEntries("Favoritos", { NavStore.favs(this) }, false,
-        { NavStore.removeFav(this, it.url) }, null)
+        { NavStore.removeFavConVuelta(this, it.url) }, null)
 
     // ------------------------------------------------------------------ [LEER-28] Leer después
 
@@ -1142,7 +1142,7 @@ class BrowserActivity : CastvActivity() {
     }
 
     private fun showLater() = showEntries("Leer después", { NavStore.later(this) }, true,
-        { NavStore.removeLater(this, it) }, { openLater(it) }) {
+        { NavStore.removeLater(this, it); null }, { openLater(it) }) {
         Hojas.confirm(this, "¿Borrar todo lo guardado?", "Se borran las páginas guardadas de este teléfono. No se puede deshacer.", "Borrar") { NavStore.clearLater(this); toast("Lo guardado se borró") }
     }
 
@@ -1198,7 +1198,7 @@ class BrowserActivity : CastvActivity() {
     }
 
     private fun showHistory() = showEntries("Historial", { NavStore.history(this) }, true,
-        { NavStore.removeHistory(this, it.url, it.time) }) {
+        { NavStore.removeHistoryConVuelta(this, it.url, it.time) }) {
         Hojas.confirm(this, "¿Borrar todo el historial?", "No se puede deshacer. Los favoritos no se tocan.", "Borrar") { NavStore.clearHistory(this); toast("Historial borrado") }
     }
 
@@ -1207,7 +1207,7 @@ class BrowserActivity : CastvActivity() {
         title: String,
         load: () -> List<NavStore.Entry>,
         showTime: Boolean,
-        onRemove: (NavStore.Entry) -> Unit,
+        onRemove: (NavStore.Entry) -> (() -> Unit)?,   // [DESHACER-3] devuelve cómo deshacer, o null si no se puede
         onOpen: ((NavStore.Entry) -> Unit)? = null,   // [LEER-28] otra forma de abrir al tocar (por defecto, cargar en la pestaña)
         clearAll: (() -> Unit)? = null
     ) {
@@ -1231,6 +1231,8 @@ class BrowserActivity : CastvActivity() {
         val fmt = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
         var dlg: BottomSheetDialog? = null
 
+        var quitado: Pair<Int, () -> Unit>? = null   // [DESHACER-3] lugar de la fila quitada y cómo devolverla
+
         fun fill() {
             box.removeAllViews()
             val q = search.text.toString().trim().lowercase()
@@ -1243,9 +1245,8 @@ class BrowserActivity : CastvActivity() {
                 empty.setTextColor(muted)
                 empty.setPadding(dp(4), dp(8), dp(4), dp(8))
                 box.addView(empty)
-                return
             }
-            for (e in list.take(200)) {
+            for ((pos, e) in list.take(200).withIndex()) {
                 val row = LinearLayout(this)
                 row.gravity = Gravity.CENTER_VERTICAL
                 row.setPadding(dp(14), dp(8), dp(4), dp(8))
@@ -1268,7 +1269,10 @@ class BrowserActivity : CastvActivity() {
                 u.ellipsize = TextUtils.TruncateAt.END
                 col.addView(u)
                 row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                val x = iconBtn(R.drawable.ic_web_close, "Quitar") { onRemove(e); fill() }
+                val x = iconBtn(R.drawable.ic_web_close, "Quitar") {
+                    quitado = onRemove(e)?.let { pos to it }
+                    fill()
+                }
                 row.addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
                 row.setOnClickListener {
                     dlg?.dismiss()
@@ -1280,6 +1284,12 @@ class BrowserActivity : CastvActivity() {
                 val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 lp.bottomMargin = dp(8)
                 box.addView(row, lp)
+            }
+            quitado?.let { (lugar, volver) ->
+                val fila = Hojas.filaDeshacer(this, "Quitado") { volver(); quitado = null; fill() }
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = dp(8)
+                box.addView(fila, if (list.isEmpty()) box.childCount else lugar.coerceAtMost(box.childCount), lp)
             }
         }
         search.addTextChangedListener(object : TextWatcher {
@@ -1297,6 +1307,7 @@ class BrowserActivity : CastvActivity() {
     // ------------------------------------------------------------------ [WEB-ANCLAS-1] Mis sitios
 
     private var sitiosDlg: BottomSheetDialog? = null
+    private var sitioQuitado: (() -> Unit)? = null   // [DESHACER-3]
     private val tileColors = intArrayOf(
         0xFF2563EB.toInt(), 0xFF7C3AED.toInt(), 0xFFDB2777.toInt(), 0xFFEA580C.toInt(),
         0xFF059669.toInt(), 0xFF0891B2.toInt(), 0xFF65A30D.toInt(), 0xFF475569.toInt())
@@ -1318,6 +1329,7 @@ class BrowserActivity : CastvActivity() {
     private fun showSitios() {
         hideKeyboard()
         sitiosDlg?.dismiss()
+        sitioQuitado = null
         val cols = 3
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -1328,6 +1340,9 @@ class BrowserActivity : CastvActivity() {
 
         fun fill() {
             box.removeAllViews()
+            sitioQuitado?.let { volver ->   // [DESHACER-3]
+                box.addView(Hojas.filaDeshacer(this, "Quitado de Mis sitios") { volver(); sitioQuitado = null; fill() })
+            }
             val favs = NavStore.favs(this)
             val items = ArrayList<NavStore.Entry?>()   // null = el mosaico «+ Añadir sitio»
             items.add(null)
@@ -1486,7 +1501,7 @@ class BrowserActivity : CastvActivity() {
                     0 -> { sitiosDlg?.dismiss(); newTab(e.url, false) }
                     1 -> { sitiosDlg?.dismiss(); newTab(e.url, true) }
                     2 -> renombrarSitio(e, done)
-                    3 -> { NavStore.removeFav(this, e.url); toast("Quitado de Mis sitios"); done() }
+                    3 -> { sitioQuitado = NavStore.removeFavConVuelta(this, e.url); done() }
                     else -> accesoSitio(e)
                 }
             }

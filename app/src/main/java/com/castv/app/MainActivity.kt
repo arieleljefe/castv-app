@@ -6877,6 +6877,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
             return
         }
         val lv = ListView(this)
+        val deshacerCola = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }   // [DESHACER-3]
         val qAdapter = object : BaseAdapter() {
             override fun getCount() = queue.size
             override fun getItem(position: Int) = queue[position]
@@ -6903,9 +6904,16 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                     }
                 }
                 rm.setOnClickListener {
-                    queue.removeAt(position)
+                    val quitado = queue.removeAt(position)
                     updateQueueBadge()
                     notifyDataSetChanged()
+                    deshacerCola.removeAllViews()   // [DESHACER-3]
+                    deshacerCola.addView(Hojas.filaDeshacer(this@MainActivity, "Quitado: " + prettyTitle(quitado)) {
+                        queue.add(position.coerceAtMost(queue.size), quitado)
+                        deshacerCola.removeAllViews()
+                        updateQueueBadge()
+                        notifyDataSetChanged()
+                    })
                 }
                 return v
             }
@@ -6927,9 +6935,19 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
                 if (outPhone) go() else TvElegir.antesDeEnviar(this) { go() }
             }
         }
-        dialog = Hojas.panel(this, "Cola de reproducción", view = lv, botones = listOf(
+        val cuerpo = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(deshacerCola)
+            addView(lv)
+        }
+        dialog = Hojas.panel(this, "Cola de reproducción", view = cuerpo, botones = listOf(
             Hojas.Boton("Cerrar"),
-            Hojas.Boton("Vaciar") { queue.clear(); updateQueueBadge() },
+            Hojas.Boton("Vaciar") {
+                val antes = ArrayList(queue)   // [DESHACER-3]
+                queue.clear()
+                updateQueueBadge()
+                castvAvisoDeshacer("Cola vaciada") { queue.addAll(0, antes); updateQueueBadge() }
+            },
             Hojas.Boton("Guardar como lista") { saveQueueAsList() }),   // [COLA-LISTA-1]
             onDismiss = { updateQueueBadge() })
     }

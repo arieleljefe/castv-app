@@ -72,6 +72,14 @@ object SendHistory {
         write(ctx, read(ctx).filter { it.key != key })
     }
 
+    /** [DESHACER-3] Devuelve un envío quitado, con su hora de antes. */
+    @Synchronized
+    fun restore(ctx: Context, s: Sent) {
+        val all = read(ctx)
+        if (all.any { it.key == s.key }) return
+        write(ctx, (all + s).sortedByDescending { it.t })
+    }
+
     @Synchronized
     fun clear(ctx: Context) {
         prefs(ctx).edit().remove("list").apply()

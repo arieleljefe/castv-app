@@ -64,6 +64,35 @@ object Hojas {
         if (onCancel != null) sheet.setOnCancelListener { onCancel() }
     }
 
+    /** [DESHACER-3] Fila «texto · Deshacer» para dentro de una hoja abierta (ahí el aviso con botón quedaría tapado). */
+    fun filaDeshacer(a: Activity, texto: String, onUndo: () -> Unit): LinearLayout {
+        val p = Podcasts.dp(a, 16)
+        return LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = Podcasts.dp(a, 48)
+            setPadding(p, 0, 0, 0)
+            background = Tarjeta.fila(a, false)
+            addView(TextView(a).apply {
+                text = texto
+                textSize = Tipo.SECUNDARIO
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(Podcasts.colr(a, R.color.vlc_muted))
+            }, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(a).apply {
+                text = "Deshacer"
+                textSize = Tipo.SECUNDARIO
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                minHeight = Podcasts.dp(a, 48)
+                setPadding(p, 0, p, 0)
+                setTextColor(Themes.accentNow(a))
+                setOnClickListener { onUndo() }
+            })
+        }
+    }
+
     /** Elección única: marca con ✓ la actual y cierra al elegir. */
     fun choice(a: Activity, title: String, names: Array<String>, current: Int, onCancel: (() -> Unit)? = null, onPick: (Int) -> Unit) {
         menu(a, title, names.mapIndexed { i, n -> (if (i == current) "✓ $n" else n) to "" }, onCancel, onPick)

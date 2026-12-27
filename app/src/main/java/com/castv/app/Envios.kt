@@ -59,7 +59,6 @@ object Envios {
         root.addView(Podcasts.note(a, "Toca uno para volver a mandarlo"))
         lateinit var sheet: BottomSheetDialog
         val locales = ArrayList<Pair<SendHistory.Sent, ImageView>>()
-        var quedan = all.size
         for (e in all) {
             val th = ImageView(a).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -114,10 +113,19 @@ object Envios {
                 addView(quitar, LinearLayout.LayoutParams(Podcasts.dp(a, 40), Podcasts.dp(a, 40)))
             }
             quitar.setOnClickListener {
+                // [DESHACER-3] en su lugar queda «Deshacer»; al tocarlo vuelve la misma tarjeta
                 SendHistory.remove(a.applicationContext, e.key)
-                root.removeView(tarjeta)
-                quedan--
-                if (quedan <= 0) sheet.cancel()   // sin envíos no queda nada que mostrar: mismo aviso que Atrás
+                val donde = root.indexOfChild(tarjeta)
+                val medidas = tarjeta.layoutParams
+                root.removeViewAt(donde)
+                lateinit var fila: View
+                fila = Hojas.filaDeshacer(a, "Quitado del historial") {
+                    SendHistory.restore(a.applicationContext, e)
+                    val i = root.indexOfChild(fila)
+                    root.removeViewAt(i)
+                    root.addView(tarjeta, i, medidas)
+                }
+                root.addView(fila, donde, LinearLayout.LayoutParams(medidas as LinearLayout.LayoutParams))
             }
             root.addView(tarjeta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 setMargins(Podcasts.dp(a, 16), Podcasts.dp(a, 4), Podcasts.dp(a, 16), Podcasts.dp(a, 4))
