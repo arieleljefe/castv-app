@@ -208,6 +208,31 @@ internal fun MainActivity.showMoreSheet() {
         else -> R.drawable.ic_nav_more
     }
 
+    // [MAS-ICONOS-1] icono con el color de acento en su círculo translúcido, igual que la portada de Ajustes
+    fun circleIcon(res: Int) = android.widget.ImageView(this).apply {
+        setImageResource(res)
+        val acc = accentColor()
+        setColorFilter(acc)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor((acc and 0x00FFFFFF) or 0x2B000000)
+        }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+    }
+    fun groupIcon(name: String): Int = when (name) {
+        "Reproducir" -> R.drawable.ic_vp_play
+        "TV" -> R.drawable.ic_tv
+        "En la sala" -> R.drawable.ic_menu_personas
+        "Sonido y voz" -> R.drawable.ic_menu_parlante
+        "Casa" -> R.drawable.ic_menu_casa
+        "Equipos" -> R.drawable.ic_dev_net
+        "Privacidad" -> R.drawable.ic_mas_incognito
+        else -> R.drawable.ic_nav_more
+    }
+
     var render: (String) -> Unit = { _ -> }
     var lastQuery = ""
     // [INTERFAZ-1a] Vuelve a leer el texto de una fila y repinta sin cerrar la hoja.
@@ -270,7 +295,7 @@ internal fun MainActivity.showMoreSheet() {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 // [MAS-ESTILO-1] cada título va en su panel translúcido: se lee sobre la imagen y se ve que se toca
-                setPadding(dp(16), dp(10), dp(16), dp(10))
+                setPadding(dp(16), dp(8), dp(16), dp(8))
                 minimumHeight = dp(44)
                 background = Tarjeta.fondo(this@showMoreSheet)
                 if (!filtering) {
@@ -281,11 +306,12 @@ internal fun MainActivity.showMoreSheet() {
                     }
                 }
             }
+            head.addView(circleIcon(groupIcon(name)))   // [MAS-ICONOS-1]
             head.addView(TextView(this).apply {
                 text = if (!filtering && !isOpen) name + " · " + shown.size else name
                 textSize = Tipo.FILA
                 setTextColor(col(R.color.vlc_text))
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
             })
             if (!filtering) {
                 head.addView(TextView(this).apply {
@@ -309,7 +335,7 @@ internal fun MainActivity.showMoreSheet() {
                     if (idx > 0) {
                         card.addView(View(this).apply {
                             setBackgroundColor((col(R.color.vlc_muted) and 0x00FFFFFF) or 0x33000000)
-                        }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(56) })
+                        }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(74) })
                     }
                     // [MAS-1] Fila con icono propio, título y estado en texto gris pequeño debajo.
                     val full = (titles[id] ?: "").removePrefix("📁 ")
@@ -352,15 +378,11 @@ internal fun MainActivity.showMoreSheet() {
                             try { runMenuAction(id) } finally { fromMore = false }
                         }
                     }
-                    row.addView(android.widget.ImageView(this).apply {
-                        setImageResource(iconRes)
-                        setColorFilter(col(R.color.vlc_muted))
-                        layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
-                    })
+                    row.addView(circleIcon(iconRes))   // [MAS-ICONOS-1]
                     val texts = android.widget.LinearLayout(this).apply {
                         orientation = android.widget.LinearLayout.VERTICAL
                         layoutParams = android.widget.LinearLayout.LayoutParams(
-                            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }   // [MENUS-2] [MAS-CLAUDE-1]
+                            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }   // [MENUS-2] [MAS-CLAUDE-1]
                     }
                     texts.addView(TextView(this).apply {
                         text = label
@@ -419,15 +441,11 @@ internal fun MainActivity.showMoreSheet() {
                     startActivityForResult(Intent(this@showMoreSheet, SettingsActivity::class.java), reqSettings)
                 }
             }
-            setRow.addView(android.widget.ImageView(this).apply {
-                setImageResource(R.drawable.ic_mas_settings)
-                setColorFilter(col(R.color.vlc_muted))
-                layoutParams = android.widget.LinearLayout.LayoutParams(dp(24), dp(24))
-            })
+            setRow.addView(circleIcon(R.drawable.ic_mas_settings))   // [MAS-ICONOS-1]
             val setTexts = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
+                    0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
             }
             setTexts.addView(TextView(this).apply {
                 text = "Ajustes"
