@@ -22,7 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
  * en el teléfono (AES-GCM con llave del Keystore de Android) y se borran solos a las 24 horas.
  * Se ve en el teléfono (Más) y, si se enciende, en una página local `/portapapeles` para el PC: solo dentro de la red de la casa,
  * con un código de 6 cifras que sale en el teléfono, apagada por defecto, a los 30 minutos y al cerrar la app.
- * No va al respaldo ni al `/log` (la ruta se atiende antes del registro). Las TV no lo piden: solo los enlaces se mandan con «📺».
+ * No va al respaldo ni al `/log` (la ruta se atiende antes del registro). La TV solo recibe algo cuando se toca «📺»: un enlace para reproducir o un texto dibujado ([PortapapelesTv]).
  */
 object Portapapeles {
     class Item(val w: Long, val t: String)
@@ -315,6 +315,8 @@ private fun MainActivity.accionesPortapapeles(it: Portapapeles.Item, volver: () 
         et.add("📺 Mostrar en la TV (reproducir el enlace)")
         ac.add { portapapelesAlTv(texto.trim()) }
     }
+    et.add("📺 Ver el texto en la TV")   // [PORTAPAPELES-TV-1]
+    ac.add { PortapapelesTv.mostrar(this, texto, volver) }
     et.add("🗑 Borrar")
     ac.add { Portapapeles.borrar(this, it.w); volver() }
     HojaAlerta(this).setTitle(resumen(texto))
