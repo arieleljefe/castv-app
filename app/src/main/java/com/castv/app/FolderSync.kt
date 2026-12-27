@@ -26,7 +26,7 @@ import java.net.Socket
 import java.util.concurrent.TimeUnit
 
 /**
- * [SYNC-1] Sincronizar una carpeta del teléfono con una carpeta de un equipo de «Mis equipos» (FTP o Windows).
+ * [SYNC-1] Sincronizar una carpeta del teléfono con una carpeta de un equipo de «Mis equipos» (FTP, Windows o WebDAV [WEBDAV-2]).
  * - Solo SUBE lo nuevo: nunca borra ni reemplaza (si el nombre ya existe en el equipo, lo deja y lo anota como hecho).
  * - Los archivos de la carpeta elegida y, si la sincronización lo tiene activado ([Par.sub], SYNC-2), los de sus subcarpetas
  *   (hasta [MAX_NIVEL] niveles y [MAX_LOCALES] archivos; se saltan las carpetas que empiezan con punto): en el equipo se crean
@@ -237,14 +237,15 @@ object FolderSync {
         } catch (e: Exception) { DebugLog.err("SYNC programar", e) }
     }
 
-    /** «Sincronizar ahora»: una vuelta ya, con cualquier red. */
-    fun ahora(ctx: Context, id: String) {
+    /** «Sincronizar ahora»: una vuelta ya, con cualquier red. [WEBDAV-2] [soloWifi] = la primera vuelta automática hacia una
+     *  nube: espera un Wi-Fi sin límite de datos, en un trabajo aparte para no frenar a «Sincronizar ahora». */
+    fun ahora(ctx: Context, id: String, soloWifi: Boolean = false) {
         try {
             val req = OneTimeWorkRequest.Builder(SyncWorker::class.java)
                 .setInputData(Data.Builder().putString("id", id).build())
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(if (soloWifi) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(ctx).enqueueUniqueWork(AHORA, ExistingWorkPolicy.KEEP, req)
+            WorkManager.getInstance(ctx).enqueueUniqueWork(if (soloWifi) AHORA + "_wifi_" + id else AHORA, ExistingWorkPolicy.KEEP, req)
         } catch (e: Exception) { DebugLog.err("SYNC ahora", e) }
     }
 

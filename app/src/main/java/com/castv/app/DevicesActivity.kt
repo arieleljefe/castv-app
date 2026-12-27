@@ -737,9 +737,9 @@ class DevicesActivity : CastvActivity() {
                 }
             }
             if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "Subir archivos aquí") { elegir.launch(arrayOf("*/*")) }
-            if (!soloVer && !(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
+            if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "📼 Guardar mis grabaciones aquí") { destinoGrabaciones(e, path) }   // [REC-PC-1]
             if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "💾 Guardar mi respaldo aquí") { destinoRespaldo(e, path) }   // [RESPALDOPC-33]
-            if (!soloVer && !(e.tipo == "smb" && path == "/") && !WebDavLogica.esDav(e.tipo)) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
+            if (!soloVer && !(e.tipo == "smb" && path == "/")) boton(barra, "🔄 Sincronizar una carpeta del teléfono aquí") { syncPara = e; syncRuta = path; elegirCarpeta.launch(null) }   // [SYNC-1]
             boton(barra, "Volver a mis equipos") { tarjetas() }
         }
     }
@@ -1052,7 +1052,8 @@ class DevicesActivity : CastvActivity() {
             preguntarCamaras()   // [GRABAR-PC-1]
         }
         Hojas.panel(this, "Grabaciones a este equipo",
-            "Al terminar cada grabación se sube sola a " + e.name + " · " + path + ". Nunca reemplaza un archivo que ya esté allí." + ahora,
+            "Al terminar cada grabación se sube sola a " + e.name + " · " + path + ". Nunca reemplaza un archivo que ya esté allí." +
+                (if (WebDavLogica.esDav(e.tipo)) " En la nube solo sube con Wi-Fi sin límite de datos." else "") + ahora,   // [WEBDAV-2]
             botones = listOf(
                 Hojas.Boton("Subir y conservar") { fijar(false) },
                 Hojas.Boton("Subir y borrar del teléfono") { fijar(true) },
@@ -1124,7 +1125,7 @@ class DevicesActivity : CastvActivity() {
                     if (fin != null) aviso(fin)
                     else {
                         aviso("Listo: «" + local + "» se sincroniza con " + e.name)
-                        if (!soloNuevo) FolderSync.ahora(this, par.id)
+                        if (!soloNuevo) FolderSync.ahora(this, par.id, WebDavLogica.esDav(par.tipo))   // [WEBDAV-2]
                     }
                 }
             }.start()
@@ -1181,7 +1182,7 @@ class DevicesActivity : CastvActivity() {
                 try { FolderSync.subcarpetas(this, p.id, on, soloNuevo) }
                 catch (x: Exception) { DebugLog.err("SYNC subcarpetas", x); msg = "No se pudo leer la carpeta del teléfono" }
                 val fin = msg
-                runOnUiThread { aviso(fin); if (on && !soloNuevo) FolderSync.ahora(this, p.id) }
+                runOnUiThread { aviso(fin); if (on && !soloNuevo) FolderSync.ahora(this, p.id, WebDavLogica.esDav(p.tipo)) }
             }.start()
         }
         if (p.sub) { aplicar(false, true); return }

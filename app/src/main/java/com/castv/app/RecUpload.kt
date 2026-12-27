@@ -88,6 +88,9 @@ object RecUpload {
         return -1L
     }
 
+    /** [WEBDAV-2] Un equipo de casa no contesta con datos móviles; una nube sí, y las grabaciones pesan. */
+    private fun enNube(ctx: Context): Boolean = destino(ctx)?.let { WebDavLogica.esDav(it.tipo) } == true
+
     fun enEspera(ctx: Context): List<String> {
         val out = ArrayList<String>()
         try {
@@ -172,7 +175,7 @@ object RecUpload {
         try {
             // [REC-PC-4] si no está subiendo ya, se reemplaza la espera entre intentos para probar en el acto
             val req = OneTimeWorkRequest.Builder(RecUploadWorker::class.java)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(if (enNube(app)) NetworkType.UNMETERED else NetworkType.CONNECTED).build())   // [WEBDAV-2]
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(app).enqueueUniqueWork(TRABAJO,
@@ -210,7 +213,7 @@ object RecUpload {
             while (true) {
                 // las grabaciones que terminen mientras sube se toman en la vuelta siguiente
                 val medida = redMedida(app)   // [GRABAR-PC-1] los trozos de cámaras esperan a un Wi-Fi sin límite de datos
-                val pend = enEspera(app).filter { it !in probadas && !(medida && esArchivo(Uri.parse(it))) }
+                val pend = enEspera(app).filter { it !in probadas && !(medida && (esArchivo(Uri.parse(it)) || WebDavLogica.esDav(d.tipo))) }   // [WEBDAV-2]
                 if (pend.isEmpty()) break
                 probadas.addAll(pend)
                 val hechas = ArrayList<String>()
@@ -274,7 +277,7 @@ object RecUpload {
                             olvidarRuta(app, u)
                             val remoto = try { r.size(destinoRuta) } catch (x: Exception) { -1L }
                             val completa = tam <= 0L || local == tam   // [REC-PC-3] se leyó la grabación entera
-                            if (d.borrar && !esArchivo(uri) && local > 0L && completa && (remoto == local || remoto < 0L)) {   // [GRABAR-PC-1]
+                            if (d.borrar && !esArchivo(uri) && local > 0L && completa && (remoto == local || (remoto < 0L && !WebDavLogica.esDav(d.tipo)))) {   // [GRABAR-PC-1] [WEBDAV-2] en la nube solo se borra con el peso confirmado
                                 try { app.contentResolver.delete(uri, null, null) } catch (x: Exception) { DebugLog.err("RECUP borrar", x) }
                             }
                             hechas.add(u)

@@ -103,7 +103,7 @@ object CasaReglas {
         avisar(c, if (llego) "🏠 Llegaste a casa" else "🚶 Saliste de casa", k)
         if (k == "sync") {
             RecUpload.reintentar(c)
-            FolderSync.pares(c).filter { it.activo }.forEach { FolderSync.ahora(c, it.id) }
+            FolderSync.pares(c).filter { it.activo }.forEach { FolderSync.ahora(c, it.id, WebDavLogica.esDav(it.tipo)) }
             Thread { try { RespaldoPc.correr(c, false) } catch (e: Exception) { DebugLog.err("CASA respaldo", e) } }.start()
         } else if (CastvToast.pantalla?.get() != null) pendiente = k
         else sp(c).edit().putString("casa_pendiente", k).putLong("casa_cuando", System.currentTimeMillis()).apply()
