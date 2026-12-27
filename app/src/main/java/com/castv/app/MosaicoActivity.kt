@@ -80,7 +80,7 @@ class MosaicoActivity : CastvActivity() {
         }
         val marcados = BooleanArray(favs.size)
         val orden = ArrayList<Int>()
-        val dialogo = AlertDialog.Builder(this)
+        val dialogo = HojaAlerta(this)
             .setTitle("Mosaico: elige de 2 a 4 canales ★")
             .setMultiChoiceItems(favs.map { it.name }.toTypedArray<CharSequence>(), marcados) { d, i, si ->
                 if (si && orden.size >= MosaicoLogica.MAXIMO) {
@@ -107,7 +107,7 @@ class MosaicoActivity : CastvActivity() {
     private fun avisarDatos(seguir: () -> Unit) {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if (!cm.isActiveNetworkMetered) { seguir(); return }
-        AlertDialog.Builder(this)
+        HojaAlerta(this)
             .setTitle("📶 Estás usando datos")
             .setMessage("El mosaico gasta datos por cada canal a la vez. ¿Seguir?")
             .setPositiveButton("Seguir") { _, _ -> seguir() }
