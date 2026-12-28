@@ -175,7 +175,8 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
     if (toTv && !skipCheck && !isHls(url) && !fromLinkQueue) {
         setStatus("🔎 Revisando el video…")
         thread {
-            val aviso = if (TvController.tvIp != null) SemaforoAviso.revisar(this, url) else null
+            MediaServer.detectarHls(url)   // [HLS-OCULTO-1] si es una lista, no se revisa como MP4
+            val aviso = if (TvController.tvIp != null && !isHls(url)) SemaforoAviso.revisar(this, url) else null
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 if (aviso == null) playLink(url, true, titleOverride, true)
@@ -216,6 +217,7 @@ internal fun MainActivity.playLink(url: String, toTv: Boolean, titleOverride: St
             alAceptar?.invoke(false)
             return@thread
         }
+        MediaServer.detectarHls(url)   // [HLS-OCULTO-1] cubre la cola y lo que se manda sin revisar antes
         val live = isHls(url)   // [LIVE-1b] canal en vivo: el teléfono lo entrega como un solo flujo TS (/live)
         val mime = if (live) "video/mp2t" else "video/mp4"
         // [Etapa 13-A.2] mp4: el TV pide el video al teléfono (/relay) y el teléfono lo baja del enlace

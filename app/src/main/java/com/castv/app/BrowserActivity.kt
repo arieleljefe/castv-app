@@ -1771,7 +1771,7 @@ class BrowserActivity : CastvActivity() {
     private val PIECE_NAME = Regex("(^|[-_])(init|segment|chunk|fragment|seg)[-_0-9.]")
     private val AD_WORDS = listOf("/notifications/", "/banner", "/ads/", "/adserver", "doubleclick", "googlesyndication", "popunder", "gambling", "casino", "/preroll", "/promo/")
 
-    private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
+    private fun isHls(url: String): Boolean = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url) || MediaServer.esHlsOculto(url)   // [DASH-2b] [HLS-OCULTO-1]
 
     private fun mediaLike(url: String): Boolean {
         val p = url.substringBefore('?').substringBefore('#').lowercase()
@@ -2019,6 +2019,7 @@ class BrowserActivity : CastvActivity() {
                         runOnUiThread { toast("No se encontró la TV o la red Wi-Fi") }
                         return@Thread
                     }
+                    MediaServer.detectarHls(url)   // [HLS-OCULTO-1] antes de decidir si va por /relay o por /live
                     val why = if (isHls(url)) MediaServer.probeLive(url) else null
                     if (why != null) {
                         runOnUiThread { if (!isFinishing && !isDestroyed) askSendAnyway(url, title, priv, why, phoneIp) }

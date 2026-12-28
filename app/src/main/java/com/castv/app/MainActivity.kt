@@ -3722,7 +3722,7 @@ class MainActivity : CastvActivity() {   // [TEXTO-TAM-1]
         }
     }
 
-    internal fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)   // [DASH-2b]
+    internal fun isHls(url: String) = url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url) || MediaServer.esHlsOculto(url)   // [DASH-2b] [HLS-OCULTO-1]
 
     /** [ENVIOS-TV-1] Más › «Últimos envíos a la TV»: tocar uno lo vuelve a mandar a la TV. */
     internal fun showSendHistory() {   // [INICIO-1] Inicio también lo abre

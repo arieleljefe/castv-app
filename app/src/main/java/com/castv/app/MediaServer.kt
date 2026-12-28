@@ -79,6 +79,43 @@ class MediaServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
         }
 
+        /** [HLS-OCULTO-1] Enlaces sin «.m3u8» que resultaron ser listas HLS (redirigen a una, o la entregan directa). */
+        private val hlsOcultos: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+
+        fun esHlsOculto(url: String): Boolean = url in hlsOcultos
+
+        /** [HLS-OCULTO-1] Sigue las redirecciones de [url] y mira el comienzo: si es "#EXTM3U", la anota como HLS.
+         *  Usa la red (nunca en el hilo principal). Ante cualquier fallo no cambia nada: el enlace sale como siempre. */
+        fun detectarHls(url: String) {
+            if (!(url.startsWith("http://") || url.startsWith("https://")) || url in hlsOcultos) return
+            if (url.substringBefore('?').lowercase().endsWith(".m3u8") || DashDiag.isDash(url)) return
+            try {
+                val c = LiveHttp.open(url, 5000, 5000).first
+                try {
+                    val buf = ByteArray(64)
+                    var n = 0
+                    c.inputStream.use { ins ->
+                        while (n < buf.size) {
+                            val r = ins.read(buf, n, buf.size - n)
+                            if (r < 0) break
+                            n += r
+                        }
+                    }
+                    if (esInicioHls(String(buf, 0, n, Charsets.UTF_8))) {
+                        hlsOcultos.add(url)
+                        DebugLog.add("HLS-OCULTO-1: el enlace es una lista HLS aunque no termine en .m3u8")
+                    }
+                } finally {
+                    try { c.disconnect() } catch (_: Exception) {}
+                }
+            } catch (e: Exception) {
+                DebugLog.err("HLS-OCULTO-1", e)
+            }
+        }
+
+        internal fun esInicioHls(texto: String): Boolean =
+            texto.trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("#EXTM3U")
+
         /** [CHECK-1] Comprobación ligera de un canal: ¿responde su servidor? Devuelve null si responde bien, o el motivo
          *  corto en español. En listas .m3u8 lee solo el comienzo y exige "#EXTM3U"; en otros enlaces basta un 200.
          *  No reproduce nada ni deja conexiones abiertas (5 s para conectar y 5 s para leer). */
